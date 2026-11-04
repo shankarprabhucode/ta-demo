@@ -482,7 +482,9 @@ def grid_cell(grid: Grid, view_id: str) -> ET.Element:
     child = logical(grid.child)
     cell = ET.Element("cell", {"id": guid(), "showlabel": "false", "rowspan": "8", "colspan": "1", "auto": "false"})
     label_el(cell, grid.label)
-    control = ET.SubElement(cell, "control", {"id": f"grid_{grid.view}", "classid": SUBGRID, "indicationOfSubgrid": "true", "uniqueid": guid()})
+    control = ET.SubElement(
+        cell, "control", {"id": f"grid_{grid.view}", "classid": SUBGRID, "indicationOfSubgrid": "true", "uniqueid": guid()}
+    )
     params = ET.SubElement(control, "parameters")
     for key, value in [
         ("ViewId", view_id),
