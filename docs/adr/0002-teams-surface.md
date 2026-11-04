@@ -1,0 +1,46 @@
+# ADR 0002: How TA OS appears in Teams
+
+Date: 2026-11-04. Status: accepted (the Website tab result is still to be recorded).
+
+## Context
+
+ADR 0001 and CLAUDE.md put the model-driven app in Teams as a pinned tab. Microsoft retired model-driven apps in
+Teams: both the tab app and the personal app stopped working on 1 May 2026, and new ones can no longer be added
+([tab](https://learn.microsoft.com/en-us/power-apps/teams/embed-model-driven-teams-tab),
+[personal app](https://learn.microsoft.com/en-us/power-apps/teams/embed-model-driven-teams-personal)). The app keeps
+working in the browser. Building TA-Dev also showed that the tenant's Microsoft-managed "Advanced Connector Policy"
+blocks the Dataverse action flows use to call Custom APIs until it is allowed for the environment.
+
+## Decision
+
+- **Screens stay in the browser.** The model-driven app is opened from Teams links: every card has an Open/Edit
+  button, every agent answer ends with an Open in TA OS link. A Teams Website tab with the app URL is tried; if it
+  loads, it is the tab, and if not, nothing else depends on it.
+- **Decisions happen in Teams.** The five decision cards (`provision/11_cards.py`) are posted by the Flow bot to one
+  person when an artifact becomes Proposed or a candidate is triaged. Every click writes an Activity log row with the
+  person who clicked, changes the artifact, and moves status or queue through `ta_Transition`. AI flows create their
+  artifact as Draft and mark it Proposed as their last step, so a card never shows half-written work. `Advance` may
+  target Criteria locked so the card's Lock goes through the kernel.
+- **The agent answers and starts requisitions.** It has three tools (`provision/10_agent.py`): two read-only
+  (requisition summary, pending decisions) and one writer, the New requisition form (`cards/new-requisition.json`),
+  which creates a Draft requisition with the requester as hiring manager and its JD version 1. Scope addition agreed
+  with the TA lead on 2026-11-04. The agent still holds no logic and never writes Dataverse itself; candidates are
+  not created from Teams because a card cannot carry a resume file and resumes must not sit in a chat log unredacted.
+- **Connector policy.** The environment's own Advanced Connector Policy allows Dataverse "Perform an unbound action"
+  and "Perform a bound action". The environment is kept out of the Microsoft-managed Default Environment Group.
+
+## Consequences
+
+- Reviewers who only use Teams can do every decision and ask about any requisition; reviewing criteria in detail,
+  unticking criteria and reading evidence in full still opens the app in the browser.
+- A queue or status edited directly in the app still bypasses `ta_Transition` (CLAUDE.md rule 10). Decisions made on
+  cards do not. Closing the app path needs the custom review pages with buttons that call `ta_Transition`.
+- Card comments are optional in the POC; the repost-with-validation loop in `cards/README.md` is not built.
+- The Capgemini environment needs the same connector-policy allowance before go-live.
+
+## Alternatives considered
+
+- A canvas app, which Teams still embeds: a rebuild of every screen for the tab alone.
+- The Dynamics 365 Teams app: covers Dynamics 365 apps, not a custom model-driven app on this licence.
+- Running the kernel as plugin steps on row events instead of Custom APIs called from flows: avoids the connector
+  policy entirely, kept as the fallback if a tenant refuses to allow the action.

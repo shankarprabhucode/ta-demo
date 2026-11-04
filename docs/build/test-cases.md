@@ -1,0 +1,57 @@
+# Test cases (POC, in build order)
+
+Tick each one. Where a test fails, note what you saw next to it.
+
+## T1. App and data (after steps 1 and 2)
+
+- [ ] Open TA OS in Teams. The Work group shows Requisitions, Candidates, Interview kits, Scorecards, Market briefs, Activity log.
+- [ ] New requisition: name `Senior data engineer`, status Draft, yourself as hiring manager and recruiter. Save. The code reads `REQ-0001`.
+- [ ] Open it: Case file tab shows six subgrids (JD versions, Criteria versions, Candidates, Interview kits, Market briefs, Activity log).
+- [ ] In JD versions, New: Name `REQ-0001 JD v1 original`, Version 1, Kind `Original`, Version status Draft, paste the JD text. Save. It appears in the subgrid.
+- [ ] In Candidates, New, Save. The code reads `C-0001`, Queue empty.
+- [ ] On that candidate, Resumes, New, upload `C-0001.pdf` to Original file. Save and reopen: the file is there.
+- [ ] Delete the test candidate: its resume disappears with it (parental delete).
+
+## T2. Prompt (step 3, part A)
+
+- [ ] Test `TA Extract criteria v1` with the REQ-0001 JD text. Output is valid JSON with a `criteria` array.
+- [ ] 4 to 6 items are `must_have`, 2 are `nice_to_have`.
+- [ ] "digital native" is flagged `discriminatory`; "10+ years with Databricks" is flagged `inflated`.
+- [ ] Every `source_quote` is a sentence that exists in the JD, copied exactly.
+- [ ] Run the test twice: the list is the same or nearly the same. (Big differences mean the prompt needs tightening before the demo.)
+
+## T3. First flow and card (step 3, parts B to E)
+
+- [ ] Add a JD version with Kind `Original`. Within two minutes the flow run shows green in run history.
+- [ ] Requisition status is now Criteria review.
+- [ ] Criteria versions subgrid shows `REQ-0001 criteria v1`, status Proposed, with one Criterion row per item, types and flags filled.
+- [ ] Activity log has a Transition row `SubmitCriteria`, Draft → Criteria review, Source Flow.
+- [ ] The hiring manager's Teams chat with Flow bot shows the criteria-review card: requisition code, counts, must-have and nice-to-have lists, flagged section with two entries.
+- [ ] Click **Request changes** with an empty comment: the card is reposted with "comment required" (if you built the validation) or the flow logs the decision with an empty comment (if not). Note which.
+- [ ] Click **Request changes** with a comment: status goes back to Draft; Activity log has a Decision row `RequestChanges` with the comment.
+- [ ] Edit one criterion in the app (fix the "digital native" text, or untick Included in lock), add a fresh JD version row to re-run, then click **Lock criteria** on the new card.
+- [ ] Status is Criteria locked, criteria version is Locked, Requisition's Current criteria version points to it, Activity log has `LockCriteria`.
+- [ ] Open the card again in Teams: it shows the decision and no longer offers the buttons (cards update in place).
+
+## T4. Rules that must hold at every stage
+
+- [ ] No table, card or page shows a candidate name, email or phone. Only codes.
+- [ ] No number, score or rank appears next to a candidate anywhere.
+- [ ] No action anywhere is called Reject.
+- [ ] Every status change has an Activity log row with who, from, to and when.
+- [ ] Deleting a requisition removes everything under it and nothing else.
+
+## T5. Screening (step 4, when built)
+
+- [ ] Upload the eight REQ-0001 PDFs as eight candidates. Each Resume row reaches Parse status Parsed with Redacted text filled and no name, email, phone, link or address left in it.
+- [ ] Start screening. Each candidate gets an evidence version with one item per criterion, a verdict, a quote and the verified flag.
+- [ ] Queues match the designed outcomes: C-0001 to C-0003 Strong evidence, C-0004 and C-0005 Mixed, C-0006 to C-0008 Unclear.
+- [ ] Open any quote and search for it in the redacted text: it is there, character for character.
+- [ ] A card per candidate arrives for the recruiter; Move to interview changes the queue and logs it; Put on hold without a reason is refused.
+
+## T6. Interview and outcome (steps 5 and 6, when built)
+
+- [ ] Start interviews: a kit with one question and four rubric lines per criterion, and probes only for candidates with Partly met or Unclear items.
+- [ ] Two interviewers each fill a scorecard; neither can see the other's until both are submitted.
+- [ ] The side-by-side page lists ratings per criterion with no total or average.
+- [ ] Record outcome `Close` without a reason is refused; with a reason it logs an Outcome row and the queue does not change.
