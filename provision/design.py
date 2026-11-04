@@ -1,0 +1,465 @@
+"""The designed screens: a form laid out for the work, its subgrid views, choice colours and a tidy Related menu.
+
+Step 3 gives every table a generic form (all columns in one section). A table listed in DESIGNS gets its main form
+rebuilt from the spec instead: a header, tabs in the order the work happens, sections with friendly labels, and
+subgrids that use their own views (sorted newest first, with the columns that matter). Rerunning rebuilds it from the
+spec, so the spec is the source of truth and hand edits to a designed form are overwritten.
+
+Also here: colours for the choices people scan (status, queue, version status), the Requisitions list view, and the
+child tables hidden from a requisition's Related menu (detail tables, still reachable from their parent).
+"""
+
+from __future__ import annotations
+
+import uuid
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+
+from dv import CHOICES, Dataverse, choice_value, logical
+from model import col_spec, relationship_name
+
+TEXT, CHOICE, LOOKUP, DATETIME = (
+    "{4273EDBD-AC1D-40d3-9FB2-095C621B552D}",
+    "{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}",
+    "{270BD3DB-D9AF-4782-9025-509E298DEC0A}",
+    "{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}",
+)
+CLASSID = {
+    "text": TEXT,
+    "autonumber": TEXT,
+    "memo": "{E0DECE4B-6FC8-4a8f-A065-082708572369}",
+    "choice": CHOICE,
+    "lookup": LOOKUP,
+    "user": LOOKUP,
+    "datetime": DATETIME,
+    "date": DATETIME,
+    "int": "{C6D124CA-7EDA-4a60-AEA9-7FB8D318B68F}",
+    "decimal": "{C3EFE0C3-0EC6-42be-8349-CBD9079DFD8E}",
+    "bool": "{B0C6723A-8BFC-4A47-9F01-77A2E57B9E6B}",
+}
+SUBGRID = "{E7A81278-8635-4d9e-8D4D-59480B391C5B}"
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Spec
+
+
+@dataclass
+class View:
+    """A view of a child table for one subgrid. Columns are display names; "Link.Column" reads through a lookup."""
+
+    key: str
+    table: str
+    name: str
+    columns: list[str]
+    order: tuple[str, bool]  # (display name, descending)
+
+
+@dataclass
+class Grid:
+    label: str
+    child: str
+    lookup: str  # the lookup on the child that points back
+    view: str  # View.key
+
+
+@dataclass
+class Section:
+    label: str
+    rows: list[list[str | None]] = field(default_factory=list)  # each row: one or two columns, None for an empty cell
+    grids: list[Grid] = field(default_factory=list)
+
+
+@dataclass
+class Tab:
+    name: str
+    label: str
+    sections: list[Section]
+
+
+@dataclass
+class Design:
+    header: list[str]
+    tabs: list[Tab]
+    labels: dict[str, str] = field(default_factory=dict)  # display name -> label shown on the form
+    hide_related: list[tuple[str, str]] = field(default_factory=list)  # (child table, lookup) not in the Related menu
+
+
+VIEWS: dict[str, View] = {
+    v.key: v
+    for v in [
+        View(
+            "req_criteria",
+            "Criteria version",
+            "TA OS: criteria versions, newest first",
+            ["Version", "Version status", "Locked by", "Locked at"],
+            ("Version", True),
+        ),
+        View(
+            "req_market",
+            "Market brief",
+            "TA OS: market briefs, newest first",
+            ["Version", "Version status", "Query summary"],
+            ("Version", True),
+        ),
+        View(
+            "req_candidates",
+            "Candidate",
+            "TA OS: candidates by queue",
+            ["Queue", "Current evidence version.Triage reason", "Current evidence version.Version"],
+            ("Queue", False),
+        ),
+        View(
+            "req_kits",
+            "Interview kit",
+            "TA OS: interview kits, newest first",
+            ["Version", "Version status", "Published by", "Published at"],
+            ("Version", True),
+        ),
+        View(
+            "req_scorecards",
+            "Scorecard",
+            "TA OS: scorecards, newest first",
+            ["Candidate", "Interviewer", "Scorecard status", "Submitted at"],
+            ("Submitted at", True),
+        ),
+        View(
+            "req_activity",
+            "Activity log",
+            "TA OS: activity, newest first",
+            ["Occurred at", "Kind", "Action", "From value", "To value", "Actor", "Comment"],
+            ("Occurred at", True),
+        ),
+        View("req_jd", "JD version", "TA OS: JD versions, newest first", ["Version", "Kind", "Version status"], ("Version", True)),
+    ]
+}
+
+# The Requisitions list (the table's default view): what someone scans to pick their requisition.
+REQUISITION_LIST = (["Requisition code", "Status", "Hiring manager", "Recruiter", "Level", "Location", "Opened at"], ("Opened at", True))
+
+DESIGNS: dict[str, Design] = {
+    "Requisition": Design(
+        header=["Requisition code", "Status", "Hiring manager", "Recruiter"],
+        labels={"Name": "Role title", "Requested action": "Run an AI step", "Last run": "Last run (result of the AI step)"},
+        tabs=[
+            Tab(
+                "overview",
+                "Overview",
+                [
+                    Section("Next step", [["Requested action", "Last run"]]),
+                    Section("Role", [["Name", "Level"], ["Location", "Opened at"], [None, "Closed at"]]),
+                    Section("Current work", [["Current JD version", "Current criteria version"]]),
+                ],
+            ),
+            Tab(
+                "criteria",
+                "Criteria",
+                [Section("Criteria versions", grids=[Grid("Criteria versions", "Criteria version", "Requisition", "req_criteria")])],
+            ),
+            Tab("market", "Market", [Section("Market briefs", grids=[Grid("Market briefs", "Market brief", "Requisition", "req_market")])]),
+            Tab(
+                "candidates",
+                "Candidates",
+                [Section("Candidates", grids=[Grid("Candidates", "Candidate", "Requisition", "req_candidates")])],
+            ),
+            Tab(
+                "interviews",
+                "Interviews",
+                [
+                    Section("Interview kits", grids=[Grid("Interview kits", "Interview kit", "Requisition", "req_kits")]),
+                    Section("Scorecards", grids=[Grid("Scorecards", "Scorecard", "Requisition", "req_scorecards")]),
+                ],
+            ),
+            Tab(
+                "activity",
+                "Activity",
+                [Section("Activity log", grids=[Grid("Activity log", "Activity log", "Requisition", "req_activity")])],
+            ),
+            Tab("jd", "JD", [Section("JD versions", grids=[Grid("JD versions", "JD version", "Requisition", "req_jd")])]),
+        ],
+        hide_related=[
+            ("Criterion", "Requisition"),
+            ("Resume", "Requisition"),
+            ("Evidence version", "Requisition"),
+            ("Evidence item", "Requisition"),
+            ("Kit question", "Requisition"),
+            ("Scorecard item", "Requisition"),
+            ("Market finding", "Requisition"),
+        ],
+    )
+}
+
+# Colours of the choices people scan in views and subgrids (Fluent palette: green done, amber waiting, red attention).
+GREEN, AMBER, BLUE, GREY, RED, PURPLE = "#107C10", "#C19C00", "#0F6CBD", "#8A8886", "#C50F1F", "#8764B8"
+CHOICE_COLORS: dict[str, dict[str, str]] = {
+    "Requisition status": {
+        "Draft": GREY,
+        "Criteria review": AMBER,
+        "Criteria locked": BLUE,
+        "Screening": BLUE,
+        "Interviewing": PURPLE,
+        "Decision pending": AMBER,
+        "Closed": GREEN,
+    },
+    "Version status": {
+        "Draft": GREY,
+        "Proposed": AMBER,
+        "Locked": GREEN,
+        "Published": GREEN,
+        "Approved": GREEN,
+        "Acknowledged": GREEN,
+        "Superseded": GREY,
+    },
+    "Queue": {
+        "Unscreened": GREY,
+        "Strong evidence": GREEN,
+        "Mixed": AMBER,
+        "Unclear": RED,
+        "Needs review": RED,
+        "Interview": PURPLE,
+        "Hold": GREY,
+    },
+}
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Building
+
+
+def guid() -> str:
+    return "{" + str(uuid.uuid4()).upper() + "}"
+
+
+def kind(table: str, display: str) -> str:
+    return "text" if display == "Name" else col_spec(table, display).kind
+
+
+def label_el(parent: ET.Element, text: str) -> None:
+    ET.SubElement(ET.SubElement(parent, "labels"), "label", {"description": text, "languagecode": "1033"})
+
+
+def field_cell(table: str, display: str, label: str, prefix: str = "") -> ET.Element:
+    k = kind(table, display)
+    name = logical(display)
+    cell = ET.Element("cell", {"id": guid(), "showlabel": "true", "locklevel": "0"})
+    if k == "memo" and not prefix:
+        cell.set("rowspan", "3")
+    label_el(cell, label)
+    control = ET.SubElement(cell, "control", {"id": prefix + name, "classid": CLASSID[k], "datafieldname": name, "disabled": "false"})
+    if k == "memo":
+        control.set("uniqueid", guid())
+    return cell
+
+
+def empty_cell() -> ET.Element:
+    cell = ET.Element("cell", {"id": guid(), "showlabel": "false", "userspacer": "true"})
+    label_el(cell, "")
+    return cell
+
+
+def grid_cell(grid: Grid, view_id: str) -> ET.Element:
+    child = logical(grid.child)
+    cell = ET.Element("cell", {"id": guid(), "showlabel": "false", "rowspan": "8", "colspan": "1", "auto": "false"})
+    label_el(cell, grid.label)
+    control = ET.SubElement(cell, "control", {"id": f"grid_{child}", "classid": SUBGRID, "indicationOfSubgrid": "true", "uniqueid": guid()})
+    params = ET.SubElement(control, "parameters")
+    for key, value in [
+        ("ViewId", view_id),
+        ("IsUserView", "false"),
+        ("RelationshipName", relationship_name(grid.child, col_spec(grid.child, grid.lookup))),
+        ("TargetEntityType", child),
+        ("AutoExpand", "Fixed"),
+        ("EnableQuickFind", "false"),
+        ("EnableViewPicker", "false"),
+        ("ViewIds", view_id),
+        ("EnableJumpBar", "false"),
+        ("ChartGridMode", "Grid"),
+        ("VisualizationId", ""),
+        ("IsUserChart", "false"),
+        ("EnableChartPicker", "false"),
+        ("RecordsPerPage", "25"),
+    ]:
+        ET.SubElement(params, key).text = value
+    return cell
+
+
+def section_el(table: str, design: Design, tab: Tab, index: int, section: Section, view_ids: dict[str, str]) -> ET.Element:
+    columns = "2" if any(len(r) == 2 for r in section.rows) else "1"
+    el = ET.Element(
+        "section",
+        {
+            "name": f"{tab.name}_{index}",
+            "id": guid(),
+            "showlabel": "true",
+            "showbar": "false",
+            "columns": columns,
+            "labelwidth": "140",
+            "celllabelalignment": "Left",
+            "celllabelposition": "Top",
+            "layout": "varwidth",
+        },
+    )
+    label_el(el, section.label)
+    rows = ET.SubElement(el, "rows")
+    for fields in section.rows:
+        row = ET.SubElement(rows, "row")
+        for display in fields:
+            row.append(empty_cell() if display is None else field_cell(table, display, design.labels.get(display, display)))
+    for grid in section.grids:
+        ET.SubElement(rows, "row").append(grid_cell(grid, view_ids[grid.view]))
+    return el
+
+
+def form_xml(table: str, design: Design, view_ids: dict[str, str]) -> str:
+    form = ET.Element("form")
+    tabs = ET.SubElement(form, "tabs")
+    for tab in design.tabs:
+        tab_el = ET.SubElement(
+            tabs,
+            "tab",
+            {"name": tab.name, "id": guid(), "IsUserDefined": "1", "verticallayout": "true", "showlabel": "true", "expanded": "true"},
+        )
+        label_el(tab_el, tab.label)
+        column = ET.SubElement(ET.SubElement(tab_el, "columns"), "column", {"width": "100%"})
+        sections = ET.SubElement(column, "sections")
+        for i, section in enumerate(tab.sections):
+            sections.append(section_el(table, design, tab, i, section, view_ids))
+    header = ET.SubElement(
+        form,
+        "header",
+        {"id": guid(), "celllabelposition": "Top", "columns": "1" * len(design.header), "labelwidth": "115", "celllabelalignment": "Left"},
+    )
+    row = ET.SubElement(ET.SubElement(header, "rows"), "row")
+    for display in design.header:
+        row.append(field_cell(table, display, design.labels.get(display, display), prefix="header_"))
+    return ET.tostring(form, encoding="unicode")
+
+
+def view_xml(view: View, otc: int) -> tuple[str, str]:
+    """FetchXML and layout: the primary name first, then the columns; "Link.Column" joins through that lookup."""
+    entity = logical(view.table)
+    attributes: list[str] = []
+    links: dict[str, list[str]] = {}
+    cells: list[str] = []
+    for display in view.columns:
+        if "." in display:
+            lookup, column = display.split(".", 1)
+            alias = logical(lookup).replace("ta_", "l_")
+            links.setdefault(lookup, []).append(logical(column))
+            cells.append(f"{alias}.{logical(column)}")
+        else:
+            attributes.append(logical(display))
+            cells.append(logical(display))
+    link_xml = ""
+    for lookup, columns in links.items():
+        target = logical(str(col_spec(view.table, lookup).arg))
+        alias = logical(lookup).replace("ta_", "l_")
+        link_xml += (
+            f'<link-entity name="{target}" from="{target}id" to="{logical(lookup)}" link-type="outer" alias="{alias}">'
+            + "".join(f'<attribute name="{c}"/>' for c in columns)
+            + "</link-entity>"
+        )
+    order_attr, descending = view.order
+    fetch = (
+        '<fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">'
+        f'<entity name="{entity}"><attribute name="{entity}id"/><attribute name="ta_name"/>'
+        + "".join(f'<attribute name="{a}"/>' for a in attributes)
+        + f'<order attribute="{logical(order_attr)}" descending="{str(descending).lower()}"/>'
+        + '<filter type="and"><condition attribute="statecode" operator="eq" value="0"/></filter>'
+        + link_xml
+        + "</entity></fetch>"
+    )
+    layout = (
+        f'<grid name="resultset" object="{otc}" jump="ta_name" select="1" icon="1" preview="1">'
+        f'<row name="result" id="{entity}id"><cell name="ta_name" width="220"/>'
+        + "".join(f'<cell name="{c}" width="{220 if "reason" in c or "comment" in c or "summary" in c else 130}"/>' for c in cells)
+        + "</row></grid>"
+    )
+    return fetch, layout
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Applying
+
+
+def ensure_views(dv: Dataverse) -> dict[str, str]:
+    ids: dict[str, str] = {}
+    for view in VIEWS.values():
+        entity = logical(view.table)
+        otc = dv.get(f"EntityDefinitions(LogicalName='{entity}')?$select=ObjectTypeCode")["ObjectTypeCode"]
+        fetch, layout = view_xml(view, otc)
+        row = dv.first(f"savedqueries?$select=savedqueryid&$filter=returnedtypecode eq '{entity}' and name eq '{view.name}'")
+        body = {"fetchxml": fetch, "layoutxml": layout}
+        if row:
+            dv.update("savedqueries", row["savedqueryid"], body)
+            ids[view.key] = row["savedqueryid"]
+        else:
+            ids[view.key] = dv.create(
+                "savedqueries",
+                {"name": view.name, "returnedtypecode": entity, "querytype": 0, "isdefault": False, **body},
+                in_solution=True,
+            )
+        print(f"  view           {view.name}")
+    return ids
+
+
+def update_requisition_list(dv: Dataverse) -> None:
+    columns, order = REQUISITION_LIST
+    view = View("req_list", "Requisition", "", columns, order)
+    otc = dv.get("EntityDefinitions(LogicalName='ta_requisition')?$select=ObjectTypeCode")["ObjectTypeCode"]
+    default = dv.first(
+        "savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'ta_requisition' and querytype eq 0 and isdefault eq true"
+    )
+    if default:
+        fetch, layout = view_xml(view, otc)
+        dv.update("savedqueries", default["savedqueryid"], {"fetchxml": fetch, "layoutxml": layout})
+        print("  view           Requisitions list (default view)")
+
+
+def apply_forms(dv: Dataverse, view_ids: dict[str, str]) -> None:
+    for table, design in DESIGNS.items():
+        form = dv.first(f"systemforms?$select=formid,name&$filter=objecttypecode eq '{logical(table)}' and type eq 2")
+        if not form:
+            print(f"  form missing   {table}")
+            continue
+        dv.update("systemforms", form["formid"], {"formxml": form_xml(table, design, view_ids)})
+        print(f"  form designed  {table}: {len(design.tabs)} tabs, header {', '.join(design.header)}")
+
+
+def apply_colors(dv: Dataverse) -> None:
+    for choice, colors in CHOICE_COLORS.items():
+        name = logical(choice)
+        meta = dv.get(f"GlobalOptionSetDefinitions(Name='{name}')")
+        if not meta:
+            continue
+        for option in meta["Options"]:
+            label = next((item for item in CHOICES[choice] if choice_value(choice, item) == option["Value"]), None)
+            if label in colors:
+                option["Color"] = colors[label]
+        meta["@odata.type"] = "Microsoft.Dynamics.CRM.OptionSetMetadata"
+        dv.call("PUT", f"GlobalOptionSetDefinitions({meta['MetadataId']})", meta, in_solution=False, headers={"MSCRM.MergeLabels": "true"})
+        print(f"  colours        {choice}")
+
+
+def tidy_related(dv: Dataverse) -> None:
+    for table, design in DESIGNS.items():
+        for child, lookup in design.hide_related:
+            schema = relationship_name(child, col_spec(child, lookup))
+            rel = dv.get(f"RelationshipDefinitions(SchemaName='{schema}')/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata")
+            if not rel or (rel.get("AssociatedMenuConfiguration") or {}).get("Behavior") == "DoNotDisplay":
+                continue
+            rel["AssociatedMenuConfiguration"]["Behavior"] = "DoNotDisplay"
+            rel["@odata.type"] = "Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata"
+            for key in [k for k in rel if k.startswith("@odata.") and k != "@odata.type"]:
+                rel.pop(key)
+            dv.call("PUT", f"RelationshipDefinitions({rel['MetadataId']})", rel, in_solution=False, headers={"MSCRM.MergeLabels": "true"})
+            print(f"  related menu   {table}: {child} hidden")
+
+
+def apply(dv: Dataverse) -> None:
+    print("designed screens")
+    view_ids = ensure_views(dv)
+    update_requisition_list(dv)
+    apply_forms(dv, view_ids)
+    apply_colors(dv)
+    tidy_related(dv)

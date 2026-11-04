@@ -1,7 +1,8 @@
 """Step 3: the default view and main form of every table.
 
 Run after 02_tables.py. Safe to rerun: views are rewritten to the definitions below; a column already on a form is not
-added twice; the "Case file" tab with subgrids is added once. File columns (Original file, Source file) are placed by
+added twice; the "Case file" tab with subgrids is added once. Tables in design.DESIGNS (the Requisition) skip this
+generic form and get a designed one instead: header, journey tabs, subgrid views, choice colours, tidy Related menu. File columns (Original file, Source file) are placed by
 hand in the form designer: the Web API does not accept the file control in formxml.
 Usage: python provision/03_views_forms.py --env-url https://<org>.crm.dynamics.com
 """
@@ -11,6 +12,7 @@ from __future__ import annotations
 import uuid
 import xml.etree.ElementTree as ET
 
+import design
 from dv import Dataverse, logical, run_step
 from model import TABLES, col_spec, relationship_name
 
@@ -367,6 +369,8 @@ def patch_formxml(formxml: str, table: str, view_ids: dict[str, str]) -> tuple[s
 def update_forms(dv: Dataverse) -> None:
     view_ids = {t: v for t in TABLES if (v := default_view_id(dv, t))}
     for table in FORMS:
+        if table in design.DESIGNS:
+            continue  # rebuilt from its design in design.apply()
         form = dv.first(f"systemforms?$select=formid,name,formxml&$filter=objecttypecode eq '{logical(table)}' and type eq 2")
         if not form:
             print(f"  form missing   {table}")
@@ -382,6 +386,7 @@ def run(dv: Dataverse) -> None:
     update_views(dv)
     print("forms")
     update_forms(dv)
+    design.apply(dv)
     print("publishing...")
     dv.publish_all()
 
