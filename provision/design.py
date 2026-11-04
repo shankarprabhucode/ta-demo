@@ -54,6 +54,7 @@ class View:
     name: str
     columns: list[str]
     order: tuple[str, bool]  # (display name, descending)
+    where: list[tuple[str, str, str]] = field(default_factory=list)  # (column, choice, label): column equals that choice
 
 
 @dataclass
@@ -169,6 +170,47 @@ VIEWS: dict[str, View] = {
             ["Ordinal", "Criterion type", "Flag", "Flag reason", "Included in lock"],
             ("Ordinal", False),
         ),
+        # Interview kit, scorecard, market brief, evidence version screens
+        View(
+            "kit_questions",
+            "Kit question",
+            "TA OS: kit questions in order",
+            ["Ordinal", "Criterion", "Rubric meets", "Rubric exceeds"],
+            ("Ordinal", False),
+            [("Kind", "Question kind", "Question")],
+        ),
+        View(
+            "kit_probes",
+            "Kit question",
+            "TA OS: kit probes by candidate",
+            ["Candidate", "Criterion", "Gap reason"],
+            ("Candidate", False),
+            [("Kind", "Question kind", "Probe")],
+        ),
+        View(
+            "kit_scorecards",
+            "Scorecard",
+            "TA OS: scorecards by candidate",
+            ["Candidate", "Interviewer", "Scorecard status", "Submitted at"],
+            ("Candidate", False),
+        ),
+        View(
+            "card_ratings", "Scorecard item", "TA OS: ratings by criterion", ["Criterion", "Rating", "Evidence heard"], ("createdon", False)
+        ),
+        View(
+            "brief_findings",
+            "Market finding",
+            "TA OS: findings by category",
+            ["Category", "Confidence", "Citation", "Source data point"],
+            ("Category", False),
+        ),
+        View(
+            "ev_items",
+            "Evidence item",
+            "TA OS: evidence per criterion",
+            ["Criterion", "Verdict", "Quote verified", "Quote", "Model verdict"],
+            ("createdon", False),
+        ),
         View(
             "cv_evidence",
             "Evidence version",
@@ -184,6 +226,10 @@ LISTS: dict[str, tuple[list[str], tuple[str, bool]]] = {
     "Requisition": (["Requisition code", "Status", "Hiring manager", "Recruiter", "Level", "Location", "Opened at"], ("Opened at", True)),
     "Candidate": (["Requisition", "Queue", "Current evidence version.Triage reason"], ("Queue", False)),
     "Criteria version": (["Requisition", "Version", "Version status", "Locked by", "Locked at"], ("createdon", True)),
+    "Interview kit": (["Requisition", "Version", "Version status", "Published by", "Published at"], ("createdon", True)),
+    "Scorecard": (["Candidate", "Interviewer", "Scorecard status", "Submitted at", "Interview kit"], ("createdon", True)),
+    "Market brief": (["Requisition", "Version", "Version status", "Acknowledged by", "Query summary"], ("createdon", True)),
+    "Evidence version": (["Candidate", "Version", "Triage queue", "Triage reason", "Criteria version"], ("createdon", True)),
 }
 
 DESIGNS: dict[str, Design] = {
@@ -286,6 +332,77 @@ DESIGNS: dict[str, Design] = {
             ),
         ],
     ),
+    "Interview kit": Design(
+        header=["Requisition", "Version", "Version status", "Published by"],
+        labels={"Name": "Interview kit"},
+        tabs=[
+            Tab(
+                "overview",
+                "Overview",
+                [
+                    Section("Questions and rubric", grids=[Grid("Questions", "Kit question", "Interview kit", "kit_questions")]),
+                    Section("Probes for candidates' evidence gaps", grids=[Grid("Probes", "Kit question", "Interview kit", "kit_probes")]),
+                    Section("Publish", [["Version status", "Published by"], ["Published at", None]]),
+                    Section("Source", [["Criteria version", "Prompt version"], ["Model", None]]),
+                ],
+            ),
+            Tab(
+                "scorecards",
+                "Scorecards",
+                [Section("Scorecards", grids=[Grid("Scorecards", "Scorecard", "Interview kit", "kit_scorecards")])],
+            ),
+        ],
+    ),
+    "Scorecard": Design(
+        header=["Candidate", "Interviewer", "Scorecard status", "Submitted at"],
+        labels={"Name": "Scorecard"},
+        tabs=[
+            Tab(
+                "overview",
+                "Overview",
+                [
+                    # One rating per criterion, given by the interviewer. Never totalled or averaged (CLAUDE.md rule 4).
+                    Section("Ratings, one per criterion", grids=[Grid("Ratings", "Scorecard item", "Scorecard", "card_ratings")]),
+                    Section("Overall notes", [["Overall notes"]]),
+                    Section("Interview", [["Interview kit", "Requisition"], ["Due at", None]]),
+                ],
+            ),
+        ],
+    ),
+    "Market brief": Design(
+        header=["Requisition", "Version", "Version status", "Acknowledged by"],
+        labels={"Name": "Market brief"},
+        tabs=[
+            Tab(
+                "overview",
+                "Overview",
+                [
+                    Section("Findings", grids=[Grid("Findings", "Market finding", "Market brief", "brief_findings")]),
+                    Section("What was asked (no candidate data is sent)", [["Query summary"]]),
+                    Section("Acknowledgement", [["Version status", "Acknowledged by"], ["Acknowledged at", None]]),
+                    Section("Source", [["Criteria version", "Prompt version"], ["Model", None]]),
+                ],
+            ),
+        ],
+    ),
+    "Evidence version": Design(
+        header=["Candidate", "Version", "Triage queue", "Verifier version"],
+        labels={"Name": "Evidence version"},
+        tabs=[
+            Tab(
+                "overview",
+                "Overview",
+                [
+                    Section("Triage", [["Triage queue", "Triage reason"]]),
+                    Section(
+                        "Evidence per criterion (quotes checked by the kernel)",
+                        grids=[Grid("Evidence", "Evidence item", "Evidence version", "ev_items")],
+                    ),
+                    Section("Source", [["Criteria version", "Requisition"], ["Prompt version", "Model"]]),
+                ],
+            ),
+        ],
+    ),
 }
 
 # Colours of the choices people scan in views and subgrids (Fluent palette: green done, amber waiting, red attention).
@@ -312,6 +429,8 @@ CHOICE_COLORS: dict[str, dict[str, str]] = {
     "Verdict": {"Met": GREEN, "Partly met": AMBER, "Unclear": RED},
     "Criterion flag": {"None": GREY, "Vague": AMBER, "Untestable": AMBER, "Discriminatory": RED, "Inflated": AMBER},
     "Parse status": {"Pending": GREY, "Parsed": GREEN, "Failed": RED},
+    "Rating": {"1 Below bar": RED, "2 Partly meets": AMBER, "3 Meets": GREEN, "4 Exceeds": BLUE},
+    "Confidence": {"High": GREEN, "Medium": AMBER, "Low": RED},
     "Queue": {
         "Unscreened": GREY,
         "Strong evidence": GREEN,
@@ -363,7 +482,7 @@ def grid_cell(grid: Grid, view_id: str) -> ET.Element:
     child = logical(grid.child)
     cell = ET.Element("cell", {"id": guid(), "showlabel": "false", "rowspan": "8", "colspan": "1", "auto": "false"})
     label_el(cell, grid.label)
-    control = ET.SubElement(cell, "control", {"id": f"grid_{child}", "classid": SUBGRID, "indicationOfSubgrid": "true", "uniqueid": guid()})
+    control = ET.SubElement(cell, "control", {"id": f"grid_{grid.view}", "classid": SUBGRID, "indicationOfSubgrid": "true", "uniqueid": guid()})
     params = ET.SubElement(control, "parameters")
     for key, value in [
         ("ViewId", view_id),
@@ -467,7 +586,9 @@ def view_xml(view: View, otc: int) -> tuple[str, str]:
         f'<entity name="{entity}"><attribute name="{entity}id"/><attribute name="ta_name"/>'
         + "".join(f'<attribute name="{a}"/>' for a in attributes)
         + f'<order attribute="{order_attr if order_attr in SYSTEM_COLUMNS else logical(order_attr)}" descending="{str(descending).lower()}"/>'
-        + '<filter type="and"><condition attribute="statecode" operator="eq" value="0"/></filter>'
+        + '<filter type="and"><condition attribute="statecode" operator="eq" value="0"/>'
+        + "".join(f'<condition attribute="{logical(c)}" operator="eq" value="{choice_value(ch, lbl)}"/>' for c, ch, lbl in view.where)
+        + "</filter>"
         + link_xml
         + "</entity></fetch>"
     )
