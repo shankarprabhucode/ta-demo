@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <Nullable>enable</Nullable>
+    <WarningsAsErrors>nullable</WarningsAsErrors>
+    <RootNamespace>TA.Kernel.Plugins</RootNamespace>
+    <!-- Plugin assemblies must be strong-named before registration. Generate the key with `pac plugin init` or `sn -k`; it is git-ignored. -->
+    <SignAssembly Condition="Exists('TA.Kernel.Plugins.snk')">true</SignAssembly>
+    <AssemblyOriginatorKeyFile Condition="Exists('TA.Kernel.Plugins.snk')">TA.Kernel.Plugins.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.56" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- Dataverse loads a classic plugin assembly on its own, so the kernel source is compiled in rather than referenced. -->
+  <ItemGroup>
+    <Compile Include="..\TA.Kernel\*.cs" Link="Kernel\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

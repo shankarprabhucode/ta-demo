@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace TA.Kernel;
+
+public enum Scope
+{
+    Requisition,
+    Candidate,
+}
+
+public sealed class TransitionRule
+{
+    public TransitionRule(Scope scope, string[] from, string action, string[] to)
+    {
+        Scope = scope;
+        From = from;
+        Action = action;
+        To = to;
+    }
+
+    public Scope Scope { get; }
+
+    /// <summary>Labels the row may currently have. Empty means any value.</summary>
+    public string[] From { get; }
+
+    public string Action { get; }
+
+    /// <summary>Allowed target labels. One entry for a fixed target, several when the caller chooses (Triage).</summary>
+    public string[] To { get; }
+}
+
+public sealed class TransitionNotAllowedException : Exception
+{
+    public TransitionNotAllowedException(string message)
+        : base(message)
+    {
+    }
+}
+
+/// <summary>The allowed-transition table from data-model/transitions.md. The only place status and queue rules live.</summary>
+public static class Transitions
+{
+    public static class Status
+    {
+        public const string Draft = "Draft";
+        public const string CriteriaReview = "Criteria review";
+        public const string CriteriaLocked = "Criteria locked";
+        public const string Screening = "Screening";
+        public const string Interviewing = "Interviewing";
+        public const string DecisionPending = "Decision pending";
+        public const string Closed = "Closed";
+    }
+
+    public static class Queue
+    {
+        public const string Unscreened = "Unscreened";
+        public const string StrongEvidence = "Strong evidence";
+        public const string Mixed = "Mixed";
+        public const string Unclear = "Unclear";
+        public const string NeedsReview = "Needs review";
+        public const string Interview = "Interview";
+        public const string Hold = "Hold";
+    }
+
+    /// <summary>The From value of a row whose status has never been set (a requisition just created).</summary>
+    private const string NoValue = "";
+
+    private static readonly string[] ScreenedQueues = { Queue.StrongEvidence, Queue.Mixed, Queue.Unclear, Queue.NeedsReview };
+
+    /// <summary>Requisition statuses in the order a requisition moves through them.</summary>
+    private static readonly string[] StatusOrder =
+    {
+        Status.Draft, Status.CriteriaReview, Status.CriteriaLocked, Status.Screening, Status.Interviewing, Status.DecisionPending, Status.Closed,
+    };
+
+    /// <summary>
+    /// The statuses a flow may advance a requisition to. Criteria locked only records a lock a person made (the card's
+    /// Lock button); decisions and closing stay with people.
+    /// </summary>
+    private static readonly string[] AdvanceTargets = { Status.CriteriaReview, Status.CriteriaLocked, Status.Screening, Status.Interviewing };
+
+    public static readonly IReadOnlyList<TransitionRule> Rules = new[]
+    {
+        new TransitionRule(Scope.Requisition, new[] { NoValue }, "Open", new[] { Status.Draft }),
+        new TransitionRule(Scope.Requisition, new[] { Status.Draft }, "SubmitCriteria", new[] { Status.CriteriaReview }),
+        new TransitionRule(Scope.Requisition, new[] { Status.CriteriaReview }, "RequestChanges", new[] { Status.Draft }),
+        new TransitionRule(Scope.Requisition, new[] { Status.CriteriaReview }, "LockCriteria", new[] { Status.CriteriaLocked }),
+        new TransitionRule(Scope.Requisition, new[] { Status.CriteriaLocked, Status.Screening }, "ReopenCriteria", new[] { Status.CriteriaReview }),
+        new TransitionRule(Scope.Requisition, new[] { Status.CriteriaLocked }, "StartScreening", new[] { Status.Screening }),
+        new TransitionRule(Scope.Requisition, new[] { Status.Screening }, "StartInterviews", new[] { Status.Interviewing }),
+        new TransitionRule(Scope.Requisition, new[] { Status.Interviewing }, "AllScorecardsIn", new[] { Status.DecisionPending }),
+        new TransitionRule(Scope.Requisition, new[] { Status.DecisionPending }, "CloseRequisition", new[] { Status.Closed }),
+
+        new TransitionRule(Scope.Candidate, new[] { Queue.Unscreened }, "Triage", ScreenedQueues),
+        new TransitionRule(Scope.Candidate, ScreenedQueues.Concat(new[] { Queue.Hold }).ToArray(), "MoveToInterview", new[] { Queue.Interview }),
+        new TransitionRule(Scope.Candidate, ScreenedQueues.Concat(new[] { Queue.Interview }).ToArray(), "PutOnHold", new[] { Queue.Hold }),
+        new TransitionRule(Scope.Candidate, new[] { Queue.Hold }, "ReturnToReview", new[] { Queue.NeedsReview }),
+        new TransitionRule(Scope.Candidate, ScreenedQueues.Concat(new[] { Queue.Interview, Queue.Hold }).ToArray(), "Retriage", new[] { Queue.Unscreened }),
+    };
+
+    /// <summary>
+    /// Returns the new label for <paramref name="action"/> applied to a row currently at <paramref name="from"/>.
+    /// <paramref name="requestedTo"/> is only consulted when the rule allows several targets.
+    /// </summary>
+    public static string Apply(Scope scope, string from, string action, string? requestedTo = null)
+    {
+        if (string.IsNullOrWhiteSpace(from))
+        {
+            // A candidate with no queue is unscreened; a requisition with no status can only be opened.
+            from = scope == Scope.Candidate ? Queue.Unscreened : NoValue;
+        }
+
+        var rule = Rules.FirstOrDefault(r =>
+            r.Scope == scope
+            && string.Equals(r.Action, action, StringComparison.Ordinal)
+            && (r.From.Length == 0 || r.From.Contains(from, StringComparer.Ordinal)));
+
+        if (rule is null)
+        {
+            throw new TransitionNotAllowedException($"{action} is not allowed from '{from}' on {scope}.");
+        }
+
+        if (rule.To.Length == 1)
+        {
+            return rule.To[0];
+        }
+
+        if (requestedTo is null || !rule.To.Contains(requestedTo, StringComparer.Ordinal))
+        {
+            throw new TransitionNotAllowedException($"{action} requires a target in [{string.Join(", ", rule.To)}].");
+        }
+
+        return requestedTo;
+    }
+
+    /// <summary>
+    /// The forward actions that take a requisition from <paramref name="from"/> to <paramref name="target"/>, each one an
+    /// allowed rule. Empty when it is already at or past the target, with one exception: Criteria review from Criteria
+    /// locked or Screening is ReopenCriteria (a person clicked Extract criteria again). Decision pending and Closed
+    /// refuse all AI work. Criteria locked, Screening and Interviewing always need the latest criteria version locked by a person
+    /// (<paramref name="criteriaLocked"/>), so nobody screens or interviews against criteria that are being revised.
+    /// </summary>
+    public static IReadOnlyList<string> AdvancePath(string from, string target, bool criteriaLocked)
+    {
+        if (!AdvanceTargets.Contains(target, StringComparer.Ordinal))
+        {
+            throw new TransitionNotAllowedException($"A flow cannot advance a requisition to '{target}'.");
+        }
+
+        var opening = string.IsNullOrWhiteSpace(from);
+        var current = opening ? Status.Draft : from;
+        var start = Array.IndexOf(StatusOrder, current);
+        var end = Array.IndexOf(StatusOrder, target);
+        if (start < 0)
+        {
+            throw new TransitionNotAllowedException($"Unknown requisition status '{from}'.");
+        }
+
+        if (current == Status.DecisionPending || current == Status.Closed)
+        {
+            throw new TransitionNotAllowedException($"The requisition is {current}; it takes no more AI work.");
+        }
+
+        // Extracting criteria again on a locked requisition reopens them; interviews already running are left alone.
+        if (target == Status.CriteriaReview && (current == Status.CriteriaLocked || current == Status.Screening))
+        {
+            return new[] { "ReopenCriteria" };
+        }
+
+        if (end >= Array.IndexOf(StatusOrder, Status.CriteriaLocked) && !criteriaLocked)
+        {
+            throw new TransitionNotAllowedException("The criteria are not locked yet: set the latest criteria version's Version status to Locked first.");
+        }
+
+        var actions = new List<string>();
+        if (opening)
+        {
+            actions.Add("Open");
+        }
+
+        for (var i = start; i < end; i++)
+        {
+            var rule = Rules.First(r =>
+                r.Scope == Scope.Requisition && r.From.Contains(StatusOrder[i], StringComparer.Ordinal) && r.To.SequenceEqual(new[] { StatusOrder[i + 1] }));
+            actions.Add(rule.Action);
+        }
+
+        return actions;
+    }
+
+    /// <summary>
+    /// The queue actions ta_Screen applies after a new evidence version: an unscreened candidate is triaged, one in an
+    /// automatic queue is retriaged then triaged, and one a person put in Interview or Hold stays there.
+    /// </summary>
+    public static IReadOnlyList<string> TriageActions(string currentQueue)
+    {
+        if (string.IsNullOrWhiteSpace(currentQueue) || currentQueue == Queue.Unscreened)
+        {
+            return new[] { "Triage" };
+        }
+
+        return ScreenedQueues.Contains(currentQueue, StringComparer.Ordinal) ? new[] { "Retriage", "Triage" } : Array.Empty<string>();
+    }
+}

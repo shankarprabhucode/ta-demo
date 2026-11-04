@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Query;
+
+namespace TA.Kernel.Plugins;
+
+/// <summary>
+/// Custom API ta_Screen. Input: EvidenceVersionId. Verifies every evidence item's quote against the candidate's
+/// redacted resume (the newest one with redacted text, as matching reads it), writes final verdicts, triages against
+/// the must-haves of the criteria version the evidence was built from, moves the candidate queue through the
+/// transition rules and logs it. Outputs: Queue, Reason.
+/// </summary>
+public sealed class ScreenPlugin : IPlugin
+{
+    public void Execute(IServiceProvider serviceProvider)
+    {
+        var context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
+        var factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
+        var service = factory.CreateOrganizationService(null);
+
+        var versionId = Guid.Parse((string)context.InputParameters["EvidenceVersionId"]);
+        var version = service.Retrieve(
+            "ta_evidenceversion", versionId, new ColumnSet("ta_candidate", "ta_requisition", "ta_version", "ta_correlationid", "ta_criteriaversion"));
+        var candidateRef = version.GetAttributeValue<EntityReference>("ta_candidate");
+        var requisitionRef = version.GetAttributeValue<EntityReference>("ta_requisition");
+        var correlationId = version.GetAttributeValue<string>("ta_correlationid");
+
+        var resume = QueryResume(service, candidateRef.Id);
+        var parseSucceeded = resume is not null
+            && resume.GetAttributeValue<OptionSetValue>("ta_parsestatus") is { } ps
+            && Choices.Label(Choices.ParseStatus, ps.Value) == "Parsed";
+        var redactedText = resume?.GetAttributeValue<string>("ta_redactedtext") ?? string.Empty;
+
+        var items = QueryItems(service, versionId);
+        var inputs = items.Select(item =>
+        {
+            // Keyed by criterion, so the locked must-have list decides what counts; an item with no criterion never does.
+            var criterion = item.GetAttributeValue<EntityReference>("ta_criterion");
+            var modelVerdict = item.GetAttributeValue<OptionSetValue>("ta_modelverdict");
+            var verdict = modelVerdict is null ? Verdict.Unclear : ParseVerdict(Choices.Label(Choices.Verdict, modelVerdict.Value));
+            return new EvidenceInput(criterion?.Id.ToString() ?? "item:" + item.Id, false, verdict, item.GetAttributeValue<string>("ta_quote"));
+        }).ToList();
+
+        var criteriaVersion = version.GetAttributeValue<EntityReference>("ta_criteriaversion");
+        var lockedMustHaves = criteriaVersion is null ? new List<string>() : QueryLockedMustHaves(service, criteriaVersion.Id);
+        var result = Screen.Run(redactedText, parseSucceeded, inputs, lockedMustHaves);
+
+        for (var i = 0; i < result.Items.Count; i++)
+        {
+            var update = new Entity("ta_evidenceitem", items[i].Id);
+            update["ta_verdict"] = new OptionSetValue(Choices.Value(Choices.Verdict, VerdictLabel(result.Items[i].FinalVerdict)));
+            update["ta_quoteverified"] = result.Items[i].QuoteVerified;
+            service.Update(update);
+        }
+
+        var versionUpdate = new Entity("ta_evidenceversion", versionId);
+        versionUpdate["ta_triagequeue"] = new OptionSetValue(Choices.Value(Choices.Queue, result.Queue));
+        versionUpdate["ta_triagereason"] = result.Reason;
+        versionUpdate["ta_verifierversion"] = KernelVersion.Value;
+        service.Update(versionUpdate);
+
+        var candidate = service.Retrieve("ta_candidate", candidateRef.Id, new ColumnSet("ta_queue"));
+        var currentQueue = candidate.GetAttributeValue<OptionSetValue>("ta_queue") is { } q ? Choices.Label(Choices.Queue, q.Value) : string.Empty;
+
+        var candidateUpdate = new Entity("ta_candidate", candidateRef.Id);
+        candidateUpdate["ta_currentevidenceversion"] = new EntityReference("ta_evidenceversion", versionId);
+        service.Update(candidateUpdate);
+
+        var actions = Transitions.TriageActions(currentQueue);
+        foreach (var action in actions)
+        {
+            var to = action == "Triage" ? result.Queue : null;
+            TransitionPlugin.Apply(service, Scope.Candidate, candidateRef.Id, action, to, null, "Kernel", result.Reason, correlationId);
+        }
+
+        var queue = actions.Count == 0 ? currentQueue : result.Queue;
+        var reason = actions.Count == 0 ? $"{result.Reason}; queue left at {currentQueue}, where a person put the candidate" : result.Reason;
+        context.OutputParameters["Queue"] = queue;
+        context.OutputParameters["Reason"] = reason;
+    }
+
+    /// <summary>The resume matching read: the candidate's newest one with redacted text.</summary>
+    private static Entity? QueryResume(IOrganizationService service, Guid candidateId)
+    {
+        var query = new QueryExpression("ta_resume") { ColumnSet = new ColumnSet("ta_parsestatus", "ta_redactedtext"), TopCount = 1 };
+        query.Criteria.AddCondition("ta_candidate", ConditionOperator.Equal, candidateId);
+        query.Criteria.AddCondition("ta_redactedtext", ConditionOperator.NotNull);
+        query.AddOrder("createdon", OrderType.Descending);
+        return service.RetrieveMultiple(query).Entities.FirstOrDefault();
+    }
+
+    private static List<Entity> QueryItems(IOrganizationService service, Guid versionId)
+    {
+        var query = new QueryExpression("ta_evidenceitem") { ColumnSet = new ColumnSet("ta_modelverdict", "ta_quote", "ta_criterion") };
+        query.Criteria.AddCondition("ta_evidenceversion", ConditionOperator.Equal, versionId);
+        return service.RetrieveMultiple(query).Entities.ToList();
+    }
+
+    /// <summary>Must-have criteria of the criteria version that the hiring manager kept in the lock.</summary>
+    private static List<string> QueryLockedMustHaves(IOrganizationService service, Guid criteriaVersionId)
+    {
+        var query = new QueryExpression("ta_criterion") { ColumnSet = new ColumnSet(false) };
+        query.Criteria.AddCondition("ta_criteriaversion", ConditionOperator.Equal, criteriaVersionId);
+        query.Criteria.AddCondition("ta_criteriontype", ConditionOperator.Equal, Choices.Value(Choices.CriterionType, "Must have"));
+        query.Criteria.AddCondition("ta_includedinlock", ConditionOperator.Equal, true);
+        return service.RetrieveMultiple(query).Entities.Select(e => e.Id.ToString()).ToList();
+    }
+
+    private static Verdict ParseVerdict(string label)
+    {
+        return label switch
+        {
+            "Met" => Verdict.Met,
+            "Partly met" => Verdict.PartlyMet,
+            _ => Verdict.Unclear,
+        };
+    }
+
+    private static string VerdictLabel(Verdict verdict)
+    {
+        return verdict switch
+        {
+            Verdict.Met => "Met",
+            Verdict.PartlyMet => "Partly met",
+            _ => "Unclear",
+        };
+    }
+}
