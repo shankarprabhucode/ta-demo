@@ -1,0 +1,298 @@
+"""The data model: every table and column, as in data-model/tables.md. Used by the table, form, view and data steps."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from dv import PREFIX, logical
+
+
+@dataclass
+class Col:
+    display: str
+    kind: str  # text, memo, choice, lookup, user, int, decimal, datetime, date, bool, file, autonumber
+    arg: object = None
+    parental: bool = False
+
+
+def text(d: str, n: int) -> Col:
+    return Col(d, "text", n)
+
+
+def memo(d: str, n: int) -> Col:
+    return Col(d, "memo", n)
+
+
+def choice(d: str, name: str) -> Col:
+    return Col(d, "choice", name)
+
+
+def lookup(d: str, table: str, parental: bool = False) -> Col:
+    return Col(d, "lookup", table, parental)
+
+
+def user(d: str) -> Col:
+    return Col(d, "user")
+
+
+def whole(d: str) -> Col:
+    return Col(d, "int")
+
+
+def dt(d: str) -> Col:
+    return Col(d, "datetime")
+
+
+REQ = lookup("Requisition", "Requisition", parental=True)
+COMMON = [text("Correlation id", 64)]
+PROMPTED = [text("Prompt version", 64), text("Model", 64)]
+# The call to action and its result, on the two tables a person starts work from.
+CTA = [choice("Requested action", "Requested action"), memo("Last run", 4000)]
+
+TABLES: dict[str, tuple[int, list[Col]]] = {
+    # display name: (Name max length, columns)
+    "Requisition": (
+        200,
+        [
+            Col("Requisition code", "autonumber", "REQ-{SEQNUM:4}"),
+            choice("Status", "Requisition status"),
+            user("Hiring manager"),
+            user("Recruiter"),
+            text("Level", 50),
+            text("Location", 100),
+            lookup("Current criteria version", "Criteria version"),
+            lookup("Current JD version", "JD version"),
+            dt("Opened at"),
+            dt("Closed at"),
+            *CTA,
+            *COMMON,
+        ],
+    ),
+    "Activity log": (
+        200,
+        [
+            REQ,
+            lookup("Candidate", "Candidate"),
+            choice("Kind", "Log kind"),
+            text("Action", 100),
+            text("Artifact", 50),
+            text("Artifact id", 64),
+            whole("Artifact version"),
+            text("From value", 100),
+            text("To value", 100),
+            user("Actor"),
+            memo("Comment", 4000),
+            choice("Source", "Action source"),
+            dt("Occurred at"),
+            *COMMON,
+        ],
+    ),
+    "JD version": (
+        200,
+        [
+            REQ,
+            whole("Version"),
+            text("Kind", 20),
+            choice("Version status", "Version status"),
+            memo("Text", 100000),
+            Col("Source file", "file", 32768),
+            lookup("Based on JD version", "JD version"),
+            lookup("Criteria version", "Criteria version"),
+            memo("Change summary", 4000),
+            *PROMPTED,
+            user("Approved by"),
+            dt("Approved at"),
+            *COMMON,
+        ],
+    ),
+    "Criteria version": (
+        200,
+        [
+            REQ,
+            whole("Version"),
+            choice("Version status", "Version status"),
+            lookup("JD version", "JD version"),
+            user("Locked by"),
+            dt("Locked at"),
+            *PROMPTED,
+            *COMMON,
+        ],
+    ),
+    "Criterion": (
+        400,
+        [
+            REQ,
+            lookup("Criteria version", "Criteria version"),
+            whole("Ordinal"),
+            choice("Criterion type", "Criterion type"),
+            memo("Definition", 2000),
+            memo("Evidence rule", 2000),
+            text("Source quote", 1000),
+            choice("Flag", "Criterion flag"),
+            text("Flag reason", 1000),
+            Col("Included in lock", "bool"),
+        ],
+    ),
+    "Candidate": (
+        50,
+        [
+            Col("Candidate code", "autonumber", "C-{SEQNUM:4}"),
+            REQ,
+            choice("Queue", "Queue"),
+            lookup("Current evidence version", "Evidence version"),
+            *COMMON,
+        ],
+    ),
+    "Resume": (
+        100,
+        [
+            REQ,
+            lookup("Candidate", "Candidate"),
+            Col("Original file", "file", 32768),
+            memo("Parsed text", 1048576),
+            memo("Redacted text", 1048576),
+            memo("Redaction map", 100000),
+            choice("Parse status", "Parse status"),
+            text("Parse error", 1000),
+            text("Redaction version", 64),
+            *CTA,
+            *COMMON,
+        ],
+    ),
+    "Evidence version": (
+        200,
+        [
+            REQ,
+            lookup("Candidate", "Candidate"),
+            lookup("Criteria version", "Criteria version"),
+            whole("Version"),
+            choice("Triage queue", "Queue"),
+            text("Triage reason", 1000),
+            *PROMPTED,
+            text("Verifier version", 64),
+            *COMMON,
+        ],
+    ),
+    "Evidence item": (
+        200,
+        [
+            REQ,
+            lookup("Evidence version", "Evidence version"),
+            lookup("Criterion", "Criterion"),
+            choice("Verdict", "Verdict"),
+            choice("Model verdict", "Verdict"),
+            memo("Quote", 2000),
+            Col("Quote verified", "bool"),
+            text("Rationale", 1000),
+        ],
+    ),
+    "Interview kit": (
+        200,
+        [
+            REQ,
+            lookup("Criteria version", "Criteria version"),
+            whole("Version"),
+            choice("Version status", "Version status"),
+            user("Published by"),
+            dt("Published at"),
+            *PROMPTED,
+            *COMMON,
+        ],
+    ),
+    "Kit question": (
+        400,
+        [
+            REQ,
+            lookup("Interview kit", "Interview kit"),
+            lookup("Criterion", "Criterion"),
+            choice("Kind", "Question kind"),
+            lookup("Candidate", "Candidate"),
+            lookup("Evidence item", "Evidence item"),
+            text("Gap reason", 500),
+            whole("Ordinal"),
+            text("Rubric below bar", 1000),
+            text("Rubric partly meets", 1000),
+            text("Rubric meets", 1000),
+            text("Rubric exceeds", 1000),
+        ],
+    ),
+    "Scorecard": (
+        200,
+        [
+            REQ,
+            lookup("Candidate", "Candidate"),
+            lookup("Interview kit", "Interview kit"),
+            user("Interviewer"),
+            text("Scorecard status", 20),
+            dt("Due at"),
+            dt("Submitted at"),
+            memo("Overall notes", 4000),
+            *COMMON,
+        ],
+    ),
+    "Scorecard item": (
+        400,
+        [
+            REQ,
+            lookup("Scorecard", "Scorecard"),
+            lookup("Criterion", "Criterion"),
+            choice("Rating", "Rating"),
+            memo("Evidence heard", 2000),
+        ],
+    ),
+    "Market data point": (
+        300,
+        [
+            text("Role", 100),
+            text("Level", 50),
+            text("Location", 100),
+            text("Skill", 100),
+            choice("Metric", "Market metric"),
+            Col("Value", "decimal"),
+            text("Currency", 3),
+            text("Source name", 200),
+            Col("As of", "date"),
+        ],
+    ),
+    "Market brief": (
+        200,
+        [
+            REQ,
+            lookup("Criteria version", "Criteria version"),
+            whole("Version"),
+            choice("Version status", "Version status"),
+            text("Query summary", 1000),
+            user("Acknowledged by"),
+            dt("Acknowledged at"),
+            *PROMPTED,
+            *COMMON,
+        ],
+    ),
+    "Market finding": (
+        400,
+        [
+            REQ,
+            lookup("Market brief", "Market brief"),
+            choice("Category", "Finding category"),
+            choice("Confidence", "Confidence"),
+            lookup("Source data point", "Market data point"),
+            text("Citation", 300),
+        ],
+    ),
+}
+
+
+def col_spec(table: str, display: str) -> Col:
+    for col in TABLES[table][1]:
+        if col.display == display:
+            return col
+    raise KeyError(f"{table}.{display} is not in model.TABLES")
+
+
+def relationship_name(table: str, col: Col) -> str:
+    """Schema name of the one-to-many relationship behind a lookup column, as 02_tables.py creates it."""
+    referencing = logical(table)
+    referenced = "systemuser" if col.kind == "user" else logical(str(col.arg))
+    strip = len(PREFIX) + 1
+    short_referenced = referenced[strip:] if referenced.startswith(PREFIX + "_") else referenced
+    return f"{PREFIX}_{short_referenced}_{referencing[strip:]}_{logical(col.display)[strip:]}"[:100]

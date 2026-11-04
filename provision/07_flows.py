@@ -1,0 +1,1044 @@
+"""Step 7: the five button flows, generated from flows/README.md and created as rows in the workflow table.
+
+Each flow starts when a person picks a value in "Requested action" on a Requisition (or Resume) and saves. The flow
+does its work, writes the result or the error into "Last run", and clears "Requested action".
+
+  Requested action        Flow                        Reads                        Writes
+  Extract criteria        TA - Extract criteria       latest JD version            Criteria version + Criteria
+  Build market brief      TA - Build market brief     must-have criteria, data     Market brief + Findings
+  Parse resume (Resume)   TA - Parse resume           Original file                Parsed text, then ta_Redact
+  Run matching            TA - Run matching           criteria, redacted resumes   Evidence version + items per candidate
+  Build interview kit     TA - Build interview kit    criteria, evidence gaps      Interview kit + questions + probes
+
+Every card is the Microsoft Dataverse connector, including the AI Builder ones (operation ids
+aibuilderpredict_customprompt and aibuilderpredict_textrecognition, as the designer writes them). The flows share one
+connection reference, ta_dataverse, which this step creates. A person assigns a connection to it once per
+environment: Power Automate > Solutions > TA OS > Connection references > ta_dataverse > pick or create the Dataverse
+connection, then turn the flows on (or rerun this step, which turns them on).
+
+Status, queues, redaction and quote checks are the kernel's (step 9): the flows call ta_Transition, ta_Redact and
+ta_Screen and never write Status or Queue themselves. Run step 9 first; this step stops if the kernel is missing.
+
+Safe to rerun: an existing flow is turned off, its definition replaced, and turned on again.
+Usage: python provision/07_flows.py --env-url https://<org>.crm.dynamics.com [--dump NAME] [--write-only]
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from dv import REPO, Dataverse, StepSkipped, choice_value, connect, logical, parser
+
+GENERATED = Path(__file__).resolve().parent / "generated"
+SCHEMAS = REPO / "schemas"
+MODEL_LABEL = "AI Builder GPT"
+DV_API = "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+DV_CONN = "shared_commondataserviceforapps"
+CONNECTION_REFERENCE = "ta_dataverse"
+AI_METADATA = {
+    "flowSystemMetadata": {
+        "portalOperationApiDisplayNameOverride": "AI Builder",
+        "portalOperationIconOverride": "https://content.powerapps.com/resource/makerx/static/pauto/images/designeroperations/aiBuilderNew.51dbdb6b.png",
+        "portalOperationBrandColorOverride": "#0A76C4",
+        "portalOperationApiTierOverride": "Standard",
+        "portalOperationGroup": "aibuilder",
+    }
+}
+# The prompt's answer: the text parsed as JSON. (structuredOutput carries "@odata.type" annotations on every object,
+# which the schemas' additionalProperties: false rejects; the text is the same JSON without them.)
+PROMPT_RESULT = "@json(outputs('{a}')?['body/responsev2/predictionOutput/text'])"
+# The text recognition model returns the whole text in predictionOutput.fullText (checked against the model directly).
+OCR_TEXT = "@{outputs('Recognize_text')?['body/responsev2/predictionOutput/fullText']}"
+
+REQ = "@{triggerOutputs()?['body/ta_requisitionid']}"
+REQ_RAW = "triggerOutputs()?['body/ta_requisitionid']"
+REQ_CODE = "@{triggerOutputs()?['body/ta_requisitioncode']}"
+CORR = "@{triggerOutputs()?['body/ta_correlationid']}"
+NOW = "@{utcNow()}"
+
+
+def v(choice: str, item: str) -> int:
+    return choice_value(choice, item)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Building blocks
+
+
+def dv_action(op: str, params: dict, metadata: dict | None = None) -> dict:
+    action = {
+        "type": "OpenApiConnection",
+        "inputs": {
+            "host": {"apiId": DV_API, "connectionName": DV_CONN, "operationId": op},
+            "parameters": params,
+            "authentication": "@parameters('$authentication')",
+        },
+    }
+    if metadata:
+        action["metadata"] = metadata
+    return action
+
+
+def list_rows(entity_set: str, filter_: str, orderby: str | None = None, top: int | None = None) -> dict:
+    params: dict = {"entityName": entity_set, "$filter": filter_}
+    if orderby:
+        params["$orderby"] = orderby
+    if top:
+        params["$top"] = top
+    return dv_action("ListRecords", params)
+
+
+def create_row(entity_set: str, item: dict) -> dict:
+    return dv_action("CreateRecord", {"entityName": entity_set, **{f"item/{k}": val for k, val in item.items()}})
+
+
+def update_row(entity_set: str, record_id: str, item: dict) -> dict:
+    return dv_action("UpdateRecord", {"entityName": entity_set, "recordId": record_id, **{f"item/{k}": val for k, val in item.items()}})
+
+
+def unbound_action(action_name: str, item: dict) -> dict:
+    return dv_action("PerformUnboundAction", {"actionName": action_name, **{f"item/{k}": val for k, val in item.items()}})
+
+
+def supersede_open(entity_set: str, id_column: str, created: str) -> list[tuple[str, dict]]:
+    """Before the new version is proposed, older versions still open for review (Proposed or Draft) become Superseded,
+    so an old card cannot lock, acknowledge or publish stale work."""
+    new_id = f"outputs('{created}')?['body/{id_column}']"
+    return [
+        (
+            "List_open_versions",
+            list_rows(
+                entity_set,
+                f"_ta_requisition_value eq {REQ} and {id_column} ne @{{{new_id}}} "
+                f"and (ta_versionstatus eq {v('Version status', 'Proposed')} or ta_versionstatus eq {v('Version status', 'Draft')})",
+            ),
+        ),
+        (
+            "For_each_open_version",
+            foreach(
+                "@outputs('List_open_versions')?['body/value']",
+                [
+                    (
+                        "Supersede_version",
+                        update_row(
+                            entity_set,
+                            f"@{{items('For_each_open_version')?['{id_column}']}}",
+                            {"ta_versionstatus": v("Version status", "Superseded")},
+                        ),
+                    )
+                ],
+            ),
+        ),
+    ]
+
+
+def mark_proposed(entity_set: str, id_expr: str) -> tuple[str, dict]:
+    """Last step of an AI flow: the artifact is complete, so it becomes Proposed. Its card flow fires on that change."""
+    return ("Mark_proposed", update_row(entity_set, f"@{{{id_expr}}}", {"ta_versionstatus": v("Version status", "Proposed")}))
+
+
+def advance(target: str) -> tuple[str, dict]:
+    """First step of a requisition flow: ta_Transition moves the requisition forward to `target`, or refuses before any
+    work is done (criteria not locked, or the requisition is already past it). The person who clicked is the actor."""
+    return (
+        "Advance_status",
+        unbound_action(
+            "ta_Transition",
+            {
+                "Scope": "Requisition",
+                "TargetId": REQ,
+                "Action": "Advance",
+                "To": target,
+                "ActorId": "@{triggerOutputs()?['body/_modifiedby_value']}",
+                "Source": "Flow",
+                "CorrelationId": CORR,
+            },
+        ),
+    )
+
+
+def download_file(entity_set: str, record_id: str, column: str) -> dict:
+    return dv_action("GetEntityFileImageFieldContent", {"entityName": entity_set, "recordId": record_id, "fileImageFieldName": column})
+
+
+def run_prompt(prompt_id: str, inputs: dict[str, str]) -> dict:
+    """The AI Builder "Run a prompt" card: recordId is the prompt's msdyn_aimodel id, inputs are item/requestv2/<name>."""
+    return dv_action(
+        "aibuilderpredict_customprompt", {"recordId": prompt_id, **{f"item/requestv2/{k}": val for k, val in inputs.items()}}, AI_METADATA
+    )
+
+
+def recognize_text(ocr_model_id: str, base64_expr: str) -> dict:
+    return dv_action(
+        "aibuilderpredict_textrecognition", {"recordId": ocr_model_id, "item/requestv2/base64Encoded": base64_expr}, AI_METADATA
+    )
+
+
+def row_trigger(entity: str, column: str, requested: str) -> dict:
+    return {
+        "type": "OpenApiConnectionWebhook",
+        "inputs": {
+            "host": {"apiId": DV_API, "connectionName": DV_CONN, "operationId": "SubscribeWebhookTrigger"},
+            "parameters": {
+                "subscriptionRequest/message": 3,
+                "subscriptionRequest/entityname": entity,
+                "subscriptionRequest/scope": 4,
+                "subscriptionRequest/filteringattributes": column,
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        "conditions": [{"expression": f"@equals(triggerOutputs()?['body/{column}'], {v('Requested action', requested)})"}],
+    }
+
+
+def parse_json(prompt_action: str, schema_file: str) -> dict:
+    schema = json.loads((SCHEMAS / schema_file).read_text())
+    schema.pop("$schema", None)
+    schema.pop("title", None)
+    return {"type": "ParseJson", "inputs": {"content": PROMPT_RESULT.format(a=prompt_action), "schema": schema}}
+
+
+def compose(value) -> dict:
+    return {"type": "Compose", "inputs": value}
+
+
+def select(from_: str, mapping) -> dict:
+    return {"type": "Select", "inputs": {"from": from_, "select": mapping}}
+
+
+def filter_array(from_: str, where: str) -> dict:
+    return {"type": "Query", "inputs": {"from": from_, "where": where}}
+
+
+def numbered(array_expr: str) -> dict:
+    """Select that copies each item of an array and adds "ordinal" (1, 2, ...). Foreach has no index function
+    (iterationIndexes works only in Until loops), so loops that need a position iterate over this instead."""
+    return select(
+        f"@range(0, length(coalesce({array_expr}, json('[]'))))", f"@addProperty({array_expr}[item()], 'ordinal', add(item(), 1))"
+    )
+
+
+def foreach(over: str, actions: list[tuple[str, dict]]) -> dict:
+    return {"type": "Foreach", "foreach": over, "actions": seq(actions), "runtimeConfiguration": {"concurrency": {"repetitions": 1}}}
+
+
+def condition(expr: dict, actions: list[tuple[str, dict]], else_actions: list[tuple[str, dict]] | None = None) -> dict:
+    return {"type": "If", "expression": expr, "actions": seq(actions), "else": {"actions": seq(else_actions or [])}}
+
+
+def scope(actions: list[tuple[str, dict]]) -> dict:
+    return {"type": "Scope", "actions": seq(actions)}
+
+
+def seq(actions: list[tuple[str, dict]]) -> dict:
+    """Chain actions so each runs after the previous one succeeded."""
+    out: dict = {}
+    prev = None
+    for name, action in actions:
+        action = dict(action)
+        action["runAfter"] = {prev: ["Succeeded"]} if prev else {}
+        out[name] = action
+        prev = name
+    return out
+
+
+def choice_expr(field: str, mapping: dict[str, int], default: int) -> str:
+    expr = str(default)
+    for key, value in reversed(list(mapping.items())):
+        expr = f"if(equals({field},'{key}'),{value},{expr})"
+    return "@" + expr
+
+
+def first(list_action: str, field: str) -> str:
+    return f"first(outputs('{list_action}')?['body/value'])?['{field}']"
+
+
+def bind(entity_set: str, id_expr: str) -> str:
+    return f"/{entity_set}(@{{{id_expr}}})"
+
+
+def bind_or_null(entity_set: str, id_expr: str) -> str:
+    return f"@if(empty({id_expr}), null, concat('/{entity_set}(', {id_expr}, ')'))"
+
+
+def known_id(id_expr: str, ids_expr: str) -> str:
+    """The id the model returned, or '' when it is not one of the ids it was given (a shortened or invented GUID)."""
+    return f"if(contains({ids_expr}, coalesce({id_expr}, '')), {id_expr}, '')"
+
+
+def odata_text(expr: str) -> str:
+    """A value for inside '...' in an OData filter: an apostrophe is doubled."""
+    return f"replace(coalesce({expr}, ''), {QUOTE}, {QUOTE_TWICE})"
+
+
+QUOTE, QUOTE_TWICE = "''''", "''''''"  # flow-expression literals for ' and ''
+
+
+def stop_if(name: str, when: str, entity_set: str, record_id: str, title: str, message: str) -> tuple[str, dict]:
+    """Stop the run before any work: write the reason to Last run, clear the call to action, end the run as cancelled."""
+    return (
+        name,
+        condition(
+            {"and": [{"equals": [when, True]}]},
+            [
+                (
+                    "Explain_" + name,
+                    update_row(entity_set, record_id, {"ta_requestedaction": None, "ta_lastrun": f"{title}: {message} at {NOW}"}),
+                ),
+                ("Stop_" + name, {"type": "Terminate", "inputs": {"runStatus": "Cancelled"}}),
+            ],
+        ),
+    )
+
+
+def truncate(expr: str, n: int) -> str:
+    # take() keeps the first n characters and, unlike substring(), accepts an empty or shorter string.
+    return f"take(coalesce({expr}, ''), {n})"
+
+
+def next_version(list_action: str) -> str:
+    return f"@add(coalesce({first(list_action, 'ta_version')}, 0), 1)"
+
+
+def finish(entity_set: str, record_id: str, title: str, summary_expr: str, extra: dict | None = None) -> list[tuple[str, dict]]:
+    """Last step on success and the catch step on failure, both clearing the call to action."""
+    ok = {"ta_requestedaction": None, "ta_lastrun": f"{title}: {summary_expr} at {NOW}", **(extra or {})}
+    # Only the failed steps, each as "<step>: <error> <details>", so Last run shows the cause, not every step's output.
+    message = (
+        "@concat(item()?['name'], ': ', coalesce(item()?['error']?['message'], ''), ' ', string(coalesce("
+        "item()?['outputs']?['body']?['error']?['message'], item()?['outputs']?['errors'], item()?['outputs']?['body']?['errors'], '')))"
+    )
+    err_expr = truncate("join(body('Failed_messages'), ' | ')", 3500)
+    err = {"ta_requestedaction": None, "ta_lastrun": f"{title} FAILED at {NOW}: @{{{err_expr}}}"}
+    return [
+        ("Finish", {**update_row(entity_set, record_id, ok), "runAfter": {"Try": ["Succeeded"]}}),
+        (
+            "Failed_steps",
+            {**filter_array("@result('Try')", "@equals(item()?['status'], 'Failed')"), "runAfter": {"Try": ["Failed", "TimedOut"]}},
+        ),
+        ("Failed_messages", {**select("@body('Failed_steps')", message), "runAfter": {"Failed_steps": ["Succeeded"]}}),
+        ("Catch", {**update_row(entity_set, record_id, err), "runAfter": {"Failed_messages": ["Succeeded"]}}),
+    ]
+
+
+def definition(trigger: dict, actions: dict) -> dict:
+    return {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "parameters": {
+            "$connections": {"defaultValue": {}, "type": "Object"},
+            "$authentication": {"defaultValue": {}, "type": "SecureObject"},
+        },
+        "triggers": {"When_a_row_is_modified": trigger},
+        "actions": actions,
+    }
+
+
+def latest_criteria(must_have_only: bool) -> list[tuple[str, dict]]:
+    version_id = f"coalesce({first('List_criteria_versions', 'ta_criteriaversionid')}, '00000000-0000-0000-0000-000000000000')"
+    # Only criteria the hiring manager kept in the lock; an unticked one (e.g. flagged discriminatory) is never used.
+    filt = f"_ta_criteriaversion_value eq @{{{version_id}}} and ta_includedinlock eq true"
+    if must_have_only:
+        filt += f" and ta_criteriontype eq {v('Criterion type', 'Must have')}"
+    return [
+        ("List_criteria_versions", list_rows("ta_criteriaversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
+        ("List_criteria", list_rows("ta_criterions", filt, "ta_ordinal asc")),
+    ]
+
+
+CRITERIA_JSON = {
+    "criterion_id": "@item()?['ta_criterionid']",
+    "text": "@item()?['ta_name']",
+    "type": "@item()?['ta_criteriontype@OData.Community.Display.V1.FormattedValue']",
+    "definition": "@item()?['ta_definition']",
+    "evidence_rule": "@item()?['ta_evidencerule']",
+}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The five flows
+
+
+def flow_extract_criteria(prompts: dict[str, str]) -> dict:
+    jd_text = "@{" + first("List_JD_versions", "ta_text") + "}"
+    criteria_type = choice_expr("item()?['type']", {"must_have": v("Criterion type", "Must have")}, v("Criterion type", "Nice to have"))
+    flags = {name.lower(): v("Criterion flag", name) for name in ["None", "Vague", "Untestable", "Discriminatory", "Inflated"]}
+    try_actions = [
+        # The JD is checked before the status moves, so a requisition is never reopened for nothing.
+        ("List_JD_versions", list_rows("ta_jdversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
+        stop_if(
+            "If_no_jd",
+            f"@empty(trim(coalesce({first('List_JD_versions', 'ta_text')}, '')))",
+            "ta_requisitions",
+            REQ,
+            "Extract criteria",
+            "nothing to extract from: the requisition has no JD version with text; add one, then run again",
+        ),
+        advance("Criteria review"),
+        ("Run_prompt", run_prompt(prompts["TA Extract criteria v1"], {"jd_text": jd_text})),
+        ("Parse_criteria", parse_json("Run_prompt", "extract-criteria.v1.json")),
+        ("List_criteria_versions", list_rows("ta_criteriaversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
+        ("Compose_version", compose(next_version("List_criteria_versions"))),
+        (
+            "Create_criteria_version",
+            create_row(
+                "ta_criteriaversions",
+                {
+                    "ta_name": f"{REQ_CODE} criteria v@{{outputs('Compose_version')}}",
+                    "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                    "ta_jdversion@odata.bind": bind("ta_jdversions", first("List_JD_versions", "ta_jdversionid")),
+                    "ta_version": "@outputs('Compose_version')",
+                    "ta_versionstatus": v("Version status", "Draft"),
+                    "ta_promptversion": "TA Extract criteria v1",
+                    "ta_model": MODEL_LABEL,
+                    "ta_correlationid": CORR,
+                },
+            ),
+        ),
+        ("Number_criterions", numbered("body('Parse_criteria')?['criteria']")),
+        (
+            "For_each_criterion",
+            foreach(
+                "@body('Number_criterions')",
+                [
+                    (
+                        "Create_criterion",
+                        create_row(
+                            "ta_criterions",
+                            {
+                                "ta_name": "@{" + truncate("item()?['text']", 400) + "}",
+                                "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                                "ta_criteriaversion@odata.bind": bind(
+                                    "ta_criteriaversions", "outputs('Create_criteria_version')?['body/ta_criteriaversionid']"
+                                ),
+                                "ta_ordinal": "@item()?['ordinal']",
+                                "ta_criteriontype": criteria_type,
+                                "ta_definition": "@item()?['definition']",
+                                "ta_evidencerule": "@item()?['evidence_rule']",
+                                "ta_sourcequote": "@{" + truncate("item()?['source_quote']", 1000) + "}",
+                                "ta_flag": choice_expr("item()?['flag']", flags, flags["none"]),
+                                "ta_flagreason": "@{" + truncate("item()?['flag_reason']", 1000) + "}",
+                                "ta_includedinlock": True,
+                            },
+                        ),
+                    )
+                ],
+            ),
+        ),
+        *supersede_open("ta_criteriaversions", "ta_criteriaversionid", "Create_criteria_version"),
+        mark_proposed("ta_criteriaversions", "outputs('Create_criteria_version')?['body/ta_criteriaversionid']"),
+    ]
+    summary = "criteria v@{outputs('Compose_version')} with @{length(body('Parse_criteria')?['criteria'])} criteria (review, then set Version status to Locked)"
+    actions = {"Try": scope(try_actions)}
+    actions.update(dict(finish("ta_requisitions", REQ, "Extract criteria", summary)))
+    return definition(row_trigger("ta_requisition", "ta_requestedaction", "Extract criteria"), actions)
+
+
+def flow_market_brief(prompts: dict[str, str]) -> dict:
+    query = {
+        "role": "@triggerOutputs()?['body/ta_name']",
+        "level": "@triggerOutputs()?['body/ta_level']",
+        "location": "@triggerOutputs()?['body/ta_location']",
+        "must_have_criteria": "@body('Select_criteria_names')",
+    }
+    data_point = {
+        "id": "@first(split(item()?['ta_name'], ' '))",
+        "role": "@item()?['ta_role']",
+        "level": "@item()?['ta_level']",
+        "location": "@item()?['ta_location']",
+        "skill": "@item()?['ta_skill']",
+        "metric": "@item()?['ta_metric@OData.Community.Display.V1.FormattedValue']",
+        "value": "@item()?['ta_value']",
+        "currency": "@item()?['ta_currency']",
+        "source": "@item()?['ta_sourcename']",
+        "as_of": "@item()?['ta_asof']",
+    }
+    categories = {
+        "availability": v("Finding category", "Availability"),
+        "pay": v("Finding category", "Pay"),
+        "scarce_skills": v("Finding category", "Scarce skills"),
+    }
+    confidences = {"high": v("Confidence", "High"), "medium": v("Confidence", "Medium"), "low": v("Confidence", "Low")}
+    match = "@startsWith(item()?['ta_name'], concat(items('For_each_finding')?['datapoint_id'], ' '))"
+    role, level = odata_text("triggerOutputs()?['body/ta_name']"), odata_text("triggerOutputs()?['body/ta_level']")
+    try_actions = [
+        *latest_criteria(must_have_only=True),
+        ("Select_criteria_names", select("@outputs('List_criteria')?['body/value']", "@item()?['ta_name']")),
+        ("Compose_query", compose(query)),
+        (
+            "List_data_points",
+            list_rows(
+                "ta_marketdatapoints",
+                f"ta_role eq '@{{{role}}}' and ta_level eq '@{{{level}}}'",
+            ),
+        ),
+        ("Select_data_points", select("@outputs('List_data_points')?['body/value']", data_point)),
+        (
+            "Run_prompt",
+            run_prompt(
+                prompts["TA Market brief v1"],
+                {"query_json": "@{string(outputs('Compose_query'))}", "datapoints_json": "@{string(body('Select_data_points'))}"},
+            ),
+        ),
+        ("Parse_findings", parse_json("Run_prompt", "market-brief.v1.json")),
+        ("List_briefs", list_rows("ta_marketbriefs", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
+        ("Compose_version", compose(next_version("List_briefs"))),
+        (
+            "Create_brief",
+            create_row(
+                "ta_marketbriefs",
+                {
+                    "ta_name": f"{REQ_CODE} market brief v@{{outputs('Compose_version')}}",
+                    "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                    "ta_criteriaversion@odata.bind": bind_or_null(
+                        "ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")
+                    ),
+                    "ta_version": "@outputs('Compose_version')",
+                    "ta_versionstatus": v("Version status", "Draft"),
+                    "ta_querysummary": "@{" + truncate("string(outputs('Compose_query'))", 1000) + "}",
+                    "ta_promptversion": "TA Market brief v1",
+                    "ta_model": MODEL_LABEL,
+                    "ta_correlationid": CORR,
+                },
+            ),
+        ),
+        (
+            "For_each_finding",
+            foreach(
+                "@body('Parse_findings')?['findings']",
+                [
+                    ("Filter_data_point", filter_array("@outputs('List_data_points')?['body/value']", match)),
+                    (
+                        "If_data_point_found",
+                        condition(
+                            {"and": [{"greater": ["@length(body('Filter_data_point'))", 0]}]},
+                            [
+                                (
+                                    "Create_finding",
+                                    create_row(
+                                        "ta_marketfindings",
+                                        {
+                                            "ta_name": "@{" + truncate("items('For_each_finding')?['text']", 400) + "}",
+                                            "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                                            "ta_marketbrief@odata.bind": bind(
+                                                "ta_marketbriefs", "outputs('Create_brief')?['body/ta_marketbriefid']"
+                                            ),
+                                            "ta_category": choice_expr(
+                                                "items('For_each_finding')?['category']", categories, categories["pay"]
+                                            ),
+                                            "ta_confidence": choice_expr(
+                                                "items('For_each_finding')?['confidence']", confidences, confidences["low"]
+                                            ),
+                                            "ta_sourcedatapoint@odata.bind": bind(
+                                                "ta_marketdatapoints", "first(body('Filter_data_point'))?['ta_marketdatapointid']"
+                                            ),
+                                            "ta_citation": "@{" + truncate("first(body('Filter_data_point'))?['ta_name']", 300) + "}",
+                                        },
+                                    ),
+                                )
+                            ],
+                        ),
+                    ),
+                ],
+            ),
+        ),
+        *supersede_open("ta_marketbriefs", "ta_marketbriefid", "Create_brief"),
+        mark_proposed("ta_marketbriefs", "outputs('Create_brief')?['body/ta_marketbriefid']"),
+    ]
+    summary = "market brief v@{outputs('Compose_version')} with @{length(body('Parse_findings')?['findings'])} findings from @{length(outputs('List_data_points')?['body/value'])} data points"
+    actions = {"Try": scope(try_actions)}
+    actions.update(dict(finish("ta_requisitions", REQ, "Build market brief", summary)))
+    return definition(row_trigger("ta_requisition", "ta_requestedaction", "Build market brief"), actions)
+
+
+def flow_parse_resume(ocr_model_id: str) -> dict:
+    resume = "@{triggerOutputs()?['body/ta_resumeid']}"
+    try_actions = [
+        ("Download_resume", download_file("ta_resumes", resume, "ta_originalfile")),
+        # The file content object, not base64(): the input is binary, and a base64 string gets encoded a second time.
+        ("Recognize_text", recognize_text(ocr_model_id, "@body('Download_resume')")),
+        ("Compose_text", compose(OCR_TEXT)),
+        (
+            "Save_parsed_text",
+            update_row("ta_resumes", resume, {"ta_parsedtext": "@{outputs('Compose_text')}"}),
+        ),
+    ]
+    # Redaction is the kernel's job (ta_Redact); it writes Redacted text, Redaction map and Redaction version.
+    try_actions.append(("Redact", unbound_action("ta_Redact", {"ResumeId": resume})))
+    summary = (
+        "parsed @{length(outputs('Compose_text'))} characters and redacted "
+        "@{outputs('Redact')?['body/PlaceholderCount']} items (@{outputs('Redact')?['body/ParseStatus']})"
+    )
+    actions = {"Try": scope(try_actions)}
+    actions.update(dict(finish("ta_resumes", resume, "Parse resume", summary)))
+    return definition(row_trigger("ta_resume", "ta_requestedaction", "Parse resume"), actions)
+
+
+def flow_run_matching(prompts: dict[str, str]) -> dict:
+    cand = "items('For_each_candidate')"
+    resume_text = "first(outputs('List_resumes')?['body/value'])?['ta_redactedtext']"
+    verdicts = {"met": v("Verdict", "Met"), "partly_met": v("Verdict", "Partly met"), "unclear": v("Verdict", "Unclear")}
+    model_verdict = choice_expr("items('For_each_item')?['verdict']", verdicts, verdicts["unclear"])
+    quote = "items('For_each_item')?['quote']"
+    criterion_match = "@equals(item()?['criterion_id'], items('For_each_item')?['criterion_id'])"
+    per_candidate = [
+        (
+            "List_resumes",
+            list_rows(
+                "ta_resumes", f"_ta_candidate_value eq @{{{cand}?['ta_candidateid']}} and ta_redactedtext ne null", "createdon desc", 1
+            ),
+        ),
+        (
+            "If_resume_parsed",
+            condition(
+                {"and": [{"greater": ["@length(outputs('List_resumes')?['body/value'])", 0]}]},
+                [
+                    (
+                        "Run_prompt",
+                        run_prompt(
+                            prompts["TA Match evidence v1"],
+                            {"resume_text": "@{" + resume_text + "}", "criteria_json": "@{string(body('Select_criteria'))}"},
+                        ),
+                    ),
+                    ("Parse_items", parse_json("Run_prompt", "match-evidence.v1.json")),
+                    (
+                        "List_evidence_versions",
+                        list_rows("ta_evidenceversions", f"_ta_candidate_value eq @{{{cand}?['ta_candidateid']}}", "ta_version desc", 1),
+                    ),
+                    ("Compose_version", compose(next_version("List_evidence_versions"))),
+                    (
+                        "Create_evidence_version",
+                        create_row(
+                            "ta_evidenceversions",
+                            {
+                                "ta_name": f"@{{{cand}?['ta_name']}} evidence v@{{outputs('Compose_version')}} (criteria v@{{{first('List_criteria_versions', 'ta_version')}}})",
+                                "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                                "ta_candidate@odata.bind": bind("ta_candidates", f"{cand}?['ta_candidateid']"),
+                                "ta_criteriaversion@odata.bind": bind(
+                                    "ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")
+                                ),
+                                "ta_version": "@outputs('Compose_version')",
+                                "ta_promptversion": "TA Match evidence v1",
+                                "ta_model": MODEL_LABEL,
+                                "ta_correlationid": CORR,
+                            },
+                        ),
+                    ),
+                    (
+                        "For_each_item",
+                        foreach(
+                            "@body('Parse_items')?['items']",
+                            [
+                                ("Filter_criterion", filter_array("@body('Select_criteria')", criterion_match)),
+                                (
+                                    "Create_evidence_item",
+                                    create_row(
+                                        "ta_evidenceitems",
+                                        {
+                                            "ta_name": "@{"
+                                            + truncate(
+                                                "coalesce(first(body('Filter_criterion'))?['text'], items('For_each_item')?['criterion_id'])",
+                                                200,
+                                            )
+                                            + "}",
+                                            "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                                            "ta_evidenceversion@odata.bind": bind(
+                                                "ta_evidenceversions", "outputs('Create_evidence_version')?['body/ta_evidenceversionid']"
+                                            ),
+                                            "ta_criterion@odata.bind": bind_or_null(
+                                                "ta_criterions", "first(body('Filter_criterion'))?['criterion_id']"
+                                            ),
+                                            "ta_modelverdict": model_verdict,
+                                            "ta_quote": "@{" + truncate(quote, 2000) + "}",
+                                            "ta_rationale": "@{" + truncate("items('For_each_item')?['rationale']", 1000) + "}",
+                                        },
+                                    ),
+                                ),
+                            ],
+                        ),
+                    ),
+                    # The kernel verifies every quote, sets the final verdicts, the candidate's current evidence
+                    # version and queue (ta_Screen, then ta_Transition inside it), and logs the move.
+                    (
+                        "Screen",
+                        unbound_action(
+                            "ta_Screen", {"EvidenceVersionId": "@{outputs('Create_evidence_version')?['body/ta_evidenceversionid']}"}
+                        ),
+                    ),
+                ],
+            ),
+        ),
+    ]
+    try_actions = [
+        advance("Screening"),
+        *latest_criteria(must_have_only=False),
+        ("Select_criteria", select("@outputs('List_criteria')?['body/value']", CRITERIA_JSON)),
+        ("List_candidates", list_rows("ta_candidates", f"_ta_requisition_value eq {REQ}", "ta_name asc")),
+        ("For_each_candidate", foreach("@outputs('List_candidates')?['body/value']", per_candidate)),
+    ]
+    summary = (
+        "matched @{length(outputs('List_candidates')?['body/value'])} candidates against criteria v@{"
+        + first("List_criteria_versions", "ta_version")
+        + "}"
+    )
+    actions = {"Try": scope(try_actions)}
+    actions.update(dict(finish("ta_requisitions", REQ, "Run matching", summary)))
+    return definition(row_trigger("ta_requisition", "ta_requestedaction", "Run matching"), actions)
+
+
+def flow_interview_kit(prompts: dict[str, str]) -> dict:
+    cand = "items('For_each_candidate')"
+    q = "items('For_each_question')"
+    p = "items('For_each_probe')"
+    gap = {
+        "criterion_id": "@item()?['_ta_criterion_value']",
+        "evidence_item_id": "@item()?['ta_evidenceitemid']",
+        "criterion": "@item()?['ta_name']",
+        "verdict": "@item()?['ta_verdict@OData.Community.Display.V1.FormattedValue']",
+        "quote": "@item()?['ta_quote']",
+        "rationale": "@item()?['ta_rationale']",
+    }
+    kit_bind = bind("ta_interviewkits", "outputs('Create_kit')?['body/ta_interviewkitid']")
+    probes_per_candidate = [
+        (
+            "List_gaps",
+            list_rows(
+                "ta_evidenceitems",
+                f"_ta_evidenceversion_value eq @{{{cand}?['_ta_currentevidenceversion_value']}} and ta_verdict ne {v('Verdict', 'Met')}",
+            ),
+        ),
+        (
+            "If_gaps",
+            condition(
+                {"and": [{"greater": ["@length(outputs('List_gaps')?['body/value'])", 0]}]},
+                [
+                    ("Select_gaps", select("@outputs('List_gaps')?['body/value']", gap)),
+                    (
+                        "Select_gap_criteria",
+                        select("@outputs('List_gaps')?['body/value']", "@coalesce(item()?['_ta_criterion_value'], '')"),
+                    ),
+                    ("Select_gap_items", select("@outputs('List_gaps')?['body/value']", "@item()?['ta_evidenceitemid']")),
+                    ("Run_probes_prompt", run_prompt(prompts["TA Probes v1"], {"gaps_json": "@{string(body('Select_gaps'))}"})),
+                    ("Parse_probes", parse_json("Run_probes_prompt", "probes.v1.json")),
+                    ("Number_probes", numbered("body('Parse_probes')?['probes']")),
+                    (
+                        "For_each_probe",
+                        foreach(
+                            "@body('Number_probes')",
+                            [
+                                (
+                                    "Create_probe",
+                                    create_row(
+                                        "ta_kitquestions",
+                                        {
+                                            "ta_name": "@{" + truncate(f"{p}?['question']", 400) + "}",
+                                            "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                                            "ta_interviewkit@odata.bind": kit_bind,
+                                            "ta_criterion@odata.bind": bind_or_null(
+                                                "ta_criterions", known_id(f"{p}?['criterion_id']", "body('Select_gap_criteria')")
+                                            ),
+                                            "ta_evidenceitem@odata.bind": bind_or_null(
+                                                "ta_evidenceitems", known_id(f"{p}?['evidence_item_id']", "body('Select_gap_items')")
+                                            ),
+                                            "ta_candidate@odata.bind": bind("ta_candidates", f"{cand}?['ta_candidateid']"),
+                                            "ta_kind": v("Question kind", "Probe"),
+                                            "ta_gapreason": "@{" + truncate(f"{p}?['gap_reason']", 500) + "}",
+                                            "ta_ordinal": "@item()?['ordinal']",
+                                        },
+                                    ),
+                                )
+                            ],
+                        ),
+                    ),
+                ],
+            ),
+        ),
+    ]
+    try_actions = [
+        advance("Interviewing"),
+        *latest_criteria(must_have_only=False),
+        ("Select_criteria", select("@outputs('List_criteria')?['body/value']", CRITERIA_JSON)),
+        ("Select_criterion_ids", select("@outputs('List_criteria')?['body/value']", "@item()?['ta_criterionid']")),
+        ("Run_prompt", run_prompt(prompts["TA Interview kit v1"], {"criteria_json": "@{string(body('Select_criteria'))}"})),
+        ("Parse_questions", parse_json("Run_prompt", "interview-kit.v1.json")),
+        ("List_kits", list_rows("ta_interviewkits", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
+        ("Compose_version", compose(next_version("List_kits"))),
+        (
+            "Create_kit",
+            create_row(
+                "ta_interviewkits",
+                {
+                    "ta_name": f"{REQ_CODE} kit v@{{outputs('Compose_version')}} (criteria v@{{{first('List_criteria_versions', 'ta_version')}}})",
+                    "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                    "ta_criteriaversion@odata.bind": bind("ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")),
+                    "ta_version": "@outputs('Compose_version')",
+                    "ta_versionstatus": v("Version status", "Draft"),
+                    "ta_promptversion": "TA Interview kit v1",
+                    "ta_model": MODEL_LABEL,
+                    "ta_correlationid": CORR,
+                },
+            ),
+        ),
+        ("Number_questions", numbered("body('Parse_questions')?['questions']")),
+        (
+            "For_each_question",
+            foreach(
+                "@body('Number_questions')",
+                [
+                    (
+                        "Create_question",
+                        create_row(
+                            "ta_kitquestions",
+                            {
+                                "ta_name": "@{" + truncate(f"{q}?['question']", 400) + "}",
+                                "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                                "ta_interviewkit@odata.bind": kit_bind,
+                                "ta_criterion@odata.bind": bind_or_null(
+                                    "ta_criterions", known_id(f"{q}?['criterion_id']", "body('Select_criterion_ids')")
+                                ),
+                                "ta_kind": v("Question kind", "Question"),
+                                "ta_ordinal": "@item()?['ordinal']",
+                                "ta_rubricbelowbar": "@{" + truncate(f"{q}?['rubric']?['below_bar']", 1000) + "}",
+                                "ta_rubricpartlymeets": "@{" + truncate(f"{q}?['rubric']?['partly_meets']", 1000) + "}",
+                                "ta_rubricmeets": "@{" + truncate(f"{q}?['rubric']?['meets']", 1000) + "}",
+                                "ta_rubricexceeds": "@{" + truncate(f"{q}?['rubric']?['exceeds']", 1000) + "}",
+                            },
+                        ),
+                    )
+                ],
+            ),
+        ),
+        (
+            "List_interview_candidates",
+            list_rows(
+                "ta_candidates",
+                f"_ta_requisition_value eq {REQ} and ta_queue eq {v('Queue', 'Interview')} and _ta_currentevidenceversion_value ne null",
+            ),
+        ),
+        ("For_each_candidate", foreach("@outputs('List_interview_candidates')?['body/value']", probes_per_candidate)),
+        *supersede_open("ta_interviewkits", "ta_interviewkitid", "Create_kit"),
+        mark_proposed("ta_interviewkits", "outputs('Create_kit')?['body/ta_interviewkitid']"),
+    ]
+    summary = (
+        "kit v@{outputs('Compose_version')} with @{length(body('Parse_questions')?['questions'])} questions and probes for "
+        "@{length(outputs('List_interview_candidates')?['body/value'])} candidates in Interview"
+    )
+    actions = {"Try": scope(try_actions)}
+    actions.update(dict(finish("ta_requisitions", REQ, "Build interview kit", summary)))
+    return definition(row_trigger("ta_requisition", "ta_requestedaction", "Build interview kit"), actions)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Environment lookups and creation
+
+
+def prompt_ids(dv: Dataverse) -> dict[str, str]:
+    return {
+        m["msdyn_name"]: m["msdyn_aimodelid"]
+        for m in dv.get_all("msdyn_aimodels?$select=msdyn_name,msdyn_aimodelid&$filter=startswith(msdyn_name,'TA ')")
+    }
+
+
+def ocr_model_id(dv: Dataverse) -> str | None:
+    """The prebuilt text recognition model AI Builder ships (an active msdyn_aimodel on the TextRecognition template)."""
+    rows = dv.get_all("msdyn_aimodels?$select=msdyn_name,msdyn_aimodelid,statecode&$expand=msdyn_TemplateId($select=msdyn_uniquename)")
+    for row in rows:
+        tpl = row.get("msdyn_TemplateId") or {}
+        blob = f"{row.get('msdyn_name', '')} {tpl.get('msdyn_uniquename', '')}".lower()
+        if row.get("statecode") == 1 and ("textrecognition" in blob.replace(" ", "") or "ocr" in blob):
+            return row["msdyn_aimodelid"]
+    return None
+
+
+def ensure_connection_reference(dv: Dataverse) -> str | None:
+    """Create the shared Dataverse connection reference and give it a connection; returns the connection id, or None
+    until a person has created a Microsoft Dataverse connection in this environment."""
+    if not dv.first(
+        f"connectionreferences?$select=connectionreferenceid&$filter=connectionreferencelogicalname eq '{CONNECTION_REFERENCE}'"
+    ):
+        dv.create(
+            "connectionreferences",
+            {
+                "connectionreferencelogicalname": CONNECTION_REFERENCE,
+                "connectionreferencedisplayname": "TA OS Dataverse",
+                "connectorid": DV_API,
+                "description": "Dataverse connection used by every TA OS flow, including the AI Builder cards",
+            },
+            in_solution=True,
+        )
+        print(f"connection ref  {CONNECTION_REFERENCE} created")
+    connection_id = dv.assign_connection(CONNECTION_REFERENCE, DV_CONN)
+    if connection_id:
+        print(f"connection ref  {CONNECTION_REFERENCE} has a connection")
+    else:
+        print(
+            f"connection ref  {CONNECTION_REFERENCE} has no connection: create one (Power Automate > Connections > New connection > "
+            "Microsoft Dataverse), then rerun; the flows stay off until then"
+        )
+    return connection_id
+
+
+def connection_references() -> dict:
+    return {
+        DV_CONN: {
+            "runtimeSource": "embedded",
+            "connection": {"connectionReferenceLogicalName": CONNECTION_REFERENCE},
+            "api": {"name": DV_CONN},
+        }
+    }
+
+
+POLICY_HELP = """  The environment's Advanced Connector Policy blocks a Dataverse action this flow uses (Perform an unbound action,
+  how flows call the kernel). An admin fixes it once: Power Platform admin center > Security > Data and privacy >
+  Advanced connector policies > Environments tab > this environment > Manage connectors > Microsoft Dataverse >
+  Edit actions > Perform an unbound action and Perform a bound action On > Save. If the environment is in the
+  Default Environment Group, remove it from the group first (Manage > Environment groups). Then rerun this step."""
+
+
+def upsert_flow(
+    dv: Dataverse | None, name: str, description: str, defn: dict, has_connection: bool, refs: dict | None = None, row: dict | None = None
+) -> None:
+    """Create or replace a cloud flow in the solution and turn it on. `refs` adds connection references (step 11: Teams);
+    `row` adds workflow columns (step 10: modernflowtype, so Copilot Studio lists the flow as an agent flow)."""
+    references = {**connection_references(), **(refs or {})}
+    clientdata = {"properties": {"connectionReferences": references, "definition": defn}, "schemaVersion": "1.0.0.0"}
+    GENERATED.mkdir(exist_ok=True)
+    (GENERATED / (logical(name.replace("TA - ", "")) + ".json")).write_text(json.dumps(clientdata, indent=2))
+    if dv is None:
+        print(f"flow written    {name} -> provision/generated/")
+        return
+    text = json.dumps(clientdata)
+    existing = dv.first(f"workflows?$select=workflowid,statecode&$filter=name eq '{name}' and category eq 5")
+    if existing:
+        flow_id = existing["workflowid"]
+        if existing["statecode"] == 1:
+            dv.update("workflows", flow_id, {"statecode": 0})
+        dv.update("workflows", flow_id, {"clientdata": text, "description": description, **(row or {})})
+        verb = "updated"
+    else:
+        flow_id = dv.create(
+            "workflows",
+            {
+                "category": 5,
+                "name": name,
+                "type": 1,
+                "primaryentity": "none",
+                "description": description,
+                "clientdata": text,
+                **(row or {}),
+            },
+            True,
+        )
+        verb = "created"
+    if not has_connection:
+        print(f"flow {verb:8} {name} (off until the connection reference has a connection)")
+        return
+    try:
+        dv.update("workflows", flow_id, {"statecode": 1})
+        print(f"flow {verb:8} {name} (on)")
+    except RuntimeError as exc:
+        if "ApiPolicyConnectorActionViolation" in str(exc):
+            print(f"flow {verb:8} {name} (OFF: blocked by the connector policy)\n{POLICY_HELP}")
+        else:
+            print(f"flow {verb:8} {name} (OFF: {str(exc)[:1500]})")
+
+
+def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
+    return [
+        (
+            "TA - Extract criteria",
+            "Requested action = Extract criteria: JD text -> criteria version (Proposed)",
+            flow_extract_criteria(prompts),
+        ),
+        (
+            "TA - Build market brief",
+            "Requested action = Build market brief: must-have criteria + market data -> brief with sourced findings",
+            flow_market_brief(prompts),
+        ),
+        (
+            "TA - Parse resume",
+            "Requested action = Parse resume (Resume): original file -> parsed text -> ta_Redact",
+            flow_parse_resume(ocr),
+        ),
+        (
+            "TA - Run matching",
+            "Requested action = Run matching: every parsed resume against the latest criteria -> evidence per criterion",
+            flow_run_matching(prompts),
+        ),
+        (
+            "TA - Build interview kit",
+            "Requested action = Build interview kit: questions and rubric per criterion, probes per candidate in Interview",
+            flow_interview_kit(prompts),
+        ),
+    ]
+
+
+NEEDED = ["TA Extract criteria v1", "TA Market brief v1", "TA Match evidence v1", "TA Interview kit v1", "TA Probes v1"]
+PLACEHOLDER = "00000000-0000-0000-0000-000000000000"
+KERNEL_APIS = ["ta_Redact", "ta_Screen", "ta_Transition"]
+
+
+def run(dv: Dataverse) -> None:
+    prompts = prompt_ids(dv)
+    missing = [n for n in NEEDED if n not in prompts]
+    if missing:
+        raise RuntimeError("prompts missing: " + ", ".join(missing) + ". Run 06_prompts.py first.")
+    ocr = ocr_model_id(dv)
+    if not ocr:
+        print(
+            "ocr model       not found: the Parse resume flow is created with a placeholder model id; pick the model in the designer once"
+        )
+    # Power Automate refuses to save a flow that calls a Custom API that does not exist.
+    missing_apis = [a for a in KERNEL_APIS if dv.first(f"customapis?$select=customapiid&$filter=uniquename eq '{a}'") is None]
+    if missing_apis:
+        raise StepSkipped(f"the kernel is not registered ({', '.join(missing_apis)} missing); run step 9 first")
+    connection_id = ensure_connection_reference(dv)
+    failed = []
+    for name, description, defn in build_all({n: prompts[n] for n in NEEDED}, ocr or PLACEHOLDER):
+        try:
+            upsert_flow(dv, name, description, defn, bool(connection_id))
+        except RuntimeError as exc:
+            print(f"flow FAILED     {name}: {str(exc)[:1500]}")
+            failed.append(name)
+    if failed:
+        raise RuntimeError("flows refused: " + ", ".join(failed))
+
+
+def write_only() -> None:
+    for name, description, defn in build_all({n: PLACEHOLDER for n in NEEDED}, PLACEHOLDER):
+        upsert_flow(None, name, description, defn, False)
+
+
+def main() -> None:
+    p = parser(__doc__)
+    p.add_argument("--dump", metavar="NAME", help="Print one flow's definition JSON and exit")
+    p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
+    args = p.parse_args()
+    print("5 flows: Extract criteria, Build market brief, Parse resume, Run matching, Build interview kit")
+    if args.write_only:
+        write_only()
+        return
+    if args.dry_run:
+        return
+    try:
+        dv = connect(args)
+        if args.dump:
+            flow = dv.first(f"workflows?$select=workflowid,name,clientdata,statecode&$filter=name eq '{args.dump}' and category eq 5")
+            if not flow:
+                raise RuntimeError(f"no cloud flow named {args.dump!r}")
+            print(json.dumps(json.loads(flow["clientdata"]), indent=2))
+            return
+        run(dv)
+        print("done")
+    except StepSkipped as exc:
+        print(f"\nSKIPPED: {exc}")
+        sys.exit(2)
+    except RuntimeError as exc:
+        print(f"\nFAILED: {exc}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

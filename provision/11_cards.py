@@ -1,0 +1,724 @@
+"""Step 11: the five decision cards, one Power Automate flow each, posted in Teams by the Flow bot.
+
+Each flow fires on a Dataverse change, posts the card from cards/<name>.json ("Post adaptive card and wait for a
+response", Chat with Flow bot) to one person, and on the click records the decision: an Activity log row of kind
+Decision (Outcome for the outcome card) with the person who clicked as actor, the artifact change, and, for status and
+queue moves, ta_Transition. A card whose artifact has moved on since it was posted changes nothing (stale check).
+
+  Card                 Fires when                                        To            Click
+  criteria-review      criteria version becomes Proposed                 hiring mgr    Lock (version Locked, Advance to
+                                                                                       Criteria locked) | Request changes
+  market-brief         market brief becomes Proposed                     recruiter     Acknowledge (brief Acknowledged)
+  candidate-evidence   ta_Screen puts a candidate in a screened queue    recruiter     Move to interview | Put on hold
+  kit-ready            interview kit becomes Proposed                    hiring mgr    Publish | Request changes
+  record-outcome       a candidate's OUTCOME_AFTER-th scorecard is in    hiring mgr    Proceed | Hold | Close (Outcome row)
+
+The recruiter is the requisition's Recruiter, else its Hiring manager, else its owner; the hiring manager likewise
+falls back to the owner. Cards name candidates by code only and never total or rank anything.
+
+POC shortcut: a comment or reason the card asks for is optional; an empty one is logged as "(no comment)". The
+README's repost-with-validationMessage loop is not built.
+
+Connections: the flows use the Dataverse reference from step 7 and a Teams reference, ta_teams, created here. A person
+creates a Microsoft Teams connection once and assigns it to "TA OS Teams" in the solution; until then the flows are
+saved but stay off. Safe to rerun.
+Usage: python provision/11_cards.py --env-url https://<org>.crm.dynamics.com [--write-only]
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+from dv import REPO, Dataverse, StepSkipped, connect, parser
+
+
+def _load(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(file))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+F = _load("flows07", "07_flows.py")
+A = _load("agent10", "10_agent.py")
+v, list_rows, create_row, update_row, unbound_action = F.v, F.list_rows, F.create_row, F.update_row, F.unbound_action
+compose, select, filter_array, condition, scope, first, bind_or_null = (
+    F.compose,
+    F.select,
+    F.filter_array,
+    F.condition,
+    F.scope,
+    F.first,
+    F.bind_or_null,
+)
+
+CARDS = REPO / "cards"
+TEAMS_API = "/providers/Microsoft.PowerApps/apis/shared_teams"
+TEAMS_CONN = "shared_teams"
+TEAMS_REFERENCE = "ta_teams"
+OUTCOME_AFTER = 2  # submitted scorecards per candidate on a kit before the outcome card goes out (POC: no panel table)
+NL = "decodeUriComponent('%0A')"
+SCREENED = ["Strong evidence", "Mixed", "Unclear", "Needs review"]
+
+T = "triggerOutputs()?['body/{}']".format
+TRIGGER_ROW = "triggerOutputs()?['body']"
+REQ_ROW = "first(outputs('Get_requisition')?['body/value'])"
+ACTOR = "first(outputs('Get_actor')?['body/value'])?['systemuserid']"
+CLICK = "body('Post_card')?['data']"
+
+
+def fmt(row: str, column: str) -> str:
+    return f"{row}?['{column}@OData.Community.Display.V1.FormattedValue']"
+
+
+def row_trigger(entity: str, column: str, when: str, message: int = 3) -> dict:
+    """Dataverse 'row added or modified' with a column filter; message 3 = update, 4 = create or update."""
+    return {
+        "type": "OpenApiConnectionWebhook",
+        "inputs": {
+            "host": {"apiId": F.DV_API, "connectionName": F.DV_CONN, "operationId": "SubscribeWebhookTrigger"},
+            "parameters": {
+                "subscriptionRequest/message": message,
+                "subscriptionRequest/entityname": entity,
+                "subscriptionRequest/scope": 4,
+                "subscriptionRequest/filteringattributes": column,
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        "conditions": [{"expression": when}],
+    }
+
+
+def definition(trigger: dict, actions: dict) -> dict:
+    return {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "parameters": {
+            "$connections": {"defaultValue": {}, "type": "Object"},
+            "$authentication": {"defaultValue": {}, "type": "SecureObject"},
+        },
+        "triggers": {"When_a_row_is_changed": trigger},
+        "actions": actions,
+    }
+
+
+def card(name: str, values: dict[str, str]) -> dict:
+    """The template from cards/ with every ${placeholder} replaced by a flow expression (string interpolation)."""
+    template = json.loads((CARDS / f"{name}.json").read_text())
+    template.pop("$schema", None)
+    missing = set()
+
+    def fill(node):
+        if isinstance(node, dict):
+            return {k: fill(val) for k, val in node.items()}
+        if isinstance(node, list):
+            return [fill(val) for val in node]
+        if isinstance(node, str):
+
+            def sub(match: re.Match) -> str:
+                key = match.group(1)
+                if key not in values:
+                    missing.add(key)
+                    return match.group(0)
+                return "@{" + values[key] + "}"
+
+            return re.sub(r"\$\{(\w+)\}", sub, node)
+        return node
+
+    filled = fill(template)
+    if missing:
+        raise ValueError(f"cards/{name}.json: no value for {', '.join(sorted(missing))}")
+    return filled
+
+
+def post_card(recipient_upn: str) -> dict:
+    return {
+        "type": "OpenApiConnectionWebhook",
+        "inputs": {
+            "host": {"apiId": TEAMS_API, "connectionName": TEAMS_CONN, "operationId": "PostCardAndWaitForResponse"},
+            "parameters": {
+                "poster": "Flow bot",
+                "location": "Chat with Flow bot",
+                "body/body/recipient/to": f"@{{{recipient_upn}}};",
+                "body/body/messageBody": "@{string(outputs('Compose_card'))}",
+                "body/body/updateMessage": "Thanks. Your decision is recorded in TA OS.",
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+    }
+
+
+def people_steps(req_id: str, who: str) -> list[tuple[str, dict]]:
+    """Read the requisition and the card's recipient (who = 'recruiter' or 'manager')."""
+    manager = f"coalesce({REQ_ROW}?['_ta_hiringmanager_value'], {REQ_ROW}?['_ownerid_value'])"
+    person = manager if who == "manager" else f"coalesce({REQ_ROW}?['_ta_recruiter_value'], {manager})"
+    return [
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+        ("Get_recipient", list_rows("systemusers", f"systemuserid eq @{{{person}}}", None, 1)),
+    ]
+
+
+def after_click() -> list[tuple[str, dict]]:
+    return [
+        ("Post_card", post_card("first(outputs('Get_recipient')?['body/value'])?['domainname']")),
+        ("Get_actor", list_rows("systemusers", "azureactivedirectoryobjectid eq @{body('Post_card')?['responder']?['objectId']}", None, 1)),
+    ]
+
+
+def log_row(
+    req_id: str,
+    kind: str,
+    action_expr: str,
+    artifact: str,
+    artifact_id: str,
+    version: str,
+    comment: str,
+    candidate: str | None = None,
+    with_actor: bool = True,
+) -> dict:
+    """An Activity log row; the actor is the person who clicked the card (with_actor=False before anyone has)."""
+    row = {
+        "ta_name": f"@{{concat({action_expr}, ' by card at ', utcNow())}}",
+        "ta_requisition@odata.bind": f"/ta_requisitions(@{{{req_id}}})",
+        "ta_kind": v("Log kind", kind),
+        "ta_action": f"@{{{action_expr}}}",
+        "ta_artifact": artifact,
+        "ta_artifactid": f"@{{{artifact_id}}}",
+        "ta_artifactversion": f"@{version}",
+        "ta_comment": f"@{{{comment}}}",
+        "ta_source": v("Action source", "Card"),
+        "ta_occurredat": "@{utcNow()}",
+        "ta_correlationid": f"@{{{REQ_ROW}?['ta_correlationid']}}",
+    }
+    if with_actor:
+        row["ta_actor@odata.bind"] = bind_or_null("systemusers", ACTOR)
+    if candidate:
+        row["ta_candidate@odata.bind"] = f"/ta_candidates(@{{{candidate}}})"
+    return create_row("ta_activitylogs", row)
+
+
+def comment_of(field: str = "comment") -> str:
+    return f"if(empty(trim(coalesce({CLICK}?['{field}'], ''))), '(no comment)', {CLICK}?['{field}'])"
+
+
+def transition(scope_name: str, target: str, action: str, to: str | None, comment: str) -> dict:
+    params = {
+        "Scope": scope_name,
+        "TargetId": f"@{{{target}}}",
+        "Action": action,
+        "ActorId": f"@{{coalesce({ACTOR}, '')}}",
+        "Source": "Card",
+        "Comment": f"@{{{comment}}}",
+        "CorrelationId": f"@{{{REQ_ROW}?['ta_correlationid']}}",
+    }
+    if to:
+        params["To"] = to
+    return unbound_action("ta_Transition", params)
+
+
+def is_action(name: str) -> dict:
+    return {"and": [{"equals": [f"@{CLICK}?['action']", name]}]}
+
+
+def with_catch(try_actions: list[tuple[str, dict]], title: str, req_id: str) -> dict:
+    """Try scope, then on failure an Activity log row of kind Error naming the failed steps (shown on the requisition)."""
+    message = (
+        "@concat(item()?['name'], ': ', coalesce(item()?['error']?['message'], ''), ' ', string(coalesce("
+        "item()?['outputs']?['body']?['error']?['message'], item()?['outputs']?['errors'], '')))"
+    )
+    return {
+        "Try": scope(try_actions),
+        "Failed_steps": {
+            **filter_array("@result('Try')", "@equals(item()?['status'], 'Failed')"),
+            "runAfter": {"Try": ["Failed", "TimedOut"]},
+        },
+        "Failed_messages": {**select("@body('Failed_steps')", message), "runAfter": {"Failed_steps": ["Succeeded"]}},
+        "Log_error": {
+            **error_row(req_id, f"{title} card", "join(body('Failed_messages'), ' | ')"),
+            "runAfter": {"Failed_messages": ["Succeeded"]},
+        },
+    }
+
+
+KERNEL_ERROR = "coalesce(outputs('{}')?['body']?['error']?['message'], 'see the flow run')"
+
+
+def error_row(req_id: str, title: str, message_expr: str) -> dict:
+    """An Activity log row of kind Error on the requisition (shown on its case file)."""
+    return create_row(
+        "ta_activitylogs",
+        {
+            "ta_name": f"{title} FAILED at @{{utcNow()}}",
+            "ta_requisition@odata.bind": f"/ta_requisitions(@{{{req_id}}})",
+            "ta_kind": v("Log kind", "Error"),
+            "ta_action": title,
+            "ta_comment": "@{" + F.truncate(message_expr, 3900) + "}",
+            "ta_source": v("Action source", "Flow"),
+            "ta_occurredat": "@{utcNow()}",
+        },
+    )
+
+
+def record_url(app_url: str, entity: str, id_expr: str) -> str:
+    return f"concat('{app_url}&pagetype=entityrecord&etn={entity}&id=', {id_expr})"
+
+
+def common(req_id: str, version: str, artifact_id: str) -> dict[str, str]:
+    return {
+        "reqCode": f"{REQ_ROW}?['ta_requisitioncode']",
+        "roleTitle": f"{REQ_ROW}?['ta_name']",
+        "reqId": req_id,
+        "correlationId": f"coalesce({REQ_ROW}?['ta_correlationid'], '')",
+        "version": version,
+        "artifactId": artifact_id,
+        "validationMessage": "''",
+    }
+
+
+def proposed(entity_row: str) -> str:
+    return f"@equals({entity_row}, {v('Version status', 'Proposed')})"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The five card flows
+
+
+def flow_criteria_review(app_url: str) -> dict:
+    req_id, cv_id, version = T("_ta_requisition_value"), T("ta_criteriaversionid"), T("ta_version")
+    must = f"equals(item()?['ta_criteriontype'], {v('Criterion type', 'Must have')})"
+    line = "concat('- ', item()?['ta_name'], if(equals(item()?['ta_includedinlock'], false), ' (left out of the lock)', ''))"
+    flagged = (
+        "concat('- ', item()?['ta_name'], ': **', item()?['ta_flag@OData.Community.Display.V1.FormattedValue'], '**. ', "
+        "coalesce(item()?['ta_flagreason'], ''))"
+    )
+    values = {
+        **common(req_id, version, cv_id),
+        "mustHaveCount": "length(body('Filter_must'))",
+        "niceToHaveCount": "length(body('Filter_nice'))",
+        "flaggedCount": "length(body('Filter_flagged'))",
+        "mustHaveText": f"join(body('Select_must'), {NL})",
+        "niceToHaveText": f"join(body('Select_nice'), {NL})",
+        "flaggedText": f"if(empty(body('Select_flagged')), 'None', join(body('Select_flagged'), {NL}))",
+        "editUrl": record_url(app_url, "ta_criteriaversion", cv_id),
+    }
+    lock = [
+        (
+            "Lock_version",
+            update_row(
+                "ta_criteriaversions",
+                f"@{{{cv_id}}}",
+                {
+                    "ta_versionstatus": v("Version status", "Locked"),
+                    "ta_lockedby@odata.bind": bind_or_null("systemusers", ACTOR),
+                    "ta_lockedat": "@{utcNow()}",
+                },
+            ),
+        ),
+        # The kernel checks the lock (it reads the version just locked) before anything is logged as decided.
+        ("Advance_status", transition("Requisition", req_id, "Advance", "Criteria locked", "'Criteria locked from the Teams card'")),
+        ("Log_lock", log_row(req_id, "Decision", "'LockCriteria'", "Criteria version", cv_id, version, comment_of())),
+    ]
+    refused = {
+        # ta_Transition refused (for example a closed requisition): the version goes back to Draft (Proposed would post
+        # the card again on every refused click) and the reason is logged. Setting it to Proposed later re-sends the card.
+        "Undo_lock": {
+            **update_row(
+                "ta_criteriaversions",
+                f"@{{{cv_id}}}",
+                {"ta_versionstatus": v("Version status", "Draft"), "ta_lockedat": None},
+            ),
+            "runAfter": {"Advance_status": ["Failed"]},
+        },
+        "Log_refused": {
+            **error_row(
+                req_id,
+                "Criteria review card",
+                "concat('Lock refused by ta_Transition, version set back to Draft: ', " + KERNEL_ERROR.format("Advance_status") + ")",
+            ),
+            "runAfter": {"Undo_lock": ["Succeeded"]},
+        },
+    }
+    changes = [
+        ("Back_to_draft", update_row("ta_criteriaversions", f"@{{{cv_id}}}", {"ta_versionstatus": v("Version status", "Draft")})),
+        ("Log_changes", log_row(req_id, "Decision", "'RequestChanges'", "Criteria version", cv_id, version, comment_of())),
+    ]
+    try_actions = [
+        *people_steps(req_id, "manager"),
+        ("List_criteria", list_rows("ta_criterions", f"_ta_criteriaversion_value eq @{{{cv_id}}}", "ta_ordinal asc")),
+        ("Filter_must", filter_array("@outputs('List_criteria')?['body/value']", f"@{must}")),
+        ("Filter_nice", filter_array("@outputs('List_criteria')?['body/value']", f"@not({must})")),
+        (
+            "Filter_flagged",
+            filter_array("@outputs('List_criteria')?['body/value']", f"@not(equals(item()?['ta_flag'], {v('Criterion flag', 'None')}))"),
+        ),
+        ("Select_must", select("@body('Filter_must')", f"@{line}")),
+        ("Select_nice", select("@body('Filter_nice')", f"@{line}")),
+        ("Select_flagged", select("@body('Filter_flagged')", f"@{flagged}")),
+        ("Compose_card", compose(card("criteria-review", values))),
+        *after_click(),
+        ("Get_version_now", list_rows("ta_criteriaversions", f"ta_criteriaversionid eq @{{{cv_id}}}", None, 1)),
+        (
+            "If_still_proposed",
+            condition(
+                {"and": [{"equals": [f"@{first('Get_version_now', 'ta_versionstatus')}", v("Version status", "Proposed")]}]},
+                [
+                    (
+                        "If_lock",
+                        {
+                            "type": "If",
+                            "expression": is_action("LockCriteria"),
+                            "actions": {**F.seq(lock), **refused},
+                            "else": {"actions": F.seq(changes)},
+                        },
+                    )
+                ],
+            ),
+        ),
+    ]
+    trigger = row_trigger("ta_criteriaversion", "ta_versionstatus", proposed(T("ta_versionstatus")))
+    return definition(trigger, with_catch(try_actions, "Criteria review", req_id))
+
+
+def flow_market_brief(app_url: str) -> dict:
+    req_id, brief_id, version = T("_ta_requisition_value"), T("ta_marketbriefid"), T("ta_version")
+    finding = (
+        "concat('- **', item()?['ta_category@OData.Community.Display.V1.FormattedValue'], '** (', "
+        "item()?['ta_confidence@OData.Community.Display.V1.FormattedValue'], ' confidence): ', item()?['ta_name'], "
+        "if(empty(item()?['ta_citation']), '', concat(' [', item()?['ta_citation'], ']')))"
+    )
+    values = {
+        **common(req_id, version, brief_id),
+        "querySummary": f"coalesce({T('ta_querysummary')}, '')",
+        "guardResult": "'Role, level, location and criterion names only'",
+        "asOf": "'Synthetic market dataset (phase 1)'",
+        "findingsText": f"join(body('Select_findings'), {NL})",
+        "briefUrl": record_url(app_url, "ta_marketbrief", brief_id),
+    }
+    acknowledge = [
+        (
+            "Acknowledge_brief",
+            update_row(
+                "ta_marketbriefs",
+                f"@{{{brief_id}}}",
+                {
+                    "ta_versionstatus": v("Version status", "Acknowledged"),
+                    "ta_acknowledgedby@odata.bind": bind_or_null("systemusers", ACTOR),
+                    "ta_acknowledgedat": "@{utcNow()}",
+                },
+            ),
+        ),
+        ("Log_acknowledge", log_row(req_id, "Decision", "'Acknowledge'", "Market brief", brief_id, version, "'Brief acknowledged'")),
+    ]
+    try_actions = [
+        *people_steps(req_id, "recruiter"),
+        ("List_findings", list_rows("ta_marketfindings", f"_ta_marketbrief_value eq @{{{brief_id}}}", "ta_category asc")),
+        ("Select_findings", select("@outputs('List_findings')?['body/value']", f"@{finding}")),
+        ("Compose_card", compose(card("market-brief", values))),
+        *after_click(),
+        ("Get_brief_now", list_rows("ta_marketbriefs", f"ta_marketbriefid eq @{{{brief_id}}}", None, 1)),
+        (
+            "If_still_proposed",
+            condition(
+                {"and": [{"equals": [f"@{first('Get_brief_now', 'ta_versionstatus')}", v("Version status", "Proposed")]}]}, acknowledge
+            ),
+        ),
+    ]
+    trigger = row_trigger("ta_marketbrief", "ta_versionstatus", proposed(T("ta_versionstatus")))
+    return definition(trigger, with_catch(try_actions, "Market brief", req_id))
+
+
+def flow_candidate_evidence(app_url: str) -> dict:
+    req_id, cand_id = T("_ta_requisition_value"), T("ta_candidateid")
+    ev = "first(outputs('Get_evidence')?['body/value'])"
+    ev_id, version = f"{ev}?['ta_evidenceversionid']", f"{ev}?['ta_version']"
+    item = (
+        "concat('- ', coalesce(item()?['_ta_criterion_value@OData.Community.Display.V1.FormattedValue'], item()?['ta_name']), ': **', "
+        "item()?['ta_verdict@OData.Community.Display.V1.FormattedValue'], '**', "
+        "if(empty(item()?['ta_quote']), '', concat(' \"', item()?['ta_quote'], '\"')), if(equals(item()?['ta_quoteverified'], true), ' ✓', ''))"
+    )
+    values = {
+        **common(req_id, version, ev_id),
+        "candidateId": cand_id,
+        "candidateCode": T("ta_name"),
+        "queue": fmt(TRIGGER_ROW, "ta_queue"),
+        "triageReason": f"coalesce({ev}?['ta_triagereason'], '')",
+        "criteriaVersion": f"last(split(coalesce({fmt(ev, '_ta_criteriaversion_value')}, 'v?'), 'v'))",
+        "evidenceText": f"join(body('Select_items'), {NL})",
+        "candidateUrl": record_url(app_url, "ta_candidate", cand_id),
+    }
+
+    def move(action: str) -> list[tuple[str, dict]]:
+        # The kernel moves the queue first; the decision is logged only if it accepted the move.
+        return [
+            (f"Transition_{action}", transition("Candidate", cand_id, action, None, comment_of("reason"))),
+            (
+                f"Log_{action}",
+                log_row(req_id, "Decision", f"'{action}'", "Evidence version", ev_id, version, comment_of("reason"), cand_id),
+            ),
+        ]
+
+    screened = "or(" + ", ".join(f"equals({T('ta_queue')}, {v('Queue', q)})" for q in SCREENED) + ")"
+    when = f"@and({screened}, not(empty({T('_ta_currentevidenceversion_value')})))"
+    try_actions = [
+        *people_steps(req_id, "recruiter"),
+        (
+            "Get_evidence",
+            list_rows("ta_evidenceversions", f"ta_evidenceversionid eq @{{{T('_ta_currentevidenceversion_value')}}}", None, 1),
+        ),
+        ("List_items", list_rows("ta_evidenceitems", f"_ta_evidenceversion_value eq @{{{ev_id}}}", "createdon asc")),
+        ("Select_items", select("@outputs('List_items')?['body/value']", f"@{item}")),
+        ("Compose_card", compose(card("candidate-evidence", values))),
+        *after_click(),
+        ("Get_candidate_now", list_rows("ta_candidates", f"ta_candidateid eq @{{{cand_id}}}", None, 1)),
+        (
+            "If_same_evidence",
+            condition(
+                {
+                    "and": [
+                        {"equals": [f"@{first('Get_candidate_now', '_ta_currentevidenceversion_value')}", f"@{ev_id}"]},
+                        {"equals": [f"@{first('Get_candidate_now', 'ta_queue')}", f"@{T('ta_queue')}"]},
+                    ]
+                },
+                [("If_interview", condition(is_action("MoveToInterview"), move("MoveToInterview"), move("PutOnHold")))],
+            ),
+        ),
+    ]
+    trigger = row_trigger("ta_candidate", "ta_queue", when)
+    return definition(trigger, with_catch(try_actions, "Candidate evidence", req_id))
+
+
+def flow_kit_ready(app_url: str) -> dict:
+    req_id, kit_id, version = T("_ta_requisition_value"), T("ta_interviewkitid"), T("ta_version")
+    is_question = f"equals(item()?['ta_kind'], {v('Question kind', 'Question')})"
+    values = {
+        **common(req_id, version, kit_id),
+        "criteriaVersion": f"last(split(coalesce({fmt(TRIGGER_ROW, '_ta_criteriaversion_value')}, 'v?'), 'v'))",
+        "questionCount": "length(body('Filter_questions'))",
+        "criterionCount": "length(union(body('Select_question_criteria'), body('Select_question_criteria')))",
+        "probeCount": "length(body('Filter_probes'))",
+        "candidateCount": "length(union(body('Select_probe_candidates'), body('Select_probe_candidates')))",
+        "questionsText": f"join(body('Select_questions'), {NL})",
+        "kitUrl": record_url(app_url, "ta_interviewkit", kit_id),
+    }
+    publish = [
+        (
+            "Publish_kit",
+            update_row(
+                "ta_interviewkits",
+                f"@{{{kit_id}}}",
+                {
+                    "ta_versionstatus": v("Version status", "Published"),
+                    "ta_publishedby@odata.bind": bind_or_null("systemusers", ACTOR),
+                    "ta_publishedat": "@{utcNow()}",
+                },
+            ),
+        ),
+        ("Log_publish", log_row(req_id, "Decision", "'Publish'", "Interview kit", kit_id, version, comment_of())),
+    ]
+    changes = [
+        ("Back_to_draft", update_row("ta_interviewkits", f"@{{{kit_id}}}", {"ta_versionstatus": v("Version status", "Draft")})),
+        ("Log_changes", log_row(req_id, "Decision", "'RequestChanges'", "Interview kit", kit_id, version, comment_of())),
+    ]
+    try_actions = [
+        *people_steps(req_id, "manager"),
+        ("List_questions", list_rows("ta_kitquestions", f"_ta_interviewkit_value eq @{{{kit_id}}}", "ta_ordinal asc")),
+        ("Filter_questions", filter_array("@outputs('List_questions')?['body/value']", f"@{is_question}")),
+        ("Filter_probes", filter_array("@outputs('List_questions')?['body/value']", f"@not({is_question})")),
+        ("Select_questions", select("@body('Filter_questions')", "@concat(string(item()?['ta_ordinal']), '. ', item()?['ta_name'])")),
+        ("Select_question_criteria", select("@body('Filter_questions')", "@coalesce(item()?['_ta_criterion_value'], '')")),
+        ("Select_probe_candidates", select("@body('Filter_probes')", "@coalesce(item()?['_ta_candidate_value'], '')")),
+        ("Compose_card", compose(card("kit-ready", values))),
+        *after_click(),
+        ("Get_kit_now", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{kit_id}}}", None, 1)),
+        (
+            "If_still_proposed",
+            condition(
+                {"and": [{"equals": [f"@{first('Get_kit_now', 'ta_versionstatus')}", v("Version status", "Proposed")]}]},
+                [("If_publish", condition(is_action("Publish"), publish, changes))],
+            ),
+        ),
+    ]
+    trigger = row_trigger("ta_interviewkit", "ta_versionstatus", proposed(T("ta_versionstatus")))
+    return definition(trigger, with_catch(try_actions, "Kit ready", req_id))
+
+
+def flow_record_outcome(app_url: str) -> dict:
+    req_id, cand_id, kit_id = T("_ta_requisition_value"), T("_ta_candidate_value"), T("_ta_interviewkit_value")
+    kit = "first(outputs('Get_kit')?['body/value'])"
+    kit_version = f"{kit}?['ta_version']"
+    values = {
+        **common(req_id, kit_version, kit_id),
+        "candidateId": cand_id,
+        "candidateCode": fmt(TRIGGER_ROW, "_ta_candidate_value"),
+        "candidateUrl": record_url(app_url, "ta_candidate", cand_id),
+    }
+    decision = f"trim(coalesce({CLICK}?['decision'], ''))"
+    marker = "OutcomeCardPosted"
+    markers = f"_ta_candidate_value eq @{{{cand_id}}} and ta_artifactid eq '@{{{kit_id}}}' and ta_action eq '{marker}'"
+    decided = condition(
+        {"and": [{"not": {"equals": [f"@{decision}", ""]}}]},
+        [("Log_outcome", log_row(req_id, "Outcome", decision, "Outcome", kit_id, kit_version, comment_of("reason"), cand_id))],
+        [("Log_no_decision", error_row(req_id, "Record outcome card", "'Answered without a decision; nothing recorded'"))],
+    )
+    post = [
+        ("Compose_card", compose(card("record-outcome", values))),
+        *after_click(),
+        ("If_decided", decided),
+    ]
+    # One outcome card per candidate and kit, without queueing runs (each waits for days on its card): a run writes a
+    # marker row, then posts only if its marker is the earliest. Two scorecards submitted together, or a re-submitted
+    # one, never post a second card.
+    complete = [
+        *people_steps(req_id, "manager"),
+        ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{kit_id}}}", None, 1)),
+        (
+            "Log_posted",
+            log_row(req_id, "Reminder", f"'{marker}'", "Outcome", kit_id, kit_version, "'Outcome card sent'", cand_id, with_actor=False),
+        ),
+        ("List_markers", list_rows("ta_activitylogs", markers, "createdon asc,ta_activitylogid asc")),
+        (
+            "If_first_marker",
+            condition(
+                {
+                    "and": [
+                        {"equals": [f"@{first('List_markers', 'ta_activitylogid')}", "@outputs('Log_posted')?['body/ta_activitylogid']"]}
+                    ]
+                },
+                post,
+            ),
+        ),
+    ]
+    try_actions = [
+        (
+            "List_submitted",
+            list_rows(
+                "ta_scorecards",
+                f"_ta_candidate_value eq @{{{cand_id}}} and _ta_interviewkit_value eq @{{{kit_id}}} and ta_scorecardstatus eq 'Submitted'",
+            ),
+        ),
+        ("List_posted", list_rows("ta_activitylogs", markers)),
+        (
+            "If_panel_complete",
+            condition(
+                {
+                    "and": [
+                        {"greaterOrEquals": ["@length(outputs('List_submitted')?['body/value'])", OUTCOME_AFTER]},
+                        {"equals": ["@length(outputs('List_posted')?['body/value'])", 0]},
+                    ]
+                },
+                complete,
+            ),
+        ),
+    ]
+    when = f"@and(equals({T('ta_scorecardstatus')}, 'Submitted'), not(empty({cand_id})), not(empty({kit_id})))"
+    trigger = row_trigger("ta_scorecard", "ta_scorecardstatus", when, message=4)
+    return definition(trigger, with_catch(try_actions, "Record outcome", req_id))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Environment
+
+
+def teams_reference() -> dict:
+    return {
+        TEAMS_CONN: {
+            "runtimeSource": "embedded",
+            "connection": {"connectionReferenceLogicalName": TEAMS_REFERENCE},
+            "api": {"name": TEAMS_CONN},
+        }
+    }
+
+
+def ensure_teams_reference(dv: Dataverse) -> str | None:
+    """Create the Teams connection reference and give it a connection (see ensure_connection_reference in step 7)."""
+    if not dv.first(f"connectionreferences?$select=connectionreferenceid&$filter=connectionreferencelogicalname eq '{TEAMS_REFERENCE}'"):
+        dv.create(
+            "connectionreferences",
+            {
+                "connectionreferencelogicalname": TEAMS_REFERENCE,
+                "connectionreferencedisplayname": "TA OS Teams",
+                "connectorid": TEAMS_API,
+                "description": "Teams connection the decision cards are posted with (Flow bot)",
+            },
+            in_solution=True,
+        )
+        print(f"connection ref  {TEAMS_REFERENCE} created")
+    connection_id = dv.assign_connection(TEAMS_REFERENCE, TEAMS_CONN)
+    if connection_id:
+        print(f"connection ref  {TEAMS_REFERENCE} has a connection")
+    else:
+        print(
+            f"connection ref  {TEAMS_REFERENCE} has no connection: create one (Power Automate > Connections > New connection > "
+            "Microsoft Teams), then rerun; the card flows stay off until then"
+        )
+    return connection_id
+
+
+def build_all(app_url: str) -> list[tuple[str, str, dict]]:
+    return [
+        (
+            "TA - Card criteria review",
+            "Criteria version Proposed -> card to the hiring manager: lock or request changes",
+            flow_criteria_review(app_url),
+        ),
+        ("TA - Card market brief", "Market brief Proposed -> card to the recruiter: acknowledge", flow_market_brief(app_url)),
+        (
+            "TA - Card candidate evidence",
+            "Candidate triaged by ta_Screen -> card to the recruiter: move to interview or hold",
+            flow_candidate_evidence(app_url),
+        ),
+        (
+            "TA - Card kit ready",
+            "Interview kit Proposed -> card to the hiring manager: publish or request changes",
+            flow_kit_ready(app_url),
+        ),
+        (
+            "TA - Card record outcome",
+            f"{OUTCOME_AFTER} scorecards submitted -> card to the hiring manager: record the outcome",
+            flow_record_outcome(app_url),
+        ),
+    ]
+
+
+def run(dv: Dataverse) -> None:
+    dataverse = F.ensure_connection_reference(dv)
+    teams = ensure_teams_reference(dv)
+    failed = []
+    for name, description, defn in build_all(A.app_url(dv)):
+        try:
+            F.upsert_flow(dv, name, description, defn, bool(dataverse and teams), teams_reference())
+        except RuntimeError as exc:
+            print(f"flow FAILED     {name}: {str(exc)[:1500]}")
+            failed.append(name)
+    if failed:
+        raise RuntimeError("flows refused: " + ", ".join(failed))
+
+
+def main() -> None:
+    p = parser(__doc__)
+    p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
+    args = p.parse_args()
+    print("5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome")
+    if args.write_only:
+        for name, description, defn in build_all(A.app_url(None)):
+            F.upsert_flow(None, name, description, defn, False, teams_reference())
+        return
+    if args.dry_run:
+        return
+    try:
+        run(connect(args))
+        print("done")
+    except StepSkipped as exc:
+        print(f"\nSKIPPED: {exc}")
+        sys.exit(2)
+    except RuntimeError as exc:
+        print(f"\nFAILED: {exc}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

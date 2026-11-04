@@ -1,0 +1,141 @@
+"""Step 4: the model-driven app "TA OS": navigation (sitemap) and the tables it shows.
+
+Run after 03_views_forms.py. If the app does not exist the step tries to create it with the minimal body Microsoft
+documents (name, uniquename, webresourceid). If the environment refuses that (0x8005011F has been seen), create the
+app once in the maker portal (Apps > New app > Model-driven, name "TA OS", save) and rerun: the step then fills it.
+Safe to rerun: the sitemap is rewritten; tables already in the app are not added twice.
+Usage: python provision/04_app.py --env-url https://<org>.crm.dynamics.com
+"""
+
+from __future__ import annotations
+
+from xml.sax.saxutils import quoteattr
+
+from dv import Dataverse, StepSkipped, logical, run_step
+from model import TABLES
+
+APP_NAME = "TA OS"
+APP_UNIQUE = "ta_TAOS"
+DEFAULT_ICON = "953b9fac-1e5e-e611-80d6-00155ded156f"  # the default app icon web resource Microsoft ships
+
+NAV: list[tuple[str, list[tuple[str, str]]]] = [
+    (
+        "Work",
+        [("Requisitions", "Requisition"), ("Candidates", "Candidate"), ("Interview kits", "Interview kit"), ("Scorecards", "Scorecard")],
+    ),
+    ("Reference", [("Market briefs", "Market brief"), ("Market data", "Market data point"), ("Activity log", "Activity log")]),
+]
+
+COMPONENT_ENTITY = 1
+COMPONENT_SITEMAP = 62
+
+
+def sitemap_xml() -> str:
+    groups = ""
+    for group_title, items in NAV:
+        subareas = "".join(
+            f'<SubArea Id="sub_{logical(t)}" Entity="{logical(t)}"><Titles><Title LCID="1033" Title={quoteattr(title)}/></Titles></SubArea>'
+            for title, t in items
+        )
+        groups += (
+            f'<Group Id="group_{group_title.lower()}" IntroducedVersion="7.0.0.0"><Titles><Title LCID="1033" Title={quoteattr(group_title)}/></Titles>'
+            f"{subareas}</Group>"
+        )
+    return (
+        '<SiteMap IntroducedVersion="7.0.0.0"><Area Id="area_taos" ShowGroups="true" IntroducedVersion="7.0.0.0">'
+        f'<Titles><Title LCID="1033" Title="TA OS"/></Titles>{groups}</Area></SiteMap>'
+    )
+
+
+def find_app(dv: Dataverse) -> dict | None:
+    apps = dv.get_all("appmodules?$select=appmoduleid,appmoduleidunique,name,uniquename")
+    for app in apps:
+        if app["name"].strip().lower() == APP_NAME.lower() or app["uniquename"].lower() in (APP_UNIQUE.lower(), "taos"):
+            return app
+    print("apps in environment: " + (", ".join(f"{a['name']} ({a['uniquename']})" for a in apps) or "none"))
+    return None
+
+
+def try_create_app(dv: Dataverse) -> dict | None:
+    icon = DEFAULT_ICON
+    if not dv.exists(f"webresourceset({DEFAULT_ICON})?$select=webresourceid"):
+        row = dv.first("webresourceset?$select=webresourceid&$filter=(webresourcetype eq 5 or webresourcetype eq 11)&$orderby=name&$top=1")
+        icon = row["webresourceid"] if row else DEFAULT_ICON
+    body = {"name": APP_NAME, "uniquename": "TAOS", "description": "Recruitment agents POC", "webresourceid": icon}
+    for in_solution in (True, False):
+        try:
+            dv.create("appmodules", body, in_solution=in_solution)
+            print("app created     TA OS")
+            return find_app(dv)
+        except RuntimeError as exc:
+            print(f"  app create failed ({'in solution' if in_solution else 'no solution header'}): {exc}")
+    return None
+
+
+def components(dv: Dataverse, app: dict) -> list[dict]:
+    return dv.get_all(f"appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq {app['appmoduleidunique']}")
+
+
+def run(dv: Dataverse) -> None:
+    app = find_app(dv) or try_create_app(dv)
+    if not app:
+        raise StepSkipped(
+            "the app could not be created over the API. In make.powerapps.com: Apps > New app > Model-driven, name 'TA OS', "
+            "Save (no pages needed). Then rerun this step: it adds navigation and tables."
+        )
+    app_id = app["appmoduleid"]
+    print(f"app             {app['name']} ({app['uniquename']})")
+
+    present = components(dv, app)
+    sitemap_ids = [c["objectid"] for c in present if c["componenttype"] == COMPONENT_SITEMAP]
+    if sitemap_ids:
+        dv.update("sitemaps", sitemap_ids[0], {"sitemapxml": sitemap_xml()})
+        print("sitemap updated")
+        new_components: list[dict] = []
+    else:
+        row = dv.first("sitemaps?$select=sitemapid&$filter=sitemapnameunique eq 'ta_taos_sitemap'")
+        sitemap_id = row["sitemapid"] if row else None
+        if sitemap_id:
+            dv.update("sitemaps", sitemap_id, {"sitemapxml": sitemap_xml()})
+        else:
+            sitemap_id = dv.create(
+                "sitemaps",
+                {"sitemapname": "TA OS", "sitemapnameunique": "ta_taos_sitemap", "sitemapxml": sitemap_xml(), "isappaware": True},
+                True,
+            )
+        print("sitemap created")
+        new_components = [{"@odata.type": "Microsoft.Dynamics.CRM.sitemap", "sitemapid": sitemap_id}]
+
+    present_entities = {c["objectid"].lower() for c in present if c["componenttype"] == COMPONENT_ENTITY}
+    added = 0
+    for table in TABLES:
+        meta = dv.get(f"EntityDefinitions(LogicalName='{logical(table)}')?$select=MetadataId")
+        if meta and meta["MetadataId"].lower() not in present_entities:
+            new_components.append({"@odata.type": "Microsoft.Dynamics.CRM.entity", "entityid": meta["MetadataId"]})
+            added += 1
+    if new_components:
+        dv.call("POST", "AddAppComponents", {"AppId": app_id, "Components": new_components}, in_solution=False)
+    print(f"app components  +{added} tables")
+
+    dv.call(
+        "POST",
+        "PublishXml",
+        {"ParameterXml": f"<importexportxml><appmodules><appmodule>{app_id}</appmodule></appmodules></importexportxml>"},
+        in_solution=False,
+    )
+    print("app published")
+    result = dv.get(f"ValidateApp(AppModuleId={app_id})")
+    if result:
+        issues = result.get("AppValidationResponse", {}).get("ValidationIssueList", [])
+        for issue in issues:
+            print(f"  {issue.get('ErrorType')}: {issue.get('Message')} ({issue.get('DisplayName')})")
+        print("app valid" if not issues else f"app has {len(issues)} validation notes")
+    print(f"open: {dv.env_url}/main.aspx?appid={app_id}")
+
+
+def plan() -> None:
+    print(f"app {APP_NAME}: {sum(len(i) for _, i in NAV)} navigation items, {len(TABLES)} tables")
+
+
+if __name__ == "__main__":
+    run_step(run, __doc__, plan)
