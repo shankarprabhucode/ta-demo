@@ -17,10 +17,12 @@
       "spacing": "Medium",
       "items": [
         { "type": "TextBlock", "text": "Flagged criteria", "weight": "Bolder" },
-        { "type": "TextBlock", "text": "${flaggedText}", "wrap": true }
+        { "type": "TextBlock", "text": "${flaggedText}", "wrap": true },
+        { "type": "TextBlock", "text": "Leave out of the lock (untick one only to keep it):", "weight": "Bolder", "wrap": true, "spacing": "Small", "isVisible": "${hasFlagged}" },
+        { "type": "Input.ChoiceSet", "id": "leaveOut", "isMultiSelect": true, "style": "expanded", "choices": "${flaggedChoices}", "value": "${flaggedIds}", "isVisible": "${hasFlagged}" }
       ]
     },
-    { "type": "TextBlock", "text": "Locking freezes this version. Screening evidence and the interview kit are built from it. If the list is not right, edit it in the app first, or request changes with a comment.", "wrap": true, "isSubtle": true, "spacing": "Medium" },
+    { "type": "TextBlock", "text": "Locking freezes this version. Screening evidence and the interview kit are built from it. To change wording, edit it in the app first, or request changes with a comment.", "wrap": true, "isSubtle": true, "spacing": "Medium" },
     { "type": "Input.Text", "id": "comment", "placeholder": "Comment (required for Request changes)", "isMultiline": true, "maxLength": 2000 },
     { "type": "TextBlock", "text": "${validationMessage}", "color": "Attention", "wrap": true }
   ],

@@ -106,8 +106,9 @@ def definition(trigger: dict, actions: dict) -> dict:
     }
 
 
-def card(name: str, values: dict[str, str]) -> dict:
-    """The template from cards/ with every ${placeholder} replaced by a flow expression (string interpolation)."""
+def card(name: str, values: dict[str, str], raw: frozenset[str] = frozenset()) -> dict:
+    """The template from cards/ with every ${placeholder} replaced by a flow expression (string interpolation). A key in
+    `raw` fills a whole value with the expression's own type (a list of choices, a true/false), not a string."""
     template = json.loads((CARDS / f"{name}.json").read_text())
     template.pop("$schema", None)
     missing = set()
@@ -117,6 +118,9 @@ def card(name: str, values: dict[str, str]) -> dict:
             return {k: fill(val) for k, val in node.items()}
         if isinstance(node, list):
             return [fill(val) for val in node]
+        whole = re.fullmatch(r"\$\{(\w+)\}", node) if isinstance(node, str) else None
+        if whole and whole.group(1) in raw:
+            return "@" + values[whole.group(1)]
         if isinstance(node, str):
 
             def sub(match: re.Match) -> str:
@@ -304,8 +308,28 @@ def flow_criteria_review(app_url: str) -> dict:
         "niceToHaveText": f"join(body('Select_nice'), {NL})",
         "flaggedText": f"if(empty(body('Select_flagged')), 'None', join(body('Select_flagged'), {NL}))",
         "editUrl": record_url(app_url, "ta_criteriaversion", cv_id),
+        # One "leave out" checkbox per flagged criterion, all ticked: a flagged criterion stays in the lock only if the
+        # manager unticks it, so a quick click on Lock never keeps a criterion the agent flagged.
+        "flaggedChoices": "body('Select_flagged_choices')",
+        "flaggedIds": "join(body('Select_flagged_ids'), ',')",
+        "hasFlagged": "greater(length(body('Filter_flagged')), 0)",
     }
+    leave_out = f"split(coalesce({CLICK}?['leaveOut'], ''), ',')"
     lock = [
+        ("Filter_left_out", filter_array("@body('Filter_flagged')", f"@contains({leave_out}, item()?['ta_criterionid'])")),
+        (
+            "For_each_left_out",
+            F.foreach(
+                "@body('Filter_left_out')",
+                [
+                    (
+                        "Leave_out",
+                        update_row("ta_criterions", "@{items('For_each_left_out')?['ta_criterionid']}", {"ta_includedinlock": False}),
+                    )
+                ],
+            ),
+        ),
+        ("Select_left_out", select("@body('Filter_left_out')", "@item()?['ta_name']")),
         (
             "Lock_version",
             update_row(
@@ -320,7 +344,18 @@ def flow_criteria_review(app_url: str) -> dict:
         ),
         # The kernel checks the lock (it reads the version just locked) before anything is logged as decided.
         ("Advance_status", transition("Requisition", req_id, "Advance", "Criteria locked", "'Criteria locked from the Teams card'")),
-        ("Log_lock", log_row(req_id, "Decision", "'LockCriteria'", "Criteria version", cv_id, version, comment_of())),
+        (
+            "Log_lock",
+            log_row(
+                req_id,
+                "Decision",
+                "'LockCriteria'",
+                "Criteria version",
+                cv_id,
+                version,
+                f"concat({comment_of()}, ' | left out of the lock: ', if(empty(body('Select_left_out')), 'none', join(body('Select_left_out'), '; ')))",
+            ),
+        ),
     ]
     refused = {
         # ta_Transition refused (for example a closed requisition): the version goes back to Draft (Proposed would post
@@ -358,7 +393,18 @@ def flow_criteria_review(app_url: str) -> dict:
         ("Select_must", select("@body('Filter_must')", f"@{line}")),
         ("Select_nice", select("@body('Filter_nice')", f"@{line}")),
         ("Select_flagged", select("@body('Filter_flagged')", f"@{flagged}")),
-        ("Compose_card", compose(card("criteria-review", values))),
+        (
+            "Select_flagged_choices",
+            select(
+                "@body('Filter_flagged')",
+                {
+                    "title": "@concat(string(item()?['ta_ordinal']), '. ', item()?['ta_name'])",
+                    "value": "@item()?['ta_criterionid']",
+                },
+            ),
+        ),
+        ("Select_flagged_ids", select("@body('Filter_flagged')", "@item()?['ta_criterionid']")),
+        ("Compose_card", compose(card("criteria-review", values, raw=frozenset({"flaggedChoices", "hasFlagged"})))),
         *after_click(),
         ("Get_version_now", list_rows("ta_criteriaversions", f"ta_criteriaversionid eq @{{{cv_id}}}", None, 1)),
         (
