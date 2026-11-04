@@ -24,8 +24,14 @@ blocks the Dataverse action flows use to call Custom APIs until it is allowed fo
 - **The agent answers and starts requisitions.** It has three tools (`provision/10_agent.py`): two read-only
   (requisition summary, pending decisions) and one writer, the New requisition form (`cards/new-requisition.json`),
   which creates a Draft requisition with the requester as hiring manager and its JD version 1. Scope addition agreed
-  with the TA lead on 2026-11-04. The agent still holds no logic and never writes Dataverse itself; candidates are
+  with the project owner on 2026-11-04. The agent still holds no logic and never writes Dataverse itself; candidates are
   not created from Teams because a card cannot carry a resume file and resumes must not sit in a chat log unredacted.
+- **Agent billing.** The agent runs on Copilot Credits, which a Developer environment does not get and the tenant had
+  none of. On TA-Dev they are billed pay-as-you-go to Azure subscription 1 through the Power Platform billing plan
+  `PowerPlatformbillingplan` (2026-11-04), allocation 0, overage notification at 80%. About 2.4 credits per question
+  in testing. This is billing only: no Azure resource is created, and every other part of TA OS (app, AI buttons,
+  kernel, cards) uses AI Builder and Power Automate, not Copilot Credits. A separate Microsoft 365 Copilot spending
+  policy for Cowork and similar services exists in the tenant; TA OS does not use it.
 - **Connector policy.** The environment's own Advanced Connector Policy allows Dataverse "Perform an unbound action"
   and "Perform a bound action". The environment is kept out of the Microsoft-managed Default Environment Group.
 
@@ -37,6 +43,8 @@ blocks the Dataverse action flows use to call Custom APIs until it is allowed fo
   cards do not. Closing the app path needs the custom review pages with buttons that call `ta_Transition`.
 - Card comments are optional in the POC; the repost-with-validation loop in `cards/README.md` is not built.
 - The Capgemini environment needs the same connector-policy allowance before go-live.
+- Agent usage costs money per question on TA-Dev; an Azure budget alert on the subscription is the cost guard. The
+  Capgemini environment needs Copilot Credits allocated (licences or a billing plan) before the agent can run.
 
 ## Alternatives considered
 

@@ -18,7 +18,7 @@ The purpose of phase 1 is a working, demonstrable proof of concept: one requisit
 
 ## Architecture (do not change without an ADR)
 
-Built on Microsoft Power Platform in the TA team's existing environment. No Azure subscription is required in phase 1.
+Built on Microsoft Power Platform in the TA team's existing environment. No Azure resources in phase 1; the only Azure use is billing: on TA-Dev the agent's Copilot Credits are billed pay-as-you-go to an Azure subscription through a Power Platform billing plan (ADR 0002).
 
 - **Screens:** one Power Apps app, opened in the browser from Teams links (model-driven apps can no longer be embedded in Teams; ADR 0002). Model-driven app over the case file tables, with custom pages for the review screens (criteria lock, screening queues, side-by-side ratings, case file history). Entra single sign-on comes from Teams.
 - **Chat:** one Copilot Studio agent published to Teams. It answers questions about a requisition, lists pending decisions, and starts a requisition from the New requisition form (ADR 0002). Its actions call Power Automate flows; it never writes Dataverse directly and holds no logic.
