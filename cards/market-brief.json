@@ -1,0 +1,30 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "msteams": { "width": "Full" },
+  "body": [
+    { "type": "TextBlock", "text": "${reqCode} · ${roleTitle}", "isSubtle": true, "wrap": true },
+    { "type": "TextBlock", "text": "Market brief v${version}", "size": "Large", "weight": "Bolder", "wrap": true },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Query sent", "value": "${querySummary}" },
+        { "title": "Outbound guard", "value": "${guardResult}" },
+        { "title": "Data as of", "value": "${asOf}" }
+      ]
+    },
+    { "type": "TextBlock", "text": "Findings", "weight": "Bolder", "spacing": "Medium" },
+    { "type": "TextBlock", "text": "${findingsText}", "wrap": true },
+    { "type": "TextBlock", "text": "Advisory only. Every finding cites a data point from the synthetic market dataset and carries a confidence label. No candidate or employee data was sent.", "wrap": true, "isSubtle": true, "spacing": "Medium" }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Acknowledge",
+      "style": "positive",
+      "data": { "cardId": "market-brief", "reqId": "${reqId}", "artifact": "Market brief", "artifactId": "${artifactId}", "version": "${version}", "action": "Acknowledge", "correlationId": "${correlationId}" }
+    },
+    { "type": "Action.OpenUrl", "title": "Open brief", "url": "${briefUrl}" }
+  ]
+}

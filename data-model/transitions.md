@@ -1,0 +1,64 @@
+# Transitions
+
+`ta_Transition` is the only writer of Requisition status and Candidate queue. The allowed transitions are a table in the kernel code, unit-tested. Every call writes an Activity log row with `Kind = Transition`. No role check in the POC: any signed-in user may raise any human action.
+
+## Requisition status
+
+| From | Action | To | Raised by |
+|---|---|---|---|
+| (no status) | Open | Draft | Whoever creates the requisition: the New requisition form, step 8 |
+| Draft | SubmitCriteria | Criteria review | Flow, after criteria are extracted |
+| Criteria review | RequestChanges | Draft | Hiring manager, from the card |
+| Criteria review | LockCriteria | Criteria locked | Hiring manager, from the card |
+| Criteria locked | ReopenCriteria | Criteria review | App button; creates a new Criteria version copied from the locked one |
+| Criteria locked | StartScreening | Screening | App button |
+| Screening | ReopenCriteria | Criteria review | App button; candidates are re-screened on the next lock |
+| Screening | StartInterviews | Interviewing | App button; builds the kit |
+| Interviewing | AllScorecardsIn | Decision pending | Flow, when every scorecard is submitted |
+| Decision pending | CloseRequisition | Closed | App button |
+
+### Advance (POC buttons)
+
+In the POC the requisition moves forward when a person clicks a button, not from app buttons per transition. The
+requisition flows call `ta_Transition` with action `Advance` and a target: Criteria review (Extract criteria),
+Screening (Run matching) or Interviewing (Build interview kit). The kernel (`Transitions.AdvancePath`) applies the
+forward rules above in order, one log row each, and does nothing if the requisition is already at or past the target,
+with one exception: Extract criteria on a Criteria locked or Screening requisition is ReopenCriteria (a person asked
+for new criteria). Decision pending and Closed refuse all AI work. Criteria locked (the card's Lock), Screening and
+Interviewing always need the latest criteria version's Version status to be Locked, even when the status does not move,
+so nobody screens or interviews against criteria being revised; the LockCriteria step's actor is the person who locked
+it. A requisition with no status is opened first (Open). Only criteria with Included in lock = Yes are matched, used in
+the kit, or counted by triage. Extract criteria marks older Proposed and Draft versions Superseded.
+
+## Candidate queue
+
+| From | Action | To | Raised by |
+|---|---|---|---|
+| Unscreened | Triage | Strong evidence, Mixed, Unclear or Needs review | `ta_Screen` |
+| Any screened queue or Hold | MoveToInterview | Interview | Recruiter, card or app |
+| Any screened queue or Interview | PutOnHold | Hold | Recruiter, card or app; reason required |
+| Hold | ReturnToReview | Needs review | App |
+| Any except Unscreened | Retriage | Unscreened | Flow, when a new criteria version is locked |
+
+Triage counts the must-haves of the locked criteria version the evidence was built from (Included in lock = Yes), not
+only the ones the matching prompt returned: a locked must-have with no evidence item is "not assessed" and makes the
+candidate Unclear. A version with no locked must-haves sends the candidate to Needs review.
+
+After a new evidence version, `ta_Screen` applies `Transitions.TriageActions`: an Unscreened candidate (or one with
+no queue) is triaged; one in Strong evidence, Mixed, Unclear or Needs review is retriaged then triaged; one in Interview
+or Hold stays where a person put it, and only the evidence version records the triage result.
+
+There is no Reject action and no Rejected queue. A candidate leaves the process only through an Activity log row with `Kind = Outcome` and action `Close`, written from the outcome card by a person.
+
+## Triage rules (in `ta_Screen`, after quote verification)
+
+Only must-have criteria count. The Needs review conditions are checked first, then the three evidence rules in order; the rule that fired is stored in `Triage reason`.
+
+| Rule | Queue |
+|---|---|
+| Every must-have is Met | Strong evidence |
+| No must-have is Unclear, at least one is Partly met | Mixed |
+| At least one must-have is Unclear and the parse succeeded | Unclear |
+| Parse failed, no evidence items, or a must-have quote failed verification | Needs review |
+
+Quote verification: the quote must appear verbatim in the redacted text after whitespace normalisation. A failed quote sets `Quote verified = No` and `Verdict = Unclear`, whatever the model said.

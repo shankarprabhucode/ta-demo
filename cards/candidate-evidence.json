@@ -1,0 +1,37 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "msteams": { "width": "Full" },
+  "body": [
+    { "type": "TextBlock", "text": "${reqCode}", "isSubtle": true, "wrap": true },
+    { "type": "TextBlock", "text": "${candidateCode} · evidence v${version}", "size": "Large", "weight": "Bolder", "wrap": true },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Queue", "value": "${queue}" },
+        { "title": "Why", "value": "${triageReason}" },
+        { "title": "Criteria", "value": "v${criteriaVersion}" }
+      ]
+    },
+    { "type": "TextBlock", "text": "Evidence per criterion", "weight": "Bolder", "spacing": "Medium" },
+    { "type": "TextBlock", "text": "${evidenceText}", "wrap": true },
+    { "type": "TextBlock", "text": "Quotes are verbatim from the redacted resume and were checked in code (✓). A quote that could not be found is shown as Unclear. Nice-to-have verdicts are shown but do not affect the queue.", "wrap": true, "isSubtle": true, "spacing": "Medium" },
+    { "type": "Input.Text", "id": "reason", "placeholder": "Reason (required for Put on hold)", "isMultiline": true, "maxLength": 1000 },
+    { "type": "TextBlock", "text": "${validationMessage}", "color": "Attention", "wrap": true }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Move to interview",
+      "style": "positive",
+      "data": { "cardId": "candidate-evidence", "reqId": "${reqId}", "candidateId": "${candidateId}", "artifact": "Evidence version", "artifactId": "${artifactId}", "version": "${version}", "action": "MoveToInterview", "correlationId": "${correlationId}" }
+    },
+    {
+      "type": "Action.Submit",
+      "title": "Put on hold",
+      "data": { "cardId": "candidate-evidence", "reqId": "${reqId}", "candidateId": "${candidateId}", "artifact": "Evidence version", "artifactId": "${artifactId}", "version": "${version}", "action": "PutOnHold", "correlationId": "${correlationId}" }
+    },
+    { "type": "Action.OpenUrl", "title": "Open candidate", "url": "${candidateUrl}" }
+  ]
+}

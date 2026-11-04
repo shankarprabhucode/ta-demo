@@ -1,0 +1,25 @@
+name: check
+on:
+  push:
+  pull_request:
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test kernel/TA.Kernel.sln --nologo
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruff jsonschema pyyaml
+      - run: ruff check evals scripts
+      - run: ruff format --check evals scripts
+      - run: python scripts/validate_schemas.py
+      - run: python evals/synthetic/generate.py --out /tmp/synth && test -f /tmp/synth/manifest.json

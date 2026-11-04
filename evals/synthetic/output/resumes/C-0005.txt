@@ -1,0 +1,36 @@
+Liomir Mendis
+Senior data engineer
+liomir.mendis49@example.com | +1 416 555 0185 | linkedin.com/in/liomir-mendis-742
+98 Orchard Road, Manchester
+Date of birth: 6 March 1991
+
+Summary
+9 years of experience. Liomir enjoys working in small teams and writing things down.
+
+Experience
+
+Placeholder Software, 2022 to 2024
+- Completed a Spark fundamentals course and wrote a proof-of-concept Spark job for log parsing.
+- Worked with a team of 12 people across 4 regions.
+
+Demo Finance Co, 2020 to 2022
+- Designed dimensional models and wrote dbt transformations with tests for a 400-table warehouse.
+- Worked with a team of 8 people across 3 regions.
+
+Demo Finance Co, 2018 to 2020
+- Used cloud storage buckets and managed notebooks; infrastructure was owned by another team.
+- Worked with a team of 11 people across 2 regions.
+
+Placeholder Software, 2016 to 2018
+- Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.
+- Worked with a team of 10 people across 2 regions.
+
+Demo Finance Co, 2012 to 2014
+- Ran a Kafka cluster for event ingestion with schema registry and consumer lag alerting.
+- Worked with a team of 11 people across 3 regions.
+
+Education
+- Bachelor's degree, Statistics, 2012
+
+References
+- Available on request; former manager Mr Mendis can be contacted via liomir.mendis49@example.com.

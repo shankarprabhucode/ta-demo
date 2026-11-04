@@ -1,0 +1,24 @@
+Jovmir Thorne
+Senior data engineer
+jovmir.thorne14@example.com | +44 7700 900813 | linkedin.com/in/jovmir-thorne-820
+110 Maple Road, Pune
+Date of birth: 28 June 1988
+
+Summary
+12 years of experience. Jovmir enjoys working in small teams and writing things down.
+
+Experience
+
+Fictional Analytics Ltd, 2016 to 2018
+- Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.
+- Worked with a team of 11 people across 4 regions.
+
+Demo Finance Co, 2014 to 2016
+- Mentored two junior engineers through their first year, running weekly design reviews.
+- Worked with a team of 5 people across 2 regions.
+
+Education
+- Bachelor's degree, Computer science, 2009
+
+References
+- Available on request; former manager Mr Thorne can be contacted via jovmir.thorne14@example.com.

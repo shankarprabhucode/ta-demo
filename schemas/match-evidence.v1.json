@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TA Match evidence v1 output",
+  "type": "object",
+  "required": ["items"],
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["criterion_id", "verdict", "quote", "rationale"],
+        "additionalProperties": false,
+        "properties": {
+          "criterion_id": { "type": "string", "minLength": 1 },
+          "verdict": { "type": "string", "enum": ["met", "partly_met", "unclear"] },
+          "quote": { "type": "string", "maxLength": 2000 },
+          "rationale": { "type": "string", "maxLength": 1000 }
+        }
+      }
+    }
+  }
+}

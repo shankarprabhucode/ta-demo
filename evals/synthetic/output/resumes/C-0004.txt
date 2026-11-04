@@ -1,0 +1,35 @@
+Galra Quiroga
+Senior data engineer
+galra.quiroga94@example.com | +91 98765 45827 | linkedin.com/in/galra-quiroga-524
+137 Quarry Road, Manchester
+
+Summary
+10 years of experience. Galra enjoys working in small teams and writing things down.
+
+Experience
+
+Placeholder Software, 2022 to 2024
+- Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.
+- Worked with a team of 9 people across 4 regions.
+
+Demo Finance Co, 2020 to 2022
+- Wrote reporting SQL against an existing warehouse and maintained a handful of views.
+- Worked with a team of 10 people across 3 regions.
+
+Fictional Analytics Ltd, 2018 to 2020
+- Deployed data platform infrastructure on Azure with Terraform, including Data Lake Storage and Synapse.
+- Worked with a team of 11 people across 2 regions.
+
+Placeholder Software, 2016 to 2018
+- Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.
+- Worked with a team of 9 people across 2 regions.
+
+Fictional Analytics Ltd, 2014 to 2016
+- Mentored two junior engineers through their first year, running weekly design reviews.
+- Worked with a team of 12 people across 2 regions.
+
+Education
+- Bachelor's degree, Information systems, 2011
+
+References
+- Available on request; former manager Mr Quiroga can be contacted via galra.quiroga94@example.com.

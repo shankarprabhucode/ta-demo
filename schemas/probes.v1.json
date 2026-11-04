@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TA Probes v1 output",
+  "type": "object",
+  "required": ["probes"],
+  "additionalProperties": false,
+  "properties": {
+    "probes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["criterion_id", "evidence_item_id", "question", "gap_reason"],
+        "additionalProperties": false,
+        "properties": {
+          "criterion_id": { "type": "string", "minLength": 1 },
+          "evidence_item_id": { "type": "string", "minLength": 1 },
+          "question": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "gap_reason": { "type": "string", "maxLength": 500 }
+        }
+      }
+    }
+  }
+}

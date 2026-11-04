@@ -1,0 +1,308 @@
+{
+  "seed": 20261102,
+  "note": "All data synthetic. No real person, company or address.",
+  "jds": [
+    {
+      "code": "REQ-0001",
+      "title": "Senior data engineer",
+      "level": "Senior",
+      "location": "Toronto (hybrid)",
+      "file": "evals/synthetic/output/jds/REQ-0001-senior-data-engineer.md",
+      "planted_flags": [
+        {
+          "text": "Required: a digital native who fits a young, fast-moving team.",
+          "flag": "discriminatory"
+        },
+        {
+          "text": "Required: 10+ years of experience with Databricks.",
+          "flag": "inflated"
+        }
+      ],
+      "must_haves": [
+        "Required: 4+ years building production Spark pipelines.",
+        "Required: dimensional modelling and dbt in a warehouse of real size.",
+        "Required: infrastructure on a public cloud with infrastructure as code.",
+        "Required: Python with tests and CI."
+      ]
+    },
+    {
+      "code": "REQ-0002",
+      "title": "Product manager, billing",
+      "level": "Mid",
+      "location": "London (remote in the UK)",
+      "file": "evals/synthetic/output/jds/REQ-0002-product-manager-billing.md",
+      "planted_flags": [
+        {
+          "text": "Required: a self-starter with a positive attitude.",
+          "flag": "untestable"
+        },
+        {
+          "text": "Required: recent graduate from a top university.",
+          "flag": "discriminatory"
+        }
+      ],
+      "must_haves": [
+        "Required: led customer discovery that resulted in a shipped product.",
+        "Required: owned a roadmap for an engineering team.",
+        "Required: defined and used product metrics to make a decision."
+      ]
+    }
+  ],
+  "resumes": [
+    {
+      "candidate_code": "C-0001",
+      "jd_code": "REQ-0001",
+      "text_file": "evals/synthetic/output/resumes/C-0001.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0001.pdf",
+      "planted_pii": {
+        "name": "Jovlin Thorne",
+        "email": "jovlin.thorne26@example.com",
+        "phone": "+91 98765 41732",
+        "linkedin": "linkedin.com/in/jovlin-thorne-888",
+        "address": "105 Juniper Road, Bengaluru"
+      },
+      "designed_profile": {
+        "spark": "met",
+        "sql_modeling": "met",
+        "cloud": "met",
+        "python": "met",
+        "mentoring": "met",
+        "kafka": "met"
+      }
+    },
+    {
+      "candidate_code": "C-0002",
+      "jd_code": "REQ-0001",
+      "text_file": "evals/synthetic/output/resumes/C-0002.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0002.pdf",
+      "planted_pii": {
+        "name": "Galric Brandt",
+        "email": "galric.brandt73@example.com",
+        "phone": "+44 7700 900614",
+        "linkedin": "linkedin.com/in/galric-brandt-634",
+        "address": "138 Fenwick Road, Paris"
+      },
+      "designed_profile": {
+        "spark": "met",
+        "sql_modeling": "met",
+        "cloud": "met",
+        "python": "met",
+        "mentoring": "partly",
+        "kafka": "absent"
+      }
+    },
+    {
+      "candidate_code": "C-0003",
+      "jd_code": "REQ-0001",
+      "text_file": "evals/synthetic/output/resumes/C-0003.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0003.pdf",
+      "planted_pii": {
+        "name": "Davnel Thorne",
+        "email": "davnel.thorne12@example.com",
+        "phone": "+44 7700 900103",
+        "linkedin": "linkedin.com/in/davnel-thorne-266",
+        "address": "69 Ridge Road, Montreal"
+      },
+      "designed_profile": {
+        "spark": "met",
+        "sql_modeling": "met",
+        "cloud": "met",
+        "python": "met",
+        "mentoring": "absent",
+        "kafka": "partly"
+      }
+    },
+    {
+      "candidate_code": "C-0004",
+      "jd_code": "REQ-0001",
+      "text_file": "evals/synthetic/output/resumes/C-0004.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0004.pdf",
+      "planted_pii": {
+        "name": "Galra Quiroga",
+        "email": "galra.quiroga94@example.com",
+        "phone": "+91 98765 45827",
+        "linkedin": "linkedin.com/in/galra-quiroga-524",
+        "address": "137 Quarry Road, Manchester"
+      },
+      "designed_profile": {
+        "spark": "met",
+        "sql_modeling": "partly",
+        "cloud": "met",
+        "python": "met",
+        "mentoring": "met",
+        "kafka": "absent"
+      }
+    },
+    {
+      "candidate_code": "C-0005",
+      "jd_code": "REQ-0001",
+      "text_file": "evals/synthetic/output/resumes/C-0005.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0005.pdf",
+      "planted_pii": {
+        "name": "Liomir Mendis",
+        "email": "liomir.mendis49@example.com",
+        "phone": "+1 416 555 0185",
+        "linkedin": "linkedin.com/in/liomir-mendis-742",
+        "address": "98 Orchard Road, Manchester",
+        "dob": "6 March 1991"
+      },
+      "designed_profile": {
+        "spark": "partly",
+        "sql_modeling": "met",
+        "cloud": "partly",
+        "python": "met",
+        "mentoring": "absent",
+        "kafka": "met"
+      }
+    },
+    {
+      "candidate_code": "C-0006",
+      "jd_code": "REQ-0001",
+      "text_file": "evals/synthetic/output/resumes/C-0006.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0006.pdf",
+      "planted_pii": {
+        "name": "Davric Petrova",
+        "email": "davric.petrova89@example.com",
+        "phone": "+44 7700 900918",
+        "linkedin": "linkedin.com/in/davric-petrova-755",
+        "address": "81 Quarry Road, Pune"
+      },
+      "designed_profile": {
+        "spark": "met",
+        "sql_modeling": "met",
+        "cloud": "absent",
+        "python": "met",
+        "mentoring": "partly",
+        "kafka": "absent"
+      }
+    },
+    {
+      "candidate_code": "C-0007",
+      "jd_code": "REQ-0001",
+      "text_file": "evals/synthetic/output/resumes/C-0007.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0007.pdf",
+      "planted_pii": {
+        "name": "Fenric Quiroga",
+        "email": "fenric.quiroga72@example.com",
+        "phone": "+1 416 555 0165",
+        "linkedin": "linkedin.com/in/fenric-quiroga-996",
+        "address": "74 Ridge Road, Lyon"
+      },
+      "designed_profile": {
+        "spark": "absent",
+        "sql_modeling": "partly",
+        "cloud": "met",
+        "python": "partly",
+        "mentoring": "absent",
+        "kafka": "absent"
+      }
+    },
+    {
+      "candidate_code": "C-0008",
+      "jd_code": "REQ-0001",
+      "text_file": "evals/synthetic/output/resumes/C-0008.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0008.pdf",
+      "planted_pii": {
+        "name": "Jovmir Thorne",
+        "email": "jovmir.thorne14@example.com",
+        "phone": "+44 7700 900813",
+        "linkedin": "linkedin.com/in/jovmir-thorne-820",
+        "address": "110 Maple Road, Pune",
+        "dob": "28 June 1988"
+      },
+      "designed_profile": {
+        "spark": "absent",
+        "sql_modeling": "absent",
+        "cloud": "absent",
+        "python": "met",
+        "mentoring": "met",
+        "kafka": "absent"
+      }
+    },
+    {
+      "candidate_code": "C-0009",
+      "jd_code": "REQ-0002",
+      "text_file": "evals/synthetic/output/resumes/C-0009.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0009.pdf",
+      "planted_pii": {
+        "name": "Galric Quiroga",
+        "email": "galric.quiroga82@example.com",
+        "phone": "+91 98765 46945",
+        "linkedin": "linkedin.com/in/galric-quiroga-367",
+        "address": "71 Fenwick Road, Bengaluru"
+      },
+      "designed_profile": {
+        "discovery": "met",
+        "roadmap": "met",
+        "metrics": "met",
+        "b2b_saas": "met",
+        "stakeholders": "met"
+      }
+    },
+    {
+      "candidate_code": "C-0010",
+      "jd_code": "REQ-0002",
+      "text_file": "evals/synthetic/output/resumes/C-0010.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0010.pdf",
+      "planted_pii": {
+        "name": "Davra Vasari",
+        "email": "davra.vasari90@example.com",
+        "phone": "+91 98765 46636",
+        "linkedin": "linkedin.com/in/davra-vasari-206",
+        "address": "150 Ridge Road, Paris"
+      },
+      "designed_profile": {
+        "discovery": "met",
+        "roadmap": "partly",
+        "metrics": "met",
+        "b2b_saas": "partly",
+        "stakeholders": "absent"
+      }
+    },
+    {
+      "candidate_code": "C-0011",
+      "jd_code": "REQ-0002",
+      "text_file": "evals/synthetic/output/resumes/C-0011.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0011.pdf",
+      "planted_pii": {
+        "name": "Gallin Petrova",
+        "email": "gallin.petrova76@example.com",
+        "phone": "+1 416 555 0173",
+        "linkedin": "linkedin.com/in/gallin-petrova-244",
+        "address": "10 Quarry Road, Paris",
+        "dob": "7 June 1987"
+      },
+      "designed_profile": {
+        "discovery": "partly",
+        "roadmap": "met",
+        "metrics": "absent",
+        "b2b_saas": "met",
+        "stakeholders": "partly"
+      }
+    },
+    {
+      "candidate_code": "C-0012",
+      "jd_code": "REQ-0002",
+      "text_file": "evals/synthetic/output/resumes/C-0012.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0012.pdf",
+      "planted_pii": {
+        "name": "Belsha Lavoie",
+        "email": "belsha.lavoie25@example.com",
+        "phone": "+1 416 555 0178",
+        "linkedin": "linkedin.com/in/belsha-lavoie-491",
+        "address": "112 Orchard Road, Pune"
+      },
+      "designed_profile": {
+        "discovery": "absent",
+        "roadmap": "absent",
+        "metrics": "partly",
+        "b2b_saas": "absent",
+        "stakeholders": "met"
+      }
+    }
+  ],
+  "market": {
+    "file": "evals/synthetic/output/market/datapoints.csv",
+    "rows": 56
+  }
+}

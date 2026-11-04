@@ -1,0 +1,29 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "body": [
+    { "type": "TextBlock", "text": "New requisition", "size": "Large", "weight": "Bolder", "wrap": true },
+    { "type": "TextBlock", "text": "You become its hiring manager. Nothing runs until someone chooses Extract criteria in TA OS.", "wrap": true, "isSubtle": true, "spacing": "Small" },
+    { "type": "Input.Text", "id": "title", "label": "Role title", "placeholder": "Senior data engineer", "maxLength": 200, "isRequired": true, "errorMessage": "Give the role title." },
+    {
+      "type": "Input.ChoiceSet",
+      "id": "level",
+      "label": "Level",
+      "value": "Senior",
+      "choices": [
+        { "title": "Junior", "value": "Junior" },
+        { "title": "Mid", "value": "Mid" },
+        { "title": "Senior", "value": "Senior" },
+        { "title": "Lead", "value": "Lead" },
+        { "title": "Principal", "value": "Principal" }
+      ]
+    },
+    { "type": "Input.Text", "id": "location", "label": "Location", "placeholder": "Toronto", "maxLength": 100 },
+    { "type": "Input.Text", "id": "jdText", "label": "Job description", "isMultiline": true, "maxLength": 20000, "isRequired": true, "errorMessage": "Paste the job description." },
+    { "type": "TextBlock", "text": "Synthetic or approved JD text only. Never paste candidate or employee details.", "wrap": true, "isSubtle": true, "size": "Small" }
+  ],
+  "actions": [
+    { "type": "Action.Submit", "title": "Create requisition", "style": "positive", "data": { "formId": "new-requisition", "action": "Create" } }
+  ]
+}

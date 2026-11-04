@@ -1,0 +1,116 @@
+# CLAUDE.md — Recruitment Agents MVP (TA OS, phase 1)
+
+This file is read at the start of every Claude Code session. Keep it current.
+It describes **phase 1 only**. Do not add components that are not listed here; propose them instead.
+
+## What we are building
+
+Four cooperating AI agents that help a talent-acquisition team, delivered inside Microsoft Teams and independent of any ATS:
+
+1. **JD Optimization** — takes an existing job description, extracts testable criteria (must-have / nice-to-have, each with a definition, evidence rule and source line), flags problem criteria, and suggests an optimized, compliant JD.
+2. **Market Intelligence** — advisory market brief for a role (talent availability, pay guidance, scarce skill combinations), every finding sourced and labelled with confidence. In phase 1 it is grounded on a curated synthetic market dataset loaded into Dataverse.
+3. **Screening** — parses resumes, redacts personal data, checks each locked criterion with a verbatim resume quote, verifies quotes in code, and sorts candidates into review queues. No scores, no rejections.
+4. **Interview Kit** — builds questions and a rating rubric per criterion, adds probes for each candidate's evidence gaps, collects independent interviewer scorecards, shows ratings side by side.
+
+People make every decision. Agents propose; humans approve.
+
+The purpose of phase 1 is a working, demonstrable proof of concept: one requisition taken end to end through all four agents, with every artifact versioned and every decision logged. It is deliberately small: one environment, one solution, no access control, the fewest tables, flows and cards that show the loop. The TA team builds and owns the low-code parts; developers own the kernel.
+
+## Architecture (do not change without an ADR)
+
+Built on Microsoft Power Platform in the TA team's existing environment. No Azure subscription is required in phase 1.
+
+- **Screens:** one Power Apps app, opened in the browser from Teams links (model-driven apps can no longer be embedded in Teams; ADR 0002). Model-driven app over the case file tables, with custom pages for the review screens (criteria lock, screening queues, side-by-side ratings, case file history). Entra single sign-on comes from Teams.
+- **Chat:** one Copilot Studio agent published to Teams. It answers questions about a requisition, lists pending decisions, and starts a requisition from the New requisition form (ADR 0002). Its actions call Power Automate flows; it never writes Dataverse directly and holds no logic.
+- **Cards:** Adaptive Cards posted by Power Automate ("post a card and wait for a response") for five decisions: criteria lock, market brief acknowledgement, candidate queue move, kit publish, outcome. JD approval, scorecards and the side-by-side view are app pages. One card per decision, addressed to one role, carrying the requisition id and artifact version in its action payload. Cards update in place after the action.
+- **Case file:** Dataverse tables in one solution, `TA OS`. Every artifact is versioned (criteria v1, v2…) as new rows, never edited after lock. Each artifact table is written by exactly one agent's flows. Downstream rows carry a lookup to the exact upstream version they were built from.
+- **Kernel:** one C# Dataverse plugin assembly exposing three Custom APIs: `ta_Redact` (redaction of parsed resume text), `ta_Screen` (quote verification then triage) and `ta_Transition` (status and queue changes). All deterministic logic lives here, in a pure class library with no Dataverse dependency, wrapped by thin plugin classes. Flows call the Custom APIs; nothing else implements these rules.
+- **Supervisor:** a status column on Requisition plus one Activity log table. Every status change goes through `ta_Transition`, which checks the allowed transitions (a table in kernel code), writes the status and the log row in one call. One daily flow posts reminders for pending decisions.
+- **Events:** Dataverse row triggers ("row added or modified") fire one flow per consumer. Each trigger has a column filter so a flow fires once per event. Flow retry policy handles transient failure; a run that still fails writes an Activity log row of kind Error, shown on the requisition in the app. Trigger payloads carry identifiers and versions, never text.
+- **AI:** AI Builder custom prompts with JSON output for extraction, flagging, JD rewrite, market brief, evidence matching, questions and probes. AI Builder document processing for resume parsing. Prompt outputs are validated in the calling flow with Parse JSON against the schema in `schemas/`. The evidence-matching prompt has no actions or tools.
+- **Identity and access:** Entra single sign-on from Teams. In the POC every demo user is a system administrator on the environment. No security roles, business units, teams or column security. The role names (hiring manager, recruiter, panel, TA lead) are labels in the demo script, not permissions. Access control is phase 2 and needs an ADR.
+- **Storage:** original resumes in a Dataverse file column; redacted text in a separate column, which is the only text any prompt reads. JD versions and published JDs live in Dataverse and are exported from the app.
+- **ALM:** solutions exported with the Power Platform CLI and unpacked into the repo as source. GitHub Actions builds and tests the kernel, runs the solution checker, and validates schemas. Deployment to the TA environment is manual import in phase 1.
+- **Telemetry:** flow run history and Dataverse auditing on every case-file table. Every row written by an agent carries `ta_correlationid`.
+- **Environment:** the TA team's existing Power Platform environment (Power Apps, Dataverse, Copilot Studio, AI Builder). Launch environment to be confirmed.
+
+Not in phase 1 (do not add without an ADR): security roles, business units, column security, idempotency ledgers, dead-letter tables, Azure Functions or any Azure resource, Presidio, Document Intelligence, Service Bus, AI Search, SharePoint, external market data feeds, org-chart sync, ATS adapters, automated eval pipeline.
+
+## Repository layout
+
+```
+solutions/
+  ta_os/            the one solution as unpacked source (pac solution unpack): tables, choices, env variables, Custom APIs, flows, prompts, app, Copilot Studio agent
+kernel/
+  TA.Kernel/        pure logic: Redact, VerifyQuotes, Triage, Transition
+  TA.Kernel.Plugins/ Custom API plugin wrappers (framework Dataverse requires)
+  TA.Kernel.Tests/  xUnit tests, redaction recall test against synthetic set
+data-model/         table definitions, ERD, allowed transitions
+prompts/            versioned copies of AI Builder prompts: <agent>/<name>.v<N>.md
+schemas/            JSON schemas for every prompt output and every card action payload
+cards/              Adaptive Card JSON templates, one per decision
+flows/              design doc per flow: trigger, consumer, idempotency key, retries
+evals/              synthetic generator (Python), datasets, thresholds.yaml, results/<date>.md
+docs/adr/           architecture decision records
+docs/demo/          demo script and presenter notes
+.github/workflows   kernel build + test, solution checker, schema validation
+```
+
+## Non-negotiable rules
+
+1. **No real personal data, ever.** Use only synthetic resumes and JDs generated by `evals/synthetic/`. Never paste, fetch or load real candidate or employee data into any environment. Never put real names, emails or phone numbers in fixtures or test rows.
+2. **No secrets in code or solutions.** Use environment variables and connection references. No keys, connection strings or credentials in flows, plugins or the repo.
+3. **Humans decide.** No flow, prompt or plugin may reject a candidate, send an offer, or change a locked criterion without a recorded human action.
+4. **Evidence, not scores.** Screening outputs `met | partly_met | unclear` plus a verbatim quote. A quote that fails verification in `ta_Screen` is downgraded to `unclear`. Never produce numeric candidate scores or rankings. Interviewer ratings are entered by humans per criterion and are never totalled, averaged or ranked.
+5. **Deterministic where it matters.** Redaction, quote verification, triage and state transitions are C# in the kernel, fully unit-tested — never a prompt, a Power Fx expression or a flow condition.
+6. **Access control is out of scope for the POC.** Every table holding requisition data has a parental Requisition lookup so a case file deletes as one unit. Security roles, teams and column security arrive together in phase 2 with an ADR; do not add them piecemeal.
+7. **Every model call** is an AI Builder prompt with a JSON output schema; the prompt name carries its version; the flow validates the output with Parse JSON and records `prompt_version` and `model` on the result row; resume/JD text is passed as an input parameter inside a clearly delimited block. The evidence-matching prompt has no tools.
+8. **Market Intelligence** never sends candidate or employee data outbound; the market flow builds its query from the requisition's role, level, location and criterion names only, never reads a candidate or resume table, and stores the exact query on the brief. This holds even though phase-1 grounding is local.
+9. **Interviewers give every rating.** The interview agent never rates, summarizes into a verdict, or analyses transcripts, audio or video.
+10. **Status changes only through `ta_Transition`**, each with an audit row. No flow or app sets the status column directly.
+
+## Conventions
+
+- Dataverse: publisher prefix `ta_`. Tables, columns, flows and prompts are named in `data-model/naming.md`. Every editable table keeps Dataverse's row version; flows compare the version they read with the one the card or screen carried and refuse stale writes.
+- Users are referenced by Dataverse system user, which maps to the Entra object ID, never by email.
+- Kernel: C#, nullable enabled, analyzers on, xUnit. Pure logic in `TA.Kernel` has no reference to Dataverse SDKs. Plugins are thin wrappers that map Custom API parameters to kernel calls.
+- Prompts: never edit a released AI Builder prompt; create `<name> v<N+1>`, save a copy under `prompts/`, and update the flow to call it.
+- Schemas: every prompt output and card action payload has a JSON schema in `schemas/`; the flow's Parse JSON step uses that schema verbatim.
+- Cards: templates in `cards/` with placeholders; action payload always includes `reqId`, `artifact`, `version`, `action`.
+- Flows: one trigger, one consumer, one idempotency key, documented in `flows/`. Flows run under the recruiter demo account in the POC.
+- Synthetic data: Python 3.11, `ruff`, fixed seed, planted personal data recorded in a manifest for the recall test.
+- Commits: small, one task per commit, message starts with the Developer WBS ID, e.g. `3.4.2: ta_Transition custom API`.
+
+## How to work in this repo
+
+- **Plan first.** For any task larger than a single flow or function, write a short plan (solutions, tables, flows, kernel files, tests, risks) and wait for approval before editing.
+- **Tests first** for everything in the kernel.
+- **Verify before claiming done:** run `make check` (kernel build and tests, solution checker, schema validation, ruff on evals). For prompt changes, run the synthetic eval set in the environment and record the result in `evals/results/`. Report the actual output, including failures.
+- **Stay in scope.** Don't add agents, tables, premium connectors or licences not in the current task. Propose them instead.
+- **Ask before** changing architecture, adding a connector that needs a DLP exception, adding access control, or deleting tables or data.
+- When unsure about a Dataverse, Power Automate, AI Builder or Copilot Studio detail, check the current Microsoft docs rather than guessing; note the doc URL in the PR description.
+
+## Commands
+
+```
+make setup          # dotnet SDK check, pac CLI check, Python venv for evals, pre-commit
+make preflight      # read-only checks of an environment before a build (ENV_URL=..., ACCOUNT=...)
+make build-env      # build an environment end to end: ENV_URL=... ACCOUNT=... [DEMO=1] [FROM=<step>]; see docs/build/00-new-environment.md
+make check          # kernel build + tests, solution checker, schema validation, ruff
+make kernel-test    # xUnit incl. redaction recall against synthetic manifest
+make solution-pull  # export solutions from the TA environment and unpack into solutions/
+make solution-push  # pack and import solutions into the TA environment
+make synth          # generate synthetic JDs, resumes, market dataset
+make evals          # print the manual eval checklist and open the results template
+```
+
+(If a command doesn't exist yet, creating it is part of the first sprint.)
+
+## Definition of done (every task)
+
+- Code or solution reviewed; `make check` passes; kernel coverage held or improved
+- New tables and screens walked through once with the demo accounts
+- Flows carry `ta_correlationid`; failures visible in flow run history and the Activity log
+- Prompts and schemas versioned; synthetic eval run recorded if prompt behaviour changed
+- Solution imported into the TA environment; `data-model/`, `flows/` or `cards/` docs updated
+- No secrets; no real personal data

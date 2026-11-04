@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "New requisition form (cards/new-requisition.json) as submitted to TA - Agent create requisition",
+  "type": "object",
+  "required": ["formId", "action", "title", "jdText"],
+  "additionalProperties": false,
+  "properties": {
+    "formId": { "const": "new-requisition" },
+    "action": { "const": "Create" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "level": { "type": "string", "enum": ["Junior", "Mid", "Senior", "Lead", "Principal"] },
+    "location": { "type": "string", "maxLength": 100 },
+    "jdText": { "type": "string", "minLength": 1, "maxLength": 20000 }
+  }
+}

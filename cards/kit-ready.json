@@ -1,0 +1,30 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "msteams": { "width": "Full" },
+  "body": [
+    { "type": "TextBlock", "text": "${reqCode} · ${roleTitle}", "isSubtle": true, "wrap": true },
+    { "type": "TextBlock", "text": "Interview kit v${version} drafted", "size": "Large", "weight": "Bolder", "wrap": true },
+    { "type": "TextBlock", "text": "${questionCount} questions across ${criterionCount} criteria (v${criteriaVersion}) · ${probeCount} candidate probes for ${candidateCount} candidates", "wrap": true, "spacing": "Small" },
+    { "type": "TextBlock", "text": "Sample questions", "weight": "Bolder", "spacing": "Medium" },
+    { "type": "TextBlock", "text": "${questionsText}", "wrap": true },
+    { "type": "TextBlock", "text": "Each question has a four-level rubric. Probes target gaps in a candidate's screening evidence and are only shown to that candidate's interviewers. Publishing sends the kit to the panel; interviewers rate every criterion themselves.", "wrap": true, "isSubtle": true, "spacing": "Medium" },
+    { "type": "Input.Text", "id": "comment", "placeholder": "Comment (required for Request changes)", "isMultiline": true, "maxLength": 2000 },
+    { "type": "TextBlock", "text": "${validationMessage}", "color": "Attention", "wrap": true }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Publish kit",
+      "style": "positive",
+      "data": { "cardId": "kit-ready", "reqId": "${reqId}", "artifact": "Interview kit", "artifactId": "${artifactId}", "version": "${version}", "action": "Publish", "correlationId": "${correlationId}" }
+    },
+    {
+      "type": "Action.Submit",
+      "title": "Request changes",
+      "data": { "cardId": "kit-ready", "reqId": "${reqId}", "artifact": "Interview kit", "artifactId": "${artifactId}", "version": "${version}", "action": "RequestChanges", "correlationId": "${correlationId}" }
+    },
+    { "type": "Action.OpenUrl", "title": "Edit kit", "url": "${kitUrl}" }
+  ]
+}

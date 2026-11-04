@@ -1,0 +1,39 @@
+Jovlin Thorne
+Senior data engineer
+jovlin.thorne26@example.com | +91 98765 41732 | linkedin.com/in/jovlin-thorne-888
+105 Juniper Road, Bengaluru
+
+Summary
+6 years of experience. Jovlin enjoys working in small teams and writing things down.
+
+Experience
+
+Demo Finance Co, 2022 to 2024
+- Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.
+- Worked with a team of 12 people across 3 regions.
+
+Placeholder Software, 2020 to 2022
+- Designed dimensional models and wrote dbt transformations with tests for a 400-table warehouse.
+- Worked with a team of 6 people across 4 regions.
+
+Fictional Analytics Ltd, 2018 to 2020
+- Deployed data platform infrastructure on Azure with Terraform, including Data Lake Storage and Synapse.
+- Worked with a team of 4 people across 2 regions.
+
+Fictional Analytics Ltd, 2016 to 2018
+- Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.
+- Worked with a team of 11 people across 4 regions.
+
+Fictional Analytics Ltd, 2014 to 2016
+- Mentored two junior engineers through their first year, running weekly design reviews.
+- Worked with a team of 3 people across 3 regions.
+
+Placeholder Software, 2012 to 2014
+- Ran a Kafka cluster for event ingestion with schema registry and consumer lag alerting.
+- Worked with a team of 12 people across 4 regions.
+
+Education
+- Bachelor's degree, Computer science, 2015
+
+References
+- Available on request; former manager Mr Thorne can be contacted via jovlin.thorne26@example.com.

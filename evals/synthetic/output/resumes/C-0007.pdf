@@ -1,0 +1,63 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Length 1176 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+50 790 Td
+(Fenric Quiroga) Tj T*
+(Senior data engineer) Tj T*
+(fenric.quiroga72@example.com | +1 416 555 0165 | linkedin.com/in/fenric-quiroga-996) Tj T*
+(74 Ridge Road, Lyon) Tj T*
+() Tj T*
+(Summary) Tj T*
+(6 years of experience. Fenric enjoys working in small teams and writing things down.) Tj T*
+() Tj T*
+(Experience) Tj T*
+() Tj T*
+(Placeholder Software, 2020 to 2022) Tj T*
+(- Wrote reporting SQL against an existing warehouse and maintained a handful of views.) Tj T*
+(- Worked with a team of 8 people across 4 regions.) Tj T*
+() Tj T*
+(Demo Finance Co, 2018 to 2020) Tj T*
+(- Deployed data platform infrastructure on Azure with Terraform, including Data Lake Storage and Synapse.) Tj T*
+(- Worked with a team of 5 people across 3 regions.) Tj T*
+() Tj T*
+(Placeholder Software, 2016 to 2018) Tj T*
+(- Wrote Python scripts for ad-hoc analysis and data cleaning.) Tj T*
+(- Worked with a team of 10 people across 4 regions.) Tj T*
+() Tj T*
+(Education) Tj T*
+(- Bachelor's degree, Information systems, 2015) Tj T*
+() Tj T*
+(References) Tj T*
+(- Available on request; former manager Mr Quiroga can be contacted via fenric.quiroga72@example.com.) Tj T*
+ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
+endobj
+5 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000136 00000 n 
+0000001364 00000 n 
+0000001490 00000 n 
+trailer
+<< /Size 6 /Root 5 0 R >>
+startxref
+1539
+%%EOF

@@ -1,0 +1,31 @@
+Davric Petrova
+Senior data engineer
+davric.petrova89@example.com | +44 7700 900918 | linkedin.com/in/davric-petrova-755
+81 Quarry Road, Pune
+
+Summary
+8 years of experience. Davric enjoys working in small teams and writing things down.
+
+Experience
+
+Example Retail Group, 2022 to 2024
+- Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.
+- Worked with a team of 8 people across 2 regions.
+
+Example Retail Group, 2020 to 2022
+- Designed dimensional models and wrote dbt transformations with tests for a 400-table warehouse.
+- Worked with a team of 4 people across 3 regions.
+
+Example Retail Group, 2016 to 2018
+- Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.
+- Worked with a team of 3 people across 3 regions.
+
+Placeholder Software, 2014 to 2016
+- Onboarded one intern over a summer.
+- Worked with a team of 3 people across 3 regions.
+
+Education
+- Bachelor's degree, Information systems, 2013
+
+References
+- Available on request; former manager Mr Petrova can be contacted via davric.petrova89@example.com.

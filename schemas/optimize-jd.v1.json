@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TA Optimize JD v1 output",
+  "type": "object",
+  "required": ["jd_text", "change_summary", "compliance_notes"],
+  "additionalProperties": false,
+  "properties": {
+    "jd_text": { "type": "string", "minLength": 200, "maxLength": 100000 },
+    "change_summary": { "type": "array", "items": { "type": "string", "maxLength": 500 } },
+    "compliance_notes": { "type": "array", "items": { "type": "string", "maxLength": 500 } }
+  }
+}

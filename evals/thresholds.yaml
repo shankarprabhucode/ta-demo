@@ -1,0 +1,9 @@
+# Manual eval thresholds for the POC. Counts, not scores.
+criteria_wrong_type_per_jd: 1
+criteria_missing_source_quote: 0
+planted_flags_missed: 0
+quotes_failing_verification_per_10_resumes: 1
+verdicts_disagreed_per_10_resumes: 2
+market_findings_dropped: 0
+kit_questions_missing: 0
+personal_data_surviving_redaction: 0

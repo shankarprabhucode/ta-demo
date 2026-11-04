@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adaptive Card action payload",
+  "type": "object",
+  "required": ["cardId", "reqId", "artifact", "artifactId", "version", "action", "correlationId"],
+  "properties": {
+    "cardId": { "type": "string", "enum": ["criteria-review", "market-brief", "candidate-evidence", "kit-ready", "record-outcome"] },
+    "reqId": { "type": "string", "minLength": 36, "maxLength": 36 },
+    "artifact": { "type": "string", "enum": ["Criteria version", "JD version", "Market brief", "Evidence version", "Interview kit", "Scorecard", "Outcome"] },
+    "artifactId": { "type": "string", "maxLength": 64 },
+    "version": { "type": ["string", "integer"] },
+    "action": { "type": "string", "enum": ["LockCriteria", "RequestChanges", "Acknowledge", "MoveToInterview", "PutOnHold", "Publish", "RecordOutcome"] },
+    "correlationId": { "type": "string", "maxLength": 64 },
+    "candidateId": { "type": "string", "maxLength": 36 },
+    "comment": { "type": "string", "maxLength": 2000 },
+    "reason": { "type": "string", "maxLength": 2000 },
+    "decision": { "type": "string", "enum": ["Proceed", "Hold", "Close"] }
+  }
+}

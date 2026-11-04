@@ -1,0 +1,27 @@
+Fenric Quiroga
+Senior data engineer
+fenric.quiroga72@example.com | +1 416 555 0165 | linkedin.com/in/fenric-quiroga-996
+74 Ridge Road, Lyon
+
+Summary
+6 years of experience. Fenric enjoys working in small teams and writing things down.
+
+Experience
+
+Placeholder Software, 2020 to 2022
+- Wrote reporting SQL against an existing warehouse and maintained a handful of views.
+- Worked with a team of 8 people across 4 regions.
+
+Demo Finance Co, 2018 to 2020
+- Deployed data platform infrastructure on Azure with Terraform, including Data Lake Storage and Synapse.
+- Worked with a team of 5 people across 3 regions.
+
+Placeholder Software, 2016 to 2018
+- Wrote Python scripts for ad-hoc analysis and data cleaning.
+- Worked with a team of 10 people across 4 regions.
+
+Education
+- Bachelor's degree, Information systems, 2015
+
+References
+- Available on request; former manager Mr Quiroga can be contacted via fenric.quiroga72@example.com.

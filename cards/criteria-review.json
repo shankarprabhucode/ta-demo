@@ -1,0 +1,41 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "msteams": { "width": "Full" },
+  "body": [
+    { "type": "TextBlock", "text": "${reqCode} · ${roleTitle}", "isSubtle": true, "wrap": true },
+    { "type": "TextBlock", "text": "Criteria v${version} ready for review", "size": "Large", "weight": "Bolder", "wrap": true },
+    { "type": "TextBlock", "text": "${mustHaveCount} must-have · ${niceToHaveCount} nice-to-have · ${flaggedCount} flagged", "wrap": true, "spacing": "Small" },
+    { "type": "TextBlock", "text": "Must have", "weight": "Bolder", "spacing": "Medium" },
+    { "type": "TextBlock", "text": "${mustHaveText}", "wrap": true },
+    { "type": "TextBlock", "text": "Nice to have", "weight": "Bolder", "spacing": "Medium" },
+    { "type": "TextBlock", "text": "${niceToHaveText}", "wrap": true },
+    {
+      "type": "Container",
+      "style": "warning",
+      "spacing": "Medium",
+      "items": [
+        { "type": "TextBlock", "text": "Flagged criteria", "weight": "Bolder" },
+        { "type": "TextBlock", "text": "${flaggedText}", "wrap": true }
+      ]
+    },
+    { "type": "TextBlock", "text": "Locking freezes this version. Screening evidence and the interview kit are built from it. If the list is not right, edit it in the app first, or request changes with a comment.", "wrap": true, "isSubtle": true, "spacing": "Medium" },
+    { "type": "Input.Text", "id": "comment", "placeholder": "Comment (required for Request changes)", "isMultiline": true, "maxLength": 2000 },
+    { "type": "TextBlock", "text": "${validationMessage}", "color": "Attention", "wrap": true }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Lock criteria",
+      "style": "positive",
+      "data": { "cardId": "criteria-review", "reqId": "${reqId}", "artifact": "Criteria version", "artifactId": "${artifactId}", "version": "${version}", "action": "LockCriteria", "correlationId": "${correlationId}" }
+    },
+    {
+      "type": "Action.Submit",
+      "title": "Request changes",
+      "data": { "cardId": "criteria-review", "reqId": "${reqId}", "artifact": "Criteria version", "artifactId": "${artifactId}", "version": "${version}", "action": "RequestChanges", "correlationId": "${correlationId}" }
+    },
+    { "type": "Action.OpenUrl", "title": "Edit in app", "url": "${editUrl}" }
+  ]
+}

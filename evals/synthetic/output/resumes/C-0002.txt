@@ -1,0 +1,35 @@
+Galric Brandt
+Senior data engineer
+galric.brandt73@example.com | +44 7700 900614 | linkedin.com/in/galric-brandt-634
+138 Fenwick Road, Paris
+
+Summary
+8 years of experience. Galric enjoys working in small teams and writing things down.
+
+Experience
+
+Example Retail Group, 2022 to 2024
+- Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.
+- Worked with a team of 7 people across 3 regions.
+
+Fictional Analytics Ltd, 2020 to 2022
+- Designed dimensional models and wrote dbt transformations with tests for a 400-table warehouse.
+- Worked with a team of 10 people across 4 regions.
+
+Fictional Analytics Ltd, 2018 to 2020
+- Deployed data platform infrastructure on Azure with Terraform, including Data Lake Storage and Synapse.
+- Worked with a team of 10 people across 2 regions.
+
+Placeholder Software, 2016 to 2018
+- Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.
+- Worked with a team of 8 people across 4 regions.
+
+Demo Finance Co, 2014 to 2016
+- Onboarded one intern over a summer.
+- Worked with a team of 5 people across 3 regions.
+
+Education
+- Bachelor's degree, Computer science, 2013
+
+References
+- Available on request; former manager Mr Brandt can be contacted via galric.brandt73@example.com.

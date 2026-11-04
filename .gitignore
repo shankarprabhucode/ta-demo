@@ -1,0 +1,28 @@
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# .NET
+bin/
+obj/
+*.user
+*.snk
+TestResults/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# Power Platform
+*.zip
+local.settings.json
+pac-auth/
+
+# Generated synthetic data is committed; everything else under output is not
+evals/synthetic/output/**/*.tmp
+
+# Flow definitions generated per environment (contain environment ids)
+provision/generated/

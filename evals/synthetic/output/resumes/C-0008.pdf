@@ -1,0 +1,60 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Length 1022 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+50 790 Td
+(Jovmir Thorne) Tj T*
+(Senior data engineer) Tj T*
+(jovmir.thorne14@example.com | +44 7700 900813 | linkedin.com/in/jovmir-thorne-820) Tj T*
+(110 Maple Road, Pune) Tj T*
+(Date of birth: 28 June 1988) Tj T*
+() Tj T*
+(Summary) Tj T*
+(12 years of experience. Jovmir enjoys working in small teams and writing things down.) Tj T*
+() Tj T*
+(Experience) Tj T*
+() Tj T*
+(Fictional Analytics Ltd, 2016 to 2018) Tj T*
+(- Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.) Tj T*
+(- Worked with a team of 11 people across 4 regions.) Tj T*
+() Tj T*
+(Demo Finance Co, 2014 to 2016) Tj T*
+(- Mentored two junior engineers through their first year, running weekly design reviews.) Tj T*
+(- Worked with a team of 5 people across 2 regions.) Tj T*
+() Tj T*
+(Education) Tj T*
+(- Bachelor's degree, Computer science, 2009) Tj T*
+() Tj T*
+(References) Tj T*
+(- Available on request; former manager Mr Thorne can be contacted via jovmir.thorne14@example.com.) Tj T*
+ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
+endobj
+5 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000136 00000 n 
+0000001210 00000 n 
+0000001336 00000 n 
+trailer
+<< /Size 6 /Root 5 0 R >>
+startxref
+1385
+%%EOF

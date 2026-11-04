@@ -1,0 +1,35 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "msteams": { "width": "Full" },
+  "body": [
+    { "type": "TextBlock", "text": "${reqCode} · ${roleTitle}", "isSubtle": true, "wrap": true },
+    { "type": "TextBlock", "text": "Record outcome: ${candidateCode}", "size": "Large", "weight": "Bolder", "wrap": true },
+    { "type": "TextBlock", "text": "This records your decision for this candidate. It does not close the requisition; that is a separate action in the app.", "wrap": true, "spacing": "Small" },
+    {
+      "type": "Input.ChoiceSet",
+      "id": "decision",
+      "label": "Decision",
+      "style": "expanded",
+      "isRequired": true,
+      "errorMessage": "Choose a decision",
+      "choices": [
+        { "title": "Proceed", "value": "Proceed" },
+        { "title": "Hold", "value": "Hold" },
+        { "title": "Close", "value": "Close" }
+      ]
+    },
+    { "type": "Input.Text", "id": "reason", "label": "Reason", "placeholder": "Required for Close", "isMultiline": true, "maxLength": 2000 },
+    { "type": "TextBlock", "text": "${validationMessage}", "color": "Attention", "wrap": true }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Record outcome",
+      "style": "positive",
+      "data": { "cardId": "record-outcome", "reqId": "${reqId}", "candidateId": "${candidateId}", "artifact": "Outcome", "artifactId": "${artifactId}", "version": "${version}", "action": "RecordOutcome", "correlationId": "${correlationId}" }
+    },
+    { "type": "Action.OpenUrl", "title": "Open candidate", "url": "${candidateUrl}" }
+  ]
+}
