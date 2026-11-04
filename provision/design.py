@@ -38,6 +38,7 @@ CLASSID = {
     "bool": "{B0C6723A-8BFC-4A47-9F01-77A2E57B9E6B}",
 }
 SUBGRID = "{E7A81278-8635-4d9e-8D4D-59480B391C5B}"
+SYSTEM_COLUMNS = {"createdon", "modifiedon"}  # used as given, not through logical()
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -131,11 +132,59 @@ VIEWS: dict[str, View] = {
             ("Occurred at", True),
         ),
         View("req_jd", "JD version", "TA OS: JD versions, newest first", ["Version", "Kind", "Version status"], ("Version", True)),
+        # Candidate screen
+        View(
+            "cand_evidence",
+            "Evidence version",
+            "TA OS: evidence versions, newest first",
+            ["Version", "Triage queue", "Triage reason", "Criteria version", "Verifier version"],
+            ("Version", True),
+        ),
+        View(
+            "cand_resumes",
+            "Resume",
+            "TA OS: resumes, newest first",
+            ["Parse status", "Redaction version", "Requested action", "Last run"],
+            ("createdon", True),
+        ),
+        View(
+            "cand_probes",
+            "Kit question",
+            "TA OS: probes and questions",
+            ["Kind", "Criterion", "Gap reason", "Interview kit"],
+            ("Ordinal", False),
+        ),
+        View(
+            "cand_scorecards",
+            "Scorecard",
+            "TA OS: scorecards by interviewer",
+            ["Interviewer", "Interview kit", "Scorecard status", "Submitted at"],
+            ("Submitted at", True),
+        ),
+        # Criteria version screen
+        View(
+            "cv_criteria",
+            "Criterion",
+            "TA OS: criteria in order",
+            ["Ordinal", "Criterion type", "Flag", "Flag reason", "Included in lock"],
+            ("Ordinal", False),
+        ),
+        View(
+            "cv_evidence",
+            "Evidence version",
+            "TA OS: evidence built on these criteria",
+            ["Candidate", "Version", "Triage queue", "Triage reason"],
+            ("Triage queue", False),
+        ),
     ]
 }
 
-# The Requisitions list (the table's default view): what someone scans to pick their requisition.
-REQUISITION_LIST = (["Requisition code", "Status", "Hiring manager", "Recruiter", "Level", "Location", "Opened at"], ("Opened at", True))
+# Each table's main list (its default view): what someone scans to pick a row.
+LISTS: dict[str, tuple[list[str], tuple[str, bool]]] = {
+    "Requisition": (["Requisition code", "Status", "Hiring manager", "Recruiter", "Level", "Location", "Opened at"], ("Opened at", True)),
+    "Candidate": (["Requisition", "Queue", "Current evidence version.Triage reason"], ("Queue", False)),
+    "Criteria version": (["Requisition", "Version", "Version status", "Locked by", "Locked at"], ("createdon", True)),
+}
 
 DESIGNS: dict[str, Design] = {
     "Requisition": Design(
@@ -186,7 +235,57 @@ DESIGNS: dict[str, Design] = {
             ("Scorecard item", "Requisition"),
             ("Market finding", "Requisition"),
         ],
-    )
+    ),
+    "Candidate": Design(
+        header=["Requisition", "Queue", "Current evidence version"],
+        labels={"Name": "Candidate", "Current evidence version": "Current evidence"},
+        tabs=[
+            Tab(
+                "overview",
+                "Overview",
+                [
+                    Section("Screening", [["Name", "Queue"], ["Requisition", "Current evidence version"]]),
+                    Section("Evidence versions", grids=[Grid("Evidence versions", "Evidence version", "Candidate", "cand_evidence")]),
+                ],
+            ),
+            Tab("resume", "Resume", [Section("Resumes", grids=[Grid("Resumes", "Resume", "Candidate", "cand_resumes")])]),
+            Tab(
+                "interviews",
+                "Interviews",
+                [
+                    Section("Probes for this candidate", grids=[Grid("Probes", "Kit question", "Candidate", "cand_probes")]),
+                    Section("Scorecards", grids=[Grid("Scorecards", "Scorecard", "Candidate", "cand_scorecards")]),
+                ],
+            ),
+            Tab(
+                "activity", "Activity", [Section("Activity log", grids=[Grid("Activity log", "Activity log", "Candidate", "req_activity")])]
+            ),
+        ],
+    ),
+    "Criteria version": Design(
+        header=["Requisition", "Version", "Version status", "Locked by"],
+        labels={"Name": "Criteria version"},
+        tabs=[
+            Tab(
+                "overview",
+                "Overview",
+                [
+                    Section("Criteria", grids=[Grid("Criteria", "Criterion", "Criteria version", "cv_criteria")]),
+                    Section("Lock", [["Version status", "Locked by"], ["Locked at", None]]),
+                    Section("Source", [["JD version", "Prompt version"], ["Model", None]]),
+                ],
+            ),
+            Tab(
+                "used",
+                "Used by",
+                [
+                    Section("Evidence", grids=[Grid("Evidence versions", "Evidence version", "Criteria version", "cv_evidence")]),
+                    Section("Market briefs", grids=[Grid("Market briefs", "Market brief", "Criteria version", "req_market")]),
+                    Section("Interview kits", grids=[Grid("Interview kits", "Interview kit", "Criteria version", "req_kits")]),
+                ],
+            ),
+        ],
+    ),
 }
 
 # Colours of the choices people scan in views and subgrids (Fluent palette: green done, amber waiting, red attention).
@@ -210,6 +309,9 @@ CHOICE_COLORS: dict[str, dict[str, str]] = {
         "Acknowledged": GREEN,
         "Superseded": GREY,
     },
+    "Verdict": {"Met": GREEN, "Partly met": AMBER, "Unclear": RED},
+    "Criterion flag": {"None": GREY, "Vague": AMBER, "Untestable": AMBER, "Discriminatory": RED, "Inflated": AMBER},
+    "Parse status": {"Pending": GREY, "Parsed": GREEN, "Failed": RED},
     "Queue": {
         "Unscreened": GREY,
         "Strong evidence": GREEN,
@@ -364,7 +466,7 @@ def view_xml(view: View, otc: int) -> tuple[str, str]:
         '<fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">'
         f'<entity name="{entity}"><attribute name="{entity}id"/><attribute name="ta_name"/>'
         + "".join(f'<attribute name="{a}"/>' for a in attributes)
-        + f'<order attribute="{logical(order_attr)}" descending="{str(descending).lower()}"/>'
+        + f'<order attribute="{order_attr if order_attr in SYSTEM_COLUMNS else logical(order_attr)}" descending="{str(descending).lower()}"/>'
         + '<filter type="and"><condition attribute="statecode" operator="eq" value="0"/></filter>'
         + link_xml
         + "</entity></fetch>"
@@ -403,17 +505,17 @@ def ensure_views(dv: Dataverse) -> dict[str, str]:
     return ids
 
 
-def update_requisition_list(dv: Dataverse) -> None:
-    columns, order = REQUISITION_LIST
-    view = View("req_list", "Requisition", "", columns, order)
-    otc = dv.get("EntityDefinitions(LogicalName='ta_requisition')?$select=ObjectTypeCode")["ObjectTypeCode"]
-    default = dv.first(
-        "savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'ta_requisition' and querytype eq 0 and isdefault eq true"
-    )
-    if default:
-        fetch, layout = view_xml(view, otc)
-        dv.update("savedqueries", default["savedqueryid"], {"fetchxml": fetch, "layoutxml": layout})
-        print("  view           Requisitions list (default view)")
+def update_lists(dv: Dataverse) -> None:
+    for table, (columns, order) in LISTS.items():
+        entity = logical(table)
+        otc = dv.get(f"EntityDefinitions(LogicalName='{entity}')?$select=ObjectTypeCode")["ObjectTypeCode"]
+        default = dv.first(
+            f"savedqueries?$select=savedqueryid&$filter=returnedtypecode eq '{entity}' and querytype eq 0 and isdefault eq true"
+        )
+        if default:
+            fetch, layout = view_xml(View("list", table, "", columns, order), otc)
+            dv.update("savedqueries", default["savedqueryid"], {"fetchxml": fetch, "layoutxml": layout})
+            print(f"  view           {table} list (default view)")
 
 
 def apply_forms(dv: Dataverse, view_ids: dict[str, str]) -> None:
@@ -459,7 +561,7 @@ def tidy_related(dv: Dataverse) -> None:
 def apply(dv: Dataverse) -> None:
     print("designed screens")
     view_ids = ensure_views(dv)
-    update_requisition_list(dv)
+    update_lists(dv)
     apply_forms(dv, view_ids)
     apply_colors(dv)
     tidy_related(dv)
