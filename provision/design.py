@@ -258,9 +258,15 @@ VIEWS: dict[str, View] = {
     ]
 }
 
-# Quick view forms: a looked-up row shown inside another form (key -> table, form name, columns).
-QUICK_FORMS: dict[str, tuple[str, str, list[str]]] = {
-    "jd_text": ("JD version", "TA OS: job description", ["Version", "Kind", "Text"]),
+# Quick view forms: a looked-up row shown inside another form (key -> table, form name, columns, subgrids).
+QUICK_FORMS: dict[str, tuple[str, str, list[str], list[Grid]]] = {
+    "jd_text": ("JD version", "TA OS: job description", ["Version", "Kind", "Text"], []),
+    "criteria_current": (
+        "Criteria version",
+        "TA OS: current criteria",
+        ["Version", "Locked by", "Locked at"],
+        [Grid("Criteria", "Criterion", "Criteria version", "cv_criteria")],
+    ),
 }
 QUICK_VIEW = "{5C5600E0-1D6E-4205-A272-BEC85CA58F18}"
 
@@ -288,13 +294,24 @@ DESIGNS: dict[str, Design] = {
                     Section("Role", [["Name", "Level"], ["Location", "Opened at"], [None, "Closed at"]]),
                     Section("Current work", [["Current JD version", "Current criteria version"]]),
                     Section("Job description (current JD version)", quick_view=("Current JD version", "jd_text")),
+                    Section("Criteria (current locked version)", quick_view=("Current criteria version", "criteria_current")),
                 ],
             ),
-            Tab("jd", "JD", [Section("JD versions", grids=[Grid("JD versions", "JD version", "Requisition", "req_jd")])]),
+            # The current JD and criteria are on Overview; these tabs keep every version, for when the history matters.
+            Tab(
+                "jd",
+                "JD history",
+                [Section("All JD versions, newest first", grids=[Grid("JD versions", "JD version", "Requisition", "req_jd")])],
+            ),
             Tab(
                 "criteria",
-                "Criteria",
-                [Section("Criteria versions", grids=[Grid("Criteria versions", "Criteria version", "Requisition", "req_criteria")])],
+                "Criteria history",
+                [
+                    Section(
+                        "All criteria versions, newest first",
+                        grids=[Grid("Criteria versions", "Criteria version", "Requisition", "req_criteria")],
+                    )
+                ],
             ),
             Tab("market", "Market", [Section("Market briefs", grids=[Grid("Market briefs", "Market brief", "Requisition", "req_market")])]),
             Tab(
@@ -621,7 +638,7 @@ def quick_view_cell(lookup: str, key: str, ids: dict[str, str]) -> ET.Element:
     return cell
 
 
-def quick_form_xml(table: str, columns: list[str]) -> str:
+def quick_form_xml(table: str, columns: list[str], grids: list[Grid], view_ids: dict[str, str]) -> str:
     form = ET.Element("form")
     tab = ET.SubElement(
         ET.SubElement(form, "tabs"),
@@ -639,6 +656,8 @@ def quick_form_xml(table: str, columns: list[str]) -> str:
     rows = ET.SubElement(section, "rows")
     for display in columns:
         ET.SubElement(rows, "row").append(field_cell(table, display, display))
+    for grid in grids:
+        ET.SubElement(rows, "row").append(grid_cell(grid, view_ids[grid.view]))
     return ET.tostring(form, encoding="unicode")
 
 
@@ -791,11 +810,11 @@ def tidy_related(dv: Dataverse) -> None:
             print(f"  related menu   {table}: {child} hidden")
 
 
-def ensure_quick_forms(dv: Dataverse) -> dict[str, str]:
+def ensure_quick_forms(dv: Dataverse, view_ids: dict[str, str]) -> dict[str, str]:
     ids: dict[str, str] = {}
-    for key, (table, name, columns) in QUICK_FORMS.items():
+    for key, (table, name, columns, grids) in QUICK_FORMS.items():
         entity = logical(table)
-        body = {"formxml": quick_form_xml(table, columns)}
+        body = {"formxml": quick_form_xml(table, columns, grids, view_ids)}
         row = dv.first(f"systemforms?$select=formid&$filter=objecttypecode eq '{entity}' and type eq 6 and name eq '{name}'")
         if row:
             dv.update("systemforms", row["formid"], body)
@@ -809,7 +828,7 @@ def ensure_quick_forms(dv: Dataverse) -> dict[str, str]:
 def apply(dv: Dataverse) -> None:
     print("designed screens")
     view_ids = ensure_views(dv)
-    view_ids.update(ensure_quick_forms(dv))
+    view_ids.update(ensure_quick_forms(dv, view_ids))
     update_lists(dv)
     apply_forms(dv, view_ids)
     apply_colors(dv)

@@ -191,6 +191,16 @@ public static class Transitions
     }
 
     /// <summary>
+    /// Whether Advance to <paramref name="target"/> makes the latest criteria version the requisition's current one:
+    /// on every step that needs locked criteria (Criteria locked, Screening, Interviewing), when that version is locked.
+    /// A new proposal (Criteria review) is never current until a person locks it.
+    /// </summary>
+    public static bool RecordsCurrentCriteria(string target, bool criteriaLocked)
+    {
+        return criteriaLocked && (target == Status.CriteriaLocked || target == Status.Screening || target == Status.Interviewing);
+    }
+
+    /// <summary>
     /// The queue actions ta_Screen applies after a new evidence version: an unscreened candidate is triaged, one in an
     /// automatic queue is retriaged then triaged, and one a person put in Interview or Hold stays there.
     /// </summary>

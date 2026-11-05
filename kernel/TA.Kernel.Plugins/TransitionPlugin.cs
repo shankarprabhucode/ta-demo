@@ -92,6 +92,14 @@ public sealed class TransitionPlugin : IPlugin
             throw new InvalidPluginExecutionException(ex.Message, ex);
         }
 
+        // The requisition points at the criteria everything downstream is built from (shown on its Overview).
+        if (latest is not null && Transitions.RecordsCurrentCriteria(target, criteriaLocked))
+        {
+            var pointer = new Entity("ta_requisition", requisitionId);
+            pointer["ta_currentcriteriaversion"] = new EntityReference("ta_criteriaversion", latest.Id);
+            service.Update(pointer);
+        }
+
         Guid? logId = null;
         foreach (var step in path)
         {

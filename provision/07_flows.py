@@ -432,7 +432,18 @@ def flow_extract_criteria(prompts: dict[str, str]) -> dict:
     ]
     summary = "criteria v@{outputs('Compose_version')} with @{length(body('Parse_criteria')?['criteria'])} criteria (review, then set Version status to Locked)"
     actions = {"Try": scope(try_actions)}
-    actions.update(dict(finish("ta_requisitions", REQ, "Extract criteria", summary)))
+    actions.update(
+        dict(
+            finish(
+                "ta_requisitions",
+                REQ,
+                "Extract criteria",
+                summary,
+                # the JD the criteria were read from becomes the requisition's current JD (shown on its Overview)
+                {"ta_currentjdversion@odata.bind": bind("ta_jdversions", first("List_JD_versions", "ta_jdversionid"))},
+            )
+        )
+    )
     return definition(row_trigger("ta_requisition", "ta_requestedaction", "Extract criteria"), actions)
 
 
