@@ -1,0 +1,28 @@
+Jovmir Halvorsen
+AWS Connect Engineer
+jovmir.halvorsen24@example.com | +1 416 555 0125 | linkedin.com/in/jovmir-halvorsen-440
+17 Fenwick Road, Toronto
+Date of birth: 15 June 1995
+
+Summary
+6 years of experience. Jovmir enjoys working in small teams and writing things down.
+
+Experience
+
+Placeholder Software, 2020 to 2022
+- Wrote a small Lambda function to log call events to a table.
+- Worked with a team of 8 people across 3 regions.
+
+Placeholder Software, 2018 to 2020
+- Deployed the contact centre stack with AWS CDK across three environments with a review on every change.
+- Worked with a team of 8 people across 3 regions.
+
+Placeholder Software, 2014 to 2016
+- Built Amazon Lex bots for self-service (balance enquiries and appointment booking) that contained 35 percent of calls.
+- Worked with a team of 7 people across 3 regions.
+
+Education
+- Bachelor's degree, Information systems, 2015
+
+References
+- Available on request; former manager Mr Halvorsen can be contacted via jovmir.halvorsen24@example.com.

@@ -1,0 +1,36 @@
+Irasha Quiroga
+AWS Connect Engineer
+irasha.quiroga80@example.com | +91 98765 42392 | linkedin.com/in/irasha-quiroga-715
+53 Maple Road, Montreal
+Date of birth: 2 June 1984
+
+Summary
+5 years of experience. Irasha enjoys working in small teams and writing things down.
+
+Experience
+
+Placeholder Software, 2022 to 2024
+- Designed and ran Amazon Connect contact flows for a 300-seat contact centre: IVR, queues, routing profiles and callbacks.
+- Worked with a team of 10 people across 3 regions.
+
+Example Retail Group, 2020 to 2022
+- Wrote a small Lambda function to log call events to a table.
+- Worked with a team of 9 people across 3 regions.
+
+Fictional Analytics Ltd, 2018 to 2020
+- Deployed the contact centre stack with AWS CDK across three environments with a review on every change.
+- Worked with a team of 4 people across 2 regions.
+
+Placeholder Software, 2016 to 2018
+- Integrated Amazon Connect with a CRM through CTI so agents saw the caller's record and case history on answer.
+- Worked with a team of 3 people across 2 regions.
+
+Demo Finance Co, 2014 to 2016
+- Built Amazon Lex bots for self-service (balance enquiries and appointment booking) that contained 35 percent of calls.
+- Worked with a team of 3 people across 3 regions.
+
+Education
+- Bachelor's degree, Information systems, 2016
+
+References
+- Available on request; former manager Mr Quiroga can be contacted via irasha.quiroga80@example.com.

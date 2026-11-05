@@ -1,0 +1,35 @@
+Irator Okafor
+AWS Connect Engineer
+irator.okafor56@example.com | +44 7700 900155 | linkedin.com/in/irator-okafor-738
+90 Ridge Road, Lyon
+
+Summary
+5 years of experience. Irator enjoys working in small teams and writing things down.
+
+Experience
+
+Example Retail Group, 2022 to 2024
+- Designed and ran Amazon Connect contact flows for a 300-seat contact centre: IVR, queues, routing profiles and callbacks.
+- Worked with a team of 3 people across 4 regions.
+
+Fictional Analytics Ltd, 2020 to 2022
+- Built Lambda functions in Python that look up customers and orders during calls, with unit tests and alarms.
+- Worked with a team of 6 people across 4 regions.
+
+Fictional Analytics Ltd, 2018 to 2020
+- Deployed the contact centre stack with AWS CDK across three environments with a review on every change.
+- Worked with a team of 9 people across 3 regions.
+
+Demo Finance Co, 2016 to 2018
+- Integrated Amazon Connect with a CRM through CTI so agents saw the caller's record and case history on answer.
+- Worked with a team of 3 people across 2 regions.
+
+Demo Finance Co, 2014 to 2016
+- Tested an existing Lex bot and reported intents that failed.
+- Worked with a team of 11 people across 4 regions.
+
+Education
+- Bachelor's degree, Economics, 2016
+
+References
+- Available on request; former manager Mr Okafor can be contacted via irator.okafor56@example.com.

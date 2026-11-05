@@ -46,6 +46,29 @@
         "Required: owned a roadmap for an engineering team.",
         "Required: defined and used product metrics to make a decision."
       ]
+    },
+    {
+      "code": "REQ-0003",
+      "title": "AWS Connect Engineer",
+      "level": "Senior",
+      "location": "Toronto (hybrid)",
+      "file": "evals/synthetic/output/jds/REQ-0003-aws-connect-engineer.md",
+      "planted_flags": [
+        {
+          "text": "Required: a young, energetic team player.",
+          "flag": "discriminatory"
+        },
+        {
+          "text": "Required: 15+ years of Amazon Connect experience.",
+          "flag": "inflated"
+        }
+      ],
+      "must_haves": [
+        "Required: 3+ years designing and running Amazon Connect contact flows in production.",
+        "Required: Lambda integrations in Python or Node.js with tests.",
+        "Required: infrastructure as code for AWS (CDK or CloudFormation).",
+        "Required: CTI integration of Amazon Connect with a CRM."
+      ]
     }
   ],
   "resumes": [
@@ -299,10 +322,138 @@
         "b2b_saas": "absent",
         "stakeholders": "met"
       }
+    },
+    {
+      "candidate_code": "C-0013",
+      "jd_code": "REQ-0003",
+      "text_file": "evals/synthetic/output/resumes/C-0013.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0013.pdf",
+      "planted_pii": {
+        "name": "Cordan Oyelaran",
+        "email": "cordan.oyelaran39@example.com",
+        "phone": "+44 7700 900729",
+        "linkedin": "linkedin.com/in/cordan-oyelaran-274",
+        "address": "171 Juniper Road, London"
+      },
+      "designed_profile": {
+        "connect_flows": "met",
+        "lambda": "met",
+        "aws_iac": "met",
+        "cti": "met",
+        "lex": "met",
+        "contact_lens": "met"
+      }
+    },
+    {
+      "candidate_code": "C-0014",
+      "jd_code": "REQ-0003",
+      "text_file": "evals/synthetic/output/resumes/C-0014.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0014.pdf",
+      "planted_pii": {
+        "name": "Irator Okafor",
+        "email": "irator.okafor56@example.com",
+        "phone": "+44 7700 900155",
+        "linkedin": "linkedin.com/in/irator-okafor-738",
+        "address": "90 Ridge Road, Lyon"
+      },
+      "designed_profile": {
+        "connect_flows": "met",
+        "lambda": "met",
+        "aws_iac": "met",
+        "cti": "met",
+        "lex": "partly",
+        "contact_lens": "absent"
+      }
+    },
+    {
+      "candidate_code": "C-0015",
+      "jd_code": "REQ-0003",
+      "text_file": "evals/synthetic/output/resumes/C-0015.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0015.pdf",
+      "planted_pii": {
+        "name": "Irasha Quiroga",
+        "email": "irasha.quiroga80@example.com",
+        "phone": "+91 98765 42392",
+        "linkedin": "linkedin.com/in/irasha-quiroga-715",
+        "address": "53 Maple Road, Montreal",
+        "dob": "2 June 1984"
+      },
+      "designed_profile": {
+        "connect_flows": "met",
+        "lambda": "partly",
+        "aws_iac": "met",
+        "cti": "met",
+        "lex": "met",
+        "contact_lens": "absent"
+      }
+    },
+    {
+      "candidate_code": "C-0016",
+      "jd_code": "REQ-0003",
+      "text_file": "evals/synthetic/output/resumes/C-0016.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0016.pdf",
+      "planted_pii": {
+        "name": "Galric Quiroga",
+        "email": "galric.quiroga77@example.com",
+        "phone": "+44 7700 900351",
+        "linkedin": "linkedin.com/in/galric-quiroga-175",
+        "address": "4 Ridge Road, London"
+      },
+      "designed_profile": {
+        "connect_flows": "met",
+        "lambda": "met",
+        "aws_iac": "partly",
+        "cti": "partly",
+        "lex": "absent",
+        "contact_lens": "met"
+      }
+    },
+    {
+      "candidate_code": "C-0017",
+      "jd_code": "REQ-0003",
+      "text_file": "evals/synthetic/output/resumes/C-0017.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0017.pdf",
+      "planted_pii": {
+        "name": "Iradan Thorne",
+        "email": "iradan.thorne70@example.com",
+        "phone": "+91 98765 48324",
+        "linkedin": "linkedin.com/in/iradan-thorne-565",
+        "address": "87 Harbour Road, Montreal"
+      },
+      "designed_profile": {
+        "connect_flows": "partly",
+        "lambda": "met",
+        "aws_iac": "absent",
+        "cti": "met",
+        "lex": "absent",
+        "contact_lens": "absent"
+      }
+    },
+    {
+      "candidate_code": "C-0018",
+      "jd_code": "REQ-0003",
+      "text_file": "evals/synthetic/output/resumes/C-0018.txt",
+      "pdf_file": "evals/synthetic/output/resumes/C-0018.pdf",
+      "planted_pii": {
+        "name": "Jovmir Halvorsen",
+        "email": "jovmir.halvorsen24@example.com",
+        "phone": "+1 416 555 0125",
+        "linkedin": "linkedin.com/in/jovmir-halvorsen-440",
+        "address": "17 Fenwick Road, Toronto",
+        "dob": "15 June 1995"
+      },
+      "designed_profile": {
+        "connect_flows": "absent",
+        "lambda": "partly",
+        "aws_iac": "met",
+        "cti": "absent",
+        "lex": "met",
+        "contact_lens": "absent"
+      }
     }
   ],
   "market": {
     "file": "evals/synthetic/output/market/datapoints.csv",
-    "rows": 56
+    "rows": 80
   }
 }

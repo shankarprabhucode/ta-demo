@@ -1,0 +1,64 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Length 1268 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+50 790 Td
+(Jovmir Halvorsen) Tj T*
+(AWS Connect Engineer) Tj T*
+(jovmir.halvorsen24@example.com | +1 416 555 0125 | linkedin.com/in/jovmir-halvorsen-440) Tj T*
+(17 Fenwick Road, Toronto) Tj T*
+(Date of birth: 15 June 1995) Tj T*
+() Tj T*
+(Summary) Tj T*
+(6 years of experience. Jovmir enjoys working in small teams and writing things down.) Tj T*
+() Tj T*
+(Experience) Tj T*
+() Tj T*
+(Placeholder Software, 2020 to 2022) Tj T*
+(- Wrote a small Lambda function to log call events to a table.) Tj T*
+(- Worked with a team of 8 people across 3 regions.) Tj T*
+() Tj T*
+(Placeholder Software, 2018 to 2020) Tj T*
+(- Deployed the contact centre stack with AWS CDK across three environments with a review on every change.) Tj T*
+(- Worked with a team of 8 people across 3 regions.) Tj T*
+() Tj T*
+(Placeholder Software, 2014 to 2016) Tj T*
+(- Built Amazon Lex bots for self-service \(balance enquiries and appointment booking\) that contained 35 percent of calls.) Tj T*
+(- Worked with a team of 7 people across 3 regions.) Tj T*
+() Tj T*
+(Education) Tj T*
+(- Bachelor's degree, Information systems, 2015) Tj T*
+() Tj T*
+(References) Tj T*
+(- Available on request; former manager Mr Halvorsen can be contacted via jovmir.halvorsen24@example.com.) Tj T*
+ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
+endobj
+5 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000136 00000 n 
+0000001456 00000 n 
+0000001582 00000 n 
+trailer
+<< /Size 6 /Root 5 0 R >>
+startxref
+1631
+%%EOF

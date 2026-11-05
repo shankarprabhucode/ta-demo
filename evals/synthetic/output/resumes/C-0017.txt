@@ -1,0 +1,27 @@
+Iradan Thorne
+AWS Connect Engineer
+iradan.thorne70@example.com | +91 98765 48324 | linkedin.com/in/iradan-thorne-565
+87 Harbour Road, Montreal
+
+Summary
+12 years of experience. Iradan enjoys working in small teams and writing things down.
+
+Experience
+
+Placeholder Software, 2022 to 2024
+- Edited existing Amazon Connect contact flows under the guidance of a senior engineer.
+- Worked with a team of 11 people across 3 regions.
+
+Placeholder Software, 2020 to 2022
+- Built Lambda functions in Python that look up customers and orders during calls, with unit tests and alarms.
+- Worked with a team of 5 people across 2 regions.
+
+Placeholder Software, 2016 to 2018
+- Integrated Amazon Connect with a CRM through CTI so agents saw the caller's record and case history on answer.
+- Worked with a team of 12 people across 2 regions.
+
+Education
+- Bachelor's degree, Economics, 2009
+
+References
+- Available on request; former manager Mr Thorne can be contacted via iradan.thorne70@example.com.

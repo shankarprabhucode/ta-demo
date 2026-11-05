@@ -112,6 +112,31 @@ SKILL_LINES: dict[str, dict[str, str]] = {
         "met": "Ran a monthly steering group with sales, support and finance leads and resolved conflicting priorities.",
         "partly": "Attended cross-team planning sessions.",
     },
+    # AWS Connect engineer (REQ-0003)
+    "connect_flows": {
+        "met": "Designed and ran Amazon Connect contact flows for a 300-seat contact centre: IVR, queues, routing profiles and callbacks.",
+        "partly": "Edited existing Amazon Connect contact flows under the guidance of a senior engineer.",
+    },
+    "lambda": {
+        "met": "Built Lambda functions in Python that look up customers and orders during calls, with unit tests and alarms.",
+        "partly": "Wrote a small Lambda function to log call events to a table.",
+    },
+    "lex": {
+        "met": "Built Amazon Lex bots for self-service (balance enquiries and appointment booking) that contained 35 percent of calls.",
+        "partly": "Tested an existing Lex bot and reported intents that failed.",
+    },
+    "aws_iac": {
+        "met": "Deployed the contact centre stack with AWS CDK across three environments with a review on every change.",
+        "partly": "Ran CloudFormation templates written by the platform team.",
+    },
+    "cti": {
+        "met": "Integrated Amazon Connect with a CRM through CTI so agents saw the caller's record and case history on answer.",
+        "partly": "Configured screen pop for agents using a vendor connector.",
+    },
+    "contact_lens": {
+        "met": "Set up Contact Lens analytics and real-time alerts that supervisors used for coaching.",
+        "partly": "Read Contact Lens reports prepared by an analyst.",
+    },
     "b2b_saas": {
         "met": "Six years in B2B SaaS products for mid-market finance teams.",
         "partly": "Two years on a consumer app, then one year on an internal tool.",
@@ -173,6 +198,41 @@ JDS = [
     ),
 ]
 
+# Added later with its own random seed (SEED_EXTRA), so the JDs, resumes and market data above stay byte-for-byte the
+# same and environments built from them do not shift.
+SEED_EXTRA = SEED + 3
+EXTRA_JDS = [
+    JobDescription(
+        code="REQ-0003",
+        title="AWS Connect Engineer",
+        level="Senior",
+        location="Toronto (hybrid)",
+        intro=(
+            "A fictional insurance company moving its contact centres to Amazon Connect. "
+            "You will join a team of five that builds the customer journeys callers and agents use every day."
+        ),
+        responsibilities=[
+            "Design, build and run contact flows, queues and routing.",
+            "Write the integrations that bring customer data into calls.",
+            "Build self-service bots and measure how many calls they resolve.",
+            "Look after the contact centre stack as code across environments.",
+        ],
+        criteria=[
+            Criterion("Required: 3+ years designing and running Amazon Connect contact flows in production.", True, "connect_flows"),
+            Criterion("Required: Lambda integrations in Python or Node.js with tests.", True, "lambda"),
+            Criterion("Required: infrastructure as code for AWS (CDK or CloudFormation).", True, "aws_iac"),
+            Criterion("Required: CTI integration of Amazon Connect with a CRM.", True, "cti"),
+            Criterion("Nice to have: Amazon Lex bots for self-service.", False, "lex"),
+            Criterion("Nice to have: Contact Lens analytics.", False, "contact_lens"),
+            Criterion("Required: a young, energetic team player.", True, "none", flag="discriminatory"),
+            Criterion("Required: 15+ years of Amazon Connect experience.", True, "none", flag="inflated"),
+        ],
+        resumes=6,
+    ),
+]
+EXTRA_MARKET_ROLES = [("AWS Connect Engineer", "Senior", ["Toronto", "London", "Bengaluru"], "CAD")]
+EXTRA_MARKET_SKILLS = ["Amazon Connect", "Amazon Lex", "AWS CDK", "Contact Lens"]
+
 # Designed profiles per JD: which must-haves each resume meets. Makes the queues predictable in the demo.
 PROFILES = {
     "REQ-0001": [
@@ -184,6 +244,15 @@ PROFILES = {
         {"spark": "met", "sql_modeling": "met", "cloud": "absent", "python": "met", "mentoring": "partly", "kafka": "absent"},
         {"spark": "absent", "sql_modeling": "partly", "cloud": "met", "python": "partly", "mentoring": "absent", "kafka": "absent"},
         {"spark": "absent", "sql_modeling": "absent", "cloud": "absent", "python": "met", "mentoring": "met", "kafka": "absent"},
+    ],
+    # Designed for the demo: 2 Strong evidence, 2 Mixed, 2 Unclear (must-haves: flows, lambda, iac, cti).
+    "REQ-0003": [
+        {"connect_flows": "met", "lambda": "met", "aws_iac": "met", "cti": "met", "lex": "met", "contact_lens": "met"},
+        {"connect_flows": "met", "lambda": "met", "aws_iac": "met", "cti": "met", "lex": "partly", "contact_lens": "absent"},
+        {"connect_flows": "met", "lambda": "partly", "aws_iac": "met", "cti": "met", "lex": "met", "contact_lens": "absent"},
+        {"connect_flows": "met", "lambda": "met", "aws_iac": "partly", "cti": "partly", "lex": "absent", "contact_lens": "met"},
+        {"connect_flows": "partly", "lambda": "met", "aws_iac": "absent", "cti": "met", "lex": "absent", "contact_lens": "absent"},
+        {"connect_flows": "absent", "lambda": "partly", "aws_iac": "met", "cti": "absent", "lex": "met", "contact_lens": "absent"},
     ],
     "REQ-0002": [
         {"discovery": "met", "roadmap": "met", "metrics": "met", "b2b_saas": "met", "stakeholders": "met"},
@@ -321,10 +390,10 @@ def write_pdf(path: Path, text: str) -> None:
     path.write_bytes(bytes(out))
 
 
-def market_rows(rng: random.Random) -> list[dict[str, object]]:
+def market_rows(rng: random.Random, roles=MARKET_ROLES, skills=MARKET_SKILLS, start: int = 0) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
-    n = 0
-    for role, level, locations, currency in MARKET_ROLES:
+    n = start
+    for role, level, locations, currency in roles:
         for loc in locations:
             base = rng.randint(90, 140) * 1000
             for metric, value in [
@@ -349,7 +418,7 @@ def market_rows(rng: random.Random) -> list[dict[str, object]]:
                         "as_of": f"2026-{rng.randint(1, 9):02d}-01",
                     }
                 )
-            for skill in rng.sample(MARKET_SKILLS, 3):
+            for skill in rng.sample(skills, 3):
                 n += 1
                 rows.append(
                     {
@@ -385,7 +454,9 @@ def main() -> None:
     }
 
     candidate_n = 0
-    for jd in JDS:
+
+    def write_jd(jd: JobDescription, rng: random.Random) -> None:
+        nonlocal candidate_n
         jd.file = str(out / "jds" / f"{jd.code}-{jd.title.lower().replace(' ', '-').replace(',', '')}.md")
         Path(jd.file).write_text(jd_markdown(jd))
         manifest["jds"].append(  # type: ignore[attr-defined]
@@ -421,7 +492,13 @@ def main() -> None:
                 }
             )
 
+    for jd in JDS:
+        write_jd(jd, rng)
     rows = market_rows(rng)
+    extra = random.Random(SEED_EXTRA)
+    for jd in EXTRA_JDS:
+        write_jd(jd, extra)
+    rows += market_rows(extra, EXTRA_MARKET_ROLES, EXTRA_MARKET_SKILLS, start=len(rows))
     with (out / "market" / "datapoints.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         writer.writeheader()
@@ -429,7 +506,7 @@ def main() -> None:
     manifest["market"] = {"file": str(out / "market" / "datapoints.csv"), "rows": len(rows)}
 
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"{len(JDS)} JDs, {candidate_n} resumes, {len(rows)} market rows -> {out}")
+    print(f"{len(JDS) + len(EXTRA_JDS)} JDs, {candidate_n} resumes, {len(rows)} market rows -> {out}")
 
 
 if __name__ == "__main__":

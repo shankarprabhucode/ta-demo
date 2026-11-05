@@ -1,0 +1,35 @@
+Galric Quiroga
+AWS Connect Engineer
+galric.quiroga77@example.com | +44 7700 900351 | linkedin.com/in/galric-quiroga-175
+4 Ridge Road, London
+
+Summary
+8 years of experience. Galric enjoys working in small teams and writing things down.
+
+Experience
+
+Example Retail Group, 2022 to 2024
+- Designed and ran Amazon Connect contact flows for a 300-seat contact centre: IVR, queues, routing profiles and callbacks.
+- Worked with a team of 10 people across 3 regions.
+
+Placeholder Software, 2020 to 2022
+- Built Lambda functions in Python that look up customers and orders during calls, with unit tests and alarms.
+- Worked with a team of 9 people across 3 regions.
+
+Placeholder Software, 2018 to 2020
+- Ran CloudFormation templates written by the platform team.
+- Worked with a team of 10 people across 3 regions.
+
+Demo Finance Co, 2016 to 2018
+- Configured screen pop for agents using a vendor connector.
+- Worked with a team of 6 people across 3 regions.
+
+Placeholder Software, 2012 to 2014
+- Set up Contact Lens analytics and real-time alerts that supervisors used for coaching.
+- Worked with a team of 4 people across 2 regions.
+
+Education
+- Bachelor's degree, Computer science, 2013
+
+References
+- Available on request; former manager Mr Quiroga can be contacted via galric.quiroga77@example.com.

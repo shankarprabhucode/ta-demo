@@ -55,3 +55,27 @@ MDP-0053,Product manager,Mid,Paris,,Time to fill,58,,Synthetic survey A,2026-04-
 MDP-0054,Product manager,Mid,Paris,Kafka,Scarcity,0.39,,Synthetic postings index,2026-08-01
 MDP-0055,Product manager,Mid,Paris,Product metrics,Scarcity,0.25,,Synthetic postings index,2026-07-01
 MDP-0056,Product manager,Mid,Paris,Customer discovery,Scarcity,0.33,,Synthetic postings index,2026-01-01
+MDP-0057,AWS Connect Engineer,Senior,Toronto,,Candidate pool,5500,,Synthetic survey A,2026-05-01
+MDP-0058,AWS Connect Engineer,Senior,Toronto,,Median pay,95000,CAD,Synthetic survey C,2026-05-01
+MDP-0059,AWS Connect Engineer,Senior,Toronto,,Pay p25,80750,CAD,Synthetic survey C,2026-09-01
+MDP-0060,AWS Connect Engineer,Senior,Toronto,,Pay p75,114000,CAD,Synthetic survey B,2026-03-01
+MDP-0061,AWS Connect Engineer,Senior,Toronto,,Time to fill,44,,Synthetic survey B,2026-02-01
+MDP-0062,AWS Connect Engineer,Senior,Toronto,Contact Lens,Scarcity,0.45,,Synthetic postings index,2026-05-01
+MDP-0063,AWS Connect Engineer,Senior,Toronto,AWS CDK,Scarcity,0.76,,Synthetic postings index,2026-08-01
+MDP-0064,AWS Connect Engineer,Senior,Toronto,Amazon Connect,Scarcity,0.69,,Synthetic postings index,2026-05-01
+MDP-0065,AWS Connect Engineer,Senior,London,,Candidate pool,3649,,Synthetic survey B,2026-05-01
+MDP-0066,AWS Connect Engineer,Senior,London,,Median pay,117000,CAD,Synthetic survey B,2026-04-01
+MDP-0067,AWS Connect Engineer,Senior,London,,Pay p25,99450,CAD,Synthetic survey B,2026-03-01
+MDP-0068,AWS Connect Engineer,Senior,London,,Pay p75,140400,CAD,Synthetic survey C,2026-09-01
+MDP-0069,AWS Connect Engineer,Senior,London,,Time to fill,36,,Synthetic survey A,2026-04-01
+MDP-0070,AWS Connect Engineer,Senior,London,Amazon Lex,Scarcity,0.78,,Synthetic postings index,2026-09-01
+MDP-0071,AWS Connect Engineer,Senior,London,Amazon Connect,Scarcity,0.8,,Synthetic postings index,2026-02-01
+MDP-0072,AWS Connect Engineer,Senior,London,AWS CDK,Scarcity,0.32,,Synthetic postings index,2026-05-01
+MDP-0073,AWS Connect Engineer,Senior,Bengaluru,,Candidate pool,2158,,Synthetic survey C,2026-03-01
+MDP-0074,AWS Connect Engineer,Senior,Bengaluru,,Median pay,97000,CAD,Synthetic survey B,2026-06-01
+MDP-0075,AWS Connect Engineer,Senior,Bengaluru,,Pay p25,82450,CAD,Synthetic survey A,2026-09-01
+MDP-0076,AWS Connect Engineer,Senior,Bengaluru,,Pay p75,116400,CAD,Synthetic survey A,2026-03-01
+MDP-0077,AWS Connect Engineer,Senior,Bengaluru,,Time to fill,48,,Synthetic survey A,2026-01-01
+MDP-0078,AWS Connect Engineer,Senior,Bengaluru,Amazon Connect,Scarcity,0.26,,Synthetic postings index,2026-08-01
+MDP-0079,AWS Connect Engineer,Senior,Bengaluru,Contact Lens,Scarcity,0.89,,Synthetic postings index,2026-08-01
+MDP-0080,AWS Connect Engineer,Senior,Bengaluru,Amazon Lex,Scarcity,0.23,,Synthetic postings index,2026-06-01
