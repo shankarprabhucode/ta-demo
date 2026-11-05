@@ -647,11 +647,21 @@ def section_el(table: str, design: Design, tab: Tab, index: int, section: Sectio
                 if display is None
                 else field_cell(table, display, design.labels.get(display, display), rows=design.heights.get(display, 3))
             )
+        pad_rowspan(rows, row)
     for grid in section.grids:
-        ET.SubElement(rows, "row").append(grid_cell(grid, view_ids[grid.view]))
+        row = ET.SubElement(rows, "row")
+        row.append(grid_cell(grid, view_ids[grid.view]))
+        pad_rowspan(rows, row)
     if section.quick_view:
         ET.SubElement(rows, "row").append(quick_view_cell(*section.quick_view, view_ids))
     return el
+
+
+def pad_rowspan(rows: ET.Element, row: ET.Element) -> None:
+    """A cell spanning N rows needs N-1 empty rows after it in formxml, or the next row is drawn inside its space."""
+    span = max((int(c.get("rowspan", "1")) for c in row.findall("cell")), default=1)
+    for _ in range(span - 1):
+        ET.SubElement(rows, "row")
 
 
 def quick_view_cell(lookup: str, key: str, ids: dict[str, str]) -> ET.Element:
