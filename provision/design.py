@@ -384,6 +384,22 @@ DESIGNS: dict[str, Design] = {
             ),
         ],
     ),
+    "JD version": Design(
+        header=["Requisition", "Version", "Kind", "Version status"],
+        labels={"Name": "JD version", "Text": "Job description (paste the full text here)", "Kind": "Kind (Original or Optimized)"},
+        tabs=[
+            Tab(
+                "overview",
+                "Overview",
+                [
+                    Section("Job description", [["Text"]]),
+                    Section("Version", [["Version", "Kind"], ["Version status", "Based on JD version"], ["Change summary", None]]),
+                    Section("Approval", [["Approved by", "Approved at"]]),
+                    Section("Source", [["Criteria version", "Prompt version"], ["Model", None]]),
+                ],
+            ),
+        ],
+    ),
     "Interview kit": Design(
         header=["Requisition", "Version", "Version status", "Published by"],
         labels={"Name": "Interview kit"},
