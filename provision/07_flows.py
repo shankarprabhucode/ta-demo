@@ -469,7 +469,7 @@ def flow_auto_extract() -> dict:
     }
     req = "triggerOutputs()?['body/_ta_requisition_value']"
     jd = "triggerOutputs()?['body/ta_jdversionid']"
-    version = "if(empty(triggerOutputs()?['body/ta_version']), outputs('Compose_next_version'), triggerOutputs()?['body/ta_version'])"
+    version = "if(equals(triggerOutputs()?['body/ta_version'], null), outputs('Compose_next_version'), triggerOutputs()?['body/ta_version'])"
     steps = [
         # A JD added in the app without a version gets the next number, Kind Original and a name, so Extract criteria
         # (which reads the newest version) reads this one. Updating these columns does not touch the text, so the flow
@@ -483,7 +483,7 @@ def flow_auto_extract() -> dict:
         (
             "If_no_version",
             condition(
-                {"and": [{"equals": ["@empty(triggerOutputs()?['body/ta_version'])", True]}]},
+                {"and": [{"equals": ["@equals(triggerOutputs()?['body/ta_version'], null)", True]}]},
                 [
                     (
                         "Fill_version",
@@ -529,7 +529,9 @@ def flow_auto_extract() -> dict:
             ),
         ),
     ]
-    actions = seq(steps)
+    # On failure, say so in the requisition's Last run (no Finish step: Ask_extract already sets it on success).
+    actions = {"Try": scope(steps)}
+    actions.update(dict(finish("ta_requisitions", f"@{{{req}}}", "Extract criteria (automatic)", "")[1:]))
     return definition(trigger, actions)
 
 
