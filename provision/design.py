@@ -284,31 +284,47 @@ LISTS: dict[str, tuple[list[str], tuple[str, bool]]] = {
 DESIGNS: dict[str, Design] = {
     "Requisition": Design(
         header=["Requisition code", "Status", "Hiring manager", "Recruiter"],
-        labels={"Name": "Role title", "Requested action": "Run an AI step", "Last run": "Last run (result of the AI step)"},
+        labels={
+            "Name": "Role title",
+            "Requested action": "Run an AI step",
+            "Last run": "Result of the last AI step",
+            "Current JD version": "JD version in use",
+            "Current criteria version": "Criteria version in use",
+        },
         tabs=[
             Tab(
                 "overview",
                 "Overview",
                 [
-                    Section("Next step", [["Requested action", "Last run"]]),
+                    # What someone opens a requisition to read comes first; the AI-step control sits at the bottom
+                    # (the command-bar buttons in docs/build/06 replace the dropdown).
                     Section("Role", [["Name", "Level"], ["Location", "Opened at"], [None, "Closed at"]]),
-                    Section("Current work", [["Current JD version", "Current criteria version"]]),
-                    Section("Job description (current JD version)", quick_view=("Current JD version", "jd_text")),
-                    Section("Criteria (current locked version)", quick_view=("Current criteria version", "criteria_current")),
+                    Section("Job description", [["Current JD version", None]], quick_view=("Current JD version", "jd_text")),
+                    Section(
+                        "Criteria in use (locked)",
+                        [["Current criteria version", None]],
+                        quick_view=("Current criteria version", "criteria_current"),
+                    ),
+                    Section("AI steps", [["Requested action", "Last run"]]),
                 ],
             ),
-            # The current JD and criteria are on Overview; these tabs keep every version, for when the history matters.
+            # The JD in use and the locked criteria are on Overview; these tabs list every version (add a JD here).
             Tab(
                 "jd",
-                "JD history",
-                [Section("All JD versions, newest first", grids=[Grid("JD versions", "JD version", "Requisition", "req_jd")])],
+                "Job descriptions",
+                [
+                    Section(
+                        "Job descriptions (add a new version with + New), newest first",
+                        grids=[Grid("JD versions", "JD version", "Requisition", "req_jd")],
+                    )
+                ],
             ),
             Tab(
                 "criteria",
-                "Criteria history",
+                "Criteria versions",
                 [
                     Section(
-                        "All criteria versions, newest first",
+                        "Criteria versions proposed by the AI, newest first",
                         grids=[Grid("Criteria versions", "Criteria version", "Requisition", "req_criteria")],
                     )
                 ],
