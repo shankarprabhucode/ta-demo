@@ -306,10 +306,10 @@ DESIGNS: dict[str, Design] = {
                     # What someone opens a requisition to read comes first; the AI-step control sits at the bottom
                     # (the command-bar buttons in docs/build/06 replace the dropdown).
                     Section("Role", [["Name", "Level"], ["Location", "Opened at"], [None, "Closed at"]]),
-                    Section("Job description", [["Current JD version", None]], quick_view=("Current JD version", "jd_text")),
+                    Section("Job description", [["Current JD version"]], quick_view=("Current JD version", "jd_text")),
                     Section(
                         "Criteria in use (locked)",
-                        [["Current criteria version", None]],
+                        [["Current criteria version"]],
                         quick_view=("Current criteria version", "criteria_current"),
                     ),
                     Section("AI steps", [["Requested action", "Last run"]]),
