@@ -41,8 +41,9 @@ If a step stops: fix what it names, then `make build-env ... FROM=<step>`.
 
 1. **App shell** (only if step 4 said it could not create the app): make.powerapps.com > Apps > New app > Model-driven,
    name `TA OS`, Save; rerun step 4.
-2. **File columns**: open the Resume main form, add `Original file`; open the JD version form, add `Source file`; Save
-   and Publish. (The Web API does not accept the file control in form XML.)
+2. **Check the file column**: open a Resume in the app; **Original file** should be under Candidate (step 3 places
+   it). If it is missing, add it in the form designer (Resume > Forms > Information > + Table column) and Save and
+   publish. The JD version form has no file column on purpose: the JD is pasted into Text.
 3. **AI Builder**: open any prompt in AI Builder once and accept the trial or credit prompt if it asks.
 4. **The agent** in Copilot Studio: `docs/build/05-teams-agent-cards.md` sections 3 and 3b (agent, two read-only tools,
    the New requisition topic, publish to Teams). Set the model to the default one; premium models use credits fast.

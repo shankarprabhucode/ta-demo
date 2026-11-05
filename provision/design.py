@@ -36,6 +36,7 @@ CLASSID = {
     "int": "{C6D124CA-7EDA-4a60-AEA9-7FB8D318B68F}",
     "decimal": "{C3EFE0C3-0EC6-42be-8349-CBD9079DFD8E}",
     "bool": "{B0C6723A-8BFC-4A47-9F01-77A2E57B9E6B}",
+    "file": "{0A7FF475-B016-4687-9CE5-042BFDBD6519}",  # as the form designer writes it for a file column
 }
 SUBGRID = "{E7A81278-8635-4d9e-8D4D-59480B391C5B}"
 SYSTEM_COLUMNS = {"createdon", "modifiedon", "createdby", "modifiedby"}  # used as given, not through logical()

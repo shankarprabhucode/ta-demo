@@ -2,8 +2,8 @@
 
 Run after 02_tables.py. Safe to rerun: views are rewritten to the definitions below; a column already on a form is not
 added twice; the "Case file" tab with subgrids is added once. Tables in design.DESIGNS (the Requisition) skip this
-generic form and get a designed one instead: header, journey tabs, subgrid views, choice colours, tidy Related menu. File columns (Original file, Source file) are placed by
-hand in the form designer: the Web API does not accept the file control in formxml.
+generic form and get a designed one instead: header, journey tabs, subgrid views, choice colours, tidy Related menu. File columns use the file control
+the form designer itself writes (FILE_CLASSID, read from a form edited by hand on TA-Dev, 2026-11-05).
 Usage: python provision/03_views_forms.py --env-url https://<org>.crm.dynamics.com
 """
 
@@ -76,10 +76,11 @@ FORMS: dict[str, list[str]] = {
     ],
     "Candidate": ["Candidate code", "Requisition", "Queue", "Current evidence version"],
     "Resume": [
-        "Requested action",
-        "Last run",
         "Requisition",
         "Candidate",
+        "Original file",
+        "Requested action",
+        "Last run",
         "Parse status",
         "Parse error",
         "Redaction version",
@@ -202,6 +203,7 @@ CLASSID = {
     "int": "{C6D124CA-7EDA-4a60-AEA9-7FB8D318B68F}",
     "decimal": "{C3EFE0C3-0EC6-42be-8349-CBD9079DFD8E}",
     "bool": "{B0C6723A-8BFC-4A47-9F01-77A2E57B9E6B}",
+    "file": "{0A7FF475-B016-4687-9CE5-042BFDBD6519}",  # as the form designer writes it for a file column
 }
 SUBGRID_CLASSID = "{E7A81278-8635-4d9e-8D4D-59480B391C5B}"
 
@@ -260,8 +262,6 @@ def update_views(dv: Dataverse) -> None:
 
 def cell_for_column(table: str, display: str) -> ET.Element | None:
     col = col_spec(table, display)
-    if col.kind == "file":
-        return None
     name = logical(display)
     row = ET.Element("row")
     cell = ET.SubElement(row, "cell", {"id": guid(), "showlabel": "true", "locklevel": "0"})
