@@ -2,6 +2,7 @@
 
 Everything a person does once, in order, with the scripts in between. The scripts are in `provision/` and are safe to
 rerun; when one stops, it says why and what to do. Built from what had to be fixed by hand on TA-Dev (2026-11-04).
+On a Windows laptop, follow `00-new-environment-windows.md` for the laptop setup and commands.
 
 ## A. Before the scripts (admin, about 20 minutes)
 
