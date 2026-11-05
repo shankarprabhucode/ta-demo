@@ -15,7 +15,8 @@ criteria card leaves the flagged lines out of the lock.
 
 ## Resumes
 
-Add each as a candidate on the requisition (Original file), parse it, then Run matching.
+Add a candidate on the requisition for each, open its Resume tab > New Resume, Save, then upload the PDF to
+Original file: parsing starts by itself. When every resume is parsed, Run matching on the requisition.
 
 | Resume | Expected queue | Why |
 |---|---|---|

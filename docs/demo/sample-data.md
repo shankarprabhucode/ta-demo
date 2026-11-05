@@ -22,7 +22,7 @@ a README with the role title, level and location to type and the queue each resu
 | Use | File |
 |---|---|
 | Job description to paste into the requisition's first JD version | `evals/synthetic/output/jds/REQ-0003-aws-connect-engineer.md` |
-| Resumes to upload (Resume > Original file, then Run an AI step = Parse resume) | `evals/synthetic/output/resumes/C-0013.pdf` to `C-0018.pdf` |
+| Resumes to upload (candidate > Resume tab > New Resume, Save, then Original file: parsing starts by itself) | `evals/synthetic/output/resumes/C-0013.pdf` to `C-0018.pdf` |
 | Market data for the brief | loaded by step 5 (role "AWS Connect Engineer", level Senior; Toronto, London, Bengaluru) |
 
 Set the requisition's **Role title** to `AWS Connect Engineer` and **Level** to `Senior`: the market brief looks up

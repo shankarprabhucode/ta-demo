@@ -687,6 +687,59 @@ def flow_parse_resume(ocr_model_id: str) -> dict:
     return definition(row_trigger("ta_resume", "ta_requestedaction", "Parse resume"), actions)
 
 
+def flow_auto_parse() -> dict:
+    """A file uploaded to a resume presses Parse resume on it, after filling the name and requisition from its
+    candidate (a resume added from the candidate's Resume tab has neither)."""
+    trigger = {
+        "type": "OpenApiConnectionWebhook",
+        "inputs": {
+            "host": {"apiId": DV_API, "connectionName": DV_CONN, "operationId": "SubscribeWebhookTrigger"},
+            "parameters": {
+                "subscriptionRequest/message": 4,  # added or modified: the upload is a separate write after the row exists
+                "subscriptionRequest/entityname": "ta_resume",
+                "subscriptionRequest/scope": 4,
+                "subscriptionRequest/filteringattributes": "ta_originalfile",
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        # Step 8's seeded resumes arrive already parsed and redacted from the manifest: their PDF is for show only.
+        "conditions": [
+            {
+                "expression": "@and(not(empty(triggerOutputs()?['body/ta_originalfile'])), "
+                "not(equals(triggerOutputs()?['body/ta_redactionversion'], 'seed-manifest')))"
+            }
+        ],
+    }
+    resume = "triggerOutputs()?['body/ta_resumeid']"
+    cand = "coalesce(triggerOutputs()?['body/_ta_candidate_value'], '00000000-0000-0000-0000-000000000000')"
+    req = f"coalesce(triggerOutputs()?['body/_ta_requisition_value'], {first('Get_candidate', '_ta_requisition_value')})"
+    name = (
+        "if(empty(triggerOutputs()?['body/ta_name']), "
+        f"concat(coalesce({first('Get_candidate', 'ta_candidatecode')}, 'Candidate'), ' resume'), triggerOutputs()?['body/ta_name'])"
+    )
+    steps = [
+        ("Get_candidate", list_rows("ta_candidates", f"ta_candidateid eq @{{{cand}}}", None, 1)),
+        # One write: name, requisition (parental, so the case file deletes as one) and the call to Parse resume.
+        # It does not touch the file, so this flow does not start again.
+        (
+            "Ask_parse",
+            update_row(
+                "ta_resumes",
+                f"@{{{resume}}}",
+                {
+                    "ta_name": f"@{{{name}}}",
+                    "ta_requisition@odata.bind": bind_or_null("ta_requisitions", req),
+                    "ta_requestedaction": v("Requested action", "Parse resume"),
+                    "ta_lastrun": "Parse resume: started automatically after the upload at @{utcNow()}",
+                },
+            ),
+        ),
+    ]
+    actions = {"Try": scope(steps)}
+    actions.update(dict(finish("ta_resumes", f"@{{{resume}}}", "Parse resume (automatic)", "")[1:]))
+    return definition(trigger, actions)
+
+
 def flow_run_matching(prompts: dict[str, str]) -> dict:
     cand = "items('For_each_candidate')"
     resume_text = "first(outputs('List_resumes')?['body/value'])?['ta_redactedtext']"
@@ -1077,6 +1130,11 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
             "TA - Parse resume",
             "Requested action = Parse resume (Resume): original file -> parsed text -> ta_Redact",
             flow_parse_resume(ocr),
+        ),
+        (
+            "TA - Auto parse resume",
+            "File uploaded to a resume -> name and requisition from its candidate, Requested action = Parse resume",
+            flow_auto_parse(),
         ),
         (
             "TA - Run matching",
