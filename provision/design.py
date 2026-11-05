@@ -38,7 +38,7 @@ CLASSID = {
     "bool": "{B0C6723A-8BFC-4A47-9F01-77A2E57B9E6B}",
 }
 SUBGRID = "{E7A81278-8635-4d9e-8D4D-59480B391C5B}"
-SYSTEM_COLUMNS = {"createdon", "modifiedon"}  # used as given, not through logical()
+SYSTEM_COLUMNS = {"createdon", "modifiedon", "createdby", "modifiedby"}  # used as given, not through logical()
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -152,7 +152,13 @@ VIEWS: dict[str, View] = {
             ["Occurred at", "Kind", "Action", "From value", "To value", "Actor", "Comment"],
             ("Occurred at", True),
         ),
-        View("req_jd", "JD version", "TA OS: JD versions, newest first", ["Version", "Kind", "Version status"], ("Version", True)),
+        View(
+            "req_jd",
+            "JD version",
+            "TA OS: JD versions, newest first",
+            ["Version", "Kind", "Version status", "Change summary", "createdby", "createdon"],
+            ("Version", True),
+        ),
         # Candidate screen
         View(
             "cand_evidence",
@@ -721,8 +727,9 @@ def view_xml(view: View, otc: int) -> tuple[str, str]:
             links.setdefault(lookup, []).append(logical(column))
             cells.append(f"{alias}.{logical(column)}")
         else:
-            attributes.append(logical(display))
-            cells.append(logical(display))
+            name = display if display in SYSTEM_COLUMNS else logical(display)
+            attributes.append(name)
+            cells.append(name)
     link_xml = ""
     for lookup, columns in links.items():
         target = logical(str(col_spec(view.table, lookup).arg))

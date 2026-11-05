@@ -493,8 +493,24 @@ def flow_auto_extract() -> dict:
                             {
                                 "ta_version": "@outputs('Compose_next_version')",
                                 "ta_kind": "@{coalesce(triggerOutputs()?['body/ta_kind'], 'Original')}",
-                                "ta_name": "@{concat(first(outputs('Get_requisition')?['body/value'])?['ta_requisitioncode'], ' JD v', "
-                                "string(outputs('Compose_next_version')))}",
+                            },
+                        ),
+                    )
+                ],
+            ),
+        ),
+        (
+            "If_no_name",
+            condition(
+                {"and": [{"equals": ["@empty(triggerOutputs()?['body/ta_name'])", True]}]},
+                [
+                    (
+                        "Fill_name",
+                        update_row(
+                            "ta_jdversions",
+                            f"@{{{jd}}}",
+                            {
+                                "ta_name": f"@{{concat(first(outputs('Get_requisition')?['body/value'])?['ta_requisitioncode'], ' JD v', string({version}))}}"
                             },
                         ),
                     )
