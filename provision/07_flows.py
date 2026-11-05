@@ -467,16 +467,53 @@ def flow_auto_extract() -> dict:
             {"expression": f"@and(not(empty(trim(coalesce({text}, '')))), not(empty(triggerOutputs()?['body/_ta_requisition_value'])))"}
         ],
     }
-    actions = {
-        "Ask_extract": update_row(
-            "ta_requisitions",
-            "@{triggerOutputs()?['body/_ta_requisition_value']}",
-            {
-                "ta_requestedaction": v("Requested action", "Extract criteria"),
-                "ta_lastrun": "Extract criteria: started automatically for JD v@{triggerOutputs()?['body/ta_version']} at @{utcNow()}",
-            },
-        )
-    }
+    req = "triggerOutputs()?['body/_ta_requisition_value']"
+    jd = "triggerOutputs()?['body/ta_jdversionid']"
+    version = "if(empty(triggerOutputs()?['body/ta_version']), outputs('Compose_next_version'), triggerOutputs()?['body/ta_version'])"
+    steps = [
+        # A JD added in the app without a version gets the next number, Kind Original and a name, so Extract criteria
+        # (which reads the newest version) reads this one. Updating these columns does not touch the text, so the flow
+        # does not start again.
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req}}}", None, 1)),
+        (
+            "List_JD_versions",
+            list_rows("ta_jdversions", f"_ta_requisition_value eq @{{{req}}} and ta_version ne null", "ta_version desc", 1),
+        ),
+        ("Compose_next_version", compose(next_version("List_JD_versions"))),
+        (
+            "If_no_version",
+            condition(
+                {"and": [{"equals": ["@empty(triggerOutputs()?['body/ta_version'])", True]}]},
+                [
+                    (
+                        "Fill_version",
+                        update_row(
+                            "ta_jdversions",
+                            f"@{{{jd}}}",
+                            {
+                                "ta_version": "@outputs('Compose_next_version')",
+                                "ta_kind": "@{coalesce(triggerOutputs()?['body/ta_kind'], 'Original')}",
+                                "ta_name": "@{concat(first(outputs('Get_requisition')?['body/value'])?['ta_requisitioncode'], ' JD v', "
+                                "string(outputs('Compose_next_version')))}",
+                            },
+                        ),
+                    )
+                ],
+            ),
+        ),
+        (
+            "Ask_extract",
+            update_row(
+                "ta_requisitions",
+                f"@{{{req}}}",
+                {
+                    "ta_requestedaction": v("Requested action", "Extract criteria"),
+                    "ta_lastrun": f"Extract criteria: started automatically for JD v@{{{version}}} at @{{utcNow()}}",
+                },
+            ),
+        ),
+    ]
+    actions = seq(steps)
     return definition(trigger, actions)
 
 

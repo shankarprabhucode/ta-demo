@@ -419,14 +419,20 @@ DESIGNS: dict[str, Design] = {
     ),
     "JD version": Design(
         header=["Requisition", "Version", "Kind", "Version status"],
-        labels={"Name": "JD version", "Text": "Job description (paste the full text here)", "Kind": "Kind (Original or Optimized)"},
+        labels={
+            "Name": "JD version",
+            "Text": "Job description (paste the full text here)",
+            "Change summary": "What changed (optional)",
+            "Kind": "Kind (Original or Optimized)",
+        },
         tabs=[
+            # Adding a JD is pasting its text; saving it fills Version, Kind and Name and starts Extract criteria.
+            Tab("overview", "Job description", [Section("Job description", [["Text"], ["Change summary"]])]),
             Tab(
-                "overview",
-                "Overview",
+                "details",
+                "Details",
                 [
-                    Section("Job description", [["Text"]]),
-                    Section("Version", [["Version", "Kind"], ["Version status", "Based on JD version"], ["Change summary", None]]),
+                    Section("Version", [["Name", "Version"], ["Kind", "Version status"], ["Based on JD version", None]]),
                     Section("Approval", [["Approved by", "Approved at"]]),
                     Section("Source", [["Criteria version", "Prompt version"], ["Model", None]]),
                 ],
