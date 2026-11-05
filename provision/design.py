@@ -290,6 +290,7 @@ DESIGNS: dict[str, Design] = {
                     Section("Job description (current JD version)", quick_view=("Current JD version", "jd_text")),
                 ],
             ),
+            Tab("jd", "JD", [Section("JD versions", grids=[Grid("JD versions", "JD version", "Requisition", "req_jd")])]),
             Tab(
                 "criteria",
                 "Criteria",
@@ -314,7 +315,6 @@ DESIGNS: dict[str, Design] = {
                 "Activity",
                 [Section("Activity log", grids=[Grid("Activity log", "Activity log", "Requisition", "req_activity")])],
             ),
-            Tab("jd", "JD", [Section("JD versions", grids=[Grid("JD versions", "JD version", "Requisition", "req_jd")])]),
         ],
         hide_related=[
             ("Criterion", "Requisition"),
