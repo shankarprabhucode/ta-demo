@@ -11,9 +11,13 @@ from dv import PREFIX, Dataverse, label, logical, plural, run_step
 from model import TABLES, Col, relationship_name
 
 
+def required_level(col: Col) -> str:
+    return "ApplicationRequired" if col.required else "None"
+
+
 def column_metadata(col: Col) -> dict:
     name = logical(col.display)
-    common = {"SchemaName": name, "DisplayName": label(col.display), "RequiredLevel": {"Value": "None"}}
+    common = {"SchemaName": name, "DisplayName": label(col.display), "RequiredLevel": {"Value": required_level(col)}}
     if col.kind == "text":
         return {
             "@odata.type": "Microsoft.Dynamics.CRM.StringAttributeMetadata",
@@ -165,11 +169,29 @@ def ensure_tables(dv: Dataverse, ids: dict[str, str]) -> None:
             if col.kind in ("lookup", "user"):
                 continue  # relationships come after every table exists
             attr = logical(col.display)
-            if dv.exists(f"EntityDefinitions(LogicalName='{table}')/Attributes(LogicalName='{attr}')?$select=MetadataId"):
+            path = f"EntityDefinitions(LogicalName='{table}')/Attributes(LogicalName='{attr}')"
+            existing = dv.get(path + "?$select=MetadataId,RequiredLevel")
+            if existing:
+                ensure_required(dv, display, col, path, existing)
                 continue
             body = picklist_metadata(col, ids[str(col.arg)]) if col.kind == "choice" else column_metadata(col)
             dv.call("POST", f"EntityDefinitions(LogicalName='{table}')/Attributes", body)
             print(f"  column        {display}.{col.display}")
+
+
+def ensure_required(dv: Dataverse, display: str, col: Col, path: str, existing: dict) -> None:
+    """A column made required (or optional) after it was created: update its RequiredLevel in place."""
+    want = required_level(col)
+    if (existing.get("RequiredLevel") or {}).get("Value") == want:
+        return
+    cast = {"text": "StringAttributeMetadata", "memo": "MemoAttributeMetadata"}.get(col.kind)
+    if cast is None:
+        raise RuntimeError(f"{display}.{col.display}: changing RequiredLevel is only scripted for text columns")
+    full = {k: v for k, v in dv.get(f"{path}/Microsoft.Dynamics.CRM.{cast}").items() if not k.startswith("@odata.")}
+    full["@odata.type"] = f"Microsoft.Dynamics.CRM.{cast}"
+    full["RequiredLevel"] = {**full["RequiredLevel"], "Value": want}
+    dv.call("PUT", path, full, headers={"MSCRM.MergeLabels": "true"})
+    print(f"  required      {display}.{col.display} -> {want}")
 
 
 def ensure_relationships(dv: Dataverse) -> None:

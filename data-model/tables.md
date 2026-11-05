@@ -15,8 +15,8 @@ Sixteen tables in creation order. Column types are Dataverse designer types. Eve
 | Status | Choice: Requisition status | Written only by `ta_Transition` |
 | Hiring manager | Lookup User | |
 | Recruiter | Lookup User | |
-| Level | Text 50 | |
-| Location | Text 100 | |
+| Level | Text 50 | Required on the form: the market brief looks up data by role title and level |
+| Location | Text 100 | Required on the form |
 | Current criteria version | Lookup Criteria version | Set at lock |
 | Current JD version | Lookup JD version | Set at JD approval |
 | Opened at | Date and time | |
@@ -113,6 +113,7 @@ No personal data. The code is the only label shown anywhere.
 | Requisition | Lookup Requisition | Parental |
 | Queue | Choice: Queue | Written only by `ta_Transition` |
 | Current evidence version | Lookup Evidence version | |
+| Current resume | Lookup Resume | Newest resume that parsed and redacted cleanly; set by `TA - Parse resume` |
 | Correlation id | Text 64 | |
 
 ### 7. Resume (`ta_resume`)
@@ -141,6 +142,7 @@ No personal data. The code is the only label shown anywhere.
 | Requisition | Lookup Requisition | Parental |
 | Candidate | Lookup Candidate | |
 | Criteria version | Lookup Criteria version | |
+| Resume | Lookup Resume | The resume matching read; differs from the candidate's Current resume when a newer one was uploaded |
 | Version | Whole number | |
 | Triage queue | Choice: Queue | Result of `ta_Screen` |
 | Triage reason | Text 1000 | Rule that fired |

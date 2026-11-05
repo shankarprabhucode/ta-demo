@@ -57,6 +57,7 @@ class View:
     order: tuple[str, bool]  # (display name, descending)
     where: list[tuple[str, str, str]] = field(default_factory=list)  # (column, choice, label): column equals that choice
     conditions: list[str] = field(default_factory=list)  # more FetchXML filter conditions (see in_choices, mine, not_text)
+    joins: list[str] = field(default_factory=list)  # more FetchXML link-entities that filter rows (see CURRENT_CRITERIA)
 
 
 def in_choices(column: str, choice: str, labels: list[str]) -> str:
@@ -75,6 +76,14 @@ def not_text(column: str, value: str) -> str:
         f'<filter type="or"><condition attribute="{logical(column)}" operator="null"/>'
         f'<condition attribute="{logical(column)}" operator="ne" value="{value}"/></filter>'
     )
+
+
+# Criteria of the version a requisition currently uses: older locked versions stay Locked, so status cannot pick it.
+CURRENT_CRITERIA = (
+    '<link-entity name="ta_criteriaversion" from="ta_criteriaversionid" to="ta_criteriaversion" link-type="inner" alias="cur_cv">'
+    '<link-entity name="ta_requisition" from="ta_currentcriteriaversion" to="ta_criteriaversionid" link-type="inner" alias="cur_req"/>'
+    "</link-entity>"
+)
 
 
 @dataclass
@@ -253,8 +262,17 @@ VIEWS: dict[str, View] = {
             "ev_items",
             "Evidence item",
             "TA OS: evidence per criterion",
-            ["Criterion", "Verdict", "Quote verified", "Quote", "Model verdict"],
+            ["Criterion.Criterion type", "Verdict", "Quote verified", "Quote", "Model verdict"],
             ("createdon", False),
+        ),
+        View(
+            "criteria_in_use",
+            "Criterion",
+            "TA OS: criteria in use (current locked version)",
+            ["Ordinal", "Criterion type", "Definition"],
+            ("Ordinal", False),
+            conditions=['<condition attribute="ta_includedinlock" operator="eq" value="1"/>'],
+            joins=[CURRENT_CRITERIA],
         ),
         View(
             "cv_evidence",
@@ -274,6 +292,19 @@ QUICK_FORMS: dict[str, tuple[str, str, list[str], list[Grid]]] = {
         "TA OS: current criteria",
         ["Version", "Locked by", "Locked at"],
         [Grid("Criteria", "Criterion", "Criteria version", "cv_criteria")],
+    ),
+    "resume_latest": ("Resume", "TA OS: latest resume", ["Parse status", "Redacted text"], []),
+    "criteria_in_use": (
+        "Requisition",
+        "TA OS: criteria in use",
+        ["Current criteria version"],
+        [Grid("Criteria in use", "Criterion", "Requisition", "criteria_in_use")],
+    ),
+    "evidence_latest": (
+        "Evidence version",
+        "TA OS: latest matching",
+        ["Resume", "Criteria version", "Triage reason"],
+        [Grid("Evidence", "Evidence item", "Evidence version", "ev_items")],
     ),
 }
 QUICK_VIEW = "{5C5600E0-1D6E-4205-A272-BEC85CA58F18}"
@@ -383,7 +414,16 @@ DESIGNS: dict[str, Design] = {
                 "overview",
                 "Overview",
                 [
-                    Section("Screening", [["Name", "Queue"], ["Requisition", "Current evidence version"]]),
+                    Section("Screening", [["Name", "Queue"], ["Requisition", None]]),
+                    Section(
+                        "Latest resume (redacted: what the AI reads)", [["Current resume"]], quick_view=("Current resume", "resume_latest")
+                    ),
+                    Section("Criteria in use (locked)", quick_view=("Requisition", "criteria_in_use")),
+                    Section(
+                        "Matching on the latest evidence",
+                        [["Current evidence version"]],
+                        quick_view=("Current evidence version", "evidence_latest"),
+                    ),
                     Section("Evidence versions", grids=[Grid("Evidence versions", "Evidence version", "Candidate", "cand_evidence")]),
                 ],
             ),
@@ -514,7 +554,7 @@ DESIGNS: dict[str, Design] = {
                         "Evidence per criterion (quotes checked by the kernel)",
                         grids=[Grid("Evidence", "Evidence item", "Evidence version", "ev_items")],
                     ),
-                    Section("Source", [["Criteria version", "Requisition"], ["Prompt version", "Model"]]),
+                    Section("Source", [["Criteria version", "Resume"], ["Requisition", None], ["Prompt version", "Model"]]),
                 ],
             ),
         ],
@@ -767,6 +807,7 @@ def view_xml(view: View, otc: int) -> tuple[str, str]:
         + "".join(view.conditions)
         + "</filter>"
         + link_xml
+        + "".join(view.joins)
         + "</entity></fetch>"
     )
     layout = (

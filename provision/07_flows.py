@@ -678,6 +678,30 @@ def flow_parse_resume(ocr_model_id: str) -> dict:
     ]
     # Redaction is the kernel's job (ta_Redact); it writes Redacted text, Redaction map and Redaction version.
     try_actions.append(("Redact", unbound_action("ta_Redact", {"ResumeId": resume})))
+    # A resume that parsed and redacted cleanly becomes its candidate's Current resume (shown on the candidate's Overview).
+    try_actions.append(
+        (
+            "If_parsed",
+            condition(
+                {
+                    "and": [
+                        {"equals": ["@outputs('Redact')?['body/ParseStatus']", "Parsed"]},
+                        {"equals": ["@empty(triggerOutputs()?['body/_ta_candidate_value'])", False]},
+                    ]
+                },
+                [
+                    (
+                        "Set_current_resume",
+                        update_row(
+                            "ta_candidates",
+                            "@{triggerOutputs()?['body/_ta_candidate_value']}",
+                            {"ta_currentresume@odata.bind": bind("ta_resumes", "triggerOutputs()?['body/ta_resumeid']")},
+                        ),
+                    )
+                ],
+            ),
+        )
+    )
     summary = (
         "parsed @{length(outputs('Compose_text'))} characters and redacted "
         "@{outputs('Redact')?['body/PlaceholderCount']} items (@{outputs('Redact')?['body/ParseStatus']})"
@@ -783,6 +807,8 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
                                 "ta_criteriaversion@odata.bind": bind(
                                     "ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")
                                 ),
+                                # the exact resume read, so a newer upload shows this evidence is out of date
+                                "ta_resume@odata.bind": bind("ta_resumes", first("List_resumes", "ta_resumeid")),
                                 "ta_version": "@outputs('Compose_version')",
                                 "ta_promptversion": "TA Match evidence v1",
                                 "ta_model": MODEL_LABEL,

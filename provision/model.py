@@ -13,10 +13,11 @@ class Col:
     kind: str  # text, memo, choice, lookup, user, int, decimal, datetime, date, bool, file, autonumber
     arg: object = None
     parental: bool = False
+    required: bool = False  # the form will not save without it (ApplicationRequired; flows and the API are not held to it)
 
 
-def text(d: str, n: int) -> Col:
-    return Col(d, "text", n)
+def text(d: str, n: int, required: bool = False) -> Col:
+    return Col(d, "text", n, required=required)
 
 
 def memo(d: str, n: int) -> Col:
@@ -58,8 +59,9 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             choice("Status", "Requisition status"),
             user("Hiring manager"),
             user("Recruiter"),
-            text("Level", 50),
-            text("Location", 100),
+            # the market brief looks up its data by role title and level, and records the location in its query
+            text("Level", 50, required=True),
+            text("Location", 100, required=True),
             lookup("Current criteria version", "Criteria version"),
             lookup("Current JD version", "JD version"),
             dt("Opened at"),
@@ -140,6 +142,7 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             REQ,
             choice("Queue", "Queue"),
             lookup("Current evidence version", "Evidence version"),
+            lookup("Current resume", "Resume"),  # the newest parsed resume, set by Parse resume
             *COMMON,
         ],
     ),
@@ -165,6 +168,7 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             REQ,
             lookup("Candidate", "Candidate"),
             lookup("Criteria version", "Criteria version"),
+            lookup("Resume", "Resume"),  # the resume matching read
             whole("Version"),
             choice("Triage queue", "Queue"),
             text("Triage reason", 1000),
