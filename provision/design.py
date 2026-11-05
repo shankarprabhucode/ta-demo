@@ -89,6 +89,7 @@ class Section:
     label: str
     rows: list[list[str | None]] = field(default_factory=list)  # each row: one or two columns, None for an empty cell
     grids: list[Grid] = field(default_factory=list)
+    quick_view: tuple[str, str] | None = None  # (lookup on this table, QUICK_FORMS key): the looked-up row, shown in place
 
 
 @dataclass
@@ -257,6 +258,12 @@ VIEWS: dict[str, View] = {
     ]
 }
 
+# Quick view forms: a looked-up row shown inside another form (key -> table, form name, columns).
+QUICK_FORMS: dict[str, tuple[str, str, list[str]]] = {
+    "jd_text": ("JD version", "TA OS: job description", ["Version", "Kind", "Text"]),
+}
+QUICK_VIEW = "{5C5600E0-1D6E-4205-A272-BEC85CA58F18}"
+
 # Each table's main list (its default view): what someone scans to pick a row.
 LISTS: dict[str, tuple[list[str], tuple[str, bool]]] = {
     "Requisition": (["Requisition code", "Status", "Hiring manager", "Recruiter", "Level", "Location", "Opened at"], ("Opened at", True)),
@@ -280,6 +287,7 @@ DESIGNS: dict[str, Design] = {
                     Section("Next step", [["Requested action", "Last run"]]),
                     Section("Role", [["Name", "Level"], ["Location", "Opened at"], [None, "Closed at"]]),
                     Section("Current work", [["Current JD version", "Current criteria version"]]),
+                    Section("Job description (current JD version)", quick_view=("Current JD version", "jd_text")),
                 ],
             ),
             Tab(
@@ -316,6 +324,14 @@ DESIGNS: dict[str, Design] = {
             ("Kit question", "Requisition"),
             ("Scorecard item", "Requisition"),
             ("Market finding", "Requisition"),
+            # each of these has its own tab, so the Related menu would only repeat them
+            ("JD version", "Requisition"),
+            ("Criteria version", "Requisition"),
+            ("Candidate", "Requisition"),
+            ("Interview kit", "Requisition"),
+            ("Scorecard", "Requisition"),
+            ("Market brief", "Requisition"),
+            ("Activity log", "Requisition"),
         ],
     ),
     "Candidate": Design(
@@ -566,7 +582,48 @@ def section_el(table: str, design: Design, tab: Tab, index: int, section: Sectio
             row.append(empty_cell() if display is None else field_cell(table, display, design.labels.get(display, display)))
     for grid in section.grids:
         ET.SubElement(rows, "row").append(grid_cell(grid, view_ids[grid.view]))
+    if section.quick_view:
+        ET.SubElement(rows, "row").append(quick_view_cell(*section.quick_view, view_ids))
     return el
+
+
+def quick_view_cell(lookup: str, key: str, ids: dict[str, str]) -> ET.Element:
+    """The row a lookup points to, shown read-only in place through its quick view form."""
+    child = logical(QUICK_FORMS[key][0])
+    cell = ET.Element("cell", {"id": guid(), "showlabel": "false", "rowspan": "1", "colspan": "1"})
+    label_el(cell, QUICK_FORMS[key][1])
+    control = ET.SubElement(
+        cell,
+        "control",
+        {"id": f"qv_{key}", "classid": QUICK_VIEW, "datafieldname": logical(lookup), "uniqueid": guid(), "disabled": "true"},
+    )
+    params = ET.SubElement(control, "parameters")
+    ET.SubElement(
+        params, "QuickForms"
+    ).text = f'<QuickFormIds><QuickFormId entityname="{child}">{ids["qf:" + key]}</QuickFormId></QuickFormIds>'
+    ET.SubElement(params, "ControlMode").text = "Edit"
+    return cell
+
+
+def quick_form_xml(table: str, columns: list[str]) -> str:
+    form = ET.Element("form")
+    tab = ET.SubElement(
+        ET.SubElement(form, "tabs"),
+        "tab",
+        {"name": "quick", "id": guid(), "verticallayout": "true", "showlabel": "false", "expanded": "true"},
+    )
+    label_el(tab, "Quick view")
+    sections = ET.SubElement(ET.SubElement(ET.SubElement(tab, "columns"), "column", {"width": "100%"}), "sections")
+    section = ET.SubElement(
+        sections,
+        "section",
+        {"name": "quick_section", "id": guid(), "showlabel": "false", "showbar": "false", "columns": "1", "celllabelposition": "Top"},
+    )
+    label_el(section, "Quick view")
+    rows = ET.SubElement(section, "rows")
+    for display in columns:
+        ET.SubElement(rows, "row").append(field_cell(table, display, display))
+    return ET.tostring(form, encoding="unicode")
 
 
 def form_xml(table: str, design: Design, view_ids: dict[str, str]) -> str:
@@ -718,9 +775,25 @@ def tidy_related(dv: Dataverse) -> None:
             print(f"  related menu   {table}: {child} hidden")
 
 
+def ensure_quick_forms(dv: Dataverse) -> dict[str, str]:
+    ids: dict[str, str] = {}
+    for key, (table, name, columns) in QUICK_FORMS.items():
+        entity = logical(table)
+        body = {"formxml": quick_form_xml(table, columns)}
+        row = dv.first(f"systemforms?$select=formid&$filter=objecttypecode eq '{entity}' and type eq 6 and name eq '{name}'")
+        if row:
+            dv.update("systemforms", row["formid"], body)
+            ids["qf:" + key] = row["formid"]
+        else:
+            ids["qf:" + key] = dv.create("systemforms", {"name": name, "objecttypecode": entity, "type": 6, **body}, in_solution=True)
+        print(f"  quick view     {name}")
+    return ids
+
+
 def apply(dv: Dataverse) -> None:
     print("designed screens")
     view_ids = ensure_views(dv)
+    view_ids.update(ensure_quick_forms(dv))
     update_lists(dv)
     apply_forms(dv, view_ids)
     apply_colors(dv)

@@ -34,3 +34,29 @@ from the list the editor offers: the choice is global, and the editor shows its 
 The buttons hide while a step is running (Run an AI step is filled until the flow clears it). Run matching and Build
 interview kit still stop with a clear Last run message when the criteria are not locked; the kernel decides, not the
 button.
+
+## Hide "New" and "Add existing" where the AI writes the rows
+
+Criteria versions, criteria, market briefs and findings, evidence, interview kits and kit questions, and the activity
+log are written only by the flows and the kernel (CLAUDE.md: each artifact table is written by one agent's flows; a
+locked version never changes). A row made by hand breaks the version history, so their subgrids should not offer
+"New" or "Add existing". People do create requisitions, candidates, resumes, JD versions and scorecards, so those keep
+"New"; none of them should offer "Add existing", because a row belongs to exactly one parent.
+
+In the app designer (as above): **Navigation** > the table > **...** > **Edit command bar** > **Subgrid view** > **Edit**.
+For each command below: select it, set **Visibility** to **Hide**, then **Save and publish**.
+
+| Table | Hide on its subgrid |
+|---|---|
+| Criteria version, Criterion | New, Add existing |
+| Market brief, Market finding | New, Add existing |
+| Evidence version, Evidence item | New, Add existing |
+| Interview kit, Kit question | New, Add existing |
+| Activity log | New, Add existing |
+| JD version, Candidate, Resume, Scorecard | Add existing (keep New) |
+
+Then **Publish** the app. In the app, the Criteria, Market, Interviews and Activity tabs of a requisition show their
+lists without the two buttons; the JD and Candidates tabs keep "New".
+
+(The command designer is the supported way to change these buttons. It stores them in the app's command component
+library, which the provision scripts do not generate.)
