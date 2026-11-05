@@ -314,6 +314,15 @@ def ensure_demo_state(dv: Dataverse, req_id: str) -> None:
     manager = user_ids(dv, [DEMO_MANAGER])[0][1]
     recruiter = user_ids(dv, [DEMO_RECRUITER])[0][1]
     cv = latest(dv, "ta_criteriaversions", req_id, "ta_criteriaversionid,ta_version,ta_versionstatus")
+    # Saving JD v1 starts Extract criteria by itself (TA - Auto extract criteria): wait for it before clicking again.
+    for attempt in range(18):
+        if cv is not None and STATUS.get(cv["ta_versionstatus"]) in ("Proposed", "Locked"):
+            break
+        pending = (dv.get(f"ta_requisitions({req_id})?$select=ta_requestedaction") or {}).get("ta_requestedaction")
+        if cv is None and pending is None and attempt > 2:
+            break  # nothing running: click below
+        time.sleep(10)
+        cv = latest(dv, "ta_criteriaversions", req_id, "ta_criteriaversionid,ta_version,ta_versionstatus")
     if cv is None or STATUS.get(cv["ta_versionstatus"]) not in ("Proposed", "Locked"):
         last = click(dv, req_id, "Extract criteria")
         time.sleep(15)  # the flow marks the version Proposed as its last step

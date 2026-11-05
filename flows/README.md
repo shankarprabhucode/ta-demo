@@ -5,6 +5,7 @@ to action: a person picks a value in **Requested action** on the row and saves. 
 
 | Requested action | On | Flow | Reads | Writes |
 |---|---|---|---|---|
+| (saving a JD version with text) | JD version | `TA - Auto extract criteria` | the saved JD version | Requested action = Extract criteria on its requisition, so extraction starts by itself |
 | Extract criteria | Requisition | `TA - Extract criteria` | latest JD version | Criteria version (Proposed) and Criteria |
 | Build market brief | Requisition | `TA - Build market brief` | must-have criteria of the latest version, Market data points for the role and level | Market brief (Draft) and Findings, each citing one data point |
 | Parse resume | Resume | `TA - Parse resume` | Original file | Parsed text; then `ta_Redact` writes Redacted text |

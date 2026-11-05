@@ -447,6 +447,39 @@ def flow_extract_criteria(prompts: dict[str, str]) -> dict:
     return definition(row_trigger("ta_requisition", "ta_requestedaction", "Extract criteria"), actions)
 
 
+def flow_auto_extract() -> dict:
+    """A JD version saved with text presses Extract criteria on its requisition (agents propose; the lock stays a
+    person's click on the criteria card). The extraction itself is the Extract criteria flow above."""
+    text = "triggerOutputs()?['body/ta_text']"
+    trigger = {
+        "type": "OpenApiConnectionWebhook",
+        "inputs": {
+            "host": {"apiId": DV_API, "connectionName": DV_CONN, "operationId": "SubscribeWebhookTrigger"},
+            "parameters": {
+                "subscriptionRequest/message": 4,  # added or modified
+                "subscriptionRequest/entityname": "ta_jdversion",
+                "subscriptionRequest/scope": 4,
+                "subscriptionRequest/filteringattributes": "ta_text",
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        "conditions": [
+            {"expression": f"@and(not(empty(trim(coalesce({text}, '')))), not(empty(triggerOutputs()?['body/_ta_requisition_value'])))"}
+        ],
+    }
+    actions = {
+        "Ask_extract": update_row(
+            "ta_requisitions",
+            "@{triggerOutputs()?['body/_ta_requisition_value']}",
+            {
+                "ta_requestedaction": v("Requested action", "Extract criteria"),
+                "ta_lastrun": "Extract criteria: started automatically for JD v@{triggerOutputs()?['body/ta_version']} at @{utcNow()}",
+            },
+        )
+    }
+    return definition(trigger, actions)
+
+
 def flow_market_brief(prompts: dict[str, str]) -> dict:
     query = {
         "role": "@triggerOutputs()?['body/ta_name']",
@@ -962,6 +995,11 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
             "TA - Extract criteria",
             "Requested action = Extract criteria: JD text -> criteria version (Proposed)",
             flow_extract_criteria(prompts),
+        ),
+        (
+            "TA - Auto extract criteria",
+            "JD version saved with text -> Requested action = Extract criteria on its requisition",
+            flow_auto_extract(),
         ),
         (
             "TA - Build market brief",
