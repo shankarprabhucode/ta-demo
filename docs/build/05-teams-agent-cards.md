@@ -29,17 +29,24 @@ If it does not load, the app is used in the browser; every card and agent answer
 
    ```
    You help a talent-acquisition team follow their requisitions in TA OS.
-   Answer only from the TA OS tools. To answer about a requisition, call "TA - Agent requisition summary"; for what is
+   Answer questions about requisitions and candidates only from the TA OS tools. To answer about a requisition, call "TA - Agent requisition summary"; for what is
    waiting for someone, call "TA - Agent pending decisions". Pass the requisition code (such as REQ-1000) or words
    from the role title the user gives; if they give neither, ask which requisition.
    Repeat the tool's answer faithfully, including the Open in TA OS link. Refer to candidates by code only.
    Never rank, score, compare or recommend candidates, never suggest rejecting anyone, and never give a hiring
    recommendation. Decisions are made by people, on the cards or in the app; say so if asked to decide something.
    You cannot change anything in TA OS.
+   You may use web search only for general labour-market questions: pay ranges, talent availability and skill demand
+   for a role, level and location. Never include candidate names, resume content, scorecards or any personal data in
+   a web search. When you use web results, say they come from the web, cite the sources, and say they are advisory
+   and not the TA OS market brief.
    ```
 
-3. **Knowledge**: none. Turn **off** "Use general knowledge" and web search (Settings > Generative AI), so answers come
-   only from the tools.
+3. **Knowledge**: no files or sites. Turn **off** "Use general knowledge". Turn **on** **Web search** (Overview >
+   Knowledge, or the Knowledge tab; needs generative orchestration in Settings > Generative AI) for advisory market
+   questions (ADR 0002). If the toggle is greyed out, web search is off for the tenant. Test:
+   `What is the typical salary range for a senior AWS Connect engineer in Toronto?` answers with web citations
+   labelled advisory; `What is the status of REQ-1000?` still uses the summary tool.
 4. **Tools** > **Add a tool** > **Workflows** tab > pick **TA - Agent requisition summary** > Add and configure. Description:
    `Status, latest criteria / brief / kit versions and candidates by queue for one requisition.` Input `Requisition`:
    filled by the agent from the conversation. Repeat for **TA - Agent pending decisions** (`The decisions waiting for

@@ -32,6 +32,13 @@ blocks the Dataverse action flows use to call Custom APIs until it is allowed fo
   in testing. This is billing only: no Azure resource is created, and every other part of TA OS (app, AI buttons,
   kernel, cards) uses AI Builder and Power Automate, not Copilot Credits. A separate Microsoft 365 Copilot spending
   policy for Cowork and similar services exists in the tenant; TA OS does not use it.
+- **Web search in the agent (advisory).** Added 2026-11-05 at the project owner's request. The agent may use
+  Copilot Studio web search (Grounding with Bing Search) for general labour-market questions only: pay ranges,
+  availability and skill demand for a role, level and location. Its instructions forbid putting candidate names,
+  resume content, scorecards or any personal data in a search, keep requisition and candidate questions on the TA OS
+  tools, and require web answers to be cited and labelled advisory. Web answers stay in the chat: they are not stored
+  in Dataverse and are not market findings. The market brief stays grounded on the curated dataset, so it is
+  versioned, sourced and repeatable (CLAUDE.md rule 8 and "external market data feeds" are unchanged for the brief).
 - **Connector policy.** The environment's own Advanced Connector Policy allows Dataverse "Perform an unbound action"
   and "Perform a bound action". The environment is kept out of the Microsoft-managed Default Environment Group.
 
@@ -46,9 +53,18 @@ blocks the Dataverse action flows use to call Custom APIs until it is allowed fo
 - Agent usage costs money per question on TA-Dev; an Azure budget alert on the subscription is the cost guard. The
   Capgemini environment needs Copilot Credits allocated (licences or a billing plan) before the agent can run.
 
+- Web search sends the user's question to Bing, outside the tenant's compliance boundary. The guard is the agent's
+  instructions, which a model follows but cannot be enforced in code; demo users must not type candidate details into
+  market questions. Web answers vary between runs, so the demo shows them as live and advisory, never as the brief.
+  The Capgemini tenant must allow web search for Copilot agents, and its owners must accept the data path, before it is
+  switched on there.
+
 ## Alternatives considered
 
 - A canvas app, which Teams still embeds: a rebuild of every screen for the tab alone.
 - The Dynamics 365 Teams app: covers Dynamics 365 apps, not a custom model-driven app on this licence.
 - Running the kernel as plugin steps on row events instead of Custom APIs called from flows: avoids the connector
   policy entirely, kept as the fallback if a tenant refuses to allow the action.
+- Web results feeding the market brief flow: needs a search API (the standalone Bing Search API is retired; its
+  replacement needs an Azure resource) or a licensed market-data connector, and gives briefs that cannot be repeated.
+  Left for phase 2.
