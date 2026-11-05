@@ -23,6 +23,7 @@ kernel-test:
 
 synth:
 	$(PY) evals/synthetic/generate.py --out evals/synthetic/output
+	$(PY) evals/synthetic/demo_pack.py --src evals/synthetic/output --out docs/demo/demo-pack
 
 evals:
 	@cat evals/README.md

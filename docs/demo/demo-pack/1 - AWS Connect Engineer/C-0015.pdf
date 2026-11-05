@@ -1,0 +1,72 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Length 1730 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+50 790 Td
+(Irasha Quiroga) Tj T*
+(AWS Connect Engineer) Tj T*
+(irasha.quiroga80@example.com | +91 98765 42392 | linkedin.com/in/irasha-quiroga-715) Tj T*
+(53 Maple Road, Montreal) Tj T*
+(Date of birth: 2 June 1984) Tj T*
+() Tj T*
+(Summary) Tj T*
+(5 years of experience. Irasha enjoys working in small teams and writing things down.) Tj T*
+() Tj T*
+(Experience) Tj T*
+() Tj T*
+(Placeholder Software, 2022 to 2024) Tj T*
+(- Designed and ran Amazon Connect contact flows for a 300-seat contact centre: IVR, queues, routing profiles and callbacks.) Tj T*
+(- Worked with a team of 10 people across 3 regions.) Tj T*
+() Tj T*
+(Example Retail Group, 2020 to 2022) Tj T*
+(- Wrote a small Lambda function to log call events to a table.) Tj T*
+(- Worked with a team of 9 people across 3 regions.) Tj T*
+() Tj T*
+(Fictional Analytics Ltd, 2018 to 2020) Tj T*
+(- Deployed the contact centre stack with AWS CDK across three environments with a review on every change.) Tj T*
+(- Worked with a team of 4 people across 2 regions.) Tj T*
+() Tj T*
+(Placeholder Software, 2016 to 2018) Tj T*
+(- Integrated Amazon Connect with a CRM through CTI so agents saw the caller's record and case history on answer.) Tj T*
+(- Worked with a team of 3 people across 2 regions.) Tj T*
+() Tj T*
+(Demo Finance Co, 2014 to 2016) Tj T*
+(- Built Amazon Lex bots for self-service \(balance enquiries and appointment booking\) that contained 35 percent of calls.) Tj T*
+(- Worked with a team of 3 people across 3 regions.) Tj T*
+() Tj T*
+(Education) Tj T*
+(- Bachelor's degree, Information systems, 2016) Tj T*
+() Tj T*
+(References) Tj T*
+(- Available on request; former manager Mr Quiroga can be contacted via irasha.quiroga80@example.com.) Tj T*
+ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
+endobj
+5 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000136 00000 n 
+0000001918 00000 n 
+0000002044 00000 n 
+trailer
+<< /Size 6 /Root 5 0 R >>
+startxref
+2093
+%%EOF

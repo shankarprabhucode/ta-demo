@@ -1,0 +1,67 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Length 1387 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+50 790 Td
+(Davric Petrova) Tj T*
+(Senior data engineer) Tj T*
+(davric.petrova89@example.com | +44 7700 900918 | linkedin.com/in/davric-petrova-755) Tj T*
+(81 Quarry Road, Pune) Tj T*
+() Tj T*
+(Summary) Tj T*
+(8 years of experience. Davric enjoys working in small teams and writing things down.) Tj T*
+() Tj T*
+(Experience) Tj T*
+() Tj T*
+(Example Retail Group, 2022 to 2024) Tj T*
+(- Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.) Tj T*
+(- Worked with a team of 8 people across 2 regions.) Tj T*
+() Tj T*
+(Example Retail Group, 2020 to 2022) Tj T*
+(- Designed dimensional models and wrote dbt transformations with tests for a 400-table warehouse.) Tj T*
+(- Worked with a team of 4 people across 3 regions.) Tj T*
+() Tj T*
+(Example Retail Group, 2016 to 2018) Tj T*
+(- Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.) Tj T*
+(- Worked with a team of 3 people across 3 regions.) Tj T*
+() Tj T*
+(Placeholder Software, 2014 to 2016) Tj T*
+(- Onboarded one intern over a summer.) Tj T*
+(- Worked with a team of 3 people across 3 regions.) Tj T*
+() Tj T*
+(Education) Tj T*
+(- Bachelor's degree, Information systems, 2013) Tj T*
+() Tj T*
+(References) Tj T*
+(- Available on request; former manager Mr Petrova can be contacted via davric.petrova89@example.com.) Tj T*
+ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
+endobj
+5 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000136 00000 n 
+0000001575 00000 n 
+0000001701 00000 n 
+trailer
+<< /Size 6 /Root 5 0 R >>
+startxref
+1750
+%%EOF

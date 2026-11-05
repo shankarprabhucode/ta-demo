@@ -1,0 +1,75 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Length 1878 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+50 790 Td
+(Jovlin Thorne) Tj T*
+(Senior data engineer) Tj T*
+(jovlin.thorne26@example.com | +91 98765 41732 | linkedin.com/in/jovlin-thorne-888) Tj T*
+(105 Juniper Road, Bengaluru) Tj T*
+() Tj T*
+(Summary) Tj T*
+(6 years of experience. Jovlin enjoys working in small teams and writing things down.) Tj T*
+() Tj T*
+(Experience) Tj T*
+() Tj T*
+(Demo Finance Co, 2022 to 2024) Tj T*
+(- Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.) Tj T*
+(- Worked with a team of 12 people across 3 regions.) Tj T*
+() Tj T*
+(Placeholder Software, 2020 to 2022) Tj T*
+(- Designed dimensional models and wrote dbt transformations with tests for a 400-table warehouse.) Tj T*
+(- Worked with a team of 6 people across 4 regions.) Tj T*
+() Tj T*
+(Fictional Analytics Ltd, 2018 to 2020) Tj T*
+(- Deployed data platform infrastructure on Azure with Terraform, including Data Lake Storage and Synapse.) Tj T*
+(- Worked with a team of 4 people across 2 regions.) Tj T*
+() Tj T*
+(Fictional Analytics Ltd, 2016 to 2018) Tj T*
+(- Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.) Tj T*
+(- Worked with a team of 11 people across 4 regions.) Tj T*
+() Tj T*
+(Fictional Analytics Ltd, 2014 to 2016) Tj T*
+(- Mentored two junior engineers through their first year, running weekly design reviews.) Tj T*
+(- Worked with a team of 3 people across 3 regions.) Tj T*
+() Tj T*
+(Placeholder Software, 2012 to 2014) Tj T*
+(- Ran a Kafka cluster for event ingestion with schema registry and consumer lag alerting.) Tj T*
+(- Worked with a team of 12 people across 4 regions.) Tj T*
+() Tj T*
+(Education) Tj T*
+(- Bachelor's degree, Computer science, 2015) Tj T*
+() Tj T*
+(References) Tj T*
+(- Available on request; former manager Mr Thorne can be contacted via jovlin.thorne26@example.com.) Tj T*
+ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
+endobj
+5 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000136 00000 n 
+0000002066 00000 n 
+0000002192 00000 n 
+trailer
+<< /Size 6 /Root 5 0 R >>
+startxref
+2241
+%%EOF
