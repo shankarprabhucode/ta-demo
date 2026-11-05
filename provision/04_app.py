@@ -34,6 +34,14 @@ NAV: list[tuple[str, list[tuple[str, ...]]]] = [
     ("Reference", [("Market data", "Market data point"), ("Activity log", "Activity log")]),
 ]
 
+# App-level overrides of Microsoft's AI form features. Off: no TA OS form is filled from pasted text or dropped files
+# (requisitions come from the New requisition form; resumes go through Parse resume and the kernel's redaction, and a
+# resume pasted into a form would skip it). Number settings: 0 default, 1 on, 2 off; yes/no settings: true/false.
+APP_SETTINGS: dict[str, str] = {
+    "FormFillBarUXEnabled": "2",  # Form fill assist toolbar
+    "FormFillFileUploadEnabled": "2",  # "Drop files"
+}  # Smart paste (FormPredictSmartPasteEnabled) is environment-wide only; it lives on the toolbar, so it goes with it.
+
 COMPONENT_ENTITY = 1
 COMPONENT_SITEMAP = 62
 
@@ -78,6 +86,33 @@ def work_list_urls(dv: Dataverse, app_id: str) -> dict[str, str]:
     return urls
 
 
+def ensure_app_settings(dv: Dataverse, app_id: str) -> None:
+    for name, value in APP_SETTINGS.items():
+        definition = dv.first(f"settingdefinitions?$select=settingdefinitionid&$filter=uniquename eq '{name}'")
+        if not definition:
+            print(f"  setting        {name}: not in this environment, skipped")
+            continue
+        definition_id = definition["settingdefinitionid"]
+        row = dv.first(
+            f"appsettings?$select=appsettingid,value&$filter=_parentappmoduleid_value eq {app_id} and _settingdefinitionid_value eq {definition_id}"
+        )
+        if row:
+            if row.get("value") != value:
+                dv.update("appsettings", row["appsettingid"], {"value": value})
+        else:
+            dv.create(
+                "appsettings",
+                {
+                    "uniquename": f"{APP_UNIQUE}_{name}",
+                    "value": value,
+                    "settingdefinitionid@odata.bind": f"/settingdefinitions({definition_id})",
+                    "parentappmoduleid@odata.bind": f"/appmodules({app_id})",
+                },
+                in_solution=True,
+            )
+        print(f"  setting        {name} = {value}")
+
+
 def find_app(dv: Dataverse) -> dict | None:
     apps = dv.get_all("appmodules?$select=appmoduleid,appmoduleidunique,name,uniquename")
     for app in apps:
@@ -117,6 +152,7 @@ def run(dv: Dataverse) -> None:
     app_id = app["appmoduleid"]
     print(f"app             {app['name']} ({app['uniquename']})")
     view_urls = work_list_urls(dv, app_id)
+    ensure_app_settings(dv, app_id)
 
     present = components(dv, app)
     sitemap_ids = [c["objectid"] for c in present if c["componenttype"] == COMPONENT_SITEMAP]
