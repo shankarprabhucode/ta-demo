@@ -9,6 +9,7 @@ Usage: python provision/04_app.py --env-url https://<org>.crm.dynamics.com
 
 from __future__ import annotations
 
+import re
 from xml.sax.saxutils import quoteattr
 
 from dv import Dataverse, StepSkipped, logical, run_step
@@ -18,25 +19,38 @@ APP_NAME = "TA OS"
 APP_UNIQUE = "ta_TAOS"
 DEFAULT_ICON = "953b9fac-1e5e-e611-80d6-00155ded156f"  # the default app icon web resource Microsoft ships
 
-NAV: list[tuple[str, list[tuple[str, str]]]] = [
+# The menu. Everything belongs to a requisition and is reached from its tabs; the menu only adds what cuts across
+# requisitions for one role. An entry is (title, table) for the table's list, or (title, table, view name) to open a
+# work-list view from design.VIEWS (created in step 3).
+NAV: list[tuple[str, list[tuple[str, ...]]]] = [
     (
         "Work",
-        [("Requisitions", "Requisition"), ("Candidates", "Candidate"), ("Interview kits", "Interview kit"), ("Scorecards", "Scorecard")],
+        [
+            ("Requisitions", "Requisition"),
+            ("Candidates to review", "Candidate", "TA OS: candidates to review"),
+            ("My scorecards", "Scorecard", "TA OS: my scorecards to submit"),
+        ],
     ),
-    ("Reference", [("Market briefs", "Market brief"), ("Market data", "Market data point"), ("Activity log", "Activity log")]),
+    ("Reference", [("Market data", "Market data point"), ("Activity log", "Activity log")]),
 ]
 
 COMPONENT_ENTITY = 1
 COMPONENT_SITEMAP = 62
 
 
-def sitemap_xml() -> str:
+def sitemap_xml(view_urls: dict[str, str] | None = None) -> str:
+    """The sitemap; view_urls maps a work-list view name to its URL (an entry whose view is missing falls back to the table)."""
+    view_urls = view_urls or {}
     groups = ""
     for group_title, items in NAV:
-        subareas = "".join(
-            f'<SubArea Id="sub_{logical(t)}" Entity="{logical(t)}"><Titles><Title LCID="1033" Title={quoteattr(title)}/></Titles></SubArea>'
-            for title, t in items
-        )
+        subareas = ""
+        for item in items:
+            title, table = item[0], item[1]
+            url = view_urls.get(item[2]) if len(item) > 2 else None
+            sub_id = "sub_" + re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_")  # stable across runs
+            # A work list opens its view by URL; a plain entry opens the table's list.
+            target = f"Url={quoteattr(url)}" if url else f'Entity="{logical(table)}"'
+            subareas += f'<SubArea Id="{sub_id}" {target}><Titles><Title LCID="1033" Title={quoteattr(title)}/></Titles></SubArea>'
         groups += (
             f'<Group Id="group_{group_title.lower()}" IntroducedVersion="7.0.0.0"><Titles><Title LCID="1033" Title={quoteattr(group_title)}/></Titles>'
             f"{subareas}</Group>"
@@ -45,6 +59,23 @@ def sitemap_xml() -> str:
         '<SiteMap IntroducedVersion="7.0.0.0"><Area Id="area_taos" ShowGroups="true" IntroducedVersion="7.0.0.0">'
         f'<Titles><Title LCID="1033" Title="TA OS"/></Titles>{groups}</Area></SiteMap>'
     )
+
+
+def work_list_urls(dv: Dataverse, app_id: str) -> dict[str, str]:
+    """URL of each work-list view the menu opens (main.aspx with the view id); missing views are reported and skipped."""
+    urls: dict[str, str] = {}
+    for _, items in NAV:
+        for item in items:
+            if len(item) < 3:
+                continue
+            row = dv.first(f"savedqueries?$select=savedqueryid&$filter=returnedtypecode eq '{logical(item[1])}' and name eq '{item[2]}'")
+            if not row:
+                print(f"  view missing   {item[2]}: run step 3 first; the menu opens the table's list instead")
+                continue
+            urls[item[2]] = (
+                f"/main.aspx?appid={app_id}&pagetype=entitylist&etn={logical(item[1])}&viewid={row['savedqueryid']}&viewtype=1039"
+            )
+    return urls
 
 
 def find_app(dv: Dataverse) -> dict | None:
@@ -85,22 +116,23 @@ def run(dv: Dataverse) -> None:
         )
     app_id = app["appmoduleid"]
     print(f"app             {app['name']} ({app['uniquename']})")
+    view_urls = work_list_urls(dv, app_id)
 
     present = components(dv, app)
     sitemap_ids = [c["objectid"] for c in present if c["componenttype"] == COMPONENT_SITEMAP]
     if sitemap_ids:
-        dv.update("sitemaps", sitemap_ids[0], {"sitemapxml": sitemap_xml()})
+        dv.update("sitemaps", sitemap_ids[0], {"sitemapxml": sitemap_xml(view_urls)})
         print("sitemap updated")
         new_components: list[dict] = []
     else:
         row = dv.first("sitemaps?$select=sitemapid&$filter=sitemapnameunique eq 'ta_taos_sitemap'")
         sitemap_id = row["sitemapid"] if row else None
         if sitemap_id:
-            dv.update("sitemaps", sitemap_id, {"sitemapxml": sitemap_xml()})
+            dv.update("sitemaps", sitemap_id, {"sitemapxml": sitemap_xml(view_urls)})
         else:
             sitemap_id = dv.create(
                 "sitemaps",
-                {"sitemapname": "TA OS", "sitemapnameunique": "ta_taos_sitemap", "sitemapxml": sitemap_xml(), "isappaware": True},
+                {"sitemapname": "TA OS", "sitemapnameunique": "ta_taos_sitemap", "sitemapxml": sitemap_xml(view_urls), "isappaware": True},
                 True,
             )
         print("sitemap created")

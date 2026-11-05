@@ -55,6 +55,25 @@ class View:
     columns: list[str]
     order: tuple[str, bool]  # (display name, descending)
     where: list[tuple[str, str, str]] = field(default_factory=list)  # (column, choice, label): column equals that choice
+    conditions: list[str] = field(default_factory=list)  # more FetchXML filter conditions (see in_choices, mine, not_text)
+
+
+def in_choices(column: str, choice: str, labels: list[str]) -> str:
+    values = "".join(f"<value>{choice_value(choice, label)}</value>" for label in labels)
+    return f'<condition attribute="{logical(column)}" operator="in">{values}</condition>'
+
+
+def mine(column: str) -> str:
+    """The signed-in user (a view that follows whoever opens it)."""
+    return f'<condition attribute="{logical(column)}" operator="eq-userid"/>'
+
+
+def not_text(column: str, value: str) -> str:
+    """Text column is empty or not equal to value."""
+    return (
+        f'<filter type="or"><condition attribute="{logical(column)}" operator="null"/>'
+        f'<condition attribute="{logical(column)}" operator="ne" value="{value}"/></filter>'
+    )
 
 
 @dataclass
@@ -169,6 +188,23 @@ VIEWS: dict[str, View] = {
             "TA OS: criteria in order",
             ["Ordinal", "Criterion type", "Flag", "Flag reason", "Included in lock"],
             ("Ordinal", False),
+        ),
+        # Work lists in the app menu: questions that cut across requisitions, one per role
+        View(
+            "work_candidates",
+            "Candidate",
+            "TA OS: candidates to review",
+            ["Requisition", "Queue", "Current evidence version.Triage reason"],
+            ("Queue", False),
+            conditions=[in_choices("Queue", "Queue", ["Strong evidence", "Mixed", "Unclear", "Needs review"])],
+        ),
+        View(
+            "work_scorecards",
+            "Scorecard",
+            "TA OS: my scorecards to submit",
+            ["Candidate", "Requisition", "Interview kit", "Scorecard status", "Due at"],
+            ("Due at", False),
+            conditions=[mine("Interviewer"), not_text("Scorecard status", "Submitted")],
         ),
         # Interview kit, scorecard, market brief, evidence version screens
         View(
@@ -590,6 +626,7 @@ def view_xml(view: View, otc: int) -> tuple[str, str]:
         + f'<order attribute="{order_attr if order_attr in SYSTEM_COLUMNS else logical(order_attr)}" descending="{str(descending).lower()}"/>'
         + '<filter type="and"><condition attribute="statecode" operator="eq" value="0"/>'
         + "".join(f'<condition attribute="{logical(c)}" operator="eq" value="{choice_value(ch, lbl)}"/>' for c, ch, lbl in view.where)
+        + "".join(view.conditions)
         + "</filter>"
         + link_xml
         + "</entity></fetch>"
