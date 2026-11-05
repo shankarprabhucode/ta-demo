@@ -105,6 +105,7 @@ class Design:
     tabs: list[Tab]
     labels: dict[str, str] = field(default_factory=dict)  # display name -> label shown on the form
     hide_related: list[tuple[str, str]] = field(default_factory=list)  # (child table, lookup) not in the Related menu
+    heights: dict[str, int] = field(default_factory=dict)  # display name -> rows for a long text box (default 3)
 
 
 VIEWS: dict[str, View] = {
@@ -431,6 +432,7 @@ DESIGNS: dict[str, Design] = {
             "Change summary": "What changed (optional)",
             "Kind": "Kind (Original or Optimized)",
         },
+        heights={"Text": 25},
         tabs=[
             # Adding a JD is pasting its text; saving it fills Version, Kind and Name and starts Extract criteria.
             Tab("overview", "Job description", [Section("Job description", [["Text"], ["Change summary"]])]),
@@ -572,12 +574,12 @@ def label_el(parent: ET.Element, text: str) -> None:
     ET.SubElement(ET.SubElement(parent, "labels"), "label", {"description": text, "languagecode": "1033"})
 
 
-def field_cell(table: str, display: str, label: str, prefix: str = "") -> ET.Element:
+def field_cell(table: str, display: str, label: str, prefix: str = "", rows: int = 3) -> ET.Element:
     k = kind(table, display)
     name = logical(display)
     cell = ET.Element("cell", {"id": guid(), "showlabel": "true", "locklevel": "0"})
     if k == "memo" and not prefix:
-        cell.set("rowspan", "3")
+        cell.set("rowspan", str(rows))
     label_el(cell, label)
     control = ET.SubElement(cell, "control", {"id": prefix + name, "classid": CLASSID[k], "datafieldname": name, "disabled": "false"})
     if k == "memo":
@@ -640,7 +642,11 @@ def section_el(table: str, design: Design, tab: Tab, index: int, section: Sectio
     for fields in section.rows:
         row = ET.SubElement(rows, "row")
         for display in fields:
-            row.append(empty_cell() if display is None else field_cell(table, display, design.labels.get(display, display)))
+            row.append(
+                empty_cell()
+                if display is None
+                else field_cell(table, display, design.labels.get(display, display), rows=design.heights.get(display, 3))
+            )
     for grid in section.grids:
         ET.SubElement(rows, "row").append(grid_cell(grid, view_ids[grid.view]))
     if section.quick_view:
@@ -683,7 +689,7 @@ def quick_form_xml(table: str, columns: list[str], grids: list[Grid], view_ids: 
     label_el(section, "Quick view")
     rows = ET.SubElement(section, "rows")
     for display in columns:
-        ET.SubElement(rows, "row").append(field_cell(table, display, display))
+        ET.SubElement(rows, "row").append(field_cell(table, display, display, rows=15))  # long text reads in place
     for grid in grids:
         ET.SubElement(rows, "row").append(grid_cell(grid, view_ids[grid.view]))
     return ET.tostring(form, encoding="unicode")
