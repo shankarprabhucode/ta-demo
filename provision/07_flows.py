@@ -572,6 +572,16 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
             ),
         ),
         ("Select_data_points", select("@outputs('List_data_points')?['body/value']", data_point)),
+        # No data points for this role and level: say so before any AI call (a brief needs at least one finding).
+        stop_if(
+            "If_no_data",
+            "@empty(outputs('List_data_points')?['body/value'])",
+            "ta_requisitions",
+            REQ,
+            "Build market brief",
+            "no market data for role '@{triggerOutputs()?['body/ta_name']}' at level '@{coalesce(triggerOutputs()?['body/ta_level'], '(not set)')}'; "
+            "check the requisition's Role title and Level, or add data points for this role (Market data)",
+        ),
         (
             "Run_prompt",
             run_prompt(
