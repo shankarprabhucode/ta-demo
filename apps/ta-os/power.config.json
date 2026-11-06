@@ -43,6 +43,36 @@
           "entitySetName": "Environment",
           "logicalName": "environment_39a902ba",
           "isHidden": false
+        },
+        "activitylogs": {
+          "entitySetName": "ta_activitylogs",
+          "logicalName": "ta_activitylog",
+          "isHidden": false
+        },
+        "jdversions": {
+          "entitySetName": "ta_jdversions",
+          "logicalName": "ta_jdversion",
+          "isHidden": false
+        },
+        "criteriaversions": {
+          "entitySetName": "ta_criteriaversions",
+          "logicalName": "ta_criteriaversion",
+          "isHidden": false
+        },
+        "marketbriefs": {
+          "entitySetName": "ta_marketbriefs",
+          "logicalName": "ta_marketbrief",
+          "isHidden": false
+        },
+        "interviewkits": {
+          "entitySetName": "ta_interviewkits",
+          "logicalName": "ta_interviewkit",
+          "isHidden": false
+        },
+        "users": {
+          "entitySetName": "systemusers",
+          "logicalName": "systemuser",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

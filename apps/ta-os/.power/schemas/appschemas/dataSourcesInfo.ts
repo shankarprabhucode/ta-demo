@@ -5,10 +5,31 @@
  */
 
 export const dataSourcesInfo = {
+  "systemusers": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "systemuserid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "ta_activitylogs": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_activitylogid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "ta_candidates": {
     "tableId": "",
     "version": "",
     "primaryKey": "ta_candidateid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "ta_criteriaversions": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_criteriaversionid",
     "dataSourceType": "Dataverse",
     "apis": {}
   },
@@ -30,6 +51,27 @@ export const dataSourcesInfo = {
     "tableId": "",
     "version": "",
     "primaryKey": "ta_evidenceversionid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "ta_interviewkits": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_interviewkitid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "ta_jdversions": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_jdversionid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "ta_marketbriefs": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_marketbriefid",
     "dataSourceType": "Dataverse",
     "apis": {}
   },

@@ -1,9 +1,17 @@
 import { getContext } from '@microsoft/power-apps/app';
 import type { IOperationResult } from '@microsoft/power-apps/data';
+import { Ta_activitylogsta_kind, Ta_activitylogsta_source } from '../generated/models/Ta_activitylogsModel';
 import { Ta_candidatesta_queue } from '../generated/models/Ta_candidatesModel';
+import { Ta_criteriaversionsta_versionstatus } from '../generated/models/Ta_criteriaversionsModel';
 import { Ta_criterionsta_criteriontype } from '../generated/models/Ta_criterionsModel';
 import { Ta_evidenceitemsta_verdict } from '../generated/models/Ta_evidenceitemsModel';
-import { Ta_requisitionsta_status } from '../generated/models/Ta_requisitionsModel';
+import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status } from '../generated/models/Ta_requisitionsModel';
+import { SystemusersService } from '../generated/services/SystemusersService';
+import { Ta_activitylogsService } from '../generated/services/Ta_activitylogsService';
+import { Ta_criteriaversionsService } from '../generated/services/Ta_criteriaversionsService';
+import { Ta_interviewkitsService } from '../generated/services/Ta_interviewkitsService';
+import { Ta_jdversionsService } from '../generated/services/Ta_jdversionsService';
+import { Ta_marketbriefsService } from '../generated/services/Ta_marketbriefsService';
 import { Ta_candidatesService } from '../generated/services/Ta_candidatesService';
 import { Ta_criterionsService } from '../generated/services/Ta_criterionsService';
 import { Ta_evidenceitemsService } from '../generated/services/Ta_evidenceitemsService';
@@ -11,7 +19,22 @@ import { Ta_evidenceversionsService } from '../generated/services/Ta_evidencever
 import { Ta_requisitionsService } from '../generated/services/Ta_requisitionsService';
 import { Ta_TransitionService } from '../generated/services/Ta_TransitionService';
 import { WhoAmIService } from '../generated/services/WhoAmIService';
-import type { BoardData, Queue, TaOsData, Verdict } from './types';
+import type {
+  AiAction,
+  ArtifactVersion,
+  BoardData,
+  HomeData,
+  LogKind,
+  Queue,
+  RequisitionStatus,
+  RunState,
+  TaOsData,
+  Verdict,
+} from './types';
+
+/** Every artifact table shares the Version status choice; the criteria table's map serves for all four. */
+const VERSION_STATUS = Ta_criteriaversionsta_versionstatus;
+const LOG_LIMIT = 200;
 
 /** Dataverse through the generated services. Reads only; every move goes through ta_Transition. */
 export function createDataverseData(): TaOsData {
@@ -94,6 +117,120 @@ export function createDataverseData(): TaOsData {
       };
     },
 
+    async loadHome(requisitionId): Promise<HomeData> {
+      const id = guid(requisitionId);
+      const filter = `_ta_requisition_value eq ${id} and statecode eq 0`;
+      const latest = { filter, orderBy: ['ta_version desc'], top: 1 };
+      const [req, jd, criteria, brief, kit, candidates, log] = await Promise.all([
+        Ta_requisitionsService.get(id, {
+          select: [
+            'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', '_ta_hiringmanager_value',
+            '_ta_recruiter_value', '_owninguser_value', 'ta_openedat', 'ta_requestedaction', 'ta_lastrun', 'versionnumber',
+          ],
+        }),
+        Ta_jdversionsService.getAll({ ...latest, select: ['ta_jdversionid', 'ta_version', 'ta_versionstatus', 'ta_approvedat', '_ta_approvedby_value'] }),
+        Ta_criteriaversionsService.getAll({ ...latest, select: ['ta_criteriaversionid', 'ta_version', 'ta_versionstatus', 'ta_lockedat', '_ta_lockedby_value'] }),
+        Ta_marketbriefsService.getAll({ ...latest, select: ['ta_marketbriefid', 'ta_version', 'ta_versionstatus', 'ta_acknowledgedat', '_ta_acknowledgedby_value'] }),
+        Ta_interviewkitsService.getAll({ ...latest, select: ['ta_interviewkitid', 'ta_version', 'ta_versionstatus', 'ta_publishedat', '_ta_publishedby_value'] }),
+        Ta_candidatesService.getAll({ select: ['ta_candidateid', 'ta_candidatecode', 'ta_name', 'ta_queue'], filter }),
+        Ta_activitylogsService.getAll({
+          select: [
+            'ta_activitylogid', 'ta_kind', 'ta_action', 'ta_fromvalue', 'ta_tovalue', '_ta_actor_value', 'ta_source', 'ta_comment',
+            'ta_artifact', 'ta_artifactversion', '_ta_candidate_value', 'ta_occurredat', 'createdon',
+          ],
+          filter,
+          orderBy: ['createdon desc'],
+          top: LOG_LIMIT,
+        }),
+      ]);
+
+      const r = unwrap(req, 'requisition');
+      const version = (table: string, row: { id: string; version?: number; status?: number; at?: string; by?: string } | undefined): ArtifactVersion | null =>
+        row
+          ? {
+              id: row.id,
+              table,
+              version: row.version ?? 0,
+              status: row.status !== undefined ? (VERSION_STATUS as Record<number, string>)[row.status] ?? null : null,
+              decidedAt: row.at ?? null,
+              decidedById: row.by ?? null,
+            }
+          : null;
+      const j = unwrap(jd, 'JD versions')[0];
+      const c = unwrap(criteria, 'criteria versions')[0];
+      const b = unwrap(brief, 'market briefs')[0];
+      const k = unwrap(kit, 'interview kits')[0];
+
+      const home: HomeData = {
+        requisition: {
+          id: r.ta_requisitionid,
+          code: r.ta_requisitioncode ?? '',
+          name: r.ta_name ?? '',
+          status: r.ta_status !== undefined ? (Ta_requisitionsta_status[r.ta_status] as RequisitionStatus) : null,
+          level: r.ta_level ?? null,
+          location: r.ta_location ?? null,
+          hiringManagerId: r._ta_hiringmanager_value ?? null,
+          recruiterId: r._ta_recruiter_value ?? null,
+          ownerId: r._owninguser_value ?? null,
+          openedAt: r.ta_openedat ?? null,
+          requestedAction: r.ta_requestedaction !== undefined ? Ta_requisitionsta_requestedaction[r.ta_requestedaction] : null,
+          lastRun: r.ta_lastrun ?? null,
+          rowVersion: r.versionnumber !== undefined ? String(r.versionnumber) : null,
+        },
+        jd: version('ta_jdversion', j && { id: j.ta_jdversionid, version: j.ta_version, status: j.ta_versionstatus, at: j.ta_approvedat, by: j._ta_approvedby_value }),
+        criteria: version('ta_criteriaversion', c && { id: c.ta_criteriaversionid, version: c.ta_version, status: c.ta_versionstatus, at: c.ta_lockedat, by: c._ta_lockedby_value }),
+        brief: version('ta_marketbrief', b && { id: b.ta_marketbriefid, version: b.ta_version, status: b.ta_versionstatus, at: b.ta_acknowledgedat, by: b._ta_acknowledgedby_value }),
+        kit: version('ta_interviewkit', k && { id: k.ta_interviewkitid, version: k.ta_version, status: k.ta_versionstatus, at: k.ta_publishedat, by: k._ta_publishedby_value }),
+        candidates: unwrap(candidates, 'candidates').map((x) => ({
+          id: x.ta_candidateid,
+          code: x.ta_candidatecode ?? x.ta_name ?? x.ta_candidateid,
+          queue: x.ta_queue !== undefined ? (Ta_candidatesta_queue[x.ta_queue] as Queue) : null,
+        })),
+        log: unwrap(log, 'activity log').map((l) => ({
+          id: l.ta_activitylogid,
+          kind: l.ta_kind !== undefined ? (Ta_activitylogsta_kind[l.ta_kind] as LogKind) : null,
+          action: l.ta_action ?? null,
+          from: l.ta_fromvalue ?? null,
+          to: l.ta_tovalue ?? null,
+          actorId: l._ta_actor_value ?? null,
+          source: l.ta_source !== undefined ? Ta_activitylogsta_source[l.ta_source] : null,
+          comment: l.ta_comment ?? null,
+          artifact: l.ta_artifact ?? null,
+          artifactVersion: l.ta_artifactversion ?? null,
+          candidateId: l._ta_candidate_value ?? null,
+          occurredAt: l.ta_occurredat ?? l.createdon ?? null,
+        })),
+        users: {},
+      };
+      home.users = await userNames([
+        home.requisition.hiringManagerId,
+        home.requisition.recruiterId,
+        home.requisition.ownerId,
+        ...[home.jd, home.criteria, home.brief, home.kit].map((a) => a?.decidedById ?? null),
+        ...home.log.map((l) => l.actorId),
+      ]);
+      return home;
+    },
+
+    async readRun(requisitionId): Promise<RunState> {
+      const r = unwrap(
+        await Ta_requisitionsService.get(guid(requisitionId), { select: ['ta_requestedaction', 'ta_lastrun', 'versionnumber'] }),
+        'requisition',
+      );
+      return {
+        requestedAction: r.ta_requestedaction !== undefined ? Ta_requisitionsta_requestedaction[r.ta_requestedaction] : null,
+        lastRun: r.ta_lastrun ?? null,
+        rowVersion: r.versionnumber !== undefined ? String(r.versionnumber) : null,
+      };
+    },
+
+    async requestAction(requisitionId, action: AiAction) {
+      const value = Number(
+        Object.entries(Ta_requisitionsta_requestedaction).find(([, label]) => label === action)?.[0],
+      ) as keyof typeof Ta_requisitionsta_requestedaction;
+      unwrap(await Ta_requisitionsService.update(guid(requisitionId), { ta_requestedaction: value }), 'Requested action');
+    },
+
     async transition(req) {
       const out = unwrap(
         await Ta_TransitionService.ta_Transition(
@@ -111,6 +248,16 @@ export function createDataverseData(): TaOsData {
       return { from: String(out.From ?? ''), to: String(out.To ?? '') };
     },
   };
+}
+
+async function userNames(ids: (string | null)[]): Promise<Record<string, string>> {
+  const unique = [...new Set(ids.filter((id): id is string => !!id))].map(guid);
+  if (unique.length === 0) return {};
+  const rows = unwrap(
+    await SystemusersService.getAll({ select: ['systemuserid', 'fullname'], filter: unique.map((id) => `systemuserid eq ${id}`).join(' or ') }),
+    'users',
+  );
+  return Object.fromEntries(rows.map((u) => [u.systemuserid, u.fullname ?? u.systemuserid]));
 }
 
 function unwrap<T>(result: IOperationResult<T>, what: string): T {

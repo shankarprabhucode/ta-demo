@@ -122,7 +122,7 @@ export class MissingReasonError extends Error {
  * The row version is compared when both reads carry one; the queue is always compared.
  */
 export async function moveCandidate(
-  data: TaOsData,
+  data: Pick<TaOsData, 'readQueue' | 'transition'>,
   candidate: CandidateRow,
   action: CandidateAction,
   options: { actorId: string | null; comment?: string | null; newId?: () => string },

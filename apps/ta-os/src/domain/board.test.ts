@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { BoardData, CandidateRow, QueueState, TaOsData } from '../data/types';
 import { buildBoard, MissingReasonError, moveCandidate, offeredActions, StaleCandidateError } from './board';
 
@@ -54,13 +54,10 @@ describe('offeredActions', () => {
   });
 });
 
-function fakeData(state: QueueState): TaOsData & { transition: ReturnType<typeof vi.fn> } {
+function fakeData(state: QueueState): { readQueue: TaOsData['readQueue']; transition: Mock<TaOsData['transition']> } {
   return {
-    currentUserId: async () => 'u1',
-    listRequisitions: async () => [],
-    loadBoard: async () => data,
     readQueue: async () => state,
-    transition: vi.fn(async () => ({ from: 'Mixed', to: 'Interview' })),
+    transition: vi.fn<TaOsData['transition']>(async () => ({ from: 'Mixed', to: 'Interview' })),
   };
 }
 

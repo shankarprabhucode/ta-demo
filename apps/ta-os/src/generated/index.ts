@@ -5,19 +5,31 @@
 
 // Models
 export * as CommonModels from './models/CommonModels';
+export * as SystemusersModel from './models/SystemusersModel';
 export * as Ta_TransitionModel from './models/Ta_TransitionModel';
+export * as Ta_activitylogsModel from './models/Ta_activitylogsModel';
 export * as Ta_candidatesModel from './models/Ta_candidatesModel';
+export * as Ta_criteriaversionsModel from './models/Ta_criteriaversionsModel';
 export * as Ta_criterionsModel from './models/Ta_criterionsModel';
 export * as Ta_evidenceitemsModel from './models/Ta_evidenceitemsModel';
 export * as Ta_evidenceversionsModel from './models/Ta_evidenceversionsModel';
+export * as Ta_interviewkitsModel from './models/Ta_interviewkitsModel';
+export * as Ta_jdversionsModel from './models/Ta_jdversionsModel';
+export * as Ta_marketbriefsModel from './models/Ta_marketbriefsModel';
 export * as Ta_requisitionsModel from './models/Ta_requisitionsModel';
 export * as WhoAmIModel from './models/WhoAmIModel';
 
 // Services
+export * from './services/SystemusersService';
 export * from './services/Ta_TransitionService';
+export * from './services/Ta_activitylogsService';
 export * from './services/Ta_candidatesService';
+export * from './services/Ta_criteriaversionsService';
 export * from './services/Ta_criterionsService';
 export * from './services/Ta_evidenceitemsService';
 export * from './services/Ta_evidenceversionsService';
+export * from './services/Ta_interviewkitsService';
+export * from './services/Ta_jdversionsService';
+export * from './services/Ta_marketbriefsService';
 export * from './services/Ta_requisitionsService';
 export * from './services/WhoAmIService';

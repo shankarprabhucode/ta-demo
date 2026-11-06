@@ -1,0 +1,158 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
+import type { HomeData, HomeDataSource, LogRow, RunState } from '../data/types';
+import {
+  ActionRunningError,
+  describe as describeRow,
+  pendingDecisions,
+  queueCounts,
+  runFinished,
+  stageIndex,
+  StaleRequisitionError,
+  startAction,
+  timeline,
+} from './home';
+
+const log = (over: Partial<LogRow>): LogRow => ({
+  id: crypto.randomUUID(),
+  kind: 'Transition',
+  action: null,
+  from: null,
+  to: null,
+  actorId: null,
+  source: null,
+  comment: null,
+  artifact: null,
+  artifactVersion: null,
+  candidateId: null,
+  occurredAt: null,
+  ...over,
+});
+
+const home = (over: Partial<HomeData> = {}): HomeData => ({
+  requisition: {
+    id: 'r1',
+    code: 'REQ-1000',
+    name: 'Platform Engineer',
+    status: 'Screening',
+    level: 'Senior',
+    location: 'Toronto',
+    hiringManagerId: 'hm',
+    recruiterId: null,
+    ownerId: 'owner',
+    openedAt: null,
+    requestedAction: null,
+    lastRun: null,
+    rowVersion: '5',
+  },
+  jd: null,
+  criteria: null,
+  brief: null,
+  kit: null,
+  candidates: [],
+  log: [],
+  users: { hm: 'HR Manager 1', owner: 'TA Admin 1' },
+  ...over,
+});
+
+describe('pendingDecisions', () => {
+  it('lists the five kinds of decision the agent lists, with who they wait on', () => {
+    const items = pendingDecisions(
+      home({
+        criteria: { id: 'cv', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null },
+        brief: { id: 'mb', table: 'ta_marketbrief', version: 1, status: 'Proposed', decidedAt: null, decidedById: null },
+        kit: { id: 'k', table: 'ta_interviewkit', version: 1, status: 'Proposed', decidedAt: null, decidedById: null },
+        candidates: [
+          { id: 'c2', code: 'C-0002', queue: 'Mixed' },
+          { id: 'c1', code: 'C-0001', queue: 'Strong evidence' },
+          { id: 'c3', code: 'C-0003', queue: 'Interview' },
+          { id: 'c4', code: 'C-0004', queue: 'Interview' },
+          { id: 'c5', code: 'C-0005', queue: 'Hold' },
+        ],
+        log: [log({ kind: 'Outcome', candidateId: 'c4', action: 'Proceed' })],
+      }),
+    );
+    expect(items.map((i) => [i.person, i.text])).toEqual([
+      ['HR Manager 1', 'Review and lock criteria v2'],
+      ['TA Admin 1', 'Acknowledge market brief v1'],
+      ['TA Admin 1', 'Move to interview or hold: C-0001, C-0002'],
+      ['HR Manager 1', 'Publish interview kit v1'],
+      ['HR Manager 1', 'Record the outcome once scorecards are in: C-0003'],
+    ]);
+    expect(items[0].target).toEqual({ kind: 'record', table: 'ta_criteriaversion', id: 'cv' });
+    expect(items[2].target).toEqual({ kind: 'queues' });
+  });
+
+  it('is empty when nothing waits', () => {
+    expect(
+      pendingDecisions(home({ criteria: { id: 'cv', table: 'ta_criteriaversion', version: 1, status: 'Locked', decidedAt: null, decidedById: null } })),
+    ).toEqual([]);
+  });
+});
+
+describe('summary helpers', () => {
+  it('places the status on the track', () => {
+    expect(stageIndex(null)).toBe(-1);
+    expect(stageIndex('Draft')).toBe(0);
+    expect(stageIndex('Closed')).toBe(6);
+  });
+
+  it('counts candidates per queue, unscreened included', () => {
+    const counts = queueCounts(home({ candidates: [{ id: 'a', code: 'C-1', queue: null }, { id: 'b', code: 'C-2', queue: 'Mixed' }] }));
+    expect(counts.find((c) => c.queue === 'Unscreened')?.count).toBe(1);
+    expect(counts.find((c) => c.queue === 'Mixed')?.count).toBe(1);
+    expect(counts).toHaveLength(7);
+  });
+});
+
+describe('timeline', () => {
+  const rows = [
+    log({ id: 'a', kind: 'Transition', occurredAt: '2026-11-01T10:00:00Z', action: 'Open', to: 'Draft' }),
+    log({ id: 'b', kind: 'Error', occurredAt: '2026-11-03T10:00:00Z', action: 'Run matching' }),
+    log({ id: 'c', kind: 'Decision', occurredAt: '2026-11-02T10:00:00Z', action: 'LockCriteria', artifact: 'Criteria version', artifactVersion: 2 }),
+  ];
+
+  it('is newest first and filters by kind', () => {
+    expect(timeline(rows).map((r) => r.id)).toEqual(['b', 'c', 'a']);
+    expect(timeline(rows, new Set(['Error'])).map((r) => r.id)).toEqual(['b']);
+    expect(timeline(rows, new Set()).map((r) => r.id)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('describes a row by its move or its artifact', () => {
+    expect(describeRow(rows[0])).toBe('Open: none → Draft');
+    expect(describeRow(rows[2])).toBe('LockCriteria: Criteria version v2');
+    expect(describeRow(rows[1])).toBe('Run matching');
+  });
+});
+
+describe('startAction', () => {
+  const source = (now: RunState): HomeDataSource & { requestAction: Mock<HomeDataSource['requestAction']> } => ({
+    loadHome: async () => home(),
+    readRun: async () => now,
+    requestAction: vi.fn<HomeDataSource['requestAction']>(async () => {}),
+  });
+  const seen: RunState = { requestedAction: null, lastRun: 'old', rowVersion: '5' };
+
+  it('presses the button when nothing runs and nothing changed', async () => {
+    const data = source(seen);
+    const started = await startAction(data, 'r1', seen, 'Run matching');
+    expect(data.requestAction).toHaveBeenCalledWith('r1', 'Run matching');
+    expect(started.requestedAction).toBe('Run matching');
+  });
+
+  it('refuses while another action runs', async () => {
+    const data = source({ ...seen, requestedAction: 'Extract criteria', rowVersion: '6' });
+    await expect(startAction(data, 'r1', seen, 'Run matching')).rejects.toBeInstanceOf(ActionRunningError);
+    expect(data.requestAction).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the requisition changed since the page loaded', async () => {
+    const data = source({ ...seen, rowVersion: '7' });
+    await expect(startAction(data, 'r1', seen, 'Run matching')).rejects.toBeInstanceOf(StaleRequisitionError);
+  });
+
+  it('knows a run is over when Requested action is cleared', () => {
+    const started: RunState = { requestedAction: 'Run matching', lastRun: 'old', rowVersion: '5' };
+    expect(runFinished(started, { requestedAction: 'Run matching', lastRun: 'old', rowVersion: '6' })).toBe(false);
+    expect(runFinished(started, { requestedAction: null, lastRun: 'Matched 8 candidates', rowVersion: '7' })).toBe(true);
+  });
+});

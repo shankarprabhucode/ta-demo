@@ -5,14 +5,16 @@ import {
   MessageBarBody,
   Option,
   Spinner,
+  Tab,
+  TabList,
   Title3,
-  Toolbar,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
 import { ArrowClockwise20Regular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import type { Requisition, TaOsData } from './data/types';
+import { RequisitionHome } from './screens/RequisitionHome';
 import { ScreeningQueues } from './screens/ScreeningQueues';
 
 const useStyles = makeStyles({
@@ -23,21 +25,28 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalL,
     padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalL}`,
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+    flexWrap: 'wrap',
   },
   picker: { minWidth: '320px' },
+  spacer: { flex: 1 },
   center: { padding: tokens.spacingHorizontalL },
 });
 
-/** Where the app was opened from: query parameters of the app URL, e.g. a Teams card's Open link. */
+/** Where the app was opened from: query parameters of the app URL (Teams cards, the agent) and the environment. */
 export interface LaunchParams {
   reqId: string | null;
   candidateId: string | null;
+  /** Dataverse URL, for links to the model-driven back office. */
+  orgUrl?: string | null;
 }
+
+type Page = 'home' | 'queues';
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
   const styles = useStyles();
   const [requisitions, setRequisitions] = useState<Requisition[] | null>(null);
   const [reqId, setReqId] = useState<string | null>(launch.reqId);
+  const [page, setPage] = useState<Page>(launch.candidateId ? 'queues' : 'home');
   const [actorId, setActorId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +62,13 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   }, [data]);
 
   const current = requisitions?.find((r) => r.id === reqId);
+  const recordUrl = (table: string, id: string) =>
+    launch.orgUrl ? `${launch.orgUrl.replace(/\/$/, '')}/main.aspx?pagetype=entityrecord&etn=${table}&id=${id}` : null;
 
   return (
     <div className={styles.root}>
       <header className={styles.bar}>
-        <Title3>Screening queues</Title3>
+        <Title3>TA OS</Title3>
         {requisitions && (
           <Dropdown
             className={styles.picker}
@@ -74,11 +85,14 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
             ))}
           </Dropdown>
         )}
-        <Toolbar>
-          <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={() => setReloadKey((k) => k + 1)}>
-            Refresh
-          </Button>
-        </Toolbar>
+        <TabList selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)}>
+          <Tab value="home">Home</Tab>
+          <Tab value="queues">Screening queues</Tab>
+        </TabList>
+        <span className={styles.spacer} />
+        <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={() => setReloadKey((k) => k + 1)}>
+          Refresh
+        </Button>
       </header>
       {error && (
         <MessageBar intent="error" className={styles.center}>
@@ -86,7 +100,17 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         </MessageBar>
       )}
       {!requisitions && !error && <Spinner className={styles.center} label="Loading requisitions" />}
-      {reqId && (
+      {reqId && page === 'home' && (
+        <RequisitionHome
+          key={reqId}
+          data={data}
+          requisitionId={reqId}
+          reloadKey={reloadKey}
+          recordUrl={recordUrl}
+          onOpenQueues={() => setPage('queues')}
+        />
+      )}
+      {reqId && page === 'queues' && (
         <ScreeningQueues
           key={reqId}
           data={data}

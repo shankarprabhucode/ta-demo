@@ -1,4 +1,15 @@
-import type { BoardData, QueueState, Requisition, TaOsData, TransitionRequest, TransitionResult } from './types';
+import type {
+  AiAction,
+  BoardData,
+  HomeData,
+  LogRow,
+  QueueState,
+  Requisition,
+  RunState,
+  TaOsData,
+  TransitionRequest,
+  TransitionResult,
+} from './types';
 
 /**
  * In-memory data for `npm run dev` outside Power Apps and for component tests. Synthetic only (CLAUDE.md rule 1).
@@ -33,7 +44,50 @@ export function createFakeData(): TaOsData {
     ],
   };
 
+  const users = { u1: 'HR Manager 1 (synthetic)', u2: 'Recruiter 1 (synthetic)' };
+  const run: RunState = { requestedAction: null, lastRun: 'Extract criteria: criteria v1 with 3 criteria', rowVersion: '1' };
+  const log: LogRow[] = [
+    entry('l1', 'Transition', 'Open', '', 'Draft', 'u1', 'App', '2026-11-01T09:00:00Z'),
+    entry('l2', 'Transition', 'SubmitCriteria', 'Draft', 'Criteria review', null, 'Flow', '2026-11-01T09:05:00Z'),
+    { ...entry('l3', 'Decision', 'LockCriteria', null, null, 'u1', 'Card', '2026-11-02T10:00:00Z'), artifact: 'Criteria version', artifactVersion: 1 },
+    entry('l4', 'Transition', 'StartScreening', 'Criteria locked', 'Screening', 'u2', 'Flow', '2026-11-03T11:00:00Z'),
+  ];
+  const home = (): HomeData => ({
+    requisition: {
+      id: 'r1',
+      code: 'REQ-0001',
+      name: 'Platform Engineer (synthetic)',
+      status: 'Screening',
+      level: 'Senior',
+      location: 'Toronto',
+      hiringManagerId: 'u1',
+      recruiterId: 'u2',
+      ownerId: 'u1',
+      openedAt: '2026-11-01T09:00:00Z',
+      ...run,
+    },
+    jd: { id: 'jd1', table: 'ta_jdversion', version: 1, status: 'Approved', decidedAt: '2026-11-01T09:30:00Z', decidedById: 'u1' },
+    criteria: { id: 'cv1', table: 'ta_criteriaversion', version: 1, status: 'Locked', decidedAt: '2026-11-02T10:00:00Z', decidedById: 'u1' },
+    brief: { id: 'mb1', table: 'ta_marketbrief', version: 1, status: 'Proposed', decidedAt: null, decidedById: null },
+    kit: null,
+    candidates: board.candidates.map((c) => ({ id: c.id, code: c.code, queue: c.queue })),
+    log: structuredClone(log),
+    users,
+  });
+
   return {
+    loadHome: async () => home(),
+    readRun: async () => ({ ...run }),
+    requestAction: async (_id: string, action: AiAction) => {
+      run.requestedAction = action;
+      run.rowVersion = String(Number(run.rowVersion) + 1);
+      setTimeout(() => {
+        run.requestedAction = null;
+        run.lastRun = `${action}: done (fake data)`;
+        run.rowVersion = String(Number(run.rowVersion) + 1);
+        log.push(entry(`l${log.length + 1}`, 'Transition', action, null, null, 'u2', 'Flow', new Date().toISOString()));
+      }, 1500);
+    },
     currentUserId: async () => null,
     listRequisitions: async () => requisitions,
     loadBoard: async () => structuredClone(board),
@@ -47,7 +101,21 @@ export function createFakeData(): TaOsData {
       const from = c.queue ?? 'Unscreened';
       c.queue = req.action === 'MoveToInterview' ? 'Interview' : req.action === 'PutOnHold' ? 'Hold' : 'Needs review';
       c.rowVersion = String(Number(c.rowVersion ?? '0') + 1);
+      log.push({ ...entry(`l${log.length + 1}`, 'Transition', req.action, from, c.queue, 'u2', 'App', new Date().toISOString()), candidateId: c.id, comment: req.comment });
       return { from, to: c.queue };
     },
   };
+}
+
+function entry(
+  id: string,
+  kind: LogRow['kind'],
+  action: string,
+  from: string | null,
+  to: string | null,
+  actorId: string | null,
+  source: string,
+  occurredAt: string,
+): LogRow {
+  return { id, kind, action, from, to, actorId, source, comment: null, artifact: null, artifactVersion: null, candidateId: null, occurredAt };
 }

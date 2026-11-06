@@ -14,7 +14,7 @@ const fake = import.meta.env.VITE_FAKE_DATA === '1';
 async function launchParams(): Promise<LaunchParams> {
   if (fake) return { reqId: null, candidateId: null };
   const { app } = await getContext();
-  return { reqId: app.queryParams.reqId ?? null, candidateId: app.queryParams.candidateId ?? null };
+  return { reqId: app.queryParams.reqId ?? null, candidateId: app.queryParams.candidateId ?? null, orgUrl: app.dataverseOrgUrl ?? null };
 }
 
 const data: TaOsData = fake ? createFakeData() : createDataverseData();
