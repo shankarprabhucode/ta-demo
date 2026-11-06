@@ -295,3 +295,28 @@ describe('Home status step', () => {
     expect(screen.getByText('2 scorecards are still pending.')).toBeTruthy();
   });
 });
+
+describe('Market brief', () => {
+  it('shows what was sent and every finding with its source and confidence', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Market' }));
+    const sent = await screen.findByRole('region', { name: 'What was sent' });
+    expect(within(sent).getByText(/Platform Engineer · Senior · Toronto/)).toBeTruthy();
+    const pay = await screen.findByRole('region', { name: 'Pay' });
+    expect(within(pay).getByText('High confidence')).toBeTruthy();
+    expect(within(pay).getByText(/Source: Synthetic salary survey/)).toBeTruthy();
+    const scarce = screen.getByRole('region', { name: 'Scarce skills' });
+    expect(within(scarce).getByText(/cited data point was not found/)).toBeTruthy();
+    expect(screen.queryByText(/C-000/)).toBeNull();
+  });
+
+  it('acknowledges and becomes read-only', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Market' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Acknowledge' }));
+    expect(await screen.findByText('Market brief v1 acknowledged.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull());
+  });
+});

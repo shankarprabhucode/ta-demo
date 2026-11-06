@@ -6,7 +6,7 @@ export function stageIndex(status: RequisitionStatus | null): number {
   return status ? STATUSES.indexOf(status) : -1;
 }
 
-export type PendingTarget = { kind: 'queues' } | { kind: 'criteria' } | { kind: 'kit' } | { kind: 'ratings' } | { kind: 'record'; table: string; id: string };
+export type PendingTarget = { kind: 'queues' } | { kind: 'criteria' } | { kind: 'market' } | { kind: 'kit' } | { kind: 'ratings' } | { kind: 'record'; table: string; id: string };
 
 export interface PendingDecision {
   role: 'Hiring manager' | 'Recruiter';
@@ -42,7 +42,7 @@ export function pendingDecisions(home: HomeData): PendingDecision[] {
       role: 'Recruiter',
       person: recruiter,
       text: `Acknowledge market brief v${home.brief.version}`,
-      target: { kind: 'record', table: home.brief.table, id: home.brief.id },
+      target: { kind: 'market' },
     });
   }
   const screened = home.candidates.filter((c) => c.queue && SCREENED.includes(c.queue));

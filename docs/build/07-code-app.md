@@ -9,6 +9,9 @@ The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The mode
   no scorecard is pending) and **Close requisition** (from Decision pending, naming candidates without an outcome).
 - **Criteria** (`?page=criteria&reqId=`, the criteria card's Edit link): review, edit before the lock, JD source
   sentences highlighted; Lock and Request changes run `TA - App criteria decision`.
+- **Market** (`?page=market&reqId=`, the brief card's Open link): the exact query sent (role, level, location,
+  criterion names only), findings by category with confidence and the data point each one cites; Acknowledge runs
+  `TA - App brief acknowledge`.
 - **Interview kit** (`?page=kit&reqId=`, the kit card's Open link): questions by criterion with their four-level
   rubric, probes per candidate; edit before publishing; Publish and Request changes run `TA - App kit decision`.
 - **My scorecards** (`?page=scorecards&reqId=`): the signed-in interviewer's own scorecards; per criterion the kit's

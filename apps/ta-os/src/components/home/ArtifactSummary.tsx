@@ -14,10 +14,12 @@ export function ArtifactSummary({
   home,
   recordUrl,
   onOpenQueues,
+  onOpenMarket,
 }: {
   home: HomeData;
   recordUrl: (table: string, id: string) => string | null;
   onOpenQueues: () => void;
+  onOpenMarket: () => void;
 }) {
   const styles = useStyles();
   const artifact = (title: string, a: ArtifactVersion | null, decided: string) => (
@@ -34,7 +36,11 @@ export function ArtifactSummary({
               {a.decidedById && home.users[a.decidedById] ? ` by ${home.users[a.decidedById]}` : ''}
             </Caption1>
           )}
-          {recordUrl(a.table, a.id) && (
+          {a.table === 'ta_marketbrief' ? (
+            <Button appearance="transparent" size="small" onClick={onOpenMarket}>
+              Open market brief
+            </Button>
+          ) : recordUrl(a.table, a.id) && (
             <Caption1>
               <a href={recordUrl(a.table, a.id) ?? undefined} target="_blank" rel="noreferrer">
                 Open in back office

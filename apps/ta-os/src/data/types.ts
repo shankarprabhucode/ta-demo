@@ -73,7 +73,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource {
   currentUserId(): Promise<string | null>;
   listRequisitions(): Promise<Requisition[]>;
   loadBoard(requisitionId: string): Promise<BoardData>;
@@ -427,4 +427,56 @@ export interface ScorecardDataSource {
   createScorecard(card: NewScorecard): Promise<void>;
   /** Only a pending scorecard with no ratings; refuses otherwise. */
   removeScorecard(scorecardId: string): Promise<void>;
+}
+
+// Market brief
+
+export const FINDING_CATEGORIES = ['Availability', 'Pay', 'Scarce skills'] as const;
+export type FindingCategory = (typeof FINDING_CATEGORIES)[number];
+
+export interface BriefVersionRow {
+  id: string;
+  version: number;
+  status: string | null;
+  criteriaVersionId: string | null;
+  querySummary: string | null;
+  acknowledgedBy: string | null;
+  acknowledgedAt: string | null;
+  promptVersion: string | null;
+  model: string | null;
+  rowVersion: string | null;
+}
+
+export interface DataPointRow {
+  id: string;
+  name: string;
+  metric: string | null;
+  value: number | null;
+  currency: string | null;
+  sourceName: string | null;
+  asOf: string | null;
+}
+
+export interface FindingRow {
+  id: string;
+  text: string;
+  category: FindingCategory | null;
+  confidence: 'High' | 'Medium' | 'Low' | null;
+  citation: string | null;
+  dataPointId: string | null;
+}
+
+export interface BriefContent {
+  findings: FindingRow[];
+  dataPoints: DataPointRow[];
+}
+
+export interface MarketDataSource {
+  listBriefs(requisitionId: string): Promise<BriefVersionRow[]>;
+  loadBrief(brief: BriefVersionRow): Promise<BriefContent>;
+  /** Runs the "TA - App brief acknowledge" flow: the Teams brief card's steps. */
+  acknowledgeBrief(request: { marketBriefId: string; comment: string | null; actorId: string; rowVersion: string | null }): Promise<{
+    result: string;
+    message: string;
+  }>;
 }

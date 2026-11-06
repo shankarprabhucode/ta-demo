@@ -46,6 +46,18 @@
         "workflowDisplayName": "TA - App kit decision",
         "workflowName": "7df8af1c-4579-8427-9031-37a0ecf72fda"
       }
+    },
+    "82bf2c5d-b1fd-42af-b505-d91944e03d8f": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appbriefacknowledge"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "33809b27-23da-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App brief acknowledge",
+        "workflowName": "46325f8d-cc82-38df-f224-8f1d3c3814aa"
+      }
     }
   },
   "databaseReferences": {
@@ -124,6 +136,16 @@
         "kitquestions": {
           "entitySetName": "ta_kitquestions",
           "logicalName": "ta_kitquestion",
+          "isHidden": false
+        },
+        "marketfindings": {
+          "entitySetName": "ta_marketfindings",
+          "logicalName": "ta_marketfinding",
+          "isHidden": false
+        },
+        "marketdatapoints": {
+          "entitySetName": "ta_marketdatapoints",
+          "logicalName": "ta_marketdatapoint",
           "isHidden": false
         }
       },

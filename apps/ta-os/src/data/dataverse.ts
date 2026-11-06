@@ -4,12 +4,15 @@ import { Ta_activitylogsta_kind, Ta_activitylogsta_source } from '../generated/m
 import { Ta_candidatesta_queue } from '../generated/models/Ta_candidatesModel';
 import { Ta_criteriaversionsta_versionstatus } from '../generated/models/Ta_criteriaversionsModel';
 import { Ta_kitquestionsta_kind } from '../generated/models/Ta_kitquestionsModel';
+import { Ta_marketdatapointsta_metric } from '../generated/models/Ta_marketdatapointsModel';
+import { Ta_marketfindingsta_category, Ta_marketfindingsta_confidence } from '../generated/models/Ta_marketfindingsModel';
 import { Ta_scorecarditemsta_rating } from '../generated/models/Ta_scorecarditemsModel';
 import { Ta_criterionsta_criteriontype, Ta_criterionsta_flag } from '../generated/models/Ta_criterionsModel';
 import { Ta_evidenceitemsta_verdict } from '../generated/models/Ta_evidenceitemsModel';
 import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status } from '../generated/models/Ta_requisitionsModel';
 import { SystemusersService } from '../generated/services/SystemusersService';
 import { TA_AppcriteriadecisionService } from '../generated/services/TA_AppcriteriadecisionService';
+import { TA_AppbriefacknowledgeService } from '../generated/services/TA_AppbriefacknowledgeService';
 import { TA_AppkitdecisionService } from '../generated/services/TA_AppkitdecisionService';
 import { TA_ApprecordoutcomeService } from '../generated/services/TA_ApprecordoutcomeService';
 import { Ta_activitylogsService } from '../generated/services/Ta_activitylogsService';
@@ -18,6 +21,8 @@ import { Ta_interviewkitsService } from '../generated/services/Ta_interviewkitsS
 import { Ta_jdversionsService } from '../generated/services/Ta_jdversionsService';
 import { Ta_kitquestionsService } from '../generated/services/Ta_kitquestionsService';
 import { Ta_marketbriefsService } from '../generated/services/Ta_marketbriefsService';
+import { Ta_marketdatapointsService } from '../generated/services/Ta_marketdatapointsService';
+import { Ta_marketfindingsService } from '../generated/services/Ta_marketfindingsService';
 import { Ta_candidatesService } from '../generated/services/Ta_candidatesService';
 import { Ta_criterionsService } from '../generated/services/Ta_criterionsService';
 import { Ta_evidenceitemsService } from '../generated/services/Ta_evidenceitemsService';
@@ -31,6 +36,9 @@ import type {
   AiAction,
   CriterionFlag,
   ArtifactVersion,
+  BriefContent,
+  BriefVersionRow,
+  FindingCategory,
   BoardData,
   HomeData,
   KitContent,
@@ -668,6 +676,86 @@ export function createDataverseData(): TaOsData {
       if (unwrap(card, 'scorecard').ta_scorecardstatus === 'Submitted') throw new Error('A submitted scorecard cannot be removed.');
       if (unwrap(items, 'ratings').length > 0) throw new Error('This interviewer has already saved ratings; the scorecard cannot be removed.');
       unwrap(await Ta_scorecardsService.delete(id), 'scorecard');
+    },
+
+    async listBriefs(requisitionId): Promise<BriefVersionRow[]> {
+      const rows = unwrap(
+        await Ta_marketbriefsService.getAll({
+          select: [
+            'ta_marketbriefid', 'ta_version', 'ta_versionstatus', '_ta_criteriaversion_value', 'ta_querysummary', '_ta_acknowledgedby_value',
+            'ta_acknowledgedat', 'ta_promptversion', 'ta_model', 'versionnumber',
+          ],
+          filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`,
+          orderBy: ['ta_version desc'],
+        }),
+        'market briefs',
+      );
+      const names = await userNames(rows.map((b) => b._ta_acknowledgedby_value ?? null));
+      return rows.map((b) => ({
+        id: b.ta_marketbriefid,
+        version: b.ta_version ?? 0,
+        status: b.ta_versionstatus !== undefined ? VERSION_STATUS[b.ta_versionstatus] : null,
+        criteriaVersionId: b._ta_criteriaversion_value ?? null,
+        querySummary: b.ta_querysummary ?? null,
+        acknowledgedBy: (b._ta_acknowledgedby_value && names[b._ta_acknowledgedby_value]) || null,
+        acknowledgedAt: b.ta_acknowledgedat ?? null,
+        promptVersion: b.ta_promptversion ?? null,
+        model: b.ta_model ?? null,
+        rowVersion: b.versionnumber !== undefined ? String(b.versionnumber) : null,
+      }));
+    },
+
+    async loadBrief(brief): Promise<BriefContent> {
+      const findings = unwrap(
+        await Ta_marketfindingsService.getAll({
+          select: ['ta_marketfindingid', 'ta_name', 'ta_category', 'ta_confidence', 'ta_citation', '_ta_sourcedatapoint_value'],
+          filter: `_ta_marketbrief_value eq ${guid(brief.id)} and statecode eq 0`,
+        }),
+        'market findings',
+      );
+      const ids = [...new Set(findings.map((f) => f._ta_sourcedatapoint_value).filter((id): id is string => !!id))].map(guid);
+      const points =
+        ids.length === 0
+          ? []
+          : unwrap(
+              await Ta_marketdatapointsService.getAll({
+                select: ['ta_marketdatapointid', 'ta_name', 'ta_metric', 'ta_value', 'ta_currency', 'ta_sourcename', 'ta_asof'],
+                filter: ids.map((id) => `ta_marketdatapointid eq ${id}`).join(' or '),
+              }),
+              'market data points',
+            );
+      return {
+        findings: findings.map((f) => ({
+          id: f.ta_marketfindingid,
+          text: f.ta_name ?? '',
+          category: f.ta_category !== undefined ? (Ta_marketfindingsta_category[f.ta_category] as FindingCategory) : null,
+          confidence: f.ta_confidence !== undefined ? Ta_marketfindingsta_confidence[f.ta_confidence] : null,
+          citation: f.ta_citation ?? null,
+          dataPointId: f._ta_sourcedatapoint_value ?? null,
+        })),
+        dataPoints: points.map((d) => ({
+          id: d.ta_marketdatapointid,
+          name: d.ta_name ?? '',
+          metric: d.ta_metric !== undefined ? Ta_marketdatapointsta_metric[d.ta_metric] : null,
+          value: d.ta_value ?? null,
+          currency: d.ta_currency ?? null,
+          sourceName: d.ta_sourcename ?? null,
+          asOf: d.ta_asof ?? null,
+        })),
+      };
+    },
+
+    async acknowledgeBrief(req) {
+      const out = unwrap(
+        await TA_AppbriefacknowledgeService.Run({
+          marketBriefId: guid(req.marketBriefId),
+          comment: req.comment ?? '',
+          actorId: guid(req.actorId),
+          rowVersion: req.rowVersion ?? '',
+        }),
+        'the acknowledgement',
+      );
+      return { result: out.result ?? 'refused', message: out.message ?? '' };
     },
 
     async decideKit(req) {

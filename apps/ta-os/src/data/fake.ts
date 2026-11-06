@@ -1,5 +1,6 @@
 import type {
   AiAction,
+  BriefVersionRow,
   BoardData,
   CriteriaVersionRow,
   CriterionDetail,
@@ -154,7 +155,30 @@ export function createFakeData(): TaOsData {
     { id: 'kp1', kind: 'Probe', text: 'Which Terraform modules did you write yourself?', criterionId: 'k2', candidateId: 'c5', gapReason: 'Partly met: mentions Terraform without scope', ordinal: 3, rubric: rubric('Terraform'), rowVersion: '1' },
   ];
 
+  const briefs: BriefVersionRow[] = [
+    { id: 'mb1', version: 1, status: 'Proposed', criteriaVersionId: 'cv1', querySummary: 'Platform Engineer · Senior · Toronto · Runs production Kubernetes clusters; Infrastructure as code with Terraform', acknowledgedBy: null, acknowledgedAt: null, promptVersion: 'TA Market brief v1', model: 'gpt-4.1', rowVersion: '1' },
+  ];
+
   return {
+    listBriefs: async () => structuredClone(briefs),
+    loadBrief: async () => ({
+      findings: [
+        { id: 'f1', text: 'About 420 senior platform engineers in the Toronto pool.', category: 'Availability', confidence: 'Medium', citation: 'Synthetic talent census 2026', dataPointId: 'd1' },
+        { id: 'f2', text: 'Median pay for the level is around 135,000 CAD.', category: 'Pay', confidence: 'High', citation: 'Synthetic salary survey', dataPointId: 'd2' },
+        { id: 'f3', text: 'Kubernetes with Terraform together is scarce.', category: 'Scarce skills', confidence: 'Low', citation: null, dataPointId: 'gone' },
+      ],
+      dataPoints: [
+        { id: 'd1', name: 'Platform Engineer / Senior / Toronto / Candidate pool', metric: 'Candidate pool', value: 420, currency: null, sourceName: 'Synthetic talent census', asOf: '2026-09-30' },
+        { id: 'd2', name: 'Platform Engineer / Senior / Toronto / Median pay', metric: 'Median pay', value: 135000, currency: 'CAD', sourceName: 'Synthetic salary survey', asOf: '2026-09-30' },
+      ],
+    }),
+    acknowledgeBrief: async (req) => {
+      const b = briefs.find((x) => x.id === req.marketBriefId);
+      if (!b || b.status !== 'Proposed') return { result: 'refused', message: 'This brief is no longer Proposed.' };
+      Object.assign(b, { status: 'Acknowledged', acknowledgedBy: users.u2, acknowledgedAt: new Date().toISOString() });
+      log.push({ ...entry(`l${log.length + 1}`, 'Decision', 'Acknowledge', null, null, req.actorId, 'App', new Date().toISOString()), artifact: 'Market brief', artifactVersion: b.version });
+      return { result: 'ok', message: 'Done.' };
+    },
     listMyScorecards: async (_req, userId) =>
       scorecards
         .filter((c) => c.interviewerId === userId && c.candidateId && c.kitId)
