@@ -1,6 +1,8 @@
 import type {
   AiAction,
   BoardData,
+  CriteriaVersionRow,
+  CriterionDetail,
   HomeData,
   LogRow,
   QueueState,
@@ -75,7 +77,47 @@ export function createFakeData(): TaOsData {
     users,
   });
 
+  const jdText = [
+    'Platform Engineer (synthetic job description)',
+    '',
+    'You will run production Kubernetes clusters for our customer-facing services.',
+    'You manage infrastructure as code with Terraform across all environments.',
+    'Experience writing services in Go is a plus.',
+    'You must be a young, energetic digital native.',
+  ].join('\n');
+  const versions: CriteriaVersionRow[] = [
+    { id: 'cv2', version: 2, status: 'Proposed', jdVersionId: 'jd1', lockedById: null, lockedAt: null, promptVersion: 'TA Extract criteria v1', model: 'gpt-4.1', rowVersion: '1' },
+    { id: 'cv1', version: 1, status: 'Superseded', jdVersionId: 'jd1', lockedById: null, lockedAt: null, promptVersion: 'TA Extract criteria v1', model: 'gpt-4.1', rowVersion: '1' },
+  ];
+  const criteriaRows: CriterionDetail[] = [
+    { id: 'k1', ordinal: 1, text: 'Runs production Kubernetes clusters', mustHave: true, definition: 'Has operated Kubernetes in production.', evidenceRule: 'Names production clusters they ran.', sourceQuote: 'You will run production Kubernetes clusters for our customer-facing services.', flag: 'None', flagReason: null, includedInLock: true, rowVersion: '1' },
+    { id: 'k2', ordinal: 2, text: 'Infrastructure as code with Terraform', mustHave: true, definition: null, evidenceRule: 'Terraform used for real environments.', sourceQuote: 'You manage infrastructure as code with Terraform across all environments.', flag: 'None', flagReason: null, includedInLock: true, rowVersion: '1' },
+    { id: 'k3', ordinal: 3, text: 'Writes services in Go', mustHave: false, definition: null, evidenceRule: null, sourceQuote: 'Experience writing services in Go is a plus.', flag: 'None', flagReason: null, includedInLock: true, rowVersion: '1' },
+    { id: 'k4', ordinal: 4, text: 'Young, energetic digital native', mustHave: true, definition: null, evidenceRule: null, sourceQuote: 'You must be a young, energetic digital native.', flag: 'Discriminatory', flagReason: 'Age-related wording; not job-related and not testable.', includedInLock: true, rowVersion: '1' },
+  ];
+
   return {
+    listCriteriaVersions: async () => structuredClone(versions),
+    loadCriteria: async (id) => structuredClone(id === 'cv2' ? criteriaRows : criteriaRows.slice(0, 2)),
+    loadJdText: async () => jdText,
+    readCriterionVersion: async (id) => criteriaRows.find((k) => k.id === id)?.rowVersion ?? null,
+    updateCriterion: async (id, edit) => {
+      const k = criteriaRows.find((x) => x.id === id);
+      if (!k) throw new Error('Criterion not found');
+      Object.assign(k, edit, { rowVersion: String(Number(k.rowVersion ?? '0') + 1) });
+    },
+    decideCriteria: async (req) => {
+      const v = versions.find((x) => x.id === req.criteriaVersionId);
+      if (!v || v.status !== 'Proposed') return { result: 'refused', message: 'This version is no longer Proposed.' };
+      if (req.decision === 'LockCriteria') {
+        for (const k of criteriaRows) k.includedInLock = !req.leaveOutIds.includes(k.id);
+        Object.assign(v, { status: 'Locked', lockedById: req.actorId, lockedAt: new Date().toISOString() });
+      } else {
+        v.status = 'Draft';
+      }
+      log.push({ ...entry(`l${log.length + 1}`, 'Decision', req.decision, null, null, req.actorId, 'App', new Date().toISOString()), artifact: 'Criteria version', artifactVersion: v.version, comment: req.comment });
+      return { result: 'ok', message: 'Done.' };
+    },
     loadHome: async () => home(),
     readRun: async () => ({ ...run }),
     requestAction: async (_id: string, action: AiAction) => {
@@ -88,7 +130,7 @@ export function createFakeData(): TaOsData {
         log.push(entry(`l${log.length + 1}`, 'Transition', action, null, null, 'u2', 'Flow', new Date().toISOString()));
       }, 1500);
     },
-    currentUserId: async () => null,
+    currentUserId: async () => 'u1',
     listRequisitions: async () => requisitions,
     loadBoard: async () => structuredClone(board),
     readQueue: async (id): Promise<QueueState> => {

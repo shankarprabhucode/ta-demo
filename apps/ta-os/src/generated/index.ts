@@ -6,6 +6,7 @@
 // Models
 export * as CommonModels from './models/CommonModels';
 export * as SystemusersModel from './models/SystemusersModel';
+export * as TA_AppcriteriadecisionModel from './models/TA_AppcriteriadecisionModel';
 export * as Ta_TransitionModel from './models/Ta_TransitionModel';
 export * as Ta_activitylogsModel from './models/Ta_activitylogsModel';
 export * as Ta_candidatesModel from './models/Ta_candidatesModel';
@@ -21,6 +22,7 @@ export * as WhoAmIModel from './models/WhoAmIModel';
 
 // Services
 export * from './services/SystemusersService';
+export * from './services/TA_AppcriteriadecisionService';
 export * from './services/Ta_TransitionService';
 export * from './services/Ta_activitylogsService';
 export * from './services/Ta_candidatesService';

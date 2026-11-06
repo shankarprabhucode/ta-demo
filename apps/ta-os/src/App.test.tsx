@@ -72,3 +72,50 @@ describe('Screening queues', () => {
     expect(await within(dialog).findByText('Enter a reason first.')).toBeTruthy();
   });
 });
+
+async function openCriteria() {
+  renderApp();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Criteria' }));
+  return screen.findByLabelText('Criterion 4');
+}
+
+describe('Criteria review', () => {
+  it('starts with the flagged criterion left out and highlights sources in the JD', async () => {
+    const flagged = await openCriteria();
+    expect(within(flagged).getByText('Flagged: Discriminatory')).toBeTruthy();
+    expect((within(flagged).getByRole('switch') as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText('3 of 4 criteria go into the lock; 1 left out.')).toBeTruthy();
+    const jd = screen.getByRole('complementary', { name: 'Job description' });
+    expect(within(jd).getByText('You will run production Kubernetes clusters for our customer-facing services.').tagName).toBe('MARK');
+  });
+
+  it('locks through the decision dialog and becomes read-only', async () => {
+    await openCriteria();
+    fireEvent.click(screen.getByRole('button', { name: 'Lock criteria' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Left out: 4\. Young, energetic digital native/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lock criteria' }));
+    expect(await screen.findByText('Criteria v2 locked.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Lock criteria' })).toBeNull());
+    expect(screen.queryByRole('button', { name: /Edit criterion/ })).toBeNull();
+  });
+
+  it('needs a comment to request changes', async () => {
+    await openCriteria();
+    fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Request changes' }));
+    expect(await within(dialog).findByText('Enter a comment first.')).toBeTruthy();
+  });
+
+  it('edits a criterion before the lock', async () => {
+    await openCriteria();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit criterion 3' }));
+    const dialog = await screen.findByRole('dialog');
+    const text = within(dialog).getByDisplayValue('Writes services in Go');
+    fireEvent.change(text, { target: { value: 'Writes production services in Go' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Criterion 3 saved.')).toBeTruthy();
+    expect(await screen.findByText('3. Writes production services in Go')).toBeTruthy();
+  });
+});

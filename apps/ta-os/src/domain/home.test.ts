@@ -78,7 +78,8 @@ describe('pendingDecisions', () => {
       ['HR Manager 1', 'Publish interview kit v1'],
       ['HR Manager 1', 'Record the outcome once scorecards are in: C-0003'],
     ]);
-    expect(items[0].target).toEqual({ kind: 'record', table: 'ta_criteriaversion', id: 'cv' });
+    expect(items[0].target).toEqual({ kind: 'criteria' });
+    expect(items[1].target).toEqual({ kind: 'record', table: 'ta_marketbrief', id: 'mb' });
     expect(items[2].target).toEqual({ kind: 'queues' });
   });
 

@@ -3,10 +3,11 @@ import type { IOperationResult } from '@microsoft/power-apps/data';
 import { Ta_activitylogsta_kind, Ta_activitylogsta_source } from '../generated/models/Ta_activitylogsModel';
 import { Ta_candidatesta_queue } from '../generated/models/Ta_candidatesModel';
 import { Ta_criteriaversionsta_versionstatus } from '../generated/models/Ta_criteriaversionsModel';
-import { Ta_criterionsta_criteriontype } from '../generated/models/Ta_criterionsModel';
+import { Ta_criterionsta_criteriontype, Ta_criterionsta_flag } from '../generated/models/Ta_criterionsModel';
 import { Ta_evidenceitemsta_verdict } from '../generated/models/Ta_evidenceitemsModel';
 import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status } from '../generated/models/Ta_requisitionsModel';
 import { SystemusersService } from '../generated/services/SystemusersService';
+import { TA_AppcriteriadecisionService } from '../generated/services/TA_AppcriteriadecisionService';
 import { Ta_activitylogsService } from '../generated/services/Ta_activitylogsService';
 import { Ta_criteriaversionsService } from '../generated/services/Ta_criteriaversionsService';
 import { Ta_interviewkitsService } from '../generated/services/Ta_interviewkitsService';
@@ -21,6 +22,7 @@ import { Ta_TransitionService } from '../generated/services/Ta_TransitionService
 import { WhoAmIService } from '../generated/services/WhoAmIService';
 import type {
   AiAction,
+  CriterionFlag,
   ArtifactVersion,
   BoardData,
   HomeData,
@@ -229,6 +231,98 @@ export function createDataverseData(): TaOsData {
         Object.entries(Ta_requisitionsta_requestedaction).find(([, label]) => label === action)?.[0],
       ) as keyof typeof Ta_requisitionsta_requestedaction;
       unwrap(await Ta_requisitionsService.update(guid(requisitionId), { ta_requestedaction: value }), 'Requested action');
+    },
+
+    async listCriteriaVersions(requisitionId) {
+      const rows = unwrap(
+        await Ta_criteriaversionsService.getAll({
+          select: [
+            'ta_criteriaversionid', 'ta_version', 'ta_versionstatus', '_ta_jdversion_value', '_ta_lockedby_value', 'ta_lockedat',
+            'ta_promptversion', 'ta_model', 'versionnumber',
+          ],
+          filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`,
+          orderBy: ['ta_version desc'],
+        }),
+        'criteria versions',
+      );
+      return rows.map((v) => ({
+        id: v.ta_criteriaversionid,
+        version: v.ta_version ?? 0,
+        status: v.ta_versionstatus !== undefined ? VERSION_STATUS[v.ta_versionstatus] : null,
+        jdVersionId: v._ta_jdversion_value ?? null,
+        lockedById: v._ta_lockedby_value ?? null,
+        lockedAt: v.ta_lockedat ?? null,
+        promptVersion: v.ta_promptversion ?? null,
+        model: v.ta_model ?? null,
+        rowVersion: v.versionnumber !== undefined ? String(v.versionnumber) : null,
+      }));
+    },
+
+    async loadCriteria(criteriaVersionId) {
+      const rows = unwrap(
+        await Ta_criterionsService.getAll({
+          select: [
+            'ta_criterionid', 'ta_ordinal', 'ta_name', 'ta_criteriontype', 'ta_definition', 'ta_evidencerule', 'ta_sourcequote', 'ta_flag',
+            'ta_flagreason', 'ta_includedinlock', 'versionnumber',
+          ],
+          filter: `_ta_criteriaversion_value eq ${guid(criteriaVersionId)} and statecode eq 0`,
+          orderBy: ['ta_ordinal asc'],
+        }),
+        'criteria',
+      );
+      return rows.map((k) => ({
+        id: k.ta_criterionid,
+        ordinal: k.ta_ordinal ?? 0,
+        text: k.ta_name ?? '',
+        mustHave: k.ta_criteriontype !== undefined && Ta_criterionsta_criteriontype[k.ta_criteriontype] === 'Must have',
+        definition: k.ta_definition ?? null,
+        evidenceRule: k.ta_evidencerule ?? null,
+        sourceQuote: k.ta_sourcequote ?? null,
+        flag: (k.ta_flag !== undefined ? Ta_criterionsta_flag[k.ta_flag] : 'None') as CriterionFlag,
+        flagReason: k.ta_flagreason ?? null,
+        includedInLock: k.ta_includedinlock !== false,
+        rowVersion: k.versionnumber !== undefined ? String(k.versionnumber) : null,
+      }));
+    },
+
+    async loadJdText(jdVersionId) {
+      const jd = unwrap(await Ta_jdversionsService.get(guid(jdVersionId), { select: ['ta_text'] }), 'job description');
+      return jd.ta_text ?? null;
+    },
+
+    async readCriterionVersion(criterionId) {
+      const k = unwrap(await Ta_criterionsService.get(guid(criterionId), { select: ['versionnumber'] }), 'criterion');
+      return k.versionnumber !== undefined ? String(k.versionnumber) : null;
+    },
+
+    async updateCriterion(criterionId, edit) {
+      const type = Number(
+        Object.entries(Ta_criterionsta_criteriontype).find(([, label]) => label === (edit.mustHave ? 'Must have' : 'Nice to have'))?.[0],
+      ) as keyof typeof Ta_criterionsta_criteriontype;
+      unwrap(
+        await Ta_criterionsService.update(guid(criterionId), {
+          ta_name: edit.text,
+          ta_criteriontype: type,
+          ta_definition: edit.definition,
+          ta_evidencerule: edit.evidenceRule,
+        }),
+        'criterion',
+      );
+    },
+
+    async decideCriteria(req) {
+      const out = unwrap(
+        await TA_AppcriteriadecisionService.Run({
+          criteriaVersionId: guid(req.criteriaVersionId),
+          decision: req.decision,
+          leaveOut: req.leaveOutIds.map(guid).join(','),
+          comment: req.comment ?? '',
+          actorId: guid(req.actorId),
+          rowVersion: req.rowVersion ?? '',
+        }),
+        'the criteria decision',
+      );
+      return { result: out.result ?? 'refused', message: out.message ?? '' };
     },
 
     async transition(req) {

@@ -14,6 +14,7 @@ import {
 import { ArrowClockwise20Regular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import type { Requisition, TaOsData } from './data/types';
+import { CriteriaReview } from './screens/CriteriaReview';
 import { RequisitionHome } from './screens/RequisitionHome';
 import { ScreeningQueues } from './screens/ScreeningQueues';
 
@@ -36,17 +37,22 @@ const useStyles = makeStyles({
 export interface LaunchParams {
   reqId: string | null;
   candidateId: string | null;
+  /** Which tab to open: home (default), criteria or queues. */
+  page?: string | null;
   /** Dataverse URL, for links to the model-driven back office. */
   orgUrl?: string | null;
 }
 
-type Page = 'home' | 'queues';
+type Page = 'home' | 'criteria' | 'queues';
+const PAGES: readonly Page[] = ['home', 'criteria', 'queues'];
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
   const styles = useStyles();
   const [requisitions, setRequisitions] = useState<Requisition[] | null>(null);
   const [reqId, setReqId] = useState<string | null>(launch.reqId);
-  const [page, setPage] = useState<Page>(launch.candidateId ? 'queues' : 'home');
+  const [page, setPage] = useState<Page>(
+    launch.candidateId ? 'queues' : PAGES.includes(launch.page as Page) ? (launch.page as Page) : 'home',
+  );
   const [actorId, setActorId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +93,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         )}
         <TabList selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)}>
           <Tab value="home">Home</Tab>
+          <Tab value="criteria">Criteria</Tab>
           <Tab value="queues">Screening queues</Tab>
         </TabList>
         <span className={styles.spacer} />
@@ -108,7 +115,11 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           reloadKey={reloadKey}
           recordUrl={recordUrl}
           onOpenQueues={() => setPage('queues')}
+          onOpenCriteria={() => setPage('criteria')}
         />
+      )}
+      {reqId && page === 'criteria' && (
+        <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />
       )}
       {reqId && page === 'queues' && (
         <ScreeningQueues

@@ -11,10 +11,19 @@ import './index.css';
 // `VITE_FAKE_DATA=1 npm run dev` shows synthetic data in a plain browser; inside Power Apps the app reads Dataverse.
 const fake = import.meta.env.VITE_FAKE_DATA === '1';
 
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ids from the URL are ignored unless they are GUIDs, so a broken link opens the requisition picker. */
+function id(value: string | undefined): string | null {
+  return value && GUID.test(value) ? value : null;
+}
+
 async function launchParams(): Promise<LaunchParams> {
   if (fake) return { reqId: null, candidateId: null };
   const { app } = await getContext();
-  return { reqId: app.queryParams.reqId ?? null, candidateId: app.queryParams.candidateId ?? null, orgUrl: app.dataverseOrgUrl ?? null };
+  const q = app.queryParams;
+  const reqId = id(q.reqId);
+  return { reqId, candidateId: reqId ? id(q.candidateId) : null, page: q.page ?? null, orgUrl: app.dataverseOrgUrl ?? null };
 }
 
 const data: TaOsData = fake ? createFakeData() : createDataverseData();

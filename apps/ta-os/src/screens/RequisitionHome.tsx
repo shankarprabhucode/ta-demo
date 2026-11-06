@@ -29,12 +29,14 @@ export function RequisitionHome({
   reloadKey,
   recordUrl,
   onOpenQueues,
+  onOpenCriteria,
 }: {
   data: TaOsData;
   requisitionId: string;
   reloadKey: number;
   recordUrl: (table: string, id: string) => string | null;
   onOpenQueues: () => void;
+  onOpenCriteria: () => void;
 }) {
   const styles = useStyles();
   const [home, setHome] = useState<HomeData | null>(null);
@@ -148,7 +150,7 @@ export function RequisitionHome({
         <StageTrack status={r.status} />
         <ArtifactSummary home={home} recordUrl={recordUrl} onOpenQueues={onOpenQueues} />
         <div className={styles.twoCol}>
-          <PendingList items={pending} recordUrl={recordUrl} onOpenQueues={onOpenQueues} />
+          <PendingList items={pending} recordUrl={recordUrl} onOpenQueues={onOpenQueues} onOpenCriteria={onOpenCriteria} />
           <AiActions status={r.status} running={run?.action ?? null} lastRun={r.lastRun} busy={busy} onRun={(a) => void onRun(a)} />
         </div>
         <Timeline log={home.log} users={home.users} codes={codes} />

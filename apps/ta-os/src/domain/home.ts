@@ -6,7 +6,7 @@ export function stageIndex(status: RequisitionStatus | null): number {
   return status ? STATUSES.indexOf(status) : -1;
 }
 
-export type PendingTarget = { kind: 'queues' } | { kind: 'record'; table: string; id: string };
+export type PendingTarget = { kind: 'queues' } | { kind: 'criteria' } | { kind: 'record'; table: string; id: string };
 
 export interface PendingDecision {
   role: 'Hiring manager' | 'Recruiter';
@@ -34,7 +34,7 @@ export function pendingDecisions(home: HomeData): PendingDecision[] {
       role: 'Hiring manager',
       person: manager,
       text: `Review and lock criteria v${home.criteria.version}`,
-      target: { kind: 'record', table: home.criteria.table, id: home.criteria.id },
+      target: { kind: 'criteria' },
     });
   }
   if (home.brief?.status === 'Proposed') {

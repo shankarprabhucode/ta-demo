@@ -73,7 +73,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource {
   currentUserId(): Promise<string | null>;
   listRequisitions(): Promise<Requisition[]>;
   loadBoard(requisitionId: string): Promise<BoardData>;
@@ -158,4 +158,68 @@ export interface HomeDataSource {
   readRun(requisitionId: string): Promise<RunState>;
   /** Sets Requested action on the requisition; the matching flow does the work and writes Last run. */
   requestAction(requisitionId: string, action: AiAction): Promise<void>;
+}
+
+// Criteria review
+
+export const FLAGS = ['None', 'Vague', 'Untestable', 'Discriminatory', 'Inflated'] as const;
+export type CriterionFlag = (typeof FLAGS)[number];
+
+export interface CriteriaVersionRow {
+  id: string;
+  version: number;
+  status: string | null;
+  jdVersionId: string | null;
+  lockedById: string | null;
+  lockedAt: string | null;
+  promptVersion: string | null;
+  model: string | null;
+  rowVersion: string | null;
+}
+
+export interface CriterionDetail {
+  id: string;
+  ordinal: number;
+  text: string;
+  mustHave: boolean;
+  definition: string | null;
+  evidenceRule: string | null;
+  sourceQuote: string | null;
+  flag: CriterionFlag;
+  flagReason: string | null;
+  includedInLock: boolean;
+  rowVersion: string | null;
+}
+
+export interface CriterionEdit {
+  text: string;
+  mustHave: boolean;
+  definition: string;
+  evidenceRule: string;
+}
+
+export type CriteriaDecision = 'LockCriteria' | 'RequestChanges';
+
+export interface CriteriaDecisionRequest {
+  criteriaVersionId: string;
+  decision: CriteriaDecision;
+  leaveOutIds: string[];
+  comment: string | null;
+  actorId: string;
+  rowVersion: string | null;
+}
+
+export interface CriteriaDecisionResult {
+  result: 'ok' | 'refused' | string;
+  message: string;
+}
+
+export interface CriteriaDataSource {
+  listCriteriaVersions(requisitionId: string): Promise<CriteriaVersionRow[]>;
+  loadCriteria(criteriaVersionId: string): Promise<CriterionDetail[]>;
+  loadJdText(jdVersionId: string): Promise<string | null>;
+  readCriterionVersion(criterionId: string): Promise<string | null>;
+  updateCriterion(criterionId: string, edit: CriterionEdit): Promise<void>;
+  /** Runs the "TA - App criteria decision" flow: the Teams card's lock and request-changes steps. */
+  decideCriteria(request: CriteriaDecisionRequest): Promise<CriteriaDecisionResult>;
 }

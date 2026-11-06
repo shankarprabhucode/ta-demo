@@ -10,7 +10,20 @@
   "buildEntryPoint": "index.html",
   "localAppUrl": "http://localhost:3000",
   "logoPath": "Default",
-  "connectionReferences": {},
+  "connectionReferences": {
+    "d8dc43a6-c951-4c40-8461-3c47377faaa3": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appcriteriadecision"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "eb775102-15da-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App criteria decision",
+        "workflowName": "36232e0b-48e7-bb98-01db-de10a5ae6066"
+      }
+    }
+  },
   "databaseReferences": {
     "default.cds": {
       "dataSources": {
