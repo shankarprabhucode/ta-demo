@@ -274,3 +274,15 @@ describe('Assigning interviewers', () => {
     expect(await within(dialog).findByText('This interviewer already has a scorecard for this candidate.')).toBeTruthy();
   });
 });
+
+describe('Scorecard deep link', () => {
+  it('opens My scorecards on the linked scorecard', async () => {
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <App data={createFakeData()} launch={{ reqId: 'r1', candidateId: null, page: 'scorecards', scorecardId: 's3' }} />
+      </FluentProvider>,
+    );
+    expect(await screen.findByLabelText('Criterion Runs production Kubernetes clusters')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'My scorecards', selected: true })).toBeTruthy();
+  });
+});

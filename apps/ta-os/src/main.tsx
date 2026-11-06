@@ -23,7 +23,13 @@ async function launchParams(): Promise<LaunchParams> {
   const { app } = await getContext();
   const q = app.queryParams;
   const reqId = id(q.reqId);
-  return { reqId, candidateId: reqId ? id(q.candidateId) : null, page: q.page ?? null, orgUrl: app.dataverseOrgUrl ?? null };
+  return {
+    reqId,
+    candidateId: reqId ? id(q.candidateId) : null,
+    scorecardId: reqId ? id(q.scorecardId) : null,
+    page: q.page ?? null,
+    orgUrl: app.dataverseOrgUrl ?? null,
+  };
 }
 
 const data: TaOsData = fake ? createFakeData() : createDataverseData();

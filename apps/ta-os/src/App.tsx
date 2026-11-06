@@ -40,6 +40,8 @@ const useStyles = makeStyles({
 export interface LaunchParams {
   reqId: string | null;
   candidateId: string | null;
+  /** A scorecard to open on My scorecards (the Teams scorecard notice links here). */
+  scorecardId?: string | null;
   /** Which tab to open: home (default), criteria, queues, kit, scorecards or ratings. */
   page?: string | null;
   /** Dataverse URL, for links to the model-driven back office. */
@@ -130,7 +132,14 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         <KitReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} onOpenCriteria={() => setPage('criteria')} />
       )}
       {reqId && page === 'scorecards' && (
-        <MyScorecards key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />
+        <MyScorecards
+          key={reqId}
+          data={data}
+          requisitionId={reqId}
+          actorId={actorId}
+          reloadKey={reloadKey}
+          initialScorecardId={reqId === launch.reqId ? (launch.scorecardId ?? null) : null}
+        />
       )}
       {reqId && page === 'ratings' && (
         <RatingsReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />

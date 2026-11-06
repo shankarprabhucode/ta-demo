@@ -66,15 +66,17 @@ export function MyScorecards({
   requisitionId,
   actorId,
   reloadKey,
+  initialScorecardId = null,
 }: {
   data: TaOsData;
   requisitionId: string;
   actorId: string | null;
   reloadKey: number;
+  initialScorecardId?: string | null;
 }) {
   const styles = useStyles();
   const [cards, setCards] = useState<ScorecardDetail[] | null>(null);
-  const [cardId, setCardId] = useState<string | null>(null);
+  const [cardId, setCardId] = useState<string | null>(initialScorecardId);
   const [content, setContent] = useState<ScorecardContent | null>(null);
   const [entries, setEntries] = useState<ScorecardEntry[]>([]);
   const [notes, setNotes] = useState('');
