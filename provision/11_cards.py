@@ -22,9 +22,10 @@ README's repost-with-validationMessage loop is not built.
 Connections: the flows use the Dataverse reference from step 7 and a Teams reference, ta_teams, created here. A person
 creates a Microsoft Teams connection once and assigns it to "TA OS Teams" in the solution; until then the flows are
 saved but stay off. Safe to rerun.
-One more flow, "TA - App criteria decision", is called by the code app's Criteria screen (Power Apps V2 trigger): it
-runs the same lock and request-changes steps as the criteria card (lock_steps, request_changes_steps), with Source App
-and the person the app sends, and answers result and message.
+Two more flows are called by the code app (Power Apps V2 trigger), each running the same steps as its card with Source
+App and the person the app sends, and answering result and message: "TA - App criteria decision" (lock_steps,
+request_changes_steps) and "TA - App record outcome" (outcome_steps, which also stops a second outcome for the same
+candidate and kit, from the card or the app).
 
 The candidate card's Open button goes to the screening queues screen of the TA OS code app (ADR 0004) when the
 environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the candidate form in the model-driven app.
@@ -606,6 +607,70 @@ def flow_app_criteria_decision() -> dict:
         ("Get_actor", list_rows("systemusers", f"systemuserid eq @{{{TB('actorId')}}}", None, 1)),
         ("If_current", {**condition(current, [], stale), "actions": {"Decide": {**decide, "runAfter": {}}}}),
     ]
+    return app_flow(try_actions, req_id, "App criteria decision", APP_INPUTS, ["criteriaVersionId", "decision", "actorId"])
+
+
+OUTCOME_INPUTS = {
+    "candidateId": "The candidate the screen showed",
+    "interviewKitId": "The interview kit the scorecards were built on",
+    "decision": "Proceed, Hold or Close",
+    "reason": "The person's reason; required for Close",
+    "actorId": "System user id of the person who decided",
+}
+
+
+def flow_app_record_outcome() -> dict:
+    """The code app's Record outcome: the outcome card's own steps, started from the Ratings screen. Refuses an unknown
+    decision, Close without a reason, and a second outcome for the same candidate and kit."""
+    cand_row = "first(outputs('Get_candidate')?['body/value'])"
+    kit_row = "first(outputs('Get_kit')?['body/value'])"
+    req_id, cand_id, kit_id, kit_version = (
+        f"{cand_row}?['_ta_requisition_value']",
+        f"{cand_row}?['ta_candidateid']",
+        f"{kit_row}?['ta_interviewkitid']",
+        f"{kit_row}?['ta_version']",
+    )
+    decision = f"trim(coalesce({TB('decision')}, ''))"
+    reason = f"if(empty(trim(coalesce({TB('reason')}, ''))), '(no reason)', {TB('reason')})"
+    steps = outcome_steps(req_id, cand_id, kit_id, kit_version, decision, reason, "App")
+    if_recorded = dict(steps[1][1])
+    if_recorded["actions"] = {
+        **if_recorded["actions"],
+        "Set_recorded": {**set_var("result", "ok"), "runAfter": {"Log_outcome": ["Succeeded"]}},
+    }
+    if_recorded["else"] = {
+        "actions": {
+            **if_recorded["else"]["actions"],
+            "Set_not_recorded": {
+                **set_var(
+                    "message",
+                    "@{if(greater(length(outputs('List_outcomes')?['body/value']), 0), "
+                    "'An outcome is already recorded for this candidate.', 'Choose Proceed, Hold or Close.')}",
+                ),
+                "runAfter": {"Log_not_recorded": ["Succeeded"]},
+            },
+        }
+    }
+    needs_reason = {"and": [{"equals": [f"@{decision}", "Close"]}, {"equals": [f"@empty(trim(coalesce({TB('reason')}, '')))", True]}]}
+    try_actions = [
+        ("Get_candidate", list_rows("ta_candidates", f"ta_candidateid eq @{{{TB('candidateId')}}}", None, 1)),
+        ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{TB('interviewKitId')}}}", None, 1)),
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+        ("Get_actor", list_rows("systemusers", f"systemuserid eq @{{{TB('actorId')}}}", None, 1)),
+        (
+            "If_reason_missing",
+            {
+                **condition(needs_reason, [("Set_need_reason", set_var("message", "A reason is required to close a candidate."))]),
+                "else": {"actions": F.seq([steps[0], ("If_recorded", if_recorded)])},
+            },
+        ),
+    ]
+    return app_flow(try_actions, req_id, "App record outcome", OUTCOME_INPUTS, ["candidateId", "interviewKitId", "decision", "actorId"])
+
+
+def app_flow(try_actions: list[tuple[str, dict]], req_id: str, title: str, inputs: dict[str, str], required: list[str]) -> dict:
+    """A flow the code app calls: result/message variables, the steps in a Try scope, an Error row if they fail, and
+    the answer to the app."""
     actions = {
         "Init_result": {"type": "InitializeVariable", "inputs": {"variables": [{"name": "result", "type": "string", "value": "refused"}]}},
         "Init_message": {
@@ -615,7 +680,7 @@ def flow_app_criteria_decision() -> dict:
         },
         "Try": {**scope(try_actions), "runAfter": {"Init_message": ["Succeeded"]}},
         "Log_error": {
-            **error_row(req_id, "App criteria decision", "concat('Failed: ', coalesce(variables('message'), ''), ' (see the flow run)')"),
+            **error_row(req_id, title, "concat('Failed: ', coalesce(variables('message'), ''), ' (see the flow run)')"),
             "runAfter": {"Try": ["Failed", "TimedOut"]},
         },
         "Respond": app_respond(
@@ -633,7 +698,7 @@ def flow_app_criteria_decision() -> dict:
             "$connections": {"defaultValue": {}, "type": "Object"},
             "$authentication": {"defaultValue": {}, "type": "SecureObject"},
         },
-        "triggers": {"manual": app_trigger(APP_INPUTS, ["criteriaVersionId", "decision", "actorId"])},
+        "triggers": {"manual": app_trigger(inputs, required)},
         "actions": actions,
     }
 
@@ -801,6 +866,43 @@ def flow_kit_ready(app_url: str) -> dict:
     return definition(trigger, with_catch(try_actions, "Kit ready", req_id))
 
 
+OUTCOMES = ["Proceed", "Hold", "Close"]
+
+
+def outcome_steps(
+    req_id: str, cand_id: str, kit_id: str, kit_version: str, decision: str, reason: str, source: str
+) -> list[tuple[str, dict]]:
+    """Record a candidate's outcome for a kit: shared by the Teams outcome card and the code app.
+
+    Writes one Activity log row of kind Outcome (Proceed, Hold or Close) unless one already exists for the candidate
+    and kit, and refuses an empty decision; each refusal is an Error row. Ends with If_recorded, whose actions ran only
+    when the outcome was written."""
+    existing = f"_ta_candidate_value eq @{{{cand_id}}} and ta_artifactid eq '@{{{kit_id}}}' and ta_kind eq {v('Log kind', 'Outcome')}"
+    valid = {"or": [{"equals": [f"@{decision}", o]} for o in OUTCOMES]}
+    return [
+        ("List_outcomes", list_rows("ta_activitylogs", existing, None, 1)),
+        (
+            "If_recorded",
+            condition(
+                {"and": [valid, {"equals": ["@length(outputs('List_outcomes')?['body/value'])", 0]}]},
+                [("Log_outcome", log_row(req_id, "Outcome", decision, "Outcome", kit_id, kit_version, reason, cand_id, source=source))],
+                [
+                    (
+                        "Log_not_recorded",
+                        error_row(
+                            req_id,
+                            f"Record outcome {source.lower()}",
+                            f"if(greater(length(outputs('List_outcomes')?['body/value']), 0), "
+                            f"'An outcome was already recorded for this candidate and kit; nothing changed', "
+                            f"concat('Not a decision: \"', {decision}, '\"; nothing recorded'))",
+                        ),
+                    )
+                ],
+            ),
+        ),
+    ]
+
+
 def flow_record_outcome(app_url: str) -> dict:
     req_id, cand_id, kit_id = T("_ta_requisition_value"), T("_ta_candidate_value"), T("_ta_interviewkit_value")
     kit = "first(outputs('Get_kit')?['body/value'])"
@@ -814,15 +916,10 @@ def flow_record_outcome(app_url: str) -> dict:
     decision = f"trim(coalesce({CLICK}?['decision'], ''))"
     marker = "OutcomeCardPosted"
     markers = f"_ta_candidate_value eq @{{{cand_id}}} and ta_artifactid eq '@{{{kit_id}}}' and ta_action eq '{marker}'"
-    decided = condition(
-        {"and": [{"not": {"equals": [f"@{decision}", ""]}}]},
-        [("Log_outcome", log_row(req_id, "Outcome", decision, "Outcome", kit_id, kit_version, comment_of("reason"), cand_id))],
-        [("Log_no_decision", error_row(req_id, "Record outcome card", "'Answered without a decision; nothing recorded'"))],
-    )
     post = [
         ("Compose_card", compose(card("record-outcome", values))),
         *after_click(),
-        ("If_decided", decided),
+        *outcome_steps(req_id, cand_id, kit_id, kit_version, decision, comment_of("reason"), "Card"),
     ]
     # One outcome card per candidate and kit, without queueing runs (each waits for days on its card): a run writes a
     # marker row, then posts only if its marker is the earliest. Two scorecards submitted together, or a re-submitted
@@ -988,6 +1085,11 @@ APP_FLOWS = [
         "Called by the TA OS code app: lock criteria or request changes (the same steps as the criteria card)",
         flow_app_criteria_decision,
     ),
+    (
+        "TA - App record outcome",
+        "Called by the TA OS code app: record Proceed, Hold or Close for a candidate (the same steps as the outcome card)",
+        flow_app_record_outcome,
+    ),
 ]
 
 
@@ -1017,7 +1119,9 @@ def main() -> None:
     p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
-    print("5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 1 app flow: criteria decision")
+    print(
+        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 2 app flows: criteria decision, record outcome"
+    )
     if args.write_only:
         for name, description, build in APP_FLOWS:
             F.upsert_flow(None, name, description, build(), False)

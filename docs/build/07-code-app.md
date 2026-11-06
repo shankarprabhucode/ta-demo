@@ -5,6 +5,10 @@ The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The mode
 - **Home** (the landing page, `?reqId=`): status track, latest JD, criteria, brief and kit versions, candidate counts
   per queue, what is waiting on whom (the same rules as the agent's pending-decisions tool), the four AI actions
   (they set Requested action, as the back office does) and the Activity log as a timeline.
+- **Criteria** (`?page=criteria&reqId=`, the criteria card's Edit link): review, edit before the lock, JD source
+  sentences highlighted; Lock and Request changes run `TA - App criteria decision`.
+- **Ratings** (`?page=ratings&reqId=`): submitted scorecards side by side per criterion, never totalled; pending ones
+  shown empty; Record outcome runs `TA - App record outcome`.
 - **Screening queues** (`?reqId=&candidateId=`, the candidate card's link): candidates by queue, the evidence for each
   must-have with its verbatim quote, and Move to interview, Put on hold and Return to review, each through
   `ta_Transition`.
@@ -33,6 +37,8 @@ environment run `pa app init` there, then refresh the generated services:
 ```
 npx pa app add data-source --non-interactive --connector dataverse --table ta_requisition   # likewise ta_candidate, ta_evidenceversion, ta_evidenceitem, ta_criterion, ta_activitylog, ta_jdversion, ta_criteriaversion, ta_marketbrief, ta_interviewkit, systemuser
 npx pa app add dataverse-api --non-interactive --api-name ta_Transition                     # and WhoAmI
+npx pa app list-flows                                                                         # then, for each TA - App flow:
+npx pa app add flow --non-interactive --flow-id <flow id>
 ```
 
 `src/generated/` and `.power/` are generated and committed so `make check` can type-check without an environment.

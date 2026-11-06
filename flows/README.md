@@ -54,6 +54,7 @@ criteria-review card to the Extract criteria flow by hand.
 | Flow | Trigger | Does | Answers |
 |---|---|---|---|
 | `TA - App criteria decision` (step 11) | Power Apps V2: criteriaVersionId, decision (LockCriteria or RequestChanges), leaveOut, comment, actorId, rowVersion | Refuses unless the version is still Proposed and unchanged since the screen read it. Lock: the criteria card's own steps (Included in lock per criterion, version Locked by the person, `ta_Transition` Advance to Criteria locked, Decision row; back to Draft and an Error row if the kernel refuses). Request changes: version back to Draft and a Decision row; a comment is required. Source App. | result (ok or refused) and message |
+| `TA - App record outcome` (step 11) | Power Apps V2: candidateId, interviewKitId, decision (Proceed, Hold or Close), reason, actorId | The outcome card's own steps: one Outcome row for the candidate and kit, Source App. Refuses an unknown decision, Close without a reason, and a second outcome for the same candidate and kit (the card now refuses a second one too, with an Error row). | result and message |
 
 ## Kernel
 
