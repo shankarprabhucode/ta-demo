@@ -1,0 +1,51 @@
+{
+  "version": "1.0",
+  "appId": "3ff57fb5-360a-4146-b768-128aea681809",
+  "appDisplayName": "TA OS",
+  "region": "prod",
+  "appType": "CodeApp",
+  "environmentId": "ce13c0f4-249c-e40d-9157-35833b69c3f5",
+  "description": "TA team screens (ADR 0004)",
+  "buildPath": "./dist",
+  "buildEntryPoint": "index.html",
+  "localAppUrl": "http://localhost:3000",
+  "logoPath": "Default",
+  "connectionReferences": {},
+  "databaseReferences": {
+    "default.cds": {
+      "dataSources": {
+        "requisitions": {
+          "entitySetName": "ta_requisitions",
+          "logicalName": "ta_requisition",
+          "isHidden": false
+        },
+        "candidates": {
+          "entitySetName": "ta_candidates",
+          "logicalName": "ta_candidate",
+          "isHidden": false
+        },
+        "evidenceversions": {
+          "entitySetName": "ta_evidenceversions",
+          "logicalName": "ta_evidenceversion",
+          "isHidden": false
+        },
+        "evidenceitems": {
+          "entitySetName": "ta_evidenceitems",
+          "logicalName": "ta_evidenceitem",
+          "isHidden": false
+        },
+        "criterions": {
+          "entitySetName": "ta_criterions",
+          "logicalName": "ta_criterion",
+          "isHidden": false
+        },
+        "environment_39a902ba": {
+          "entitySetName": "Environment",
+          "logicalName": "environment_39a902ba",
+          "isHidden": false
+        }
+      },
+      "environmentVariableName": ""
+    }
+  }
+}
