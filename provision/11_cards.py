@@ -22,8 +22,13 @@ README's repost-with-validationMessage loop is not built.
 Connections: the flows use the Dataverse reference from step 7 and a Teams reference, ta_teams, created here. A person
 creates a Microsoft Teams connection once and assigns it to "TA OS Teams" in the solution; until then the flows are
 saved but stay off. Safe to rerun.
+One more flow, "TA - App criteria decision", is called by the code app's Criteria screen (Power Apps V2 trigger): it
+runs the same lock and request-changes steps as the criteria card (lock_steps, request_changes_steps), with Source App
+and the person the app sends, and answers result and message.
+
 The candidate card's Open button goes to the screening queues screen of the TA OS code app (ADR 0004) when the
 environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the candidate form in the model-driven app.
+Likewise the criteria card's Edit button opens the code app's Criteria screen.
 `--code-app-url <url>` stores it (the URL `pa app push` prints, without its query string).
 
 Usage: python provision/11_cards.py --env-url https://<org>.crm.dynamics.com [--write-only] [--code-app-url <url>]
@@ -187,10 +192,11 @@ def log_row(
     comment: str,
     candidate: str | None = None,
     with_actor: bool = True,
+    source: str = "Card",
 ) -> dict:
     """An Activity log row; the actor is the person who clicked the card (with_actor=False before anyone has)."""
     row = {
-        "ta_name": f"@{{concat({action_expr}, ' by card at ', utcNow())}}",
+        "ta_name": f"@{{concat({action_expr}, ' by {source.lower()} at ', utcNow())}}",
         "ta_requisition@odata.bind": f"/ta_requisitions(@{{{req_id}}})",
         "ta_kind": v("Log kind", kind),
         "ta_action": f"@{{{action_expr}}}",
@@ -198,7 +204,7 @@ def log_row(
         "ta_artifactid": f"@{{{artifact_id}}}",
         "ta_artifactversion": f"@{version}",
         "ta_comment": f"@{{{comment}}}",
-        "ta_source": v("Action source", "Card"),
+        "ta_source": v("Action source", source),
         "ta_occurredat": "@{utcNow()}",
         "ta_correlationid": f"@{{{REQ_ROW}?['ta_correlationid']}}",
     }
@@ -213,13 +219,13 @@ def comment_of(field: str = "comment") -> str:
     return f"if(empty(trim(coalesce({CLICK}?['{field}'], ''))), '(no comment)', {CLICK}?['{field}'])"
 
 
-def transition(scope_name: str, target: str, action: str, to: str | None, comment: str) -> dict:
+def transition(scope_name: str, target: str, action: str, to: str | None, comment: str, source: str = "Card") -> dict:
     params = {
         "Scope": scope_name,
         "TargetId": f"@{{{target}}}",
         "Action": action,
         "ActorId": f"@{{coalesce({ACTOR}, '')}}",
-        "Source": "Card",
+        "Source": source,
         "Comment": f"@{{{comment}}}",
         "CorrelationId": f"@{{{REQ_ROW}?['ta_correlationid']}}",
     }
@@ -299,44 +305,33 @@ def proposed(entity_row: str) -> str:
 # The five card flows
 
 
-def flow_criteria_review(app_url: str) -> dict:
-    req_id, cv_id, version = T("_ta_requisition_value"), T("ta_criteriaversionid"), T("ta_version")
-    must = f"equals(item()?['ta_criteriontype'], {v('Criterion type', 'Must have')})"
-    line = "concat('- ', item()?['ta_name'], if(equals(item()?['ta_includedinlock'], false), ' (left out of the lock)', ''))"
-    flagged = (
-        "concat('- ', item()?['ta_name'], ': **', item()?['ta_flag@OData.Community.Display.V1.FormattedValue'], '**. ', "
-        "coalesce(item()?['ta_flagreason'], ''))"
-    )
-    values = {
-        **common(req_id, version, cv_id),
-        "mustHaveCount": "length(body('Filter_must'))",
-        "niceToHaveCount": "length(body('Filter_nice'))",
-        "flaggedCount": "length(body('Filter_flagged'))",
-        "mustHaveText": f"join(body('Select_must'), {NL})",
-        "niceToHaveText": f"join(body('Select_nice'), {NL})",
-        "flaggedText": f"if(empty(body('Select_flagged')), 'None', join(body('Select_flagged'), {NL}))",
-        "editUrl": record_url(app_url, "ta_criteriaversion", cv_id),
-        # One "leave out" checkbox per flagged criterion, all ticked: a flagged criterion stays in the lock only if the
-        # manager unticks it, so a quick click on Lock never keeps a criterion the agent flagged.
-        "flaggedChoices": "body('Select_flagged_choices')",
-        "flaggedIds": "join(body('Select_flagged_ids'), ',')",
-        "hasFlagged": "greater(length(body('Filter_flagged')), 0)",
-    }
-    leave_out = f"split(coalesce({CLICK}?['leaveOut'], ''), ',')"
+def lock_steps(
+    req_id: str, cv_id: str, version: str, criteria: str, leave_out: str, comment: str, source: str, transition_comment: str
+) -> tuple[list[tuple[str, dict]], dict]:
+    """Lock a criteria version: shared by the Teams card and the code app (one implementation of the decision).
+
+    Every criterion in `criteria` (a list expression) gets Included in lock = not in `leave_out` (an id array
+    expression); the version becomes Locked by the actor; ta_Transition advances the requisition; the decision is
+    logged. If the kernel refuses, the version goes back to Draft and the refusal is logged (the second return value,
+    to be added next to the steps so it runs after Advance_status fails)."""
     lock = [
-        ("Filter_left_out", filter_array("@body('Filter_flagged')", f"@contains({leave_out}, item()?['ta_criterionid'])")),
         (
-            "For_each_left_out",
+            "For_each_criterion",
             F.foreach(
-                "@body('Filter_left_out')",
+                f"@{criteria}",
                 [
                     (
-                        "Leave_out",
-                        update_row("ta_criterions", "@{items('For_each_left_out')?['ta_criterionid']}", {"ta_includedinlock": False}),
+                        "Set_included",
+                        update_row(
+                            "ta_criterions",
+                            "@{items('For_each_criterion')?['ta_criterionid']}",
+                            {"ta_includedinlock": f"@not(contains({leave_out}, items('For_each_criterion')?['ta_criterionid']))"},
+                        ),
                     )
                 ],
             ),
         ),
+        ("Filter_left_out", filter_array(f"@{criteria}", f"@contains({leave_out}, item()?['ta_criterionid'])")),
         ("Select_left_out", select("@body('Filter_left_out')", "@item()?['ta_name']")),
         (
             "Lock_version",
@@ -351,7 +346,7 @@ def flow_criteria_review(app_url: str) -> dict:
             ),
         ),
         # The kernel checks the lock (it reads the version just locked) before anything is logged as decided.
-        ("Advance_status", transition("Requisition", req_id, "Advance", "Criteria locked", "'Criteria locked from the Teams card'")),
+        ("Advance_status", transition("Requisition", req_id, "Advance", "Criteria locked", transition_comment, source)),
         (
             "Log_lock",
             log_row(
@@ -361,7 +356,8 @@ def flow_criteria_review(app_url: str) -> dict:
                 "Criteria version",
                 cv_id,
                 version,
-                f"concat({comment_of()}, ' | left out of the lock: ', if(empty(body('Select_left_out')), 'none', join(body('Select_left_out'), '; ')))",
+                f"concat({comment}, ' | left out of the lock: ', if(empty(body('Select_left_out')), 'none', join(body('Select_left_out'), '; ')))",
+                source=source,
             ),
         ),
     ]
@@ -379,16 +375,56 @@ def flow_criteria_review(app_url: str) -> dict:
         "Log_refused": {
             **error_row(
                 req_id,
-                "Criteria review card",
+                f"Criteria {source.lower()} decision",
                 "concat('Lock refused by ta_Transition, version set back to Draft: ', " + KERNEL_ERROR.format("Advance_status") + ")",
             ),
             "runAfter": {"Undo_lock": ["Succeeded"]},
         },
     }
-    changes = [
+    return lock, refused
+
+
+def request_changes_steps(req_id: str, cv_id: str, version: str, comment: str, source: str) -> list[tuple[str, dict]]:
+    return [
         ("Back_to_draft", update_row("ta_criteriaversions", f"@{{{cv_id}}}", {"ta_versionstatus": v("Version status", "Draft")})),
-        ("Log_changes", log_row(req_id, "Decision", "'RequestChanges'", "Criteria version", cv_id, version, comment_of())),
+        ("Log_changes", log_row(req_id, "Decision", "'RequestChanges'", "Criteria version", cv_id, version, comment, source=source)),
     ]
+
+
+def flow_criteria_review(app_url: str, code_app: str | None = None) -> dict:
+    req_id, cv_id, version = T("_ta_requisition_value"), T("ta_criteriaversionid"), T("ta_version")
+    must = f"equals(item()?['ta_criteriontype'], {v('Criterion type', 'Must have')})"
+    line = "concat('- ', item()?['ta_name'], if(equals(item()?['ta_includedinlock'], false), ' (left out of the lock)', ''))"
+    flagged = (
+        "concat('- ', item()?['ta_name'], ': **', item()?['ta_flag@OData.Community.Display.V1.FormattedValue'], '**. ', "
+        "coalesce(item()?['ta_flagreason'], ''))"
+    )
+    values = {
+        **common(req_id, version, cv_id),
+        "mustHaveCount": "length(body('Filter_must'))",
+        "niceToHaveCount": "length(body('Filter_nice'))",
+        "flaggedCount": "length(body('Filter_flagged'))",
+        "mustHaveText": f"join(body('Select_must'), {NL})",
+        "niceToHaveText": f"join(body('Select_nice'), {NL})",
+        "flaggedText": f"if(empty(body('Select_flagged')), 'None', join(body('Select_flagged'), {NL}))",
+        "editUrl": f"concat('{code_app}?page=criteria&reqId=', {req_id})" if code_app else record_url(app_url, "ta_criteriaversion", cv_id),
+        # One "leave out" checkbox per flagged criterion, all ticked: a flagged criterion stays in the lock only if the
+        # manager unticks it, so a quick click on Lock never keeps a criterion the agent flagged.
+        "flaggedChoices": "body('Select_flagged_choices')",
+        "flaggedIds": "join(body('Select_flagged_ids'), ',')",
+        "hasFlagged": "greater(length(body('Filter_flagged')), 0)",
+    }
+    lock, refused = lock_steps(
+        req_id,
+        cv_id,
+        version,
+        "body('Filter_flagged')",
+        f"split(coalesce({CLICK}?['leaveOut'], ''), ',')",
+        comment_of(),
+        "Card",
+        "'Criteria locked from the Teams card'",
+    )
+    changes = request_changes_steps(req_id, cv_id, version, comment_of(), "Card")
     try_actions = [
         *people_steps(req_id, "manager"),
         ("List_criteria", list_rows("ta_criterions", f"_ta_criteriaversion_value eq @{{{cv_id}}}", "ta_ordinal asc")),
@@ -435,6 +471,171 @@ def flow_criteria_review(app_url: str) -> dict:
     ]
     trigger = row_trigger("ta_criteriaversion", "ta_versionstatus", proposed(T("ta_versionstatus")))
     return definition(trigger, with_catch(try_actions, "Criteria review", req_id))
+
+
+APP_INPUTS = {
+    "criteriaVersionId": "The criteria version the screen showed",
+    "decision": "LockCriteria or RequestChanges",
+    "leaveOut": "Comma-separated criterion ids to leave out of the lock",
+    "comment": "The person's comment; required for RequestChanges",
+    "actorId": "System user id of the person who decided",
+    "rowVersion": "The version's row version when the screen read it; empty skips the check",
+}
+TB = "triggerBody()?['{}']".format
+
+
+def app_trigger(inputs: dict[str, str], required: list[str]) -> dict:
+    """'When Power Apps calls a flow (V2)' with text inputs; the TA OS code app calls it (pa app add flow)."""
+    return {
+        "type": "Request",
+        "kind": "PowerAppV2",
+        "inputs": {
+            "schema": {
+                "type": "object",
+                "properties": {
+                    key: {
+                        "title": key,
+                        "type": "string",
+                        "x-ms-dynamically-added": True,
+                        "description": description,
+                        "x-ms-content-hint": "TEXT",
+                    }
+                    for key, description in inputs.items()
+                },
+                "required": required,
+            }
+        },
+    }
+
+
+def app_respond(name: str, run_after: dict[str, list[str]], result: str, message: str) -> dict:
+    """'Respond to a PowerApp or flow' with result (ok | refused | failed) and a message for the screen."""
+    return {
+        "type": "Response",
+        "kind": "PowerApp",
+        "inputs": {
+            "statusCode": 200,
+            "body": {"result": result, "message": message},
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "result": {"title": "result", "x-ms-dynamically-added": True, "type": "string"},
+                    "message": {"title": "message", "x-ms-dynamically-added": True, "type": "string"},
+                },
+            },
+        },
+        "runAfter": run_after,
+    }
+
+
+def set_var(name: str, value: str) -> dict:
+    return {"type": "SetVariable", "inputs": {"name": name, "value": value}}
+
+
+def flow_app_criteria_decision() -> dict:
+    """The code app's Lock criteria and Request changes: the same steps as the Teams card, started from the screen.
+
+    Refuses when the version is no longer Proposed or changed since the screen read it. The person is the actorId
+    input (the code app's signed-in user); Source is App."""
+    cv_row = "first(outputs('Get_version')?['body/value'])"
+    req_id, cv_id, version = f"{cv_row}?['_ta_requisition_value']", f"{cv_row}?['ta_criteriaversionid']", f"{cv_row}?['ta_version']"
+    comment = f"if(empty(trim(coalesce({TB('comment')}, ''))), '(no comment)', {TB('comment')})"
+    leave_out = f"split(coalesce({TB('leaveOut')}, ''), ',')"
+    lock, refused = lock_steps(
+        req_id,
+        cv_id,
+        version,
+        "outputs('List_criteria')?['body/value']",
+        leave_out,
+        comment,
+        "App",
+        "'Criteria locked from the TA OS app'",
+    )
+    refused["Set_refused"] = {
+        **set_var(
+            "message",
+            "@{concat('The kernel refused the lock, so the version went back to Draft: ', " + KERNEL_ERROR.format("Advance_status") + ")}",
+        ),
+        "runAfter": {"Log_refused": ["Succeeded"]},
+    }
+    lock_branch = {
+        **F.seq([("List_criteria", list_rows("ta_criterions", f"_ta_criteriaversion_value eq @{{{cv_id}}}", "ta_ordinal asc")), *lock]),
+        **refused,
+    }
+    lock_branch["Set_locked"] = {**set_var("result", "ok"), "runAfter": {"Log_lock": ["Succeeded"]}}
+    changes = [
+        *request_changes_steps(req_id, cv_id, version, comment, "App"),
+        ("Set_changed", set_var("result", "ok")),
+    ]
+    no_comment = [("Set_need_comment", set_var("message", "A comment is required to request changes."))]
+    current = {
+        "and": [
+            {"equals": [f"@{cv_row}?['ta_versionstatus']", v("Version status", "Proposed")]},
+            {
+                "or": [
+                    {"equals": [f"@empty(coalesce({TB('rowVersion')}, ''))", True]},
+                    {"equals": [f"@string({cv_row}?['versionnumber'])", f"@{TB('rowVersion')}"]},
+                ]
+            },
+        ]
+    }
+    decide = {
+        "type": "If",
+        "expression": {"and": [{"equals": [f"@{TB('decision')}", "LockCriteria"]}]},
+        "actions": lock_branch,
+        "else": {
+            "actions": {
+                "If_comment": condition({"and": [{"equals": [f"@empty(trim(coalesce({TB('comment')}, '')))", False]}]}, changes, no_comment)
+            }
+        },
+    }
+    stale = [
+        (
+            "Set_stale",
+            set_var(
+                "message",
+                "@{concat('Criteria v', string("
+                + version
+                + "), ' is no longer Proposed or changed since the screen loaded. Refresh and try again.')}",
+            ),
+        )
+    ]
+    try_actions = [
+        ("Get_version", list_rows("ta_criteriaversions", f"ta_criteriaversionid eq @{{{TB('criteriaVersionId')}}}", None, 1)),
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+        ("Get_actor", list_rows("systemusers", f"systemuserid eq @{{{TB('actorId')}}}", None, 1)),
+        ("If_current", {**condition(current, [], stale), "actions": {"Decide": {**decide, "runAfter": {}}}}),
+    ]
+    actions = {
+        "Init_result": {"type": "InitializeVariable", "inputs": {"variables": [{"name": "result", "type": "string", "value": "refused"}]}},
+        "Init_message": {
+            "type": "InitializeVariable",
+            "inputs": {"variables": [{"name": "message", "type": "string", "value": ""}]},
+            "runAfter": {"Init_result": ["Succeeded"]},
+        },
+        "Try": {**scope(try_actions), "runAfter": {"Init_message": ["Succeeded"]}},
+        "Log_error": {
+            **error_row(req_id, "App criteria decision", "concat('Failed: ', coalesce(variables('message'), ''), ' (see the flow run)')"),
+            "runAfter": {"Try": ["Failed", "TimedOut"]},
+        },
+        "Respond": app_respond(
+            "Respond",
+            {"Log_error": ["Succeeded", "Failed", "Skipped"]},
+            "@{variables('result')}",
+            "@{if(empty(variables('message')), if(equals(variables('result'), 'ok'), 'Done.', "
+            "'The decision failed; the Activity log or the flow run says why.'), variables('message'))}",
+        ),
+    }
+    return {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "parameters": {
+            "$connections": {"defaultValue": {}, "type": "Object"},
+            "$authentication": {"defaultValue": {}, "type": "SecureObject"},
+        },
+        "triggers": {"manual": app_trigger(APP_INPUTS, ["criteriaVersionId", "decision", "actorId"])},
+        "actions": actions,
+    }
 
 
 def flow_market_brief(app_url: str) -> dict:
@@ -760,7 +961,7 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
         (
             "TA - Card criteria review",
             "Criteria version Proposed -> card to the hiring manager: lock or request changes",
-            flow_criteria_review(app_url),
+            flow_criteria_review(app_url, code_app),
         ),
         ("TA - Card market brief", "Market brief Proposed -> card to the recruiter: acknowledge", flow_market_brief(app_url)),
         (
@@ -781,11 +982,26 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
     ]
 
 
+APP_FLOWS = [
+    (
+        "TA - App criteria decision",
+        "Called by the TA OS code app: lock criteria or request changes (the same steps as the criteria card)",
+        flow_app_criteria_decision,
+    ),
+]
+
+
 def run(dv: Dataverse, new_code_app_url: str | None = None) -> None:
     dataverse = F.ensure_connection_reference(dv)
     teams = ensure_teams_reference(dv)
     code_app = code_app_setting(dv, new_code_app_url)
     failed = []
+    for name, description, build in APP_FLOWS:
+        try:
+            F.upsert_flow(dv, name, description, build(), bool(dataverse))
+        except RuntimeError as exc:
+            print(f"flow FAILED     {name}: {str(exc)[:1500]}")
+            failed.append(name)
     for name, description, defn in build_all(A.app_url(dv), code_app):
         try:
             F.upsert_flow(dv, name, description, defn, bool(dataverse and teams), teams_reference())
@@ -801,8 +1017,10 @@ def main() -> None:
     p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
-    print("5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome")
+    print("5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 1 app flow: criteria decision")
     if args.write_only:
+        for name, description, build in APP_FLOWS:
+            F.upsert_flow(None, name, description, build(), False)
         for name, description, defn in build_all(A.app_url(None)):
             F.upsert_flow(None, name, description, defn, False, teams_reference())
         return

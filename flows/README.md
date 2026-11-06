@@ -49,6 +49,12 @@ Versions: each flow reads the highest existing version number and writes the nex
 The Teams cards in `cards/` are not generated in the POC; `docs/build/03-first-ai-flow.md` shows how to add the
 criteria-review card to the Extract criteria flow by hand.
 
+## Called by the code app
+
+| Flow | Trigger | Does | Answers |
+|---|---|---|---|
+| `TA - App criteria decision` (step 11) | Power Apps V2: criteriaVersionId, decision (LockCriteria or RequestChanges), leaveOut, comment, actorId, rowVersion | Refuses unless the version is still Proposed and unchanged since the screen read it. Lock: the criteria card's own steps (Included in lock per criterion, version Locked by the person, `ta_Transition` Advance to Criteria locked, Decision row; back to Draft and an Error row if the kernel refuses). Request changes: version back to Draft and a Decision row; a comment is required. Source App. | result (ok or refused) and message |
+
 ## Kernel
 
 The flows call the three Custom APIs from step 9 with the Dataverse action **Perform an unbound action**. Power
