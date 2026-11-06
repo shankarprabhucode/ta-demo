@@ -920,7 +920,9 @@ def flow_scorecard_assigned(app_url: str, code_app: str | None = None) -> dict:
         ("Post_notice", post_notice(f"{interviewer}?['domainname']")),
     ]
     when = f"@and(equals({T('ta_scorecardstatus')}, 'Pending'), not(empty({T('_ta_interviewer_value')})))"
-    trigger = row_trigger("ta_scorecard", "ta_scorecardstatus", when, message=1)
+    # Added or modified, like every other row trigger here: "added" alone with a column filter did not fire on TA-Dev; this does.
+    # The filter keeps saves of ratings and notes from firing it; a scorecard set back to Pending would notify again.
+    trigger = row_trigger("ta_scorecard", "ta_scorecardstatus", when, message=4)
     return definition(trigger, with_catch(try_actions, "Scorecard notice", req_id))
 
 
