@@ -25,9 +25,11 @@ import {
 } from '@fluentui/react-components';
 import { useEffect, useMemo, useState } from 'react';
 import { formatTime } from '../components/home/format';
+import { AssignDialog } from '../components/ratings/AssignDialog';
 import type { Outcome, Rating, RatingsData, TaOsData } from '../data/types';
 import { OUTCOMES } from '../data/types';
 import { buildGrid, outcomeBlocker, ratingsCandidates, recordOutcome } from '../domain/ratings';
+import { canRemove, checkAssign } from '../domain/scorecards';
 
 const useStyles = makeStyles({
   root: { flex: 1, overflowY: 'auto', padding: tokens.spacingHorizontalL, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
@@ -73,6 +75,9 @@ export function RatingsReview({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
+  const [assigning, setAssigning] = useState(false);
+  const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
+  const [assignError, setAssignError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,6 +101,57 @@ export function RatingsReview({
     setDecision(null);
     setReason('');
     setFormError(null);
+  };
+
+  const publishedKit = [...ratings.kits].filter((k) => k.status === 'Published').sort((a, b) => b.version - a.version)[0] ?? null;
+
+  const openAssign = async () => {
+    setAssignError(null);
+    setAssigning(true);
+    try {
+      setPeople(await data.listPeople());
+    } catch (e) {
+      setAssignError(errorText(e));
+    }
+  };
+
+  const assign = async (person: { id: string; name: string } | null, dueDate: string) => {
+    if (!current) return;
+    setBusy(true);
+    setAssignError(null);
+    try {
+      checkAssign(ratings.scorecards, current.id, publishedKit?.id ?? null, person?.id ?? null);
+      await data.createScorecard({
+        requisitionId,
+        candidateId: current.id,
+        candidateCode: current.code,
+        kitId: publishedKit!.id,
+        interviewerId: person!.id,
+        interviewerName: person!.name,
+        dueAt: dueDate ? new Date(`${dueDate}T17:00:00`).toISOString() : null,
+      });
+      setAssigning(false);
+      setMessage({ intent: 'success', text: `${person!.name} added as an interviewer for ${current.code}.` });
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setAssignError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (scorecardId: string, interviewer: string) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await data.removeScorecard(scorecardId);
+      setMessage({ intent: 'success', text: `${interviewer}'s pending scorecard removed.` });
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setMessage({ intent: 'error', text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const submit = async () => {
@@ -150,10 +206,15 @@ export function RatingsReview({
           </nav>
           {current && grid && (
             <div className={styles.main}>
-              <Subtitle2>
-                {current.code}
-                {grid.kit ? ` · interview kit v${grid.kit.version}` : ''}
-              </Subtitle2>
+              <div>
+                <Subtitle2>
+                  {current.code}
+                  {grid.kit ? ` · interview kit v${grid.kit.version}` : ''}
+                </Subtitle2>{' '}
+                <Button size="small" disabled={busy} onClick={() => void openAssign()}>
+                  Add interviewer
+                </Button>
+              </div>
               {grid.columns.length === 0 ? (
                 <Body1 className={styles.muted}>No scorecards for this candidate yet.</Body1>
               ) : (
@@ -169,6 +230,11 @@ export function RatingsReview({
                               <Caption1 className={col.submitted ? styles.muted : styles.pending}>
                                 {col.submitted ? `Submitted ${formatTime(col.submittedAt)}` : `Pending${col.dueAt ? `, due ${formatTime(col.dueAt)}` : ''}`}
                               </Caption1>
+                              {canRemove(col) && (
+                                <Button size="small" appearance="transparent" disabled={busy} onClick={() => void remove(col.scorecardId, col.interviewer)}>
+                                  Remove
+                                </Button>
+                              )}
                             </div>
                           </TableHeaderCell>
                         ))}
@@ -262,6 +328,17 @@ export function RatingsReview({
             </div>
           )}
         </div>
+      )}
+      {assigning && current && (
+        <AssignDialog
+          code={current.code}
+          kitVersion={publishedKit?.version ?? null}
+          people={people}
+          busy={busy}
+          error={assignError}
+          onAssign={(person, due) => void assign(person, due)}
+          onCancel={() => setAssigning(false)}
+        />
       )}
     </div>
   );

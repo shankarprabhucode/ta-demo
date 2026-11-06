@@ -7,6 +7,8 @@ import type {
   KitVersionRow,
   OutcomeRow,
   RatingsData,
+  ScorecardItemRow,
+  ScorecardRow,
   HomeData,
   LogRow,
   QueueState,
@@ -103,25 +105,32 @@ export function createFakeData(): TaOsData {
   ];
 
   const outcomes: OutcomeRow[] = [];
-  const ratings = (): RatingsData => ({
-    candidates: board.candidates.map((c) => ({ id: c.id, code: c.code, queue: c.queue })),
-    kits: [{ id: 'kit1', version: 1, status: 'Published', criteriaVersionId: 'cv1' }],
-    scorecards: [
+  const scorecards: ScorecardRow[] = [
       { id: 's1', candidateId: 'c5', kitId: 'kit1', interviewerId: 'p1', submitted: true, dueAt: null, submittedAt: '2026-11-05T15:00:00Z', overallNotes: 'Strong on operations.' },
       { id: 's2', candidateId: 'c5', kitId: 'kit1', interviewerId: 'p2', submitted: true, dueAt: null, submittedAt: '2026-11-05T16:00:00Z', overallNotes: 'Less depth on Terraform.' },
       { id: 's3', candidateId: 'c5', kitId: 'kit1', interviewerId: 'u1', submitted: false, dueAt: '2026-11-08T17:00:00Z', submittedAt: null, overallNotes: null },
       { id: 's4', candidateId: 'c6', kitId: 'kit1', interviewerId: 'p1', submitted: false, dueAt: '2026-11-09T17:00:00Z', submittedAt: null, overallNotes: null },
-    ],
-    items: [
-      { scorecardId: 's1', criterionId: 'k1', rating: '4 Exceeds', evidenceHeard: 'Described running 12 production clusters.' },
-      { scorecardId: 's2', criterionId: 'k1', rating: '3 Meets', evidenceHeard: 'Ran clusters with a platform team.' },
-      { scorecardId: 's1', criterionId: 'k2', rating: '3 Meets', evidenceHeard: 'Wrote Terraform modules.' },
-      { scorecardId: 's2', criterionId: 'k2', rating: '1 Below bar', evidenceHeard: 'Only edited existing modules.' },
-    ],
+  ];
+  const items: (ScorecardItemRow & { id: string })[] = [
+      { id: 'i1', scorecardId: 's1', criterionId: 'k1', rating: '4 Exceeds', evidenceHeard: 'Described running 12 production clusters.' },
+      { id: 'i2', scorecardId: 's2', criterionId: 'k1', rating: '3 Meets', evidenceHeard: 'Ran clusters with a platform team.' },
+      { id: 'i3', scorecardId: 's1', criterionId: 'k2', rating: '3 Meets', evidenceHeard: 'Wrote Terraform modules.' },
+      { id: 'i4', scorecardId: 's2', criterionId: 'k2', rating: '1 Below bar', evidenceHeard: 'Only edited existing modules.' },
+  ];
+  const people = { ...users, p1: 'Panel 1 (synthetic)', p2: 'Panel 2 (synthetic)', p3: 'TA Lead 1 (synthetic)' };
+  const ratings = (): RatingsData => ({
+    candidates: board.candidates.map((c) => ({ id: c.id, code: c.code, queue: c.queue })),
+    kits: [{ id: 'kit1', version: 1, status: 'Published', criteriaVersionId: 'cv1' }],
+    scorecards: structuredClone(scorecards),
+    items: structuredClone(items.filter((i) => scorecards.find((c) => c.id === i.scorecardId)?.submitted)),
     criteria: criteriaRows.slice(0, 2).map((k) => ({ id: k.id, criteriaVersionId: 'cv1', text: k.text, mustHave: k.mustHave, ordinal: k.ordinal, includedInLock: true })),
     outcomes: structuredClone(outcomes),
-    users: { ...users, p1: 'Panel 1 (synthetic)', p2: 'Panel 2 (synthetic)' },
+    users: people,
   });
+  const versions_ = new Map<string, number>();
+  const rowVersion = (id: string) => String(versions_.get(id) ?? 1);
+  const bump = (id: string) => versions_.set(id, (versions_.get(id) ?? 1) + 1);
+  const code = (id: string) => board.candidates.find((c) => c.id === id)?.code ?? 'Candidate';
 
   const kits: KitVersionRow[] = [
     { id: 'kit2', version: 2, status: 'Proposed', criteriaVersionId: 'cv1', publishedBy: null, publishedAt: null, promptVersion: 'TA Interview kit v1', model: 'gpt-4.1', rowVersion: '1' },
@@ -140,6 +149,50 @@ export function createFakeData(): TaOsData {
   ];
 
   return {
+    listMyScorecards: async (_req, userId) =>
+      scorecards
+        .filter((c) => c.interviewerId === userId && c.candidateId && c.kitId)
+        .map((c) => ({
+          id: c.id,
+          candidateId: c.candidateId!,
+          candidateCode: code(c.candidateId!),
+          kitId: c.kitId!,
+          kitVersion: 1,
+          criteriaVersionId: 'cv1',
+          interviewerId: c.interviewerId,
+          submitted: c.submitted,
+          dueAt: c.dueAt,
+          submittedAt: c.submittedAt,
+          overallNotes: c.overallNotes,
+          rowVersion: rowVersion(c.id),
+        }))
+        .sort((a, b) => Number(a.submitted) - Number(b.submitted) || a.candidateCode.localeCompare(b.candidateCode)),
+    loadScorecard: async (_req, card) => ({
+      entries: items
+        .filter((i) => i.scorecardId === card.id && i.criterionId)
+        .map((i) => ({ criterionId: i.criterionId!, itemId: i.id, rating: i.rating, evidenceHeard: i.evidenceHeard ?? '' })),
+      criteria: criteriaRows.slice(0, 3).map((k) => ({ id: k.id, text: k.text, mustHave: k.mustHave, ordinal: k.ordinal })),
+      questions: structuredClone(kitQuestions),
+    }),
+    readScorecardState: async (id) => ({ rowVersion: rowVersion(id), submitted: !!scorecards.find((c) => c.id === id)?.submitted }),
+    saveScorecard: async (_req, card, entries, _criteria, notes, submit) => {
+      for (const e of entries) {
+        const existing = items.find((i) => i.id === e.itemId);
+        if (existing) Object.assign(existing, { rating: e.rating, evidenceHeard: e.evidenceHeard });
+        else items.push({ id: `i${items.length + 1}`, scorecardId: card.id, criterionId: e.criterionId, rating: e.rating, evidenceHeard: e.evidenceHeard });
+      }
+      const c = scorecards.find((x) => x.id === card.id)!;
+      Object.assign(c, { overallNotes: notes }, submit ? { submitted: true, submittedAt: new Date().toISOString() } : {});
+      bump(card.id);
+    },
+    listPeople: async () => Object.entries(people).map(([id, name]) => ({ id, name })),
+    createScorecard: async (card) => {
+      scorecards.push({ id: `s${scorecards.length + 1}`, candidateId: card.candidateId, kitId: card.kitId, interviewerId: card.interviewerId, submitted: false, dueAt: card.dueAt, submittedAt: null, overallNotes: null });
+    },
+    removeScorecard: async (id) => {
+      if (items.some((i) => i.scorecardId === id)) throw new Error('This interviewer has already saved ratings; the scorecard cannot be removed.');
+      scorecards.splice(scorecards.findIndex((c) => c.id === id), 1);
+    },
     listKits: async () => structuredClone(kits),
     loadKit: async (_req, kit) => ({
       questions: structuredClone(kit.id === 'kit2' ? kitQuestions : kitQuestions.slice(0, 1)),

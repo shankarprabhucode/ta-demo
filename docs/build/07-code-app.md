@@ -9,7 +9,12 @@ The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The mode
   sentences highlighted; Lock and Request changes run `TA - App criteria decision`.
 - **Interview kit** (`?page=kit&reqId=`, the kit card's Open link): questions by criterion with their four-level
   rubric, probes per candidate; edit before publishing; Publish and Request changes run `TA - App kit decision`.
-- **Ratings** (`?page=ratings&reqId=`): submitted scorecards side by side per criterion, never totalled; pending ones
+- **My scorecards** (`?page=scorecards&reqId=`): the signed-in interviewer's own scorecards; per criterion the kit's
+  questions and this candidate's probes, a rating (nothing preselected) with the rubric line beside each level, and the
+  evidence heard (required for any rating); Save draft, then Submit, after which the scorecard is read-only. Never
+  shows other interviewers' ratings. Scorecards are written by people, directly, as in the back office.
+- **Ratings** (`?page=ratings&reqId=`), also: Add interviewer creates a pending scorecard on the published kit (one per
+  interviewer, candidate and kit); a pending one without ratings can be removed. submitted scorecards side by side per criterion, never totalled; pending ones
   shown empty; Record outcome runs `TA - App record outcome`.
 - **Screening queues** (`?reqId=&candidateId=`, the candidate card's link): candidates by queue, the evidence for each
   must-have with its verbatim quote, and Move to interview, Put on hold and Return to review, each through

@@ -210,3 +210,67 @@ describe('Interview kit', () => {
     expect(await screen.findByText('Walks through their own incident end to end.')).toBeTruthy();
   });
 });
+
+async function openMyScorecards() {
+  renderApp();
+  fireEvent.click(await screen.findByRole('tab', { name: 'My scorecards' }));
+  return screen.findByLabelText('Criterion Runs production Kubernetes clusters');
+}
+
+describe('My scorecards', () => {
+  it('starts with nothing rated and never shows other interviewers’ ratings', async () => {
+    const section = await openMyScorecards();
+    expect(within(section).getAllByRole('radio').every((r) => !(r as HTMLInputElement).checked)).toBe(true);
+    expect(screen.queryByText('Only edited existing modules.')).toBeNull();
+    expect(screen.queryByText(/Panel 2/)).toBeNull();
+  });
+
+  it('submits only with every must-have rated with evidence, then locks', async () => {
+    await openMyScorecards();
+    const submit = screen.getByRole('button', { name: 'Submit scorecard' });
+    expect((submit as HTMLButtonElement).disabled).toBe(true);
+    for (const name of ['Runs production Kubernetes clusters', 'Infrastructure as code with Terraform']) {
+      const section = screen.getByLabelText(`Criterion ${name}`);
+      fireEvent.click(within(section).getByLabelText(/^3 Meets/));
+      fireEvent.change(within(section).getByRole('textbox'), { target: { value: `Heard about ${name}` } });
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit scorecard' }));
+    expect(await screen.findByText('Scorecard for C-0005 submitted.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Submit scorecard' })).toBeNull());
+  });
+
+  it('saves a draft without needing every rating', async () => {
+    const section = await openMyScorecards();
+    fireEvent.click(within(section).getByLabelText(/^2 Partly meets/));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Draft saved.')).toBeTruthy();
+  });
+});
+
+describe('Assigning interviewers', () => {
+  it('adds an interviewer as a pending column and removes a pending one', async () => {
+    await openRatings();
+    fireEvent.click(screen.getByRole('button', { name: 'Add interviewer' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Interviewer' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'TA Lead 1 (synthetic)' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add interviewer' }));
+    expect(await screen.findByText('TA Lead 1 (synthetic) added as an interviewer for C-0005.')).toBeTruthy();
+    const table = await screen.findByRole('table', { name: 'Ratings side by side' });
+    await waitFor(() => expect(within(table).getByText('TA Lead 1 (synthetic)')).toBeTruthy());
+    fireEvent.click(within(table).getAllByRole('button', { name: 'Remove' })[0]);
+    expect(await screen.findByText(/pending scorecard removed/)).toBeTruthy();
+  });
+
+  it('refuses a second scorecard for the same interviewer', async () => {
+    await openRatings();
+    fireEvent.click(screen.getByRole('button', { name: 'Add interviewer' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Interviewer' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Panel 1 (synthetic)' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add interviewer' }));
+    expect(await within(dialog).findByText('This interviewer already has a scorecard for this candidate.')).toBeTruthy();
+  });
+});

@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import type { Requisition, TaOsData } from './data/types';
 import { CriteriaReview } from './screens/CriteriaReview';
 import { KitReview } from './screens/KitReview';
+import { MyScorecards } from './screens/MyScorecards';
 import { RatingsReview } from './screens/RatingsReview';
 import { RequisitionHome } from './screens/RequisitionHome';
 import { ScreeningQueues } from './screens/ScreeningQueues';
@@ -39,14 +40,14 @@ const useStyles = makeStyles({
 export interface LaunchParams {
   reqId: string | null;
   candidateId: string | null;
-  /** Which tab to open: home (default), criteria, queues, kit or ratings. */
+  /** Which tab to open: home (default), criteria, queues, kit, scorecards or ratings. */
   page?: string | null;
   /** Dataverse URL, for links to the model-driven back office. */
   orgUrl?: string | null;
 }
 
-type Page = 'home' | 'criteria' | 'queues' | 'kit' | 'ratings';
-const PAGES: readonly Page[] = ['home', 'criteria', 'queues', 'kit', 'ratings'];
+type Page = 'home' | 'criteria' | 'queues' | 'kit' | 'scorecards' | 'ratings';
+const PAGES: readonly Page[] = ['home', 'criteria', 'queues', 'kit', 'scorecards', 'ratings'];
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
   const styles = useStyles();
@@ -98,6 +99,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           <Tab value="criteria">Criteria</Tab>
           <Tab value="queues">Screening queues</Tab>
           <Tab value="kit">Interview kit</Tab>
+          <Tab value="scorecards">My scorecards</Tab>
           <Tab value="ratings">Ratings</Tab>
         </TabList>
         <span className={styles.spacer} />
@@ -126,6 +128,9 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       )}
       {reqId && page === 'kit' && (
         <KitReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} onOpenCriteria={() => setPage('criteria')} />
+      )}
+      {reqId && page === 'scorecards' && (
+        <MyScorecards key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />
       )}
       {reqId && page === 'ratings' && (
         <RatingsReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />

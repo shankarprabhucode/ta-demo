@@ -73,7 +73,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource {
   currentUserId(): Promise<string | null>;
   listRequisitions(): Promise<Requisition[]>;
   loadBoard(requisitionId: string): Promise<BoardData>;
@@ -361,4 +361,64 @@ export interface KitDataSource {
   updateKitQuestion(questionId: string, edit: KitQuestionEdit): Promise<void>;
   /** Runs the "TA - App kit decision" flow: the Teams kit card's publish and request-changes steps. */
   decideKit(request: KitDecisionRequest): Promise<{ result: string; message: string }>;
+}
+
+// Scorecard entry
+
+export interface ScorecardDetail {
+  id: string;
+  candidateId: string;
+  candidateCode: string;
+  kitId: string;
+  kitVersion: number;
+  criteriaVersionId: string | null;
+  interviewerId: string | null;
+  submitted: boolean;
+  dueAt: string | null;
+  submittedAt: string | null;
+  overallNotes: string | null;
+  rowVersion: string | null;
+}
+
+export interface ScorecardEntry {
+  criterionId: string;
+  /** The existing item row, or null until the first save creates it. */
+  itemId: string | null;
+  rating: Rating | null;
+  evidenceHeard: string;
+}
+
+export interface ScorecardContent {
+  entries: ScorecardEntry[];
+  criteria: { id: string; text: string; mustHave: boolean; ordinal: number }[];
+  questions: KitQuestionRow[];
+}
+
+export interface NewScorecard {
+  requisitionId: string;
+  candidateId: string;
+  candidateCode: string;
+  kitId: string;
+  interviewerId: string;
+  interviewerName: string;
+  dueAt: string | null;
+}
+
+export interface ScorecardDataSource {
+  listMyScorecards(requisitionId: string, userId: string): Promise<ScorecardDetail[]>;
+  loadScorecard(requisitionId: string, card: ScorecardDetail): Promise<ScorecardContent>;
+  readScorecardState(scorecardId: string): Promise<{ rowVersion: string | null; submitted: boolean }>;
+  /** Creates or updates one item per entry, then the scorecard's notes, and when submitting its status and time. */
+  saveScorecard(
+    requisitionId: string,
+    card: ScorecardDetail,
+    entries: ScorecardEntry[],
+    criteria: { id: string; text: string }[],
+    overallNotes: string,
+    submit: boolean,
+  ): Promise<void>;
+  listPeople(): Promise<{ id: string; name: string }[]>;
+  createScorecard(card: NewScorecard): Promise<void>;
+  /** Only a pending scorecard with no ratings; refuses otherwise. */
+  removeScorecard(scorecardId: string): Promise<void>;
 }

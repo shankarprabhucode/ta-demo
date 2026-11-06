@@ -40,6 +40,8 @@ import type {
   Rating,
   RatingsData,
   RequisitionStatus,
+  ScorecardContent,
+  ScorecardDetail,
   RunState,
   TaOsData,
   Verdict,
@@ -489,6 +491,179 @@ export function createDataverseData(): TaOsData {
       );
     },
 
+    async listMyScorecards(requisitionId, userId): Promise<ScorecardDetail[]> {
+      const filter = `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`;
+      const [cards, candidates, kits] = await Promise.all([
+        Ta_scorecardsService.getAll({
+          select: [
+            'ta_scorecardid', '_ta_candidate_value', '_ta_interviewkit_value', '_ta_interviewer_value', 'ta_scorecardstatus', 'ta_dueat',
+            'ta_submittedat', 'ta_overallnotes', 'versionnumber',
+          ],
+          filter: `${filter} and _ta_interviewer_value eq ${guid(userId)}`,
+        }),
+        Ta_candidatesService.getAll({ select: ['ta_candidateid', 'ta_candidatecode', 'ta_name'], filter }),
+        Ta_interviewkitsService.getAll({ select: ['ta_interviewkitid', 'ta_version', '_ta_criteriaversion_value'], filter }),
+      ]);
+      const codes = new Map(unwrap(candidates, 'candidates').map((c) => [c.ta_candidateid, c.ta_candidatecode ?? c.ta_name ?? '']));
+      const kitRows = new Map(unwrap(kits, 'interview kits').map((k) => [k.ta_interviewkitid, k]));
+      return unwrap(cards, 'scorecards')
+        .filter((c) => c._ta_candidate_value && c._ta_interviewkit_value)
+        .map((c) => {
+          const kit = kitRows.get(c._ta_interviewkit_value!);
+          return {
+            id: c.ta_scorecardid,
+            candidateId: c._ta_candidate_value!,
+            candidateCode: codes.get(c._ta_candidate_value!) ?? 'Candidate',
+            kitId: c._ta_interviewkit_value!,
+            kitVersion: kit?.ta_version ?? 0,
+            criteriaVersionId: kit?._ta_criteriaversion_value ?? null,
+            interviewerId: c._ta_interviewer_value ?? null,
+            submitted: c.ta_scorecardstatus === 'Submitted',
+            dueAt: c.ta_dueat ?? null,
+            submittedAt: c.ta_submittedat ?? null,
+            overallNotes: c.ta_overallnotes ?? null,
+            rowVersion: c.versionnumber !== undefined ? String(c.versionnumber) : null,
+          };
+        })
+        .sort((a, b) => Number(a.submitted) - Number(b.submitted) || a.candidateCode.localeCompare(b.candidateCode));
+    },
+
+    async loadScorecard(requisitionId, card): Promise<ScorecardContent> {
+      const filter = `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`;
+      const [items, criteria, questions] = await Promise.all([
+        Ta_scorecarditemsService.getAll({
+          select: ['ta_scorecarditemid', '_ta_criterion_value', 'ta_rating', 'ta_evidenceheard'],
+          filter: `_ta_scorecard_value eq ${guid(card.id)} and statecode eq 0`,
+        }),
+        Ta_criterionsService.getAll({
+          select: ['ta_criterionid', '_ta_criteriaversion_value', 'ta_name', 'ta_criteriontype', 'ta_ordinal', 'ta_includedinlock'],
+          filter,
+        }),
+        Ta_kitquestionsService.getAll({
+          select: [
+            'ta_kitquestionid', 'ta_kind', 'ta_name', '_ta_criterion_value', '_ta_candidate_value', 'ta_gapreason', 'ta_ordinal',
+            'ta_rubricbelowbar', 'ta_rubricpartlymeets', 'ta_rubricmeets', 'ta_rubricexceeds',
+          ],
+          filter: `_ta_interviewkit_value eq ${guid(card.kitId)} and statecode eq 0`,
+        }),
+      ]);
+      return {
+        entries: unwrap(items, 'ratings')
+          .filter((i) => i._ta_criterion_value)
+          .map((i) => ({
+            criterionId: i._ta_criterion_value!,
+            itemId: i.ta_scorecarditemid,
+            rating: i.ta_rating !== undefined ? (Ta_scorecarditemsta_rating[i.ta_rating] as Rating) : null,
+            evidenceHeard: i.ta_evidenceheard ?? '',
+          })),
+        criteria: unwrap(criteria, 'criteria')
+          .filter((k) => k._ta_criteriaversion_value === card.criteriaVersionId && k.ta_includedinlock !== false)
+          .map((k) => ({
+            id: k.ta_criterionid,
+            text: k.ta_name ?? '',
+            mustHave: k.ta_criteriontype !== undefined && Ta_criterionsta_criteriontype[k.ta_criteriontype] === 'Must have',
+            ordinal: k.ta_ordinal ?? Number.MAX_SAFE_INTEGER,
+          })),
+        questions: unwrap(questions, 'kit questions').map((q) => ({
+          id: q.ta_kitquestionid,
+          kind: q.ta_kind !== undefined && Ta_kitquestionsta_kind[q.ta_kind] === 'Probe' ? 'Probe' : 'Question',
+          text: q.ta_name ?? '',
+          criterionId: q._ta_criterion_value ?? null,
+          candidateId: q._ta_candidate_value ?? null,
+          gapReason: q.ta_gapreason ?? null,
+          ordinal: q.ta_ordinal ?? 0,
+          rubric: {
+            belowBar: q.ta_rubricbelowbar ?? '',
+            partlyMeets: q.ta_rubricpartlymeets ?? '',
+            meets: q.ta_rubricmeets ?? '',
+            exceeds: q.ta_rubricexceeds ?? '',
+          },
+          rowVersion: null,
+        })),
+      };
+    },
+
+    async readScorecardState(scorecardId) {
+      const c = unwrap(await Ta_scorecardsService.get(guid(scorecardId), { select: ['ta_scorecardstatus', 'versionnumber'] }), 'scorecard');
+      return { rowVersion: c.versionnumber !== undefined ? String(c.versionnumber) : null, submitted: c.ta_scorecardstatus === 'Submitted' };
+    },
+
+    async saveScorecard(requisitionId, card, entries, criteria, overallNotes, submit) {
+      const names = new Map(criteria.map((c) => [c.id, c.text]));
+      for (const e of entries) {
+        const rating = e.rating ? ratingValue(e.rating) : null;
+        if (e.itemId) {
+          unwrap(
+            await Ta_scorecarditemsService.update(guid(e.itemId), {
+              ta_rating: rating as keyof typeof Ta_scorecarditemsta_rating,
+              ta_evidenceheard: e.evidenceHeard,
+            }),
+            'rating',
+          );
+        } else {
+          unwrap(
+            await Ta_scorecarditemsService.create({
+              statecode: 0,
+              ta_name: (names.get(e.criterionId) ?? 'Criterion').slice(0, 400),
+              'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
+              'ta_scorecard@odata.bind': `/ta_scorecards(${guid(card.id)})`,
+              'ta_criterion@odata.bind': `/ta_criterions(${guid(e.criterionId)})`,
+              ...(rating !== null ? { ta_rating: rating } : {}),
+              ta_evidenceheard: e.evidenceHeard,
+            }),
+            'rating',
+          );
+        }
+      }
+      unwrap(
+        await Ta_scorecardsService.update(guid(card.id), {
+          ta_overallnotes: overallNotes,
+          ...(submit ? { ta_scorecardstatus: 'Submitted', ta_submittedat: new Date().toISOString() } : {}),
+        }),
+        'scorecard',
+      );
+    },
+
+    async listPeople() {
+      const rows = unwrap(
+        await SystemusersService.getAll({
+          select: ['systemuserid', 'fullname'],
+          filter: 'isdisabled eq false and accessmode eq 0 and applicationid eq null',
+          orderBy: ['fullname asc'],
+        }),
+        'people',
+      );
+      return rows.filter((u) => u.fullname && !u.fullname.startsWith('#')).map((u) => ({ id: u.systemuserid, name: u.fullname ?? '' }));
+    },
+
+    async createScorecard(card) {
+      unwrap(
+        await Ta_scorecardsService.create({
+          statecode: 0,
+          ta_name: `${card.candidateCode} scorecard, ${card.interviewerName}`.slice(0, 200),
+          'ta_requisition@odata.bind': `/ta_requisitions(${guid(card.requisitionId)})`,
+          'ta_candidate@odata.bind': `/ta_candidates(${guid(card.candidateId)})`,
+          'ta_interviewkit@odata.bind': `/ta_interviewkits(${guid(card.kitId)})`,
+          'ta_interviewer@odata.bind': `/systemusers(${guid(card.interviewerId)})`,
+          ta_scorecardstatus: 'Pending',
+          ...(card.dueAt ? { ta_dueat: card.dueAt } : {}),
+          ta_correlationid: crypto.randomUUID(),
+        }),
+        'scorecard',
+      );
+    },
+
+    async removeScorecard(scorecardId) {
+      const id = guid(scorecardId);
+      const [card, items] = await Promise.all([
+        Ta_scorecardsService.get(id, { select: ['ta_scorecardstatus'] }),
+        Ta_scorecarditemsService.getAll({ select: ['ta_scorecarditemid'], filter: `_ta_scorecard_value eq ${id}`, top: 1 }),
+      ]);
+      if (unwrap(card, 'scorecard').ta_scorecardstatus === 'Submitted') throw new Error('A submitted scorecard cannot be removed.');
+      if (unwrap(items, 'ratings').length > 0) throw new Error('This interviewer has already saved ratings; the scorecard cannot be removed.');
+      unwrap(await Ta_scorecardsService.delete(id), 'scorecard');
+    },
+
     async decideKit(req) {
       const out = unwrap(
         await TA_AppkitdecisionService.Run({
@@ -549,6 +724,10 @@ export function createDataverseData(): TaOsData {
       return { from: String(out.From ?? ''), to: String(out.To ?? '') };
     },
   };
+}
+
+function ratingValue(rating: Rating): keyof typeof Ta_scorecarditemsta_rating {
+  return Number(Object.entries(Ta_scorecarditemsta_rating).find(([, label]) => label === rating)?.[0]) as keyof typeof Ta_scorecarditemsta_rating;
 }
 
 async function userNames(ids: (string | null)[]): Promise<Record<string, string>> {
