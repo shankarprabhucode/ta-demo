@@ -4,7 +4,9 @@ The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The mode
 
 - **Home** (the landing page, `?reqId=`): status track, latest JD, criteria, brief and kit versions, candidate counts
   per queue, what is waiting on whom (the same rules as the agent's pending-decisions tool), the four AI actions
-  (they set Requested action, as the back office does) and the Activity log as a timeline.
+  (they set Requested action, as the back office does) and the Activity log as a timeline. Under the status track,
+  the person's status step through `ta_Transition`: **All scorecards are in** (Interviewing to Decision pending, once
+  no scorecard is pending) and **Close requisition** (from Decision pending, naming candidates without an outcome).
 - **Criteria** (`?page=criteria&reqId=`, the criteria card's Edit link): review, edit before the lock, JD source
   sentences highlighted; Lock and Request changes run `TA - App criteria decision`.
 - **Interview kit** (`?page=kit&reqId=`, the kit card's Open link): questions by criterion with their four-level

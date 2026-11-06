@@ -7,6 +7,7 @@ import type {
   KitVersionRow,
   OutcomeRow,
   RatingsData,
+  RequisitionStatus,
   ScorecardItemRow,
   ScorecardRow,
   HomeData,
@@ -24,7 +25,8 @@ import type {
  * Moves are accepted without the kernel's rules; the real app always goes through ta_Transition.
  */
 export function createFakeData(): TaOsData {
-  const requisitions: Requisition[] = [{ id: 'r1', code: 'REQ-0001', name: 'Platform Engineer (synthetic)', status: 'Screening' }];
+  const requisitions: Requisition[] = [{ id: 'r1', code: 'REQ-0001', name: 'Platform Engineer (synthetic)', status: 'Interviewing' }];
+  let status: RequisitionStatus = 'Interviewing';
   const board: BoardData = {
     candidates: [
       { id: 'c1', code: 'C-0001', queue: 'Strong evidence', currentEvidenceVersionId: 'e1', rowVersion: '1' },
@@ -67,7 +69,7 @@ export function createFakeData(): TaOsData {
       id: 'r1',
       code: 'REQ-0001',
       name: 'Platform Engineer (synthetic)',
-      status: 'Screening',
+      status,
       level: 'Senior',
       location: 'Toronto',
       hiringManagerId: 'u1',
@@ -82,6 +84,10 @@ export function createFakeData(): TaOsData {
     kit: null,
     candidates: board.candidates.map((c) => ({ id: c.id, code: c.code, queue: c.queue })),
     log: structuredClone(log),
+    scorecards: {
+      submitted: scorecards.filter((c) => c.submitted).length,
+      pending: scorecards.filter((c) => !c.submitted).length,
+    },
     users,
   });
 
@@ -244,6 +250,15 @@ export function createFakeData(): TaOsData {
       return { result: 'ok', message: 'Done.' };
     },
     loadHome: async () => home(),
+    requisitionTransition: async (_id, action, actorId, comment) => {
+      const from = status;
+      if (action === 'AllScorecardsIn' && status !== 'Interviewing') throw new Error('ta_Transition: not allowed');
+      if (action === 'CloseRequisition' && status !== 'Decision pending') throw new Error('ta_Transition: not allowed');
+      status = action === 'AllScorecardsIn' ? 'Decision pending' : 'Closed';
+      run.rowVersion = String(Number(run.rowVersion) + 1);
+      log.push({ ...entry(`l${log.length + 1}`, 'Transition', action, from, status, actorId, 'App', new Date().toISOString()), comment });
+      return { from, to: status };
+    },
     readRun: async () => ({ ...run }),
     requestAction: async (_id: string, action: AiAction) => {
       run.requestedAction = action;

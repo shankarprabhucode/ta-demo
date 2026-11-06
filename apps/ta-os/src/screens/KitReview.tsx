@@ -182,6 +182,13 @@ export function KitReview({
           Built from the locked criteria
         </Button>
       </div>
+      {kit.status === 'Draft' && kit.id === kits[0]?.id && (
+        <MessageBar intent="info">
+          <MessageBarBody>
+            Changes were requested on this kit. Use Build interview kit on Home to make a new version to review and publish.
+          </MessageBarBody>
+        </MessageBar>
+      )}
       {!content ? (
         <Spinner label="Loading questions" />
       ) : (

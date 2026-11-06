@@ -136,7 +136,7 @@ export function createDataverseData(): TaOsData {
       const id = guid(requisitionId);
       const filter = `_ta_requisition_value eq ${id} and statecode eq 0`;
       const latest = { filter, orderBy: ['ta_version desc'], top: 1 };
-      const [req, jd, criteria, brief, kit, candidates, log] = await Promise.all([
+      const [req, jd, criteria, brief, kit, candidates, log, cards] = await Promise.all([
         Ta_requisitionsService.get(id, {
           select: [
             'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', '_ta_hiringmanager_value',
@@ -157,7 +157,9 @@ export function createDataverseData(): TaOsData {
           orderBy: ['createdon desc'],
           top: LOG_LIMIT,
         }),
+        Ta_scorecardsService.getAll({ select: ['ta_scorecardstatus'], filter }),
       ]);
+      const statuses = unwrap(cards, 'scorecards').map((c) => c.ta_scorecardstatus);
 
       const r = unwrap(req, 'requisition');
       const version = (table: string, row: { id: string; version?: number; status?: number; at?: string; by?: string } | undefined): ArtifactVersion | null =>
@@ -215,6 +217,10 @@ export function createDataverseData(): TaOsData {
           candidateId: l._ta_candidate_value ?? null,
           occurredAt: l.ta_occurredat ?? l.createdon ?? null,
         })),
+        scorecards: {
+          submitted: statuses.filter((s) => s === 'Submitted').length,
+          pending: statuses.filter((s) => s !== 'Submitted').length,
+        },
         users: {},
       };
       home.users = await userNames([
@@ -705,6 +711,23 @@ export function createDataverseData(): TaOsData {
         'the criteria decision',
       );
       return { result: out.result ?? 'refused', message: out.message ?? '' };
+    },
+
+    async requisitionTransition(requisitionId, action, actorId, comment) {
+      const out = unwrap(
+        await Ta_TransitionService.ta_Transition(
+          'Requisition',
+          guid(requisitionId),
+          action,
+          undefined,
+          actorId ? guid(actorId) : undefined,
+          'App',
+          comment ?? undefined,
+          crypto.randomUUID(),
+        ),
+        'ta_Transition',
+      );
+      return { from: String(out.From ?? ''), to: String(out.To ?? '') };
     },
 
     async transition(req) {

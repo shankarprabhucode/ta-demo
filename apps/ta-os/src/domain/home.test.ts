@@ -2,6 +2,8 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { HomeData, HomeDataSource, LogRow, RunState } from '../data/types';
 import {
   ActionRunningError,
+  runStatusAction,
+  statusAction,
   describe as describeRow,
   pendingDecisions,
   queueCounts,
@@ -50,6 +52,7 @@ const home = (over: Partial<HomeData> = {}): HomeData => ({
   kit: null,
   candidates: [],
   log: [],
+  scorecards: { submitted: 0, pending: 0 },
   users: { hm: 'HR Manager 1', owner: 'TA Admin 1' },
   ...over,
 });
@@ -132,6 +135,7 @@ describe('startAction', () => {
     loadHome: async () => home(),
     readRun: async () => now,
     requestAction: vi.fn<HomeDataSource['requestAction']>(async () => {}),
+    requisitionTransition: async () => ({ from: '', to: '' }),
   });
   const seen: RunState = { requestedAction: null, lastRun: 'old', rowVersion: '5' };
 
@@ -157,5 +161,47 @@ describe('startAction', () => {
     const started: RunState = { requestedAction: 'Run matching', lastRun: 'old', rowVersion: '5' };
     expect(runFinished(started, { requestedAction: 'Run matching', lastRun: 'old', rowVersion: '6' })).toBe(false);
     expect(runFinished(started, { requestedAction: null, lastRun: 'Matched 8 candidates', rowVersion: '7' })).toBe(true);
+  });
+});
+
+describe('statusAction', () => {
+  const interviewing = (scorecards: HomeData['scorecards']) =>
+    home({ requisition: { ...home().requisition, status: 'Interviewing' }, scorecards });
+
+  it('offers Decision pending only once every scorecard is submitted', () => {
+    expect(statusAction(interviewing({ submitted: 0, pending: 0 }))).toMatchObject({ enabled: false, note: expect.stringContaining('No scorecards') });
+    expect(statusAction(interviewing({ submitted: 2, pending: 1 }))).toMatchObject({ enabled: false, note: '1 scorecard is still pending.' });
+    expect(statusAction(interviewing({ submitted: 3, pending: 0 }))).toMatchObject({ action: 'AllScorecardsIn', enabled: true });
+  });
+
+  it('offers Close in Decision pending and names candidates without an outcome', () => {
+    const h = home({
+      requisition: { ...home().requisition, status: 'Decision pending' },
+      candidates: [
+        { id: 'c1', code: 'C-0001', queue: 'Interview' },
+        { id: 'c2', code: 'C-0002', queue: 'Interview' },
+      ],
+      log: [log({ kind: 'Outcome', candidateId: 'c1', action: 'Proceed' })],
+    });
+    expect(statusAction(h)).toMatchObject({ action: 'CloseRequisition', enabled: true, note: 'No outcome recorded yet for C-0002.' });
+  });
+
+  it('offers nothing in other statuses', () => {
+    expect(statusAction(home())).toBeNull();
+    expect(statusAction(home({ requisition: { ...home().requisition, status: 'Closed' } }))).toBeNull();
+  });
+
+  it('refuses a stale page and asks the kernel otherwise', async () => {
+    const transition = vi.fn<HomeDataSource['requisitionTransition']>(async () => ({ from: 'Interviewing', to: 'Decision pending' }));
+    const data = (rowVersion: string): HomeDataSource => ({
+      loadHome: async () => home(),
+      readRun: async () => ({ requestedAction: null, lastRun: null, rowVersion }),
+      requestAction: async () => {},
+      requisitionTransition: transition,
+    });
+    const seen: RunState = { requestedAction: null, lastRun: null, rowVersion: '5' };
+    await expect(runStatusAction(data('6'), 'r1', seen, 'AllScorecardsIn', 'u1', '')).rejects.toBeInstanceOf(StaleRequisitionError);
+    await runStatusAction(data('5'), 'r1', seen, 'AllScorecardsIn', 'u1', ' all in ');
+    expect(transition).toHaveBeenCalledWith('r1', 'AllScorecardsIn', 'u1', 'all in');
   });
 });

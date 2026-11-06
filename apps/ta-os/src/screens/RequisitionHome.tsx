@@ -5,9 +5,10 @@ import { ArtifactSummary } from '../components/home/ArtifactSummary';
 import { formatTime } from '../components/home/format';
 import { PendingList } from '../components/home/PendingList';
 import { StageTrack } from '../components/home/StageTrack';
+import { StatusStep } from '../components/home/StatusStep';
 import { Timeline } from '../components/home/Timeline';
 import type { AiAction, HomeData, RunState, TaOsData } from '../data/types';
-import { pendingDecisions, runFinished, startAction } from '../domain/home';
+import { pendingDecisions, runFinished, runStatusAction, startAction, statusAction } from '../domain/home';
 
 const POLL_MS = 10_000;
 const POLL_LIMIT_MS = 5 * 60_000;
@@ -26,6 +27,7 @@ type Message = { intent: 'success' | 'error' | 'warning'; text: string };
 export function RequisitionHome({
   data,
   requisitionId,
+  actorId,
   reloadKey,
   recordUrl,
   onOpenQueues,
@@ -35,6 +37,7 @@ export function RequisitionHome({
 }: {
   data: TaOsData;
   requisitionId: string;
+  actorId: string | null;
   reloadKey: number;
   recordUrl: (table: string, id: string) => string | null;
   onOpenQueues: () => void;
@@ -109,6 +112,23 @@ export function RequisitionHome({
     }
   };
 
+  const onStatusStep = async (comment: string) => {
+    const step = home ? statusAction(home) : null;
+    if (!home || !step) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { requisition: r } = home;
+      await runStatusAction(data, requisitionId, { requestedAction: r.requestedAction, lastRun: r.lastRun, rowVersion: r.rowVersion }, step.action, actorId, comment);
+      setMessage({ intent: 'success', text: step.action === 'CloseRequisition' ? 'Requisition closed.' : 'Moved to Decision pending.' });
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setMessage({ intent: 'error', text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!home) {
     return (
       <div className={styles.root}>
@@ -152,6 +172,7 @@ export function RequisitionHome({
           </Caption1>
         </header>
         <StageTrack status={r.status} />
+        {statusAction(home) && <StatusStep step={statusAction(home)!} busy={busy} onConfirm={(c) => void onStatusStep(c)} />}
         <ArtifactSummary home={home} recordUrl={recordUrl} onOpenQueues={onOpenQueues} />
         <div className={styles.twoCol}>
           <PendingList items={pending} recordUrl={recordUrl} onOpenQueues={onOpenQueues} onOpenCriteria={onOpenCriteria} onOpenRatings={onOpenRatings} onOpenKit={onOpenKit} />

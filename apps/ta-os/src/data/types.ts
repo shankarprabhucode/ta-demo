@@ -143,6 +143,8 @@ export interface HomeData {
   kit: ArtifactVersion | null;
   candidates: { id: string; code: string; queue: Queue | null }[];
   log: LogRow[];
+  /** Scorecards on the requisition by status; never their ratings. */
+  scorecards: { submitted: number; pending: number };
   /** Display names of the users the page mentions, by system user id. */
   users: Record<string, string>;
 }
@@ -153,8 +155,12 @@ export interface RunState {
   rowVersion: string | null;
 }
 
+export type RequisitionAction = 'AllScorecardsIn' | 'CloseRequisition';
+
 export interface HomeDataSource {
   loadHome(requisitionId: string): Promise<HomeData>;
+  /** Calls ta_Transition with Scope Requisition and Source App. */
+  requisitionTransition(requisitionId: string, action: RequisitionAction, actorId: string | null, comment: string | null): Promise<TransitionResult>;
   readRun(requisitionId: string): Promise<RunState>;
   /** Sets Requested action on the requisition; the matching flow does the work and writes Last run. */
   requestAction(requisitionId: string, action: AiAction): Promise<void>;

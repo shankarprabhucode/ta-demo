@@ -14,8 +14,8 @@
 | Criteria locked | StartScreening | Screening | App button |
 | Screening | ReopenCriteria | Criteria review | App button; candidates are re-screened on the next lock |
 | Screening | StartInterviews | Interviewing | App button; builds the kit |
-| Interviewing | AllScorecardsIn | Decision pending | Flow, when every scorecard is submitted |
-| Decision pending | CloseRequisition | Closed | App button |
+| Interviewing | AllScorecardsIn | Decision pending | A person, from the Home button in the code app once every scorecard is submitted (not raised automatically: Decision pending stops AI work and new kits) |
+| Decision pending | CloseRequisition | Closed | App button (Home in the code app) |
 
 ### Advance (POC buttons)
 

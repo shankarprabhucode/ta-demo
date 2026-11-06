@@ -120,6 +120,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           key={reqId}
           data={data}
           requisitionId={reqId}
+          actorId={actorId}
           reloadKey={reloadKey}
           recordUrl={recordUrl}
           onOpenQueues={() => setPage('queues')}

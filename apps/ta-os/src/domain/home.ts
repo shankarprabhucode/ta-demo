@@ -1,4 +1,4 @@
-import type { AiAction, HomeData, HomeDataSource, LogKind, LogRow, Queue, RequisitionStatus, RunState } from '../data/types';
+import type { AiAction, HomeData, HomeDataSource, LogKind, LogRow, Queue, RequisitionAction, RequisitionStatus, RunState } from '../data/types';
 import { STATUSES } from '../data/types';
 
 /** Position on the status track; -1 before the requisition is opened. */
@@ -154,4 +154,60 @@ export async function startAction(
 /** A run is over when the flow cleared Requested action (it writes Last run in the same update). */
 export function runFinished(started: RunState, now: RunState): boolean {
   return !now.requestedAction && (now.lastRun !== started.lastRun || now.rowVersion !== started.rowVersion);
+}
+
+export interface StatusAction {
+  action: RequisitionAction;
+  label: string;
+  /** Why the button is disabled, or what to know before pressing it. */
+  note: string | null;
+  enabled: boolean;
+}
+
+/**
+ * The person's next status step, if any: Interviewing moves to Decision pending once every scorecard is submitted,
+ * and Decision pending can be closed. ta_Transition decides whether the move is allowed.
+ */
+export function statusAction(home: HomeData): StatusAction | null {
+  const { submitted, pending } = home.scorecards;
+  if (home.requisition.status === 'Interviewing') {
+    const ready = pending === 0 && submitted > 0;
+    return {
+      action: 'AllScorecardsIn',
+      label: 'All scorecards are in',
+      enabled: ready,
+      note:
+        submitted === 0 && pending === 0
+          ? 'No scorecards yet. Assign interviewers on the Ratings tab.'
+          : pending > 0
+            ? `${pending} ${pending === 1 ? 'scorecard is' : 'scorecards are'} still pending.`
+            : 'Moves the requisition to Decision pending. AI actions stop there, so assign any further interviewers first.',
+    };
+  }
+  if (home.requisition.status === 'Decision pending') {
+    const decided = new Set(home.log.filter((l) => l.kind === 'Outcome' && l.candidateId).map((l) => l.candidateId));
+    const open = home.candidates.filter((c) => c.queue === 'Interview' && !decided.has(c.id));
+    return {
+      action: 'CloseRequisition',
+      label: 'Close requisition',
+      enabled: true,
+      note: open.length > 0 ? `No outcome recorded yet for ${codes(open)}.` : null,
+    };
+  }
+  return null;
+}
+
+/** Refuses if the requisition changed since the page loaded or an AI action is running, then asks the kernel. */
+export async function runStatusAction(
+  data: HomeDataSource,
+  requisitionId: string,
+  seen: RunState,
+  action: RequisitionAction,
+  actorId: string | null,
+  comment: string,
+): Promise<void> {
+  const now = await data.readRun(requisitionId);
+  if (now.requestedAction) throw new ActionRunningError(now.requestedAction);
+  if (seen.rowVersion !== null && now.rowVersion !== null && seen.rowVersion !== now.rowVersion) throw new StaleRequisitionError();
+  await data.requisitionTransition(requisitionId, action, actorId, comment.trim() || null);
 }

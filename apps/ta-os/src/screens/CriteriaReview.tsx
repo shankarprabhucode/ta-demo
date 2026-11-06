@@ -178,6 +178,14 @@ export function CriteriaReview({
           {[version.promptVersion, version.model].filter(Boolean).join(' · ')}
         </Caption1>
       </div>
+      {version.status === 'Draft' && version.id === versions[0]?.id && (
+        <MessageBar intent="info">
+          <MessageBarBody>
+            Changes were requested on this version. Use Extract criteria on Home to propose a new version from the job description for the
+            hiring manager to lock.
+          </MessageBarBody>
+        </MessageBar>
+      )}
       {!criteria ? (
         <Spinner label="Loading criteria" />
       ) : (

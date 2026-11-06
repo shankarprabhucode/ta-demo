@@ -286,3 +286,12 @@ describe('Scorecard deep link', () => {
     expect(screen.getByRole('tab', { name: 'My scorecards', selected: true })).toBeTruthy();
   });
 });
+
+describe('Home status step', () => {
+  it('holds Decision pending while scorecards are pending', async () => {
+    renderApp();
+    const button = await screen.findByRole('button', { name: 'All scorecards are in' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('2 scorecards are still pending.')).toBeTruthy();
+  });
+});
