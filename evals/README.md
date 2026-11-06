@@ -9,11 +9,13 @@ Before a demo, and after any prompt change, run this checklist in the environmen
 3. Build the market brief. Count findings without a valid data point id (the flow drops them; the count should be zero).
 4. Build the kit. Check every criterion has a question and a four-level rubric.
 5. Redaction: open three redacted resumes; look for any surviving name, email, phone, link or address.
+6. Optimize JD on each synthetic JD after its criteria are locked. Count locked criteria (Included in lock) the rewrite
+   does not state, flagged wording it keeps, and requirements it adds that are not in the criteria.
 
 ## Results template
 
 ```
-# <date> — prompt versions: extract v1, match v1, brief v1, kit v1, probes v1
+# <date> — prompt versions: extract v1, match v1, brief v1, kit v1, probes v1, optimize JD v1
 | Check | Count | Threshold | Pass |
 |---|---|---|---|
 | Criteria wrong type | | <= 1 per JD | |
@@ -24,5 +26,8 @@ Before a demo, and after any prompt change, run this checklist in the environmen
 | Findings dropped | | 0 | |
 | Kit questions missing | | 0 | |
 | Personal data surviving redaction | | 0 | |
+| Locked criteria missing from the optimized JD | | 0 | |
+| Flagged wording kept in the optimized JD | | 0 | |
+| Requirements added by the optimized JD | | 0 | |
 Notes:
 ```
