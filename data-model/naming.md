@@ -35,7 +35,7 @@
 | Log kind | Transition, Decision, Outcome, Reminder, Error |
 | Action source | App, Card, Flow, Kernel |
 | Question kind | Question, Probe |
-| Requested action | Extract criteria, Build market brief, Parse resume, Run matching, Build interview kit |
+| Requested action | Extract criteria, Build market brief, Parse resume, Run matching, Build interview kit, Optimize JD |
 
 ## Flows, prompts, cards, kernel
 

@@ -367,7 +367,17 @@ def flow_extract_criteria(prompts: dict[str, str]) -> dict:
     flags = {name.lower(): v("Criterion flag", name) for name in ["None", "Vague", "Untestable", "Discriminatory", "Inflated"]}
     try_actions = [
         # The JD is checked before the status moves, so a requisition is never reopened for nothing.
-        ("List_JD_versions", list_rows("ta_jdversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
+        # An optimized JD (the JD agent's rewrite) is a source only once a person approved it.
+        (
+            "List_JD_versions",
+            list_rows(
+                "ta_jdversions",
+                f"_ta_requisition_value eq {REQ} and (ta_kind eq null or ta_kind ne 'Optimized' "
+                f"or ta_versionstatus eq {v('Version status', 'Approved')})",
+                "ta_version desc",
+                1,
+            ),
+        ),
         stop_if(
             "If_no_jd",
             f"@empty(trim(coalesce({first('List_JD_versions', 'ta_text')}, '')))",
@@ -464,7 +474,11 @@ def flow_auto_extract() -> dict:
             "authentication": "@parameters('$authentication')",
         },
         "conditions": [
-            {"expression": f"@and(not(empty(trim(coalesce({text}, '')))), not(empty(triggerOutputs()?['body/_ta_requisition_value'])))"}
+            # The JD agent's rewrite (Kind Optimized) never starts extraction: it would reopen locked criteria.
+            {
+                "expression": f"@and(not(empty(trim(coalesce({text}, '')))), not(empty(triggerOutputs()?['body/_ta_requisition_value'])), "
+                "not(equals(coalesce(triggerOutputs()?['body/ta_kind'], ''), 'Optimized')))"
+            }
         ],
     }
     req = "triggerOutputs()?['body/_ta_requisition_value']"
@@ -535,6 +549,130 @@ def flow_auto_extract() -> dict:
     actions = {"Try": scope(steps)}
     actions.update(dict(finish("ta_requisitions", f"@{{{req}}}", "Extract criteria (automatic)", "")[1:]))
     return definition(trigger, actions)
+
+
+def flow_optimize_jd(prompts: dict[str, str]) -> dict:
+    """Requested action = Optimize JD: the newest original JD and the locked criteria -> an optimized JD version
+    (Proposed) for the hiring manager to approve on the code app's JD page. The requisition status does not move."""
+    version_id = first("List_criteria_versions", "ta_criteriaversionid")
+    original = "first(outputs('List_original_JD')?['body/value'])"
+    criterion = {
+        "text": "@item()?['ta_name']",
+        "type": "@item()?['ta_criteriontype@OData.Community.Display.V1.FormattedValue']",
+        "included": "@item()?['ta_includedinlock']",
+        "flag": "@toLower(coalesce(item()?['ta_flag@OData.Community.Display.V1.FormattedValue'], 'None'))",
+        "flag_reason": "@item()?['ta_flagreason']",
+    }
+    lines = "decodeUriComponent('%0A- ')"
+    summary = (
+        "@{"
+        + truncate(
+            "concat('Changes:', decodeUriComponent('%0A- '), join(body('Parse_jd')?['change_summary'], " + lines + "), "
+            "decodeUriComponent('%0A%0A'), 'Compliance:', decodeUriComponent('%0A- '), "
+            "join(body('Parse_jd')?['compliance_notes'], " + lines + "))",
+            4000,
+        )
+        + "}"
+    )
+    try_actions = [
+        ("List_criteria_versions", list_rows("ta_criteriaversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
+        stop_if(
+            "If_not_locked",
+            f"@not(equals({first('List_criteria_versions', 'ta_versionstatus')}, {v('Version status', 'Locked')}))",
+            "ta_requisitions",
+            REQ,
+            "Optimize JD",
+            "the latest criteria version is not locked; lock the criteria first, the rewrite states exactly the locked criteria",
+        ),
+        (
+            "List_criteria",
+            list_rows("ta_criterions", f"_ta_criteriaversion_value eq @{{{version_id}}}", "ta_ordinal asc"),
+        ),
+        ("Select_criteria", select("@outputs('List_criteria')?['body/value']", criterion)),
+        (
+            "List_original_JD",
+            list_rows(
+                "ta_jdversions", f"_ta_requisition_value eq {REQ} and (ta_kind eq null or ta_kind ne 'Optimized')", "ta_version desc", 1
+            ),
+        ),
+        stop_if(
+            "If_no_jd",
+            f"@empty(trim(coalesce({original}?['ta_text'], '')))",
+            "ta_requisitions",
+            REQ,
+            "Optimize JD",
+            "the requisition has no original JD with text",
+        ),
+        (
+            "Run_prompt",
+            run_prompt(
+                prompts["TA Optimize JD v1"],
+                {"jd_text": "@{" + original + "?['ta_text']}", "criteria_json": "@{string(body('Select_criteria'))}"},
+            ),
+        ),
+        ("Parse_jd", parse_json("Run_prompt", "optimize-jd.v1.json")),
+        ("List_JD_versions", list_rows("ta_jdversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
+        ("Compose_version", compose(next_version("List_JD_versions"))),
+        (
+            "Create_jd_version",
+            create_row(
+                "ta_jdversions",
+                {
+                    "ta_name": f"{REQ_CODE} JD v@{{outputs('Compose_version')}} optimized",
+                    "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                    "ta_version": "@outputs('Compose_version')",
+                    "ta_kind": "Optimized",
+                    "ta_versionstatus": v("Version status", "Draft"),
+                    "ta_text": "@body('Parse_jd')?['jd_text']",
+                    "ta_basedonjdversion@odata.bind": bind("ta_jdversions", f"{original}?['ta_jdversionid']"),
+                    "ta_criteriaversion@odata.bind": bind("ta_criteriaversions", version_id),
+                    "ta_changesummary": summary,
+                    "ta_promptversion": "TA Optimize JD v1",
+                    "ta_model": MODEL_LABEL,
+                    "ta_correlationid": CORR,
+                },
+            ),
+        ),
+        # Older rewrites still waiting (Proposed or Draft) are superseded; original JD versions are never touched.
+        (
+            "List_open_rewrites",
+            list_rows(
+                "ta_jdversions",
+                f"_ta_requisition_value eq {REQ} and ta_kind eq 'Optimized' "
+                f"and ta_jdversionid ne @{{outputs('Create_jd_version')?['body/ta_jdversionid']}} "
+                f"and (ta_versionstatus eq {v('Version status', 'Proposed')} or ta_versionstatus eq {v('Version status', 'Draft')})",
+            ),
+        ),
+        (
+            "For_each_open_rewrite",
+            foreach(
+                "@outputs('List_open_rewrites')?['body/value']",
+                [
+                    (
+                        "Supersede_rewrite",
+                        update_row(
+                            "ta_jdversions",
+                            "@{items('For_each_open_rewrite')?['ta_jdversionid']}",
+                            {"ta_versionstatus": v("Version status", "Superseded")},
+                        ),
+                    )
+                ],
+            ),
+        ),
+        mark_proposed("ta_jdversions", "outputs('Create_jd_version')?['body/ta_jdversionid']"),
+    ]
+    actions = {"Try": scope(try_actions)}
+    actions.update(
+        dict(
+            finish(
+                "ta_requisitions",
+                REQ,
+                "Optimize JD",
+                "JD v@{outputs('Compose_version')} optimized from the locked criteria (review and approve it on the JD tab)",
+            )
+        )
+    )
+    return definition(row_trigger("ta_requisition", "ta_requestedaction", "Optimize JD"), actions)
 
 
 def flow_market_brief(prompts: dict[str, str]) -> dict:
@@ -1148,6 +1286,11 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
             flow_auto_extract(),
         ),
         (
+            "TA - Optimize JD",
+            "Requested action = Optimize JD: original JD + locked criteria -> optimized JD version (Proposed) for approval",
+            flow_optimize_jd(prompts),
+        ),
+        (
             "TA - Build market brief",
             "Requested action = Build market brief: must-have criteria + market data -> brief with sourced findings",
             flow_market_brief(prompts),
@@ -1175,7 +1318,14 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
     ]
 
 
-NEEDED = ["TA Extract criteria v1", "TA Market brief v1", "TA Match evidence v1", "TA Interview kit v1", "TA Probes v1"]
+NEEDED = [
+    "TA Extract criteria v1",
+    "TA Market brief v1",
+    "TA Match evidence v1",
+    "TA Interview kit v1",
+    "TA Probes v1",
+    "TA Optimize JD v1",
+]
 PLACEHOLDER = "00000000-0000-0000-0000-000000000000"
 KERNEL_APIS = ["ta_Redact", "ta_Screen", "ta_Transition"]
 
@@ -1216,7 +1366,9 @@ def main() -> None:
     p.add_argument("--dump", metavar="NAME", help="Print one flow's definition JSON and exit")
     p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
     args = p.parse_args()
-    print("5 flows: Extract criteria, Build market brief, Parse resume, Run matching, Build interview kit")
+    print(
+        "8 flows: Extract criteria (and its auto start), Optimize JD, Build market brief, Parse resume (and its auto start), Run matching, Build interview kit"
+    )
     if args.write_only:
         write_only()
         return
