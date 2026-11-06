@@ -1,0 +1,555 @@
+{
+  "name": "ta_kitquestion",
+  "title": "Kit questions",
+  "schema": {
+    "type": "array",
+    "items": {
+      "type": "object",
+      "x-ms-dataverse-entity": true,
+      "x-ms-dataverse-entityset": "ta_kitquestions",
+      "x-ms-dataverse-primary-id": "ta_kitquestionid",
+      "x-ms-dataverse-primary-name": "ta_name",
+      "properties": {
+        "createdby": {
+          "type": "string",
+          "title": "Created By",
+          "x-ms-dataverse-attribute": "createdby",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "CreatedBy",
+          "x-ms-dataverse-navigation-properties": [
+            "createdby"
+          ],
+          "x-ms-read-only": true
+        },
+        "createdbyname": {
+          "type": "string",
+          "title": "createdbyname",
+          "x-ms-dataverse-attribute": "createdbyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "CreatedByName",
+          "x-ms-dataverse-attribute-of": "createdby",
+          "x-ms-read-only": true,
+          "maxLength": 100
+        },
+        "createdbyyominame": {
+          "type": "string",
+          "title": "createdbyyominame",
+          "x-ms-dataverse-attribute": "createdbyyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "CreatedByYomiName",
+          "x-ms-dataverse-attribute-of": "createdby",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "createdon": {
+          "type": "string",
+          "title": "Created On",
+          "x-ms-dataverse-attribute": "createdon",
+          "x-ms-dataverse-type": "DateTimeType",
+          "x-ms-schema-name": "CreatedOn",
+          "x-ms-read-only": true
+        },
+        "createdonbehalfby": {
+          "type": "string",
+          "title": "Created By (Delegate)",
+          "x-ms-dataverse-attribute": "createdonbehalfby",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "CreatedOnBehalfBy",
+          "x-ms-dataverse-navigation-properties": [
+            "createdonbehalfby"
+          ],
+          "x-ms-read-only": true
+        },
+        "createdonbehalfbyname": {
+          "type": "string",
+          "title": "createdonbehalfbyname",
+          "x-ms-dataverse-attribute": "createdonbehalfbyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "CreatedOnBehalfByName",
+          "x-ms-dataverse-attribute-of": "createdonbehalfby",
+          "x-ms-read-only": true,
+          "maxLength": 100
+        },
+        "createdonbehalfbyyominame": {
+          "type": "string",
+          "title": "createdonbehalfbyyominame",
+          "x-ms-dataverse-attribute": "createdonbehalfbyyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "CreatedOnBehalfByYomiName",
+          "x-ms-dataverse-attribute-of": "createdonbehalfby",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "importsequencenumber": {
+          "type": "string",
+          "title": "Import Sequence Number",
+          "x-ms-dataverse-attribute": "importsequencenumber",
+          "x-ms-dataverse-type": "IntegerType",
+          "x-ms-schema-name": "ImportSequenceNumber"
+        },
+        "modifiedby": {
+          "type": "string",
+          "title": "Modified By",
+          "x-ms-dataverse-attribute": "modifiedby",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ModifiedBy",
+          "x-ms-dataverse-navigation-properties": [
+            "modifiedby"
+          ],
+          "x-ms-read-only": true
+        },
+        "modifiedbyname": {
+          "type": "string",
+          "title": "modifiedbyname",
+          "x-ms-dataverse-attribute": "modifiedbyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ModifiedByName",
+          "x-ms-dataverse-attribute-of": "modifiedby",
+          "x-ms-read-only": true,
+          "maxLength": 100
+        },
+        "modifiedbyyominame": {
+          "type": "string",
+          "title": "modifiedbyyominame",
+          "x-ms-dataverse-attribute": "modifiedbyyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ModifiedByYomiName",
+          "x-ms-dataverse-attribute-of": "modifiedby",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "modifiedon": {
+          "type": "string",
+          "title": "Modified On",
+          "x-ms-dataverse-attribute": "modifiedon",
+          "x-ms-dataverse-type": "DateTimeType",
+          "x-ms-schema-name": "ModifiedOn",
+          "x-ms-read-only": true
+        },
+        "modifiedonbehalfby": {
+          "type": "string",
+          "title": "Modified By (Delegate)",
+          "x-ms-dataverse-attribute": "modifiedonbehalfby",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ModifiedOnBehalfBy",
+          "x-ms-dataverse-navigation-properties": [
+            "modifiedonbehalfby"
+          ],
+          "x-ms-read-only": true
+        },
+        "modifiedonbehalfbyname": {
+          "type": "string",
+          "title": "modifiedonbehalfbyname",
+          "x-ms-dataverse-attribute": "modifiedonbehalfbyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ModifiedOnBehalfByName",
+          "x-ms-dataverse-attribute-of": "modifiedonbehalfby",
+          "x-ms-read-only": true,
+          "maxLength": 100
+        },
+        "modifiedonbehalfbyyominame": {
+          "type": "string",
+          "title": "modifiedonbehalfbyyominame",
+          "x-ms-dataverse-attribute": "modifiedonbehalfbyyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ModifiedOnBehalfByYomiName",
+          "x-ms-dataverse-attribute-of": "modifiedonbehalfby",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "overriddencreatedon": {
+          "type": "string",
+          "title": "Record Created On",
+          "x-ms-dataverse-attribute": "overriddencreatedon",
+          "x-ms-dataverse-type": "DateTimeType",
+          "x-ms-schema-name": "OverriddenCreatedOn"
+        },
+        "ownerid": {
+          "type": "string",
+          "title": "Owner",
+          "x-ms-dataverse-attribute": "ownerid",
+          "x-ms-dataverse-type": "OwnerType",
+          "x-ms-schema-name": "OwnerId",
+          "required": true
+        },
+        "owneridname": {
+          "type": "string",
+          "title": "owneridname",
+          "x-ms-dataverse-attribute": "owneridname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "OwnerIdName",
+          "x-ms-dataverse-attribute-of": "ownerid",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "owneridtype": {
+          "type": "string",
+          "title": "owneridtype",
+          "x-ms-dataverse-attribute": "owneridtype",
+          "x-ms-dataverse-type": "EntityNameType",
+          "x-ms-schema-name": "OwnerIdType",
+          "x-ms-dataverse-attribute-of": "ownerid",
+          "required": true
+        },
+        "owneridyominame": {
+          "type": "string",
+          "title": "owneridyominame",
+          "x-ms-dataverse-attribute": "owneridyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "OwnerIdYomiName",
+          "x-ms-dataverse-attribute-of": "ownerid",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "owningbusinessunit": {
+          "type": "string",
+          "title": "Owning Business Unit",
+          "x-ms-dataverse-attribute": "owningbusinessunit",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "OwningBusinessUnit",
+          "x-ms-dataverse-navigation-properties": [
+            "owningbusinessunit"
+          ],
+          "x-ms-read-only": true
+        },
+        "owningbusinessunitname": {
+          "type": "string",
+          "title": "owningbusinessunitname",
+          "x-ms-dataverse-attribute": "owningbusinessunitname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "OwningBusinessUnitName",
+          "x-ms-dataverse-attribute-of": "owningbusinessunit",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "owningteam": {
+          "type": "string",
+          "title": "Owning Team",
+          "x-ms-dataverse-attribute": "owningteam",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "OwningTeam",
+          "x-ms-dataverse-navigation-properties": [
+            "owningteam"
+          ],
+          "x-ms-read-only": true
+        },
+        "owninguser": {
+          "type": "string",
+          "title": "Owning User",
+          "x-ms-dataverse-attribute": "owninguser",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "OwningUser",
+          "x-ms-dataverse-navigation-properties": [
+            "owninguser"
+          ],
+          "x-ms-read-only": true
+        },
+        "statecode": {
+          "type": "string",
+          "title": "Status",
+          "x-ms-dataverse-attribute": "statecode",
+          "x-ms-dataverse-type": "StateType",
+          "x-ms-schema-name": "statecode",
+          "required": true,
+          "enum": [
+            "Active",
+            "Inactive"
+          ],
+          "x-ms-enum-values": [
+            0,
+            1
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "176031d1-276e-4c0e-8304-022f7e01919b",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Status",
+          "x-ms-optionSetType": "State"
+        },
+        "statecodename": {
+          "type": "string",
+          "title": "statecodename",
+          "x-ms-dataverse-attribute": "statecodename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "statecodeName",
+          "x-ms-dataverse-attribute-of": "statecode",
+          "x-ms-read-only": true
+        },
+        "statuscode": {
+          "type": "string",
+          "title": "Status Reason",
+          "x-ms-dataverse-attribute": "statuscode",
+          "x-ms-dataverse-type": "StatusType",
+          "x-ms-schema-name": "statuscode",
+          "enum": [
+            "Active",
+            "Inactive"
+          ],
+          "x-ms-enum-values": [
+            1,
+            2
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "b9e5e8f1-49ed-4089-8aa4-0d0216efbe46",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Status Reason",
+          "x-ms-optionSetType": "Status"
+        },
+        "statuscodename": {
+          "type": "string",
+          "title": "statuscodename",
+          "x-ms-dataverse-attribute": "statuscodename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "statuscodeName",
+          "x-ms-dataverse-attribute-of": "statuscode",
+          "x-ms-read-only": true
+        },
+        "ta_candidate": {
+          "type": "string",
+          "title": "Candidate",
+          "x-ms-dataverse-attribute": "ta_candidate",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_candidate",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_candidate"
+          ]
+        },
+        "ta_candidatename": {
+          "type": "string",
+          "title": "ta_candidatename",
+          "x-ms-dataverse-attribute": "ta_candidatename",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_candidateName",
+          "x-ms-dataverse-attribute-of": "ta_candidate",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
+        "ta_criterion": {
+          "type": "string",
+          "title": "Criterion",
+          "x-ms-dataverse-attribute": "ta_criterion",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_criterion",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_criterion"
+          ]
+        },
+        "ta_criterionname": {
+          "type": "string",
+          "title": "ta_criterionname",
+          "x-ms-dataverse-attribute": "ta_criterionname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_criterionName",
+          "x-ms-dataverse-attribute-of": "ta_criterion",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
+        "ta_evidenceitem": {
+          "type": "string",
+          "title": "Evidence item",
+          "x-ms-dataverse-attribute": "ta_evidenceitem",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_evidenceitem",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_evidenceitem"
+          ]
+        },
+        "ta_evidenceitemname": {
+          "type": "string",
+          "title": "ta_evidenceitemname",
+          "x-ms-dataverse-attribute": "ta_evidenceitemname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_evidenceitemName",
+          "x-ms-dataverse-attribute-of": "ta_evidenceitem",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
+        "ta_gapreason": {
+          "type": "string",
+          "title": "Gap reason",
+          "x-ms-dataverse-attribute": "ta_gapreason",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_gapreason",
+          "maxLength": 500
+        },
+        "ta_interviewkit": {
+          "type": "string",
+          "title": "Interview kit",
+          "x-ms-dataverse-attribute": "ta_interviewkit",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_interviewkit",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_interviewkit"
+          ]
+        },
+        "ta_interviewkitname": {
+          "type": "string",
+          "title": "ta_interviewkitname",
+          "x-ms-dataverse-attribute": "ta_interviewkitname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_interviewkitName",
+          "x-ms-dataverse-attribute-of": "ta_interviewkit",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
+        "ta_kind": {
+          "type": "string",
+          "title": "Kind",
+          "x-ms-dataverse-attribute": "ta_kind",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "ta_kind",
+          "enum": [
+            "Question",
+            "Probe"
+          ],
+          "x-ms-enum-values": [
+            710000000,
+            710000001
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "b3139708-3ed7-f111-b1ea-70a8a510fe8d",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Question kind",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "ta_kindname": {
+          "type": "string",
+          "title": "ta_kindname",
+          "x-ms-dataverse-attribute": "ta_kindname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "ta_kindName",
+          "x-ms-dataverse-attribute-of": "ta_kind",
+          "x-ms-read-only": true
+        },
+        "ta_kitquestionid": {
+          "type": "string",
+          "title": "Kit question",
+          "x-ms-dataverse-attribute": "ta_kitquestionid",
+          "x-ms-dataverse-type": "UniqueidentifierType",
+          "x-ms-schema-name": "ta_kitquestionId",
+          "x-ms-dataverse-primary-id": true,
+          "required": true,
+          "x-ms-keyType": "primary"
+        },
+        "ta_name": {
+          "type": "string",
+          "title": "Name",
+          "x-ms-dataverse-attribute": "ta_name",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_name",
+          "x-ms-dataverse-primary-name": true,
+          "maxLength": 850
+        },
+        "ta_ordinal": {
+          "type": "string",
+          "title": "Ordinal",
+          "x-ms-dataverse-attribute": "ta_ordinal",
+          "x-ms-dataverse-type": "IntegerType",
+          "x-ms-schema-name": "ta_ordinal"
+        },
+        "ta_requisition": {
+          "type": "string",
+          "title": "Requisition",
+          "x-ms-dataverse-attribute": "ta_requisition",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_requisition",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_requisition"
+          ]
+        },
+        "ta_requisitionname": {
+          "type": "string",
+          "title": "ta_requisitionname",
+          "x-ms-dataverse-attribute": "ta_requisitionname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_requisitionName",
+          "x-ms-dataverse-attribute-of": "ta_requisition",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
+        "ta_rubricbelowbar": {
+          "type": "string",
+          "title": "Rubric below bar",
+          "x-ms-dataverse-attribute": "ta_rubricbelowbar",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_rubricbelowbar",
+          "maxLength": 1000
+        },
+        "ta_rubricexceeds": {
+          "type": "string",
+          "title": "Rubric exceeds",
+          "x-ms-dataverse-attribute": "ta_rubricexceeds",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_rubricexceeds",
+          "maxLength": 1000
+        },
+        "ta_rubricmeets": {
+          "type": "string",
+          "title": "Rubric meets",
+          "x-ms-dataverse-attribute": "ta_rubricmeets",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_rubricmeets",
+          "maxLength": 1000
+        },
+        "ta_rubricpartlymeets": {
+          "type": "string",
+          "title": "Rubric partly meets",
+          "x-ms-dataverse-attribute": "ta_rubricpartlymeets",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_rubricpartlymeets",
+          "maxLength": 1000
+        },
+        "timezoneruleversionnumber": {
+          "type": "string",
+          "title": "Time Zone Rule Version Number",
+          "x-ms-dataverse-attribute": "timezoneruleversionnumber",
+          "x-ms-dataverse-type": "IntegerType",
+          "x-ms-schema-name": "TimeZoneRuleVersionNumber"
+        },
+        "utcconversiontimezonecode": {
+          "type": "string",
+          "title": "UTC Conversion Time Zone Code",
+          "x-ms-dataverse-attribute": "utcconversiontimezonecode",
+          "x-ms-dataverse-type": "IntegerType",
+          "x-ms-schema-name": "UTCConversionTimeZoneCode"
+        },
+        "versionnumber": {
+          "type": "string",
+          "title": "Version Number",
+          "x-ms-dataverse-attribute": "versionnumber",
+          "x-ms-dataverse-type": "BigIntType",
+          "x-ms-schema-name": "VersionNumber",
+          "x-ms-read-only": true
+        }
+      },
+      "required": [
+        "createdbyyominame",
+        "createdonbehalfbyyominame",
+        "modifiedbyyominame",
+        "modifiedonbehalfbyyominame",
+        "ownerid",
+        "owneridname",
+        "owneridtype",
+        "owneridyominame",
+        "owningbusinessunitname",
+        "statecode",
+        "ta_kitquestionid"
+      ]
+    }
+  }
+}

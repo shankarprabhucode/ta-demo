@@ -73,7 +73,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource {
   currentUserId(): Promise<string | null>;
   listRequisitions(): Promise<Requisition[]>;
   loadBoard(requisitionId: string): Promise<BoardData>;
@@ -297,4 +297,68 @@ export interface RatingsDataSource {
   loadRatings(requisitionId: string): Promise<RatingsData>;
   /** Runs the "TA - App record outcome" flow: the Teams outcome card's steps. */
   recordOutcome(request: OutcomeRequest): Promise<{ result: string; message: string }>;
+}
+
+// Interview kit review
+
+export interface KitVersionRow {
+  id: string;
+  version: number;
+  status: string | null;
+  criteriaVersionId: string | null;
+  /** Display name of the person who published it. */
+  publishedBy: string | null;
+  publishedAt: string | null;
+  promptVersion: string | null;
+  model: string | null;
+  rowVersion: string | null;
+}
+
+export interface Rubric {
+  belowBar: string;
+  partlyMeets: string;
+  meets: string;
+  exceeds: string;
+}
+
+export interface KitQuestionRow {
+  id: string;
+  kind: 'Question' | 'Probe';
+  text: string;
+  criterionId: string | null;
+  candidateId: string | null;
+  gapReason: string | null;
+  ordinal: number;
+  rubric: Rubric;
+  rowVersion: string | null;
+}
+
+export interface KitContent {
+  questions: KitQuestionRow[];
+  criteria: { id: string; text: string; mustHave: boolean; ordinal: number }[];
+  candidates: { id: string; code: string }[];
+}
+
+export interface KitQuestionEdit {
+  text: string;
+  rubric: Rubric;
+}
+
+export type KitDecision = 'Publish' | 'RequestChanges';
+
+export interface KitDecisionRequest {
+  interviewKitId: string;
+  decision: KitDecision;
+  comment: string | null;
+  actorId: string;
+  rowVersion: string | null;
+}
+
+export interface KitDataSource {
+  listKits(requisitionId: string): Promise<KitVersionRow[]>;
+  loadKit(requisitionId: string, kit: KitVersionRow): Promise<KitContent>;
+  readKitQuestionVersion(questionId: string): Promise<string | null>;
+  updateKitQuestion(questionId: string, edit: KitQuestionEdit): Promise<void>;
+  /** Runs the "TA - App kit decision" flow: the Teams kit card's publish and request-changes steps. */
+  decideKit(request: KitDecisionRequest): Promise<{ result: string; message: string }>;
 }

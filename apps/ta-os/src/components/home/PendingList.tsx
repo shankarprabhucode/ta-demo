@@ -21,12 +21,14 @@ export function PendingList({
   onOpenQueues,
   onOpenCriteria,
   onOpenRatings,
+  onOpenKit,
 }: {
   items: PendingDecision[];
   recordUrl: (table: string, id: string) => string | null;
   onOpenQueues: () => void;
   onOpenCriteria: () => void;
   onOpenRatings: () => void;
+  onOpenKit: () => void;
 }) {
   const styles = useStyles();
   return (
@@ -50,6 +52,10 @@ export function PendingList({
                 {item.target.kind === 'queues' ? (
                   <Button size="small" onClick={onOpenQueues}>
                     Open queues
+                  </Button>
+                ) : item.target.kind === 'kit' ? (
+                  <Button size="small" onClick={onOpenKit}>
+                    Review kit
                   </Button>
                 ) : item.target.kind === 'ratings' ? (
                   <Button size="small" onClick={onOpenRatings}>

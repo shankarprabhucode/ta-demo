@@ -160,3 +160,53 @@ describe('Ratings without scorecards', () => {
     expect(within(outcome).queryByRole('button', { name: 'Record outcome' })).toBeNull();
   });
 });
+
+async function openKit() {
+  renderApp();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Interview kit' }));
+  return screen.findByRole('region', { name: 'Questions' });
+}
+
+describe('Interview kit', () => {
+  it('shows questions by criterion with all four rubric levels and no candidate rating', async () => {
+    const questions = await openKit();
+    expect(within(questions).getByText('Tell me about a production Kubernetes incident you handled.')).toBeTruthy();
+    const rubric = within(questions).getAllByRole('list', { name: 'Rubric' })[0];
+    expect(within(rubric).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(rubric).getByText('1 Below bar')).toBeTruthy();
+    expect(screen.queryByText(/\b(average|total|score|rank(ed|ing)?)\b/i)).toBeNull();
+  });
+
+  it('keeps probes per candidate collapsed until opened', async () => {
+    await openKit();
+    const probes = screen.getByRole('region', { name: 'Probes' });
+    expect(within(probes).queryByText('Which Terraform modules did you write yourself?')).toBeNull();
+    fireEvent.click(within(probes).getByRole('button', { name: /C-0005/ }));
+    expect(await within(probes).findByText('Which Terraform modules did you write yourself?')).toBeTruthy();
+  });
+
+  it('needs a comment to request changes, then publishes and goes read-only', async () => {
+    await openKit();
+    fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Request changes' }));
+    expect(await within(dialog).findByText('Enter a comment first.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish kit' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish kit' }));
+    expect(await screen.findByText('Interview kit v2 published.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Publish kit' })).toBeNull());
+    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
+  });
+
+  it('edits a rubric level before publishing', async () => {
+    await openKit();
+    fireEvent.click(screen.getByRole('button', { name: /Edit Question 1 on Runs production Kubernetes clusters/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('3 Meets'), { target: { value: 'Walks through their own incident end to end.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Question saved.')).toBeTruthy();
+    expect(await screen.findByText('Walks through their own incident end to end.')).toBeTruthy();
+  });
+});

@@ -3,6 +3,8 @@ import type {
   BoardData,
   CriteriaVersionRow,
   CriterionDetail,
+  KitQuestionRow,
+  KitVersionRow,
   OutcomeRow,
   RatingsData,
   HomeData,
@@ -121,7 +123,43 @@ export function createFakeData(): TaOsData {
     users: { ...users, p1: 'Panel 1 (synthetic)', p2: 'Panel 2 (synthetic)' },
   });
 
+  const kits: KitVersionRow[] = [
+    { id: 'kit2', version: 2, status: 'Proposed', criteriaVersionId: 'cv1', publishedBy: null, publishedAt: null, promptVersion: 'TA Interview kit v1', model: 'gpt-4.1', rowVersion: '1' },
+    { id: 'kit1', version: 1, status: 'Published', criteriaVersionId: 'cv1', publishedBy: 'HR Manager 1 (synthetic)', publishedAt: '2026-11-04T10:00:00Z', promptVersion: 'TA Interview kit v1', model: 'gpt-4.1', rowVersion: '1' },
+  ];
+  const rubric = (topic: string) => ({
+    belowBar: `Cannot describe hands-on ${topic} work.`,
+    partlyMeets: `Describes ${topic} work led by others.`,
+    meets: `Describes their own ${topic} work with concrete steps.`,
+    exceeds: `Explains trade-offs and what they would change in ${topic}.`,
+  });
+  const kitQuestions: KitQuestionRow[] = [
+    { id: 'kq1', kind: 'Question', text: 'Tell me about a production Kubernetes incident you handled.', criterionId: 'k1', candidateId: null, gapReason: null, ordinal: 1, rubric: rubric('Kubernetes'), rowVersion: '1' },
+    { id: 'kq2', kind: 'Question', text: 'How do you structure Terraform for several environments?', criterionId: 'k2', candidateId: null, gapReason: null, ordinal: 2, rubric: rubric('Terraform'), rowVersion: '1' },
+    { id: 'kp1', kind: 'Probe', text: 'Which Terraform modules did you write yourself?', criterionId: 'k2', candidateId: 'c5', gapReason: 'Partly met: mentions Terraform without scope', ordinal: 3, rubric: rubric('Terraform'), rowVersion: '1' },
+  ];
+
   return {
+    listKits: async () => structuredClone(kits),
+    loadKit: async (_req, kit) => ({
+      questions: structuredClone(kit.id === 'kit2' ? kitQuestions : kitQuestions.slice(0, 1)),
+      criteria: criteriaRows.slice(0, 2).map((k) => ({ id: k.id, text: k.text, mustHave: k.mustHave, ordinal: k.ordinal })),
+      candidates: board.candidates.map((c) => ({ id: c.id, code: c.code })),
+    }),
+    readKitQuestionVersion: async (id) => kitQuestions.find((q) => q.id === id)?.rowVersion ?? null,
+    updateKitQuestion: async (id, edit) => {
+      const q = kitQuestions.find((x) => x.id === id);
+      if (!q) throw new Error('Question not found');
+      Object.assign(q, edit, { rowVersion: String(Number(q.rowVersion ?? '0') + 1) });
+    },
+    decideKit: async (req) => {
+      const k = kits.find((x) => x.id === req.interviewKitId);
+      if (!k || k.status !== 'Proposed') return { result: 'refused', message: 'This kit is no longer Proposed.' };
+      if (req.decision === 'Publish') Object.assign(k, { status: 'Published', publishedBy: users.u1, publishedAt: new Date().toISOString() });
+      else k.status = 'Draft';
+      log.push({ ...entry(`l${log.length + 1}`, 'Decision', req.decision, null, null, req.actorId, 'App', new Date().toISOString()), artifact: 'Interview kit', artifactVersion: k.version, comment: req.comment });
+      return { result: 'ok', message: 'Done.' };
+    },
     loadRatings: async () => ratings(),
     recordOutcome: async (req) => {
       if (outcomes.some((o) => o.candidateId === req.candidateId && o.kitId === req.interviewKitId)) {

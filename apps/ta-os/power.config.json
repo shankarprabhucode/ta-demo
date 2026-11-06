@@ -34,6 +34,18 @@
         "workflowDisplayName": "TA - App record outcome",
         "workflowName": "57dc9fb4-f2b1-d233-fa95-b57839c47d52"
       }
+    },
+    "65bb4d40-c131-44cf-81f7-943fcb301bbd": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appkitdecision"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "dc302848-19da-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App kit decision",
+        "workflowName": "7df8af1c-4579-8427-9031-37a0ecf72fda"
+      }
     }
   },
   "databaseReferences": {
@@ -107,6 +119,11 @@
         "scorecarditems": {
           "entitySetName": "ta_scorecarditems",
           "logicalName": "ta_scorecarditem",
+          "isHidden": false
+        },
+        "kitquestions": {
+          "entitySetName": "ta_kitquestions",
+          "logicalName": "ta_kitquestion",
           "isHidden": false
         }
       },

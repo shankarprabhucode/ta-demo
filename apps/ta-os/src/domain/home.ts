@@ -6,7 +6,7 @@ export function stageIndex(status: RequisitionStatus | null): number {
   return status ? STATUSES.indexOf(status) : -1;
 }
 
-export type PendingTarget = { kind: 'queues' } | { kind: 'criteria' } | { kind: 'ratings' } | { kind: 'record'; table: string; id: string };
+export type PendingTarget = { kind: 'queues' } | { kind: 'criteria' } | { kind: 'kit' } | { kind: 'ratings' } | { kind: 'record'; table: string; id: string };
 
 export interface PendingDecision {
   role: 'Hiring manager' | 'Recruiter';
@@ -59,7 +59,7 @@ export function pendingDecisions(home: HomeData): PendingDecision[] {
       role: 'Hiring manager',
       person: manager,
       text: `Publish interview kit v${home.kit.version}`,
-      target: { kind: 'record', table: home.kit.table, id: home.kit.id },
+      target: { kind: 'kit' },
     });
   }
   const decided = new Set(home.log.filter((l) => l.kind === 'Outcome' && l.candidateId).map((l) => l.candidateId));

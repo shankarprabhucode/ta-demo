@@ -3,17 +3,20 @@ import type { IOperationResult } from '@microsoft/power-apps/data';
 import { Ta_activitylogsta_kind, Ta_activitylogsta_source } from '../generated/models/Ta_activitylogsModel';
 import { Ta_candidatesta_queue } from '../generated/models/Ta_candidatesModel';
 import { Ta_criteriaversionsta_versionstatus } from '../generated/models/Ta_criteriaversionsModel';
+import { Ta_kitquestionsta_kind } from '../generated/models/Ta_kitquestionsModel';
 import { Ta_scorecarditemsta_rating } from '../generated/models/Ta_scorecarditemsModel';
 import { Ta_criterionsta_criteriontype, Ta_criterionsta_flag } from '../generated/models/Ta_criterionsModel';
 import { Ta_evidenceitemsta_verdict } from '../generated/models/Ta_evidenceitemsModel';
 import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status } from '../generated/models/Ta_requisitionsModel';
 import { SystemusersService } from '../generated/services/SystemusersService';
 import { TA_AppcriteriadecisionService } from '../generated/services/TA_AppcriteriadecisionService';
+import { TA_AppkitdecisionService } from '../generated/services/TA_AppkitdecisionService';
 import { TA_ApprecordoutcomeService } from '../generated/services/TA_ApprecordoutcomeService';
 import { Ta_activitylogsService } from '../generated/services/Ta_activitylogsService';
 import { Ta_criteriaversionsService } from '../generated/services/Ta_criteriaversionsService';
 import { Ta_interviewkitsService } from '../generated/services/Ta_interviewkitsService';
 import { Ta_jdversionsService } from '../generated/services/Ta_jdversionsService';
+import { Ta_kitquestionsService } from '../generated/services/Ta_kitquestionsService';
 import { Ta_marketbriefsService } from '../generated/services/Ta_marketbriefsService';
 import { Ta_candidatesService } from '../generated/services/Ta_candidatesService';
 import { Ta_criterionsService } from '../generated/services/Ta_criterionsService';
@@ -30,6 +33,8 @@ import type {
   ArtifactVersion,
   BoardData,
   HomeData,
+  KitContent,
+  KitVersionRow,
   LogKind,
   Queue,
   Rating,
@@ -395,6 +400,107 @@ export function createDataverseData(): TaOsData {
       };
       data.users = await userNames([...data.scorecards.map((s) => s.interviewerId), ...data.outcomes.map((o) => o.actorId)]);
       return data;
+    },
+
+    async listKits(requisitionId): Promise<KitVersionRow[]> {
+      const rows = unwrap(
+        await Ta_interviewkitsService.getAll({
+          select: [
+            'ta_interviewkitid', 'ta_version', 'ta_versionstatus', '_ta_criteriaversion_value', '_ta_publishedby_value', 'ta_publishedat',
+            'ta_promptversion', 'ta_model', 'versionnumber',
+          ],
+          filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`,
+          orderBy: ['ta_version desc'],
+        }),
+        'interview kits',
+      );
+      const names = await userNames(rows.map((k) => k._ta_publishedby_value ?? null));
+      return rows.map((k) => ({
+        id: k.ta_interviewkitid,
+        version: k.ta_version ?? 0,
+        status: k.ta_versionstatus !== undefined ? VERSION_STATUS[k.ta_versionstatus] : null,
+        criteriaVersionId: k._ta_criteriaversion_value ?? null,
+        publishedBy: (k._ta_publishedby_value && names[k._ta_publishedby_value]) || null,
+        publishedAt: k.ta_publishedat ?? null,
+        promptVersion: k.ta_promptversion ?? null,
+        model: k.ta_model ?? null,
+        rowVersion: k.versionnumber !== undefined ? String(k.versionnumber) : null,
+      }));
+    },
+
+    async loadKit(requisitionId, kit): Promise<KitContent> {
+      const filter = `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`;
+      const [questions, criteria, candidates] = await Promise.all([
+        Ta_kitquestionsService.getAll({
+          select: [
+            'ta_kitquestionid', 'ta_kind', 'ta_name', '_ta_criterion_value', '_ta_candidate_value', 'ta_gapreason', 'ta_ordinal',
+            'ta_rubricbelowbar', 'ta_rubricpartlymeets', 'ta_rubricmeets', 'ta_rubricexceeds', 'versionnumber',
+          ],
+          filter: `_ta_interviewkit_value eq ${guid(kit.id)} and statecode eq 0`,
+          orderBy: ['ta_ordinal asc'],
+        }),
+        Ta_criterionsService.getAll({ select: ['ta_criterionid', '_ta_criteriaversion_value', 'ta_name', 'ta_criteriontype', 'ta_ordinal'], filter }),
+        Ta_candidatesService.getAll({ select: ['ta_candidateid', 'ta_candidatecode', 'ta_name'], filter }),
+      ]);
+      return {
+        questions: unwrap(questions, 'kit questions').map((q) => ({
+          id: q.ta_kitquestionid,
+          kind: q.ta_kind !== undefined && Ta_kitquestionsta_kind[q.ta_kind] === 'Probe' ? 'Probe' : 'Question',
+          text: q.ta_name ?? '',
+          criterionId: q._ta_criterion_value ?? null,
+          candidateId: q._ta_candidate_value ?? null,
+          gapReason: q.ta_gapreason ?? null,
+          ordinal: q.ta_ordinal ?? 0,
+          rubric: {
+            belowBar: q.ta_rubricbelowbar ?? '',
+            partlyMeets: q.ta_rubricpartlymeets ?? '',
+            meets: q.ta_rubricmeets ?? '',
+            exceeds: q.ta_rubricexceeds ?? '',
+          },
+          rowVersion: q.versionnumber !== undefined ? String(q.versionnumber) : null,
+        })),
+        criteria: unwrap(criteria, 'criteria')
+          .filter((k) => k._ta_criteriaversion_value === kit.criteriaVersionId)
+          .map((k) => ({
+            id: k.ta_criterionid,
+            text: k.ta_name ?? '',
+            mustHave: k.ta_criteriontype !== undefined && Ta_criterionsta_criteriontype[k.ta_criteriontype] === 'Must have',
+            ordinal: k.ta_ordinal ?? Number.MAX_SAFE_INTEGER,
+          })),
+        candidates: unwrap(candidates, 'candidates').map((c) => ({ id: c.ta_candidateid, code: c.ta_candidatecode ?? c.ta_name ?? c.ta_candidateid })),
+      };
+    },
+
+    async readKitQuestionVersion(questionId) {
+      const q = unwrap(await Ta_kitquestionsService.get(guid(questionId), { select: ['versionnumber'] }), 'kit question');
+      return q.versionnumber !== undefined ? String(q.versionnumber) : null;
+    },
+
+    async updateKitQuestion(questionId, edit) {
+      unwrap(
+        await Ta_kitquestionsService.update(guid(questionId), {
+          ta_name: edit.text,
+          ta_rubricbelowbar: edit.rubric.belowBar,
+          ta_rubricpartlymeets: edit.rubric.partlyMeets,
+          ta_rubricmeets: edit.rubric.meets,
+          ta_rubricexceeds: edit.rubric.exceeds,
+        }),
+        'kit question',
+      );
+    },
+
+    async decideKit(req) {
+      const out = unwrap(
+        await TA_AppkitdecisionService.Run({
+          interviewKitId: guid(req.interviewKitId),
+          decision: req.decision,
+          comment: req.comment ?? '',
+          actorId: guid(req.actorId),
+          rowVersion: req.rowVersion ?? '',
+        }),
+        'the kit decision',
+      );
+      return { result: out.result ?? 'refused', message: out.message ?? '' };
     },
 
     async recordOutcome(req) {
