@@ -15,11 +15,13 @@ export function ArtifactSummary({
   recordUrl,
   onOpenQueues,
   onOpenMarket,
+  onOpenJd,
 }: {
   home: HomeData;
   recordUrl: (table: string, id: string) => string | null;
   onOpenQueues: () => void;
   onOpenMarket: () => void;
+  onOpenJd: () => void;
 }) {
   const styles = useStyles();
   const artifact = (title: string, a: ArtifactVersion | null, decided: string) => (
@@ -39,6 +41,10 @@ export function ArtifactSummary({
           {a.table === 'ta_marketbrief' ? (
             <Button appearance="transparent" size="small" onClick={onOpenMarket}>
               Open market brief
+            </Button>
+          ) : a.table === 'ta_jdversion' ? (
+            <Button appearance="transparent" size="small" onClick={onOpenJd}>
+              Open JD
             </Button>
           ) : recordUrl(a.table, a.id) && (
             <Caption1>

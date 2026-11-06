@@ -6,6 +6,7 @@
 // Models
 export * as CommonModels from './models/CommonModels';
 export * as SystemusersModel from './models/SystemusersModel';
+export * as TA_AppJDdecisionModel from './models/TA_AppJDdecisionModel';
 export * as TA_AppbriefacknowledgeModel from './models/TA_AppbriefacknowledgeModel';
 export * as TA_AppcriteriadecisionModel from './models/TA_AppcriteriadecisionModel';
 export * as TA_AppkitdecisionModel from './models/TA_AppkitdecisionModel';
@@ -30,6 +31,7 @@ export * as WhoAmIModel from './models/WhoAmIModel';
 
 // Services
 export * from './services/SystemusersService';
+export * from './services/TA_AppJDdecisionService';
 export * from './services/TA_AppbriefacknowledgeService';
 export * from './services/TA_AppcriteriadecisionService';
 export * from './services/TA_AppkitdecisionService';

@@ -35,6 +35,7 @@ export function RequisitionHome({
   onOpenRatings,
   onOpenKit,
   onOpenMarket,
+  onOpenJd,
 }: {
   data: TaOsData;
   requisitionId: string;
@@ -46,6 +47,7 @@ export function RequisitionHome({
   onOpenRatings: () => void;
   onOpenKit: () => void;
   onOpenMarket: () => void;
+  onOpenJd: () => void;
 }) {
   const styles = useStyles();
   const [home, setHome] = useState<HomeData | null>(null);
@@ -175,9 +177,9 @@ export function RequisitionHome({
         </header>
         <StageTrack status={r.status} />
         {statusAction(home) && <StatusStep step={statusAction(home)!} busy={busy} onConfirm={(c) => void onStatusStep(c)} />}
-        <ArtifactSummary home={home} recordUrl={recordUrl} onOpenQueues={onOpenQueues} onOpenMarket={onOpenMarket} />
+        <ArtifactSummary home={home} recordUrl={recordUrl} onOpenQueues={onOpenQueues} onOpenMarket={onOpenMarket} onOpenJd={onOpenJd} />
         <div className={styles.twoCol}>
-          <PendingList items={pending} recordUrl={recordUrl} onOpenQueues={onOpenQueues} onOpenCriteria={onOpenCriteria} onOpenRatings={onOpenRatings} onOpenKit={onOpenKit} onOpenMarket={onOpenMarket} />
+          <PendingList items={pending} recordUrl={recordUrl} onOpenQueues={onOpenQueues} onOpenCriteria={onOpenCriteria} onOpenRatings={onOpenRatings} onOpenKit={onOpenKit} onOpenMarket={onOpenMarket} onOpenJd={onOpenJd} />
           <AiActions status={r.status} running={run?.action ?? null} lastRun={r.lastRun} busy={busy} onRun={(a) => void onRun(a)} />
         </div>
         <Timeline log={home.log} users={home.users} codes={codes} />

@@ -6,7 +6,7 @@ export function stageIndex(status: RequisitionStatus | null): number {
   return status ? STATUSES.indexOf(status) : -1;
 }
 
-export type PendingTarget = { kind: 'queues' } | { kind: 'criteria' } | { kind: 'market' } | { kind: 'kit' } | { kind: 'ratings' } | { kind: 'record'; table: string; id: string };
+export type PendingTarget = { kind: 'queues' } | { kind: 'jd' } | { kind: 'criteria' } | { kind: 'market' } | { kind: 'kit' } | { kind: 'ratings' } | { kind: 'record'; table: string; id: string };
 
 export interface PendingDecision {
   role: 'Hiring manager' | 'Recruiter';
@@ -20,7 +20,7 @@ const SCREENED: readonly Queue[] = ['Strong evidence', 'Mixed', 'Unclear', 'Need
 /**
  * What is waiting for a person. Keep in step with flow_pending in provision/10_agent.py (the agent's "pending
  * decisions" tool): proposed criteria, brief and kit, screened candidates, and candidates in Interview without an
- * Outcome row.
+ * Outcome row, plus a proposed optimized JD.
  */
 export function pendingDecisions(home: HomeData): PendingDecision[] {
   const { requisition: req, users } = home;
@@ -29,6 +29,14 @@ export function pendingDecisions(home: HomeData): PendingDecision[] {
   const recruiter = name(req.recruiterId, 'The recruiter');
   const out: PendingDecision[] = [];
 
+  if (home.jd?.status === 'Proposed') {
+    out.push({
+      role: 'Hiring manager',
+      person: manager,
+      text: `Approve optimized JD v${home.jd.version}`,
+      target: { kind: 'jd' },
+    });
+  }
   if (home.criteria?.status === 'Proposed') {
     out.push({
       role: 'Hiring manager',
@@ -111,7 +119,7 @@ export function suggestedActions(status: RequisitionStatus | null): AiAction[] {
     case 'Criteria review':
       return ['Extract criteria', 'Build market brief'];
     case 'Criteria locked':
-      return ['Build market brief', 'Run matching'];
+      return ['Build market brief', 'Run matching', 'Optimize JD'];
     case 'Screening':
       return ['Run matching', 'Build interview kit', 'Build market brief'];
     case 'Interviewing':

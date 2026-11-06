@@ -7,6 +7,10 @@ The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The mode
   (they set Requested action, as the back office does) and the Activity log as a timeline. Under the status track,
   the person's status step through `ta_Transition`: **All scorecards are in** (Interviewing to Decision pending, once
   no scorecard is pending) and **Close requisition** (from Decision pending, naming candidates without an outcome).
+- **JD** (`?page=jd&reqId=`): job description versions; for an optimized one, the original and the rewrite side by side
+  with removed and added paragraphs marked, the change summary and compliance notes; edit the rewrite before approving;
+  Approve and Request changes run `TA - App JD decision`. Optimize JD (an AI action on Home, once criteria are locked)
+  runs `TA - Optimize JD`.
 - **Criteria** (`?page=criteria&reqId=`, the criteria card's Edit link): review, edit before the lock, JD source
   sentences highlighted; Lock and Request changes run `TA - App criteria decision`.
 - **Market** (`?page=market&reqId=`, the brief card's Open link): the exact query sent (role, level, location,

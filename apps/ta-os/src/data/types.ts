@@ -73,7 +73,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource, JdDataSource {
   currentUserId(): Promise<string | null>;
   listRequisitions(): Promise<Requisition[]>;
   loadBoard(requisitionId: string): Promise<BoardData>;
@@ -87,7 +87,7 @@ export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDat
 export const STATUSES = ['Draft', 'Criteria review', 'Criteria locked', 'Screening', 'Interviewing', 'Decision pending', 'Closed'] as const;
 export type RequisitionStatus = (typeof STATUSES)[number];
 
-export const AI_ACTIONS = ['Extract criteria', 'Build market brief', 'Run matching', 'Build interview kit'] as const;
+export const AI_ACTIONS = ['Extract criteria', 'Optimize JD', 'Build market brief', 'Run matching', 'Build interview kit'] as const;
 export type AiAction = (typeof AI_ACTIONS)[number];
 
 export const LOG_KINDS = ['Transition', 'Decision', 'Outcome', 'Reminder', 'Error'] as const;
@@ -476,6 +476,36 @@ export interface MarketDataSource {
   loadBrief(brief: BriefVersionRow): Promise<BriefContent>;
   /** Runs the "TA - App brief acknowledge" flow: the Teams brief card's steps. */
   acknowledgeBrief(request: { marketBriefId: string; comment: string | null; actorId: string; rowVersion: string | null }): Promise<{
+    result: string;
+    message: string;
+  }>;
+}
+
+// Job description review
+
+export interface JdVersionRow {
+  id: string;
+  version: number;
+  kind: 'Original' | 'Optimized';
+  status: string | null;
+  text: string;
+  basedOnId: string | null;
+  changeSummary: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  promptVersion: string | null;
+  model: string | null;
+  rowVersion: string | null;
+}
+
+export type JdDecision = 'Approve' | 'RequestChanges';
+
+export interface JdDataSource {
+  listJds(requisitionId: string): Promise<JdVersionRow[]>;
+  readJdVersion(jdVersionId: string): Promise<string | null>;
+  updateJdText(jdVersionId: string, text: string): Promise<void>;
+  /** Runs the "TA - App JD decision" flow. */
+  decideJd(request: { jdVersionId: string; decision: JdDecision; comment: string | null; actorId: string; rowVersion: string | null }): Promise<{
     result: string;
     message: string;
   }>;

@@ -1,6 +1,7 @@
 import type {
   AiAction,
   BriefVersionRow,
+  JdVersionRow,
   BoardData,
   CriteriaVersionRow,
   CriterionDetail,
@@ -159,7 +160,33 @@ export function createFakeData(): TaOsData {
     { id: 'mb1', version: 1, status: 'Proposed', criteriaVersionId: 'cv1', querySummary: 'Platform Engineer · Senior · Toronto · Runs production Kubernetes clusters; Infrastructure as code with Terraform', acknowledgedBy: null, acknowledgedAt: null, promptVersion: 'TA Market brief v1', model: 'gpt-4.1', rowVersion: '1' },
   ];
 
+  const jds: JdVersionRow[] = [
+    {
+      id: 'jd2', version: 2, kind: 'Optimized', status: 'Proposed', basedOnId: 'jd1',
+      text: [jdText.split('\n')[0], '', 'You will run production Kubernetes clusters for our customer-facing services.', 'You manage infrastructure as code with Terraform across all environments.', 'Experience writing services in Go is a plus.', 'We welcome applicants of every background and age.'].join('\n'),
+      changeSummary: 'Changes:\n- Kept the three locked criteria in order\n- Added an inclusion statement\n\nCompliance:\n- Removed "young, energetic digital native" (age-related, flagged discriminatory)',
+      approvedBy: null, approvedAt: null, promptVersion: 'TA Optimize JD v1', model: 'AI Builder GPT', rowVersion: '1',
+    },
+    { id: 'jd1', version: 1, kind: 'Original', status: 'Approved', basedOnId: null, text: jdText, changeSummary: null, approvedBy: users.u1, approvedAt: '2026-11-01T09:30:00Z', promptVersion: null, model: null, rowVersion: '1' },
+  ];
+
   return {
+    listJds: async () => structuredClone(jds),
+    readJdVersion: async (id) => jds.find((j) => j.id === id)?.rowVersion ?? null,
+    updateJdText: async (id, text) => {
+      const j = jds.find((x) => x.id === id)!;
+      Object.assign(j, { text, rowVersion: String(Number(j.rowVersion ?? '0') + 1) });
+    },
+    decideJd: async (req) => {
+      const j = jds.find((x) => x.id === req.jdVersionId);
+      if (!j || j.status !== 'Proposed') return { result: 'refused', message: 'This JD version is no longer Proposed.' };
+      if (req.decision === 'Approve') {
+        for (const other of jds) if (other.status === 'Approved') other.status = 'Superseded';
+        Object.assign(j, { status: 'Approved', approvedBy: users.u1, approvedAt: new Date().toISOString() });
+      } else j.status = 'Draft';
+      log.push({ ...entry(`l${log.length + 1}`, 'Decision', req.decision, null, null, req.actorId, 'App', new Date().toISOString()), artifact: 'JD version', artifactVersion: j.version, comment: req.comment });
+      return { result: 'ok', message: 'Done.' };
+    },
     listBriefs: async () => structuredClone(briefs),
     loadBrief: async () => ({
       findings: [

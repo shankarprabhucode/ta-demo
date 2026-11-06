@@ -320,3 +320,34 @@ describe('Market brief', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull());
   });
 });
+
+describe('JD review', () => {
+  async function openJd() {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'JD' }));
+    return screen.findByRole('region', { name: 'Rewrite (v2)' });
+  }
+
+  it('shows the original and the rewrite side by side with removals and additions marked', async () => {
+    const rewrite = await openJd();
+    const original = screen.getByRole('region', { name: 'Original (v1)' });
+    expect(within(original).getByText('You must be a young, energetic digital native.').className).toMatch(/\S/);
+    expect(within(rewrite).getByText('We welcome applicants of every background and age.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Compliance notes' })).getByText(/young, energetic digital native/)).toBeTruthy();
+  });
+
+  it('needs a comment to request changes, then approves and becomes read-only', async () => {
+    await openJd();
+    fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Request changes' }));
+    expect(await within(dialog).findByText('Enter a comment to request changes.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve JD' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve JD' }));
+    expect(await screen.findByText('JD v2 approved; it is now the JD in use.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve JD' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Edit rewrite' })).toBeNull();
+  });
+});

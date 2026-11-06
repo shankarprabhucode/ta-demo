@@ -15,6 +15,7 @@ import { ArrowClockwise20Regular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import type { Requisition, TaOsData } from './data/types';
 import { CriteriaReview } from './screens/CriteriaReview';
+import { JdReview } from './screens/JdReview';
 import { KitReview } from './screens/KitReview';
 import { MarketBrief } from './screens/MarketBrief';
 import { MyScorecards } from './screens/MyScorecards';
@@ -43,14 +44,14 @@ export interface LaunchParams {
   candidateId: string | null;
   /** A scorecard to open on My scorecards (the Teams scorecard notice links here). */
   scorecardId?: string | null;
-  /** Which tab to open: home (default), criteria, market, queues, kit, scorecards or ratings. */
+  /** Which tab to open: home (default), jd, criteria, market, queues, kit, scorecards or ratings. */
   page?: string | null;
   /** Dataverse URL, for links to the model-driven back office. */
   orgUrl?: string | null;
 }
 
-type Page = 'home' | 'criteria' | 'market' | 'queues' | 'kit' | 'scorecards' | 'ratings';
-const PAGES: readonly Page[] = ['home', 'criteria', 'market', 'queues', 'kit', 'scorecards', 'ratings'];
+type Page = 'home' | 'jd' | 'criteria' | 'market' | 'queues' | 'kit' | 'scorecards' | 'ratings';
+const PAGES: readonly Page[] = ['home', 'jd', 'criteria', 'market', 'queues', 'kit', 'scorecards', 'ratings'];
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
   const styles = useStyles();
@@ -99,6 +100,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         )}
         <TabList selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)}>
           <Tab value="home">Home</Tab>
+          <Tab value="jd">JD</Tab>
           <Tab value="criteria">Criteria</Tab>
           <Tab value="market">Market</Tab>
           <Tab value="queues">Screening queues</Tab>
@@ -130,8 +132,10 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           onOpenRatings={() => setPage('ratings')}
           onOpenKit={() => setPage('kit')}
           onOpenMarket={() => setPage('market')}
+          onOpenJd={() => setPage('jd')}
         />
       )}
+      {reqId && page === 'jd' && <JdReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
       {reqId && page === 'market' && (
         <MarketBrief key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />
       )}

@@ -88,6 +88,11 @@ describe('pendingDecisions', () => {
     expect(items[4].target).toEqual({ kind: 'ratings' });
   });
 
+  it('asks the hiring manager to approve a proposed optimized JD', () => {
+    const items = pendingDecisions(home({ jd: { id: 'jd2', table: 'ta_jdversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null } }));
+    expect(items).toEqual([{ role: 'Hiring manager', person: 'HR Manager 1', text: 'Approve optimized JD v2', target: { kind: 'jd' } }]);
+  });
+
   it('is empty when nothing waits', () => {
     expect(
       pendingDecisions(home({ criteria: { id: 'cv', table: 'ta_criteriaversion', version: 1, status: 'Locked', decidedAt: null, decidedById: null } })),

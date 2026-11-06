@@ -13,6 +13,7 @@ import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status } from '../
 import { SystemusersService } from '../generated/services/SystemusersService';
 import { TA_AppcriteriadecisionService } from '../generated/services/TA_AppcriteriadecisionService';
 import { TA_AppbriefacknowledgeService } from '../generated/services/TA_AppbriefacknowledgeService';
+import { TA_AppJDdecisionService } from '../generated/services/TA_AppJDdecisionService';
 import { TA_AppkitdecisionService } from '../generated/services/TA_AppkitdecisionService';
 import { TA_ApprecordoutcomeService } from '../generated/services/TA_ApprecordoutcomeService';
 import { Ta_activitylogsService } from '../generated/services/Ta_activitylogsService';
@@ -38,6 +39,7 @@ import type {
   ArtifactVersion,
   BriefContent,
   BriefVersionRow,
+  JdVersionRow,
   FindingCategory,
   BoardData,
   HomeData,
@@ -676,6 +678,58 @@ export function createDataverseData(): TaOsData {
       if (unwrap(card, 'scorecard').ta_scorecardstatus === 'Submitted') throw new Error('A submitted scorecard cannot be removed.');
       if (unwrap(items, 'ratings').length > 0) throw new Error('This interviewer has already saved ratings; the scorecard cannot be removed.');
       unwrap(await Ta_scorecardsService.delete(id), 'scorecard');
+    },
+
+    async listJds(requisitionId): Promise<JdVersionRow[]> {
+      const rows = unwrap(
+        await Ta_jdversionsService.getAll({
+          select: [
+            'ta_jdversionid', 'ta_version', 'ta_kind', 'ta_versionstatus', 'ta_text', '_ta_basedonjdversion_value', 'ta_changesummary',
+            '_ta_approvedby_value', 'ta_approvedat', 'ta_promptversion', 'ta_model', 'versionnumber',
+          ],
+          filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`,
+          orderBy: ['ta_version desc'],
+        }),
+        'job descriptions',
+      );
+      const names = await userNames(rows.map((j) => j._ta_approvedby_value ?? null));
+      return rows.map((j) => ({
+        id: j.ta_jdversionid,
+        version: j.ta_version ?? 0,
+        kind: j.ta_kind === 'Optimized' ? 'Optimized' : 'Original',
+        status: j.ta_versionstatus !== undefined ? VERSION_STATUS[j.ta_versionstatus] : null,
+        text: j.ta_text ?? '',
+        basedOnId: j._ta_basedonjdversion_value ?? null,
+        changeSummary: j.ta_changesummary ?? null,
+        approvedBy: (j._ta_approvedby_value && names[j._ta_approvedby_value]) || null,
+        approvedAt: j.ta_approvedat ?? null,
+        promptVersion: j.ta_promptversion ?? null,
+        model: j.ta_model ?? null,
+        rowVersion: j.versionnumber !== undefined ? String(j.versionnumber) : null,
+      }));
+    },
+
+    async readJdVersion(jdVersionId) {
+      const j = unwrap(await Ta_jdversionsService.get(guid(jdVersionId), { select: ['versionnumber'] }), 'job description');
+      return j.versionnumber !== undefined ? String(j.versionnumber) : null;
+    },
+
+    async updateJdText(jdVersionId, text) {
+      unwrap(await Ta_jdversionsService.update(guid(jdVersionId), { ta_text: text }), 'job description');
+    },
+
+    async decideJd(req) {
+      const out = unwrap(
+        await TA_AppJDdecisionService.Run({
+          jdVersionId: guid(req.jdVersionId),
+          decision: req.decision,
+          comment: req.comment ?? '',
+          actorId: guid(req.actorId),
+          rowVersion: req.rowVersion ?? '',
+        }),
+        'the JD decision',
+      );
+      return { result: out.result ?? 'refused', message: out.message ?? '' };
     },
 
     async listBriefs(requisitionId): Promise<BriefVersionRow[]> {

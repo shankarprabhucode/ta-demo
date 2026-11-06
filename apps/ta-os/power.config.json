@@ -58,6 +58,18 @@
         "workflowDisplayName": "TA - App brief acknowledge",
         "workflowName": "46325f8d-cc82-38df-f224-8f1d3c3814aa"
       }
+    },
+    "b46eba1b-83fc-4326-8144-dc08b0f968f5": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appjddecision"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "5a455fe0-25da-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App JD decision",
+        "workflowName": "7bdcfe7c-2a5a-2483-21f7-da7aa5b7bc85"
+      }
     }
   },
   "databaseReferences": {
