@@ -25,12 +25,13 @@ saved but stay off. Safe to rerun.
 Two more flows are called by the code app (Power Apps V2 trigger), each running the same steps as its card with Source
 App and the person the app sends, and answering result and message: "TA - App criteria decision" (lock_steps,
 request_changes_steps), "TA - App record outcome" (outcome_steps, which also stops a second outcome for the same
-candidate and kit, from the card or the app) and "TA - App kit decision" (kit_decision_steps).
+candidate and kit, from the card or the app), "TA - App kit decision" (kit_decision_steps) and "TA - App brief
+acknowledge" (brief_acknowledge_steps).
 
 The candidate card's Open button goes to the screening queues screen of the TA OS code app (ADR 0004) when the
 environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the candidate form in the model-driven app.
-Likewise the criteria card's Edit button and the kit card's Open button open the code app's Criteria and Interview
-kit screens, and the scorecard notice ("TA - Notify scorecard assigned", a card without a decision, posted when a
+Likewise the criteria card's Edit button, the kit card's and the brief card's Open buttons open the code app's
+Criteria, Interview kit and Market screens, and the scorecard notice ("TA - Notify scorecard assigned", a card without a decision, posted when a
 pending scorecard is created) opens the interviewer's scorecard on My scorecards.
 `--code-app-url <url>` stores it (the URL `pa app push` prints, without its query string).
 
@@ -749,6 +750,55 @@ def flow_app_kit_decision() -> dict:
     return app_flow(try_actions, req_id, "App kit decision", KIT_INPUTS, ["interviewKitId", "decision", "actorId"])
 
 
+BRIEF_INPUTS = {
+    "marketBriefId": "The market brief the screen showed",
+    "comment": "Optional comment",
+    "actorId": "System user id of the person who acknowledged",
+    "rowVersion": "The brief's row version when the screen read it; empty skips the check",
+}
+
+
+def flow_app_brief_acknowledge() -> dict:
+    """The code app's Acknowledge on the Market page: the brief card's own steps. Refuses when the brief is no longer
+    Proposed or changed since the screen read it."""
+    brief_row = "first(outputs('Get_brief')?['body/value'])"
+    req_id, brief_id, version = (
+        f"{brief_row}?['_ta_requisition_value']",
+        f"{brief_row}?['ta_marketbriefid']",
+        f"{brief_row}?['ta_version']",
+    )
+    comment = f"if(empty(trim(coalesce({TB('comment')}, ''))), 'Brief acknowledged', {TB('comment')})"
+    current = {
+        "and": [
+            {"equals": [f"@{brief_row}?['ta_versionstatus']", v("Version status", "Proposed")]},
+            {
+                "or": [
+                    {"equals": [f"@empty(coalesce({TB('rowVersion')}, ''))", True]},
+                    {"equals": [f"@string({brief_row}?['versionnumber'])", f"@{TB('rowVersion')}"]},
+                ]
+            },
+        ]
+    }
+    stale = [
+        (
+            "Set_stale",
+            set_var(
+                "message",
+                "@{concat('Market brief v', string(" + version + "), ' is no longer Proposed or changed since the screen loaded. "
+                "Refresh and try again.')}",
+            ),
+        )
+    ]
+    acknowledge = [*brief_acknowledge_steps(req_id, brief_id, version, comment, "App"), ("Set_acknowledged", set_var("result", "ok"))]
+    try_actions = [
+        ("Get_brief", list_rows("ta_marketbriefs", f"ta_marketbriefid eq @{{{TB('marketBriefId')}}}", None, 1)),
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+        ("Get_actor", list_rows("systemusers", f"systemuserid eq @{{{TB('actorId')}}}", None, 1)),
+        ("If_current", condition(current, acknowledge, stale)),
+    ]
+    return app_flow(try_actions, req_id, "App brief acknowledge", BRIEF_INPUTS, ["marketBriefId", "actorId"])
+
+
 def app_flow(try_actions: list[tuple[str, dict]], req_id: str, title: str, inputs: dict[str, str], required: list[str]) -> dict:
     """A flow the code app calls: result/message variables, the steps in a Try scope, an Error row if they fail, and
     the answer to the app."""
@@ -784,22 +834,9 @@ def app_flow(try_actions: list[tuple[str, dict]], req_id: str, title: str, input
     }
 
 
-def flow_market_brief(app_url: str) -> dict:
-    req_id, brief_id, version = T("_ta_requisition_value"), T("ta_marketbriefid"), T("ta_version")
-    finding = (
-        "concat('- **', item()?['ta_category@OData.Community.Display.V1.FormattedValue'], '** (', "
-        "item()?['ta_confidence@OData.Community.Display.V1.FormattedValue'], ' confidence): ', item()?['ta_name'], "
-        "if(empty(item()?['ta_citation']), '', concat(' [', item()?['ta_citation'], ']')))"
-    )
-    values = {
-        **common(req_id, version, brief_id),
-        "querySummary": f"coalesce({T('ta_querysummary')}, '')",
-        "guardResult": "'Role, level, location and criterion names only'",
-        "asOf": "'Synthetic market dataset (phase 1)'",
-        "findingsText": f"join(body('Select_findings'), {NL})",
-        "briefUrl": record_url(app_url, "ta_marketbrief", brief_id),
-    }
-    acknowledge = [
+def brief_acknowledge_steps(req_id: str, brief_id: str, version: str, comment: str, source: str) -> list[tuple[str, dict]]:
+    """Acknowledge a market brief: shared by the Teams brief card and the code app."""
+    return [
         (
             "Acknowledge_brief",
             update_row(
@@ -812,8 +849,26 @@ def flow_market_brief(app_url: str) -> dict:
                 },
             ),
         ),
-        ("Log_acknowledge", log_row(req_id, "Decision", "'Acknowledge'", "Market brief", brief_id, version, "'Brief acknowledged'")),
+        ("Log_acknowledge", log_row(req_id, "Decision", "'Acknowledge'", "Market brief", brief_id, version, comment, source=source)),
     ]
+
+
+def flow_market_brief(app_url: str, code_app: str | None = None) -> dict:
+    req_id, brief_id, version = T("_ta_requisition_value"), T("ta_marketbriefid"), T("ta_version")
+    finding = (
+        "concat('- **', item()?['ta_category@OData.Community.Display.V1.FormattedValue'], '** (', "
+        "item()?['ta_confidence@OData.Community.Display.V1.FormattedValue'], ' confidence): ', item()?['ta_name'], "
+        "if(empty(item()?['ta_citation']), '', concat(' [', item()?['ta_citation'], ']')))"
+    )
+    values = {
+        **common(req_id, version, brief_id),
+        "querySummary": f"coalesce({T('ta_querysummary')}, '')",
+        "guardResult": "'Role, level, location and criterion names only'",
+        "asOf": "'Synthetic market dataset (phase 1)'",
+        "findingsText": f"join(body('Select_findings'), {NL})",
+        "briefUrl": f"concat('{code_app}?page=market&reqId=', {req_id})" if code_app else record_url(app_url, "ta_marketbrief", brief_id),
+    }
+    acknowledge = brief_acknowledge_steps(req_id, brief_id, version, "'Brief acknowledged'", "Card")
     try_actions = [
         *people_steps(req_id, "recruiter"),
         ("List_findings", list_rows("ta_marketfindings", f"_ta_marketbrief_value eq @{{{brief_id}}}", "ta_category asc")),
@@ -1184,7 +1239,7 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
             "Criteria version Proposed -> card to the hiring manager: lock or request changes",
             flow_criteria_review(app_url, code_app),
         ),
-        ("TA - Card market brief", "Market brief Proposed -> card to the recruiter: acknowledge", flow_market_brief(app_url)),
+        ("TA - Card market brief", "Market brief Proposed -> card to the recruiter: acknowledge", flow_market_brief(app_url, code_app)),
         (
             "TA - Card candidate evidence",
             "Candidate triaged by ta_Screen -> card to the recruiter: move to interview or hold",
@@ -1224,6 +1279,11 @@ APP_FLOWS = [
         "Called by the TA OS code app: publish an interview kit or request changes (the same steps as the kit card)",
         flow_app_kit_decision,
     ),
+    (
+        "TA - App brief acknowledge",
+        "Called by the TA OS code app: acknowledge a market brief (the same steps as the brief card)",
+        flow_app_brief_acknowledge,
+    ),
 ]
 
 
@@ -1254,7 +1314,7 @@ def main() -> None:
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
     print(
-        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 1 notice: scorecard assigned; 3 app flows: criteria decision, record outcome, kit decision"
+        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 1 notice: scorecard assigned; 4 app flows: criteria decision, record outcome, kit decision, brief acknowledge"
     )
     if args.write_only:
         for name, description, build in APP_FLOWS:
