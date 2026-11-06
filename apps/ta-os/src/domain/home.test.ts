@@ -81,6 +81,7 @@ describe('pendingDecisions', () => {
     expect(items[0].target).toEqual({ kind: 'criteria' });
     expect(items[1].target).toEqual({ kind: 'record', table: 'ta_marketbrief', id: 'mb' });
     expect(items[2].target).toEqual({ kind: 'queues' });
+    expect(items[4].target).toEqual({ kind: 'ratings' });
   });
 
   it('is empty when nothing waits', () => {

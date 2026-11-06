@@ -3,11 +3,13 @@ import type { IOperationResult } from '@microsoft/power-apps/data';
 import { Ta_activitylogsta_kind, Ta_activitylogsta_source } from '../generated/models/Ta_activitylogsModel';
 import { Ta_candidatesta_queue } from '../generated/models/Ta_candidatesModel';
 import { Ta_criteriaversionsta_versionstatus } from '../generated/models/Ta_criteriaversionsModel';
+import { Ta_scorecarditemsta_rating } from '../generated/models/Ta_scorecarditemsModel';
 import { Ta_criterionsta_criteriontype, Ta_criterionsta_flag } from '../generated/models/Ta_criterionsModel';
 import { Ta_evidenceitemsta_verdict } from '../generated/models/Ta_evidenceitemsModel';
 import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status } from '../generated/models/Ta_requisitionsModel';
 import { SystemusersService } from '../generated/services/SystemusersService';
 import { TA_AppcriteriadecisionService } from '../generated/services/TA_AppcriteriadecisionService';
+import { TA_ApprecordoutcomeService } from '../generated/services/TA_ApprecordoutcomeService';
 import { Ta_activitylogsService } from '../generated/services/Ta_activitylogsService';
 import { Ta_criteriaversionsService } from '../generated/services/Ta_criteriaversionsService';
 import { Ta_interviewkitsService } from '../generated/services/Ta_interviewkitsService';
@@ -18,6 +20,8 @@ import { Ta_criterionsService } from '../generated/services/Ta_criterionsService
 import { Ta_evidenceitemsService } from '../generated/services/Ta_evidenceitemsService';
 import { Ta_evidenceversionsService } from '../generated/services/Ta_evidenceversionsService';
 import { Ta_requisitionsService } from '../generated/services/Ta_requisitionsService';
+import { Ta_scorecarditemsService } from '../generated/services/Ta_scorecarditemsService';
+import { Ta_scorecardsService } from '../generated/services/Ta_scorecardsService';
 import { Ta_TransitionService } from '../generated/services/Ta_TransitionService';
 import { WhoAmIService } from '../generated/services/WhoAmIService';
 import type {
@@ -28,6 +32,8 @@ import type {
   HomeData,
   LogKind,
   Queue,
+  Rating,
+  RatingsData,
   RequisitionStatus,
   RunState,
   TaOsData,
@@ -308,6 +314,101 @@ export function createDataverseData(): TaOsData {
         }),
         'criterion',
       );
+    },
+
+    async loadRatings(requisitionId): Promise<RatingsData> {
+      const filter = `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`;
+      const outcomeKind = Number(Object.entries(Ta_activitylogsta_kind).find(([, k]) => k === 'Outcome')?.[0]);
+      const [candidates, kits, cards, items, criteria, outcomes] = await Promise.all([
+        Ta_candidatesService.getAll({ select: ['ta_candidateid', 'ta_candidatecode', 'ta_name', 'ta_queue'], filter }),
+        Ta_interviewkitsService.getAll({ select: ['ta_interviewkitid', 'ta_version', 'ta_versionstatus', '_ta_criteriaversion_value'], filter }),
+        Ta_scorecardsService.getAll({
+          select: [
+            'ta_scorecardid', '_ta_candidate_value', '_ta_interviewkit_value', '_ta_interviewer_value', 'ta_scorecardstatus', 'ta_dueat',
+            'ta_submittedat', 'ta_overallnotes',
+          ],
+          filter,
+        }),
+        Ta_scorecarditemsService.getAll({ select: ['_ta_scorecard_value', '_ta_criterion_value', 'ta_rating', 'ta_evidenceheard'], filter }),
+        Ta_criterionsService.getAll({
+          select: ['ta_criterionid', '_ta_criteriaversion_value', 'ta_name', 'ta_criteriontype', 'ta_ordinal', 'ta_includedinlock'],
+          filter,
+        }),
+        Ta_activitylogsService.getAll({
+          select: ['_ta_candidate_value', 'ta_artifactid', 'ta_action', 'ta_comment', '_ta_actor_value', 'ta_occurredat', 'createdon'],
+          filter: `${filter} and ta_kind eq ${outcomeKind}`,
+          orderBy: ['createdon asc'],
+        }),
+      ]);
+      const scorecards = unwrap(cards, 'scorecards');
+      const submitted = new Set(scorecards.filter((s) => s.ta_scorecardstatus === 'Submitted').map((s) => s.ta_scorecardid));
+      const data: RatingsData = {
+        candidates: unwrap(candidates, 'candidates').map((c) => ({
+          id: c.ta_candidateid,
+          code: c.ta_candidatecode ?? c.ta_name ?? c.ta_candidateid,
+          queue: c.ta_queue !== undefined ? (Ta_candidatesta_queue[c.ta_queue] as Queue) : null,
+        })),
+        kits: unwrap(kits, 'interview kits').map((k) => ({
+          id: k.ta_interviewkitid,
+          version: k.ta_version ?? 0,
+          status: k.ta_versionstatus !== undefined ? VERSION_STATUS[k.ta_versionstatus] : null,
+          criteriaVersionId: k._ta_criteriaversion_value ?? null,
+        })),
+        scorecards: scorecards.map((s) => ({
+          id: s.ta_scorecardid,
+          candidateId: s._ta_candidate_value ?? null,
+          kitId: s._ta_interviewkit_value ?? null,
+          interviewerId: s._ta_interviewer_value ?? null,
+          submitted: submitted.has(s.ta_scorecardid),
+          dueAt: s.ta_dueat ?? null,
+          submittedAt: s.ta_submittedat ?? null,
+          overallNotes: s.ta_overallnotes ?? null,
+        })),
+        // Items of scorecards still pending are never read into the app.
+        items: unwrap(items, 'scorecard items')
+          .filter((i) => i._ta_scorecard_value && submitted.has(i._ta_scorecard_value))
+          .map((i) => ({
+            scorecardId: i._ta_scorecard_value ?? '',
+            criterionId: i._ta_criterion_value ?? null,
+            rating: i.ta_rating !== undefined ? (Ta_scorecarditemsta_rating[i.ta_rating] as Rating) : null,
+            evidenceHeard: i.ta_evidenceheard ?? null,
+          })),
+        criteria: unwrap(criteria, 'criteria').map((k) => ({
+          id: k.ta_criterionid,
+          criteriaVersionId: k._ta_criteriaversion_value ?? '',
+          text: k.ta_name ?? '',
+          mustHave: k.ta_criteriontype !== undefined && Ta_criterionsta_criteriontype[k.ta_criteriontype] === 'Must have',
+          ordinal: k.ta_ordinal ?? Number.MAX_SAFE_INTEGER,
+          includedInLock: k.ta_includedinlock !== false,
+        })),
+        outcomes: unwrap(outcomes, 'outcomes')
+          .filter((o) => o._ta_candidate_value)
+          .map((o) => ({
+            candidateId: o._ta_candidate_value ?? '',
+            kitId: o.ta_artifactid ?? null,
+            decision: o.ta_action ?? '',
+            reason: o.ta_comment ?? null,
+            actorId: o._ta_actor_value ?? null,
+            at: o.ta_occurredat ?? o.createdon ?? null,
+          })),
+        users: {},
+      };
+      data.users = await userNames([...data.scorecards.map((s) => s.interviewerId), ...data.outcomes.map((o) => o.actorId)]);
+      return data;
+    },
+
+    async recordOutcome(req) {
+      const out = unwrap(
+        await TA_ApprecordoutcomeService.Run({
+          candidateId: guid(req.candidateId),
+          interviewKitId: guid(req.interviewKitId),
+          decision: req.decision,
+          reason: req.reason ?? '',
+          actorId: guid(req.actorId),
+        }),
+        'the outcome',
+      );
+      return { result: out.result ?? 'refused', message: out.message ?? '' };
     },
 
     async decideCriteria(req) {

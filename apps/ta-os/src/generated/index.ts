@@ -7,6 +7,7 @@
 export * as CommonModels from './models/CommonModels';
 export * as SystemusersModel from './models/SystemusersModel';
 export * as TA_AppcriteriadecisionModel from './models/TA_AppcriteriadecisionModel';
+export * as TA_ApprecordoutcomeModel from './models/TA_ApprecordoutcomeModel';
 export * as Ta_TransitionModel from './models/Ta_TransitionModel';
 export * as Ta_activitylogsModel from './models/Ta_activitylogsModel';
 export * as Ta_candidatesModel from './models/Ta_candidatesModel';
@@ -18,11 +19,14 @@ export * as Ta_interviewkitsModel from './models/Ta_interviewkitsModel';
 export * as Ta_jdversionsModel from './models/Ta_jdversionsModel';
 export * as Ta_marketbriefsModel from './models/Ta_marketbriefsModel';
 export * as Ta_requisitionsModel from './models/Ta_requisitionsModel';
+export * as Ta_scorecarditemsModel from './models/Ta_scorecarditemsModel';
+export * as Ta_scorecardsModel from './models/Ta_scorecardsModel';
 export * as WhoAmIModel from './models/WhoAmIModel';
 
 // Services
 export * from './services/SystemusersService';
 export * from './services/TA_AppcriteriadecisionService';
+export * from './services/TA_ApprecordoutcomeService';
 export * from './services/Ta_TransitionService';
 export * from './services/Ta_activitylogsService';
 export * from './services/Ta_candidatesService';
@@ -34,4 +38,6 @@ export * from './services/Ta_interviewkitsService';
 export * from './services/Ta_jdversionsService';
 export * from './services/Ta_marketbriefsService';
 export * from './services/Ta_requisitionsService';
+export * from './services/Ta_scorecarditemsService';
+export * from './services/Ta_scorecardsService';
 export * from './services/WhoAmIService';

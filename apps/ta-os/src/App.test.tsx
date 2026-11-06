@@ -29,7 +29,7 @@ describe('Requisition home', () => {
     expect(within(pending).getByText(/Move to interview or hold: C-0001, C-0002, C-0003/)).toBeTruthy();
     const timeline = screen.getByRole('region', { name: 'Timeline' });
     expect(within(timeline).getByText('StartScreening: Criteria locked → Screening')).toBeTruthy();
-    expect(screen.queryByText(/score|rank/i)).toBeNull();
+    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
   });
 
   it('presses an AI action and shows it running', async () => {
@@ -52,7 +52,7 @@ describe('Screening queues', () => {
     await openQueues();
     const mixed = await screen.findByRole('region', { name: 'Mixed' });
     expect(within(mixed).getByText('C-0002')).toBeTruthy();
-    expect(screen.queryByText(/score|rank/i)).toBeNull();
+    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
   });
 
   it('moves a candidate to interview from the evidence panel', async () => {
@@ -117,5 +117,36 @@ describe('Criteria review', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Criterion 3 saved.')).toBeTruthy();
     expect(await screen.findByText('3. Writes production services in Go')).toBeTruthy();
+  });
+});
+
+async function openRatings() {
+  renderApp();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Ratings' }));
+  return screen.findByRole('table', { name: 'Ratings side by side' });
+}
+
+describe('Ratings', () => {
+  it('shows submitted ratings side by side, pending ones empty, and no figures', async () => {
+    const table = await openRatings();
+    expect(within(table).getByText('Panel 1 (synthetic)')).toBeTruthy();
+    expect(within(table).getAllByText('Not submitted')).toHaveLength(2);
+    expect(within(table).getByText('Only edited existing modules.')).toBeTruthy();
+    expect(within(table).getAllByText('Discuss')).toHaveLength(1);
+    expect(screen.queryByText(/\b(average|total|score|rank(ed|ing)?)\b/i)).toBeNull();
+    expect(screen.getByText('2 of 3 scorecards submitted')).toBeTruthy();
+  });
+
+  it('needs a reason to close and records a hold', async () => {
+    await openRatings();
+    const outcome = screen.getByRole('region', { name: 'Outcome' });
+    fireEvent.click(within(outcome).getByLabelText('Close'));
+    fireEvent.click(within(outcome).getByRole('button', { name: 'Record outcome' }));
+    expect(await within(outcome).findByText('Enter a reason to close a candidate.')).toBeTruthy();
+    fireEvent.click(within(outcome).getByLabelText('Hold'));
+    fireEvent.change(within(outcome).getByRole('textbox'), { target: { value: 'Waiting for budget' } });
+    fireEvent.click(within(outcome).getByRole('button', { name: 'Record outcome' }));
+    expect(await screen.findByText('Hold recorded for C-0005.')).toBeTruthy();
+    expect(await within(screen.getByRole('region', { name: 'Outcome' })).findByText(/Hold · /)).toBeTruthy();
   });
 });

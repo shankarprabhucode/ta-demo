@@ -6,7 +6,7 @@ export function stageIndex(status: RequisitionStatus | null): number {
   return status ? STATUSES.indexOf(status) : -1;
 }
 
-export type PendingTarget = { kind: 'queues' } | { kind: 'criteria' } | { kind: 'record'; table: string; id: string };
+export type PendingTarget = { kind: 'queues' } | { kind: 'criteria' } | { kind: 'ratings' } | { kind: 'record'; table: string; id: string };
 
 export interface PendingDecision {
   role: 'Hiring manager' | 'Recruiter';
@@ -69,7 +69,7 @@ export function pendingDecisions(home: HomeData): PendingDecision[] {
       role: 'Hiring manager',
       person: manager,
       text: `Record the outcome once scorecards are in: ${codes(awaiting)}`,
-      target: { kind: 'queues' },
+      target: { kind: 'ratings' },
     });
   }
   return out;

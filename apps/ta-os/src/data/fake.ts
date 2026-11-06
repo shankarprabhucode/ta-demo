@@ -3,6 +3,8 @@ import type {
   BoardData,
   CriteriaVersionRow,
   CriterionDetail,
+  OutcomeRow,
+  RatingsData,
   HomeData,
   LogRow,
   QueueState,
@@ -25,6 +27,8 @@ export function createFakeData(): TaOsData {
       { id: 'c2', code: 'C-0002', queue: 'Mixed', currentEvidenceVersionId: 'e2', rowVersion: '1' },
       { id: 'c3', code: 'C-0003', queue: 'Unclear', currentEvidenceVersionId: 'e3', rowVersion: '1' },
       { id: 'c4', code: 'C-0004', queue: 'Unscreened', currentEvidenceVersionId: null, rowVersion: '1' },
+      { id: 'c5', code: 'C-0005', queue: 'Interview', currentEvidenceVersionId: null, rowVersion: '1' },
+      { id: 'c6', code: 'C-0006', queue: 'Interview', currentEvidenceVersionId: null, rowVersion: '1' },
     ],
     evidenceVersions: [
       { id: 'e1', name: 'C-0001 evidence v1 (criteria v1)', triageReason: 'Every must-have is Met' },
@@ -96,7 +100,37 @@ export function createFakeData(): TaOsData {
     { id: 'k4', ordinal: 4, text: 'Young, energetic digital native', mustHave: true, definition: null, evidenceRule: null, sourceQuote: 'You must be a young, energetic digital native.', flag: 'Discriminatory', flagReason: 'Age-related wording; not job-related and not testable.', includedInLock: true, rowVersion: '1' },
   ];
 
+  const outcomes: OutcomeRow[] = [];
+  const ratings = (): RatingsData => ({
+    candidates: board.candidates.map((c) => ({ id: c.id, code: c.code, queue: c.queue })),
+    kits: [{ id: 'kit1', version: 1, status: 'Published', criteriaVersionId: 'cv1' }],
+    scorecards: [
+      { id: 's1', candidateId: 'c5', kitId: 'kit1', interviewerId: 'p1', submitted: true, dueAt: null, submittedAt: '2026-11-05T15:00:00Z', overallNotes: 'Strong on operations.' },
+      { id: 's2', candidateId: 'c5', kitId: 'kit1', interviewerId: 'p2', submitted: true, dueAt: null, submittedAt: '2026-11-05T16:00:00Z', overallNotes: 'Less depth on Terraform.' },
+      { id: 's3', candidateId: 'c5', kitId: 'kit1', interviewerId: 'u1', submitted: false, dueAt: '2026-11-08T17:00:00Z', submittedAt: null, overallNotes: null },
+      { id: 's4', candidateId: 'c6', kitId: 'kit1', interviewerId: 'p1', submitted: false, dueAt: '2026-11-09T17:00:00Z', submittedAt: null, overallNotes: null },
+    ],
+    items: [
+      { scorecardId: 's1', criterionId: 'k1', rating: '4 Exceeds', evidenceHeard: 'Described running 12 production clusters.' },
+      { scorecardId: 's2', criterionId: 'k1', rating: '3 Meets', evidenceHeard: 'Ran clusters with a platform team.' },
+      { scorecardId: 's1', criterionId: 'k2', rating: '3 Meets', evidenceHeard: 'Wrote Terraform modules.' },
+      { scorecardId: 's2', criterionId: 'k2', rating: '1 Below bar', evidenceHeard: 'Only edited existing modules.' },
+    ],
+    criteria: criteriaRows.slice(0, 2).map((k) => ({ id: k.id, criteriaVersionId: 'cv1', text: k.text, mustHave: k.mustHave, ordinal: k.ordinal, includedInLock: true })),
+    outcomes: structuredClone(outcomes),
+    users: { ...users, p1: 'Panel 1 (synthetic)', p2: 'Panel 2 (synthetic)' },
+  });
+
   return {
+    loadRatings: async () => ratings(),
+    recordOutcome: async (req) => {
+      if (outcomes.some((o) => o.candidateId === req.candidateId && o.kitId === req.interviewKitId)) {
+        return { result: 'refused', message: 'An outcome is already recorded for this candidate.' };
+      }
+      outcomes.push({ candidateId: req.candidateId, kitId: req.interviewKitId, decision: req.decision, reason: req.reason, actorId: req.actorId, at: new Date().toISOString() });
+      log.push({ ...entry(`l${log.length + 1}`, 'Outcome', req.decision, null, null, req.actorId, 'App', new Date().toISOString()), candidateId: req.candidateId, comment: req.reason });
+      return { result: 'ok', message: 'Done.' };
+    },
     listCriteriaVersions: async () => structuredClone(versions),
     loadCriteria: async (id) => structuredClone(id === 'cv2' ? criteriaRows : criteriaRows.slice(0, 2)),
     loadJdText: async () => jdText,

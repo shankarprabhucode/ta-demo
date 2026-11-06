@@ -1,0 +1,124 @@
+import type { KitRow, Outcome, OutcomeRow, Rating, RatingsData, RatingsDataSource } from '../data/types';
+import { RATINGS } from '../data/types';
+
+export interface RatingsCandidate {
+  id: string;
+  code: string;
+  submitted: number;
+  expected: number;
+  outcome: OutcomeRow | null;
+}
+
+/** Candidates in Interview or with a scorecard, by code. Counts are scorecards in, never a measure of the candidate. */
+export function ratingsCandidates(data: RatingsData): RatingsCandidate[] {
+  const withCards = new Set(data.scorecards.map((s) => s.candidateId));
+  return data.candidates
+    .filter((c) => c.queue === 'Interview' || withCards.has(c.id))
+    .map((c) => {
+      const kit = kitFor(data, c.id);
+      const cards = data.scorecards.filter((s) => s.candidateId === c.id && (!kit || s.kitId === kit.id));
+      return {
+        id: c.id,
+        code: c.code,
+        submitted: cards.filter((s) => s.submitted).length,
+        expected: cards.length,
+        outcome: data.outcomes.find((o) => o.candidateId === c.id && (!kit || o.kitId === kit.id)) ?? null,
+      };
+    })
+    .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/** The kit a candidate was interviewed on: the newest kit among their scorecards, else the newest Published kit. */
+export function kitFor(data: RatingsData, candidateId: string): KitRow | null {
+  const ids = new Set(data.scorecards.filter((s) => s.candidateId === candidateId).map((s) => s.kitId));
+  const newest = (kits: KitRow[]) => [...kits].sort((a, b) => b.version - a.version)[0] ?? null;
+  return newest(data.kits.filter((k) => ids.has(k.id))) ?? newest(data.kits.filter((k) => k.status === 'Published'));
+}
+
+export interface GridColumn {
+  scorecardId: string;
+  interviewer: string;
+  submitted: boolean;
+  dueAt: string | null;
+  submittedAt: string | null;
+  overallNotes: string | null;
+}
+
+export interface GridCell {
+  rating: Rating | null;
+  evidenceHeard: string | null;
+}
+
+export interface GridRow {
+  criterionId: string;
+  criterion: string;
+  mustHave: boolean;
+  /** One cell per column; pending scorecards always give an empty cell, so no draft is shown. */
+  cells: (GridCell | null)[];
+  /** Submitted ratings two or more levels apart: a prompt for the panel to talk, not a figure. */
+  discuss: boolean;
+}
+
+export interface Grid {
+  kit: KitRow | null;
+  columns: GridColumn[];
+  rows: GridRow[];
+}
+
+export function buildGrid(data: RatingsData, candidateId: string): Grid {
+  const kit = kitFor(data, candidateId);
+  const cards = data.scorecards
+    .filter((s) => s.candidateId === candidateId && (!kit || s.kitId === kit.id))
+    .sort((a, b) => Number(b.submitted) - Number(a.submitted) || name(data, a.interviewerId).localeCompare(name(data, b.interviewerId)));
+  const columns = cards.map((s) => ({
+    scorecardId: s.id,
+    interviewer: name(data, s.interviewerId),
+    submitted: s.submitted,
+    dueAt: s.dueAt,
+    submittedAt: s.submittedAt,
+    overallNotes: s.submitted ? s.overallNotes : null,
+  }));
+  const criteria = data.criteria
+    .filter((c) => kit?.criteriaVersionId && c.criteriaVersionId === kit.criteriaVersionId && c.includedInLock)
+    .sort((a, b) => Number(b.mustHave) - Number(a.mustHave) || a.ordinal - b.ordinal);
+  const rows = criteria.map((c) => {
+    const cells = cards.map((s) => {
+      if (!s.submitted) return null;
+      const item = data.items.find((i) => i.scorecardId === s.id && i.criterionId === c.id);
+      return item ? { rating: item.rating, evidenceHeard: item.evidenceHeard } : { rating: null, evidenceHeard: null };
+    });
+    return { criterionId: c.id, criterion: c.text, mustHave: c.mustHave, cells, discuss: apart(cells.map((x) => x?.rating ?? null)) };
+  });
+  return { kit, columns, rows };
+}
+
+function apart(ratings: (Rating | null)[]): boolean {
+  const levels = ratings.filter((r): r is Rating => r !== null).map((r) => RATINGS.indexOf(r));
+  return levels.length >= 2 && Math.max(...levels) - Math.min(...levels) >= 2;
+}
+
+function name(data: RatingsData, id: string | null): string {
+  return (id && data.users[id]) || 'Interviewer';
+}
+
+export class OutcomeRefusedError extends Error {}
+
+/** Record Proceed, Hold or Close through the shared flow; Close needs a reason. */
+export async function recordOutcome(
+  data: RatingsDataSource,
+  input: { candidateId: string; kitId: string | null; decision: Outcome | null; reason: string; actorId: string | null },
+): Promise<void> {
+  const reason = input.reason.trim();
+  if (!input.decision) throw new OutcomeRefusedError('Choose Proceed, Hold or Close.');
+  if (input.decision === 'Close' && !reason) throw new OutcomeRefusedError('Enter a reason to close a candidate.');
+  if (!input.kitId) throw new OutcomeRefusedError('This candidate has no interview kit, so there is nothing to decide on yet.');
+  if (!input.actorId) throw new OutcomeRefusedError('Your user could not be identified. Reload the app and try again.');
+  const out = await data.recordOutcome({
+    candidateId: input.candidateId,
+    interviewKitId: input.kitId,
+    decision: input.decision,
+    reason: reason || null,
+    actorId: input.actorId,
+  });
+  if (out.result !== 'ok') throw new OutcomeRefusedError(out.message || 'The outcome was refused.');
+}

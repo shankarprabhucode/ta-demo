@@ -1,0 +1,105 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { RatingsData, RatingsDataSource } from '../data/types';
+import { buildGrid, kitFor, OutcomeRefusedError, ratingsCandidates, recordOutcome } from './ratings';
+
+const data = (): RatingsData => ({
+  candidates: [
+    { id: 'c2', code: 'C-0002', queue: 'Interview' },
+    { id: 'c1', code: 'C-0001', queue: 'Interview' },
+    { id: 'c3', code: 'C-0003', queue: 'Mixed' },
+  ],
+  kits: [
+    { id: 'kit1', version: 1, status: 'Superseded', criteriaVersionId: 'cv1' },
+    { id: 'kit2', version: 2, status: 'Published', criteriaVersionId: 'cv2' },
+  ],
+  scorecards: [
+    { id: 's1', candidateId: 'c1', kitId: 'kit2', interviewerId: 'p1', submitted: true, dueAt: null, submittedAt: '2026-11-05', overallNotes: 'Clear' },
+    { id: 's2', candidateId: 'c1', kitId: 'kit2', interviewerId: 'p2', submitted: true, dueAt: null, submittedAt: '2026-11-05', overallNotes: 'Unsure' },
+    { id: 's3', candidateId: 'c1', kitId: 'kit2', interviewerId: 'p3', submitted: false, dueAt: '2026-11-08', submittedAt: null, overallNotes: 'draft notes' },
+  ],
+  items: [
+    { scorecardId: 's1', criterionId: 'k1', rating: '4 Exceeds', evidenceHeard: 'Ran 12 clusters' },
+    { scorecardId: 's2', criterionId: 'k1', rating: '2 Partly meets', evidenceHeard: 'Only staging' },
+    { scorecardId: 's1', criterionId: 'k2', rating: '3 Meets', evidenceHeard: null },
+    { scorecardId: 's2', criterionId: 'k2', rating: '3 Meets', evidenceHeard: null },
+    { scorecardId: 's3', criterionId: 'k1', rating: '1 Below bar', evidenceHeard: 'draft' },
+  ],
+  criteria: [
+    { id: 'k3', criteriaVersionId: 'cv2', text: 'Go', mustHave: false, ordinal: 1, includedInLock: true },
+    { id: 'k2', criteriaVersionId: 'cv2', text: 'Terraform', mustHave: true, ordinal: 2, includedInLock: true },
+    { id: 'k1', criteriaVersionId: 'cv2', text: 'Kubernetes', mustHave: true, ordinal: 1, includedInLock: true },
+    { id: 'k4', criteriaVersionId: 'cv2', text: 'Left out', mustHave: true, ordinal: 4, includedInLock: false },
+    { id: 'old', criteriaVersionId: 'cv1', text: 'Old criterion', mustHave: true, ordinal: 1, includedInLock: true },
+  ],
+  outcomes: [{ candidateId: 'c2', kitId: 'kit2', decision: 'Proceed', reason: null, actorId: 'hm', at: '2026-11-06' }],
+  users: { p1: 'Panel 1', p2: 'Panel 2', p3: 'TA Lead 1' },
+});
+
+describe('ratingsCandidates', () => {
+  it('lists interview candidates by code with scorecards in and outcome', () => {
+    const list = ratingsCandidates(data());
+    expect(list.map((c) => [c.code, c.submitted, c.expected, c.outcome?.decision ?? null])).toEqual([
+      ['C-0001', 2, 3, null],
+      ['C-0002', 0, 0, 'Proceed'],
+    ]);
+  });
+});
+
+describe('buildGrid', () => {
+  it('uses the kit of the scorecards and its locked criteria, must-haves first', () => {
+    const grid = buildGrid(data(), 'c1');
+    expect(grid.kit?.id).toBe('kit2');
+    expect(grid.rows.map((r) => r.criterion)).toEqual(['Kubernetes', 'Terraform', 'Go']);
+  });
+
+  it('shows submitted scorecards and never a pending one', () => {
+    const grid = buildGrid(data(), 'c1');
+    expect(grid.columns.map((c) => [c.interviewer, c.submitted])).toEqual([
+      ['Panel 1', true],
+      ['Panel 2', true],
+      ['TA Lead 1', false],
+    ]);
+    expect(grid.rows[0].cells[2]).toBeNull();
+    expect(grid.columns[2].overallNotes).toBeNull();
+  });
+
+  it('marks ratings two or more levels apart for discussion', () => {
+    const grid = buildGrid(data(), 'c1');
+    expect(grid.rows.map((r) => r.discuss)).toEqual([true, false, false]);
+  });
+
+  it('carries ratings as given, with no total, average or rank', () => {
+    const grid = buildGrid(data(), 'c1');
+    expect(grid.rows[0].cells.slice(0, 2).map((c) => c?.rating)).toEqual(['4 Exceeds', '2 Partly meets']);
+    const keys = JSON.stringify(grid);
+    expect(keys).not.toMatch(/total|average|mean|rank|score"/i);
+  });
+
+  it('falls back to the newest published kit when a candidate has no scorecards', () => {
+    expect(kitFor(data(), 'c2')?.id).toBe('kit2');
+  });
+});
+
+describe('recordOutcome', () => {
+  const source = (result = { result: 'ok', message: 'Done.' }) => ({
+    loadRatings: async () => data(),
+    recordOutcome: vi.fn<RatingsDataSource['recordOutcome']>(async () => result),
+  });
+  const base = { candidateId: 'c1', kitId: 'kit2', reason: '', actorId: 'hm' };
+
+  it('sends the decision through the flow', async () => {
+    const s = source();
+    await recordOutcome(s, { ...base, decision: 'Hold', reason: ' wait for budget ' });
+    expect(s.recordOutcome).toHaveBeenCalledWith({ candidateId: 'c1', interviewKitId: 'kit2', decision: 'Hold', reason: 'wait for budget', actorId: 'hm' });
+  });
+
+  it('needs a decision, and a reason for Close', async () => {
+    await expect(recordOutcome(source(), { ...base, decision: null })).rejects.toBeInstanceOf(OutcomeRefusedError);
+    await expect(recordOutcome(source(), { ...base, decision: 'Close' })).rejects.toThrow('reason');
+  });
+
+  it('turns a refusal into an error with its message', async () => {
+    const s = source({ result: 'refused', message: 'An outcome is already recorded for this candidate.' });
+    await expect(recordOutcome(s, { ...base, decision: 'Proceed' })).rejects.toThrow('already recorded');
+  });
+});

@@ -73,7 +73,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource {
   currentUserId(): Promise<string | null>;
   listRequisitions(): Promise<Requisition[]>;
   loadBoard(requisitionId: string): Promise<BoardData>;
@@ -222,4 +222,79 @@ export interface CriteriaDataSource {
   updateCriterion(criterionId: string, edit: CriterionEdit): Promise<void>;
   /** Runs the "TA - App criteria decision" flow: the Teams card's lock and request-changes steps. */
   decideCriteria(request: CriteriaDecisionRequest): Promise<CriteriaDecisionResult>;
+}
+
+// Ratings and outcome
+
+export const RATINGS = ['1 Below bar', '2 Partly meets', '3 Meets', '4 Exceeds'] as const;
+export type Rating = (typeof RATINGS)[number];
+
+export const OUTCOMES = ['Proceed', 'Hold', 'Close'] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+export interface KitRow {
+  id: string;
+  version: number;
+  status: string | null;
+  criteriaVersionId: string | null;
+}
+
+export interface ScorecardRow {
+  id: string;
+  candidateId: string | null;
+  kitId: string | null;
+  interviewerId: string | null;
+  submitted: boolean;
+  dueAt: string | null;
+  submittedAt: string | null;
+  overallNotes: string | null;
+}
+
+export interface ScorecardItemRow {
+  scorecardId: string;
+  criterionId: string | null;
+  rating: Rating | null;
+  evidenceHeard: string | null;
+}
+
+export interface KitCriterionRow {
+  id: string;
+  criteriaVersionId: string;
+  text: string;
+  mustHave: boolean;
+  ordinal: number;
+  includedInLock: boolean;
+}
+
+export interface OutcomeRow {
+  candidateId: string;
+  kitId: string | null;
+  decision: string;
+  reason: string | null;
+  actorId: string | null;
+  at: string | null;
+}
+
+export interface RatingsData {
+  candidates: { id: string; code: string; queue: Queue | null }[];
+  kits: KitRow[];
+  scorecards: ScorecardRow[];
+  items: ScorecardItemRow[];
+  criteria: KitCriterionRow[];
+  outcomes: OutcomeRow[];
+  users: Record<string, string>;
+}
+
+export interface OutcomeRequest {
+  candidateId: string;
+  interviewKitId: string;
+  decision: Outcome;
+  reason: string | null;
+  actorId: string;
+}
+
+export interface RatingsDataSource {
+  loadRatings(requisitionId: string): Promise<RatingsData>;
+  /** Runs the "TA - App record outcome" flow: the Teams outcome card's steps. */
+  recordOutcome(request: OutcomeRequest): Promise<{ result: string; message: string }>;
 }

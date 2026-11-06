@@ -15,6 +15,7 @@ import { ArrowClockwise20Regular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import type { Requisition, TaOsData } from './data/types';
 import { CriteriaReview } from './screens/CriteriaReview';
+import { RatingsReview } from './screens/RatingsReview';
 import { RequisitionHome } from './screens/RequisitionHome';
 import { ScreeningQueues } from './screens/ScreeningQueues';
 
@@ -37,14 +38,14 @@ const useStyles = makeStyles({
 export interface LaunchParams {
   reqId: string | null;
   candidateId: string | null;
-  /** Which tab to open: home (default), criteria or queues. */
+  /** Which tab to open: home (default), criteria, queues or ratings. */
   page?: string | null;
   /** Dataverse URL, for links to the model-driven back office. */
   orgUrl?: string | null;
 }
 
-type Page = 'home' | 'criteria' | 'queues';
-const PAGES: readonly Page[] = ['home', 'criteria', 'queues'];
+type Page = 'home' | 'criteria' | 'queues' | 'ratings';
+const PAGES: readonly Page[] = ['home', 'criteria', 'queues', 'ratings'];
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
   const styles = useStyles();
@@ -95,6 +96,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           <Tab value="home">Home</Tab>
           <Tab value="criteria">Criteria</Tab>
           <Tab value="queues">Screening queues</Tab>
+          <Tab value="ratings">Ratings</Tab>
         </TabList>
         <span className={styles.spacer} />
         <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={() => setReloadKey((k) => k + 1)}>
@@ -116,7 +118,11 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           recordUrl={recordUrl}
           onOpenQueues={() => setPage('queues')}
           onOpenCriteria={() => setPage('criteria')}
+          onOpenRatings={() => setPage('ratings')}
         />
+      )}
+      {reqId && page === 'ratings' && (
+        <RatingsReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />
       )}
       {reqId && page === 'criteria' && (
         <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />
