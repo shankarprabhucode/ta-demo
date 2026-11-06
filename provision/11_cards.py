@@ -26,7 +26,8 @@ Two more flows are called by the code app (Power Apps V2 trigger), each running 
 App and the person the app sends, and answering result and message: "TA - App criteria decision" (lock_steps,
 request_changes_steps), "TA - App record outcome" (outcome_steps, which also stops a second outcome for the same
 candidate and kit, from the card or the app), "TA - App kit decision" (kit_decision_steps) and "TA - App brief
-acknowledge" (brief_acknowledge_steps).
+acknowledge" (brief_acknowledge_steps). "TA - App JD decision" (jd_decision_steps) approves an optimized JD; it has
+no card, because JD approval is an app page.
 
 The candidate card's Open button goes to the screening queues screen of the TA OS code app (ADR 0004) when the
 environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the candidate form in the model-driven app.
@@ -750,6 +751,121 @@ def flow_app_kit_decision() -> dict:
     return app_flow(try_actions, req_id, "App kit decision", KIT_INPUTS, ["interviewKitId", "decision", "actorId"])
 
 
+def jd_decision_steps(
+    req_id: str, jd_id: str, version: str, comment: str, source: str
+) -> tuple[list[tuple[str, dict]], list[tuple[str, dict]]]:
+    """Approve an optimized JD, or send it back to Draft. Approving supersedes the JD approved before it and makes this
+    one the requisition's JD in use. Only the code app's JD page decides this (CLAUDE.md: JD approval is an app page)."""
+    approve = [
+        (
+            "Approve_jd",
+            update_row(
+                "ta_jdversions",
+                f"@{{{jd_id}}}",
+                {
+                    "ta_versionstatus": v("Version status", "Approved"),
+                    "ta_approvedby@odata.bind": bind_or_null("systemusers", ACTOR),
+                    "ta_approvedat": "@{utcNow()}",
+                },
+            ),
+        ),
+        (
+            "List_approved_before",
+            list_rows(
+                "ta_jdversions",
+                f"_ta_requisition_value eq @{{{req_id}}} and ta_jdversionid ne @{{{jd_id}}} "
+                f"and ta_versionstatus eq {v('Version status', 'Approved')}",
+            ),
+        ),
+        (
+            "For_each_approved_before",
+            F.foreach(
+                "@outputs('List_approved_before')?['body/value']",
+                [
+                    (
+                        "Supersede_jd",
+                        update_row(
+                            "ta_jdversions",
+                            "@{items('For_each_approved_before')?['ta_jdversionid']}",
+                            {"ta_versionstatus": v("Version status", "Superseded")},
+                        ),
+                    )
+                ],
+            ),
+        ),
+        (
+            "Set_jd_in_use",
+            update_row("ta_requisitions", f"@{{{req_id}}}", {"ta_currentjdversion@odata.bind": f"/ta_jdversions(@{{{jd_id}}})"}),
+        ),
+        ("Log_approve", log_row(req_id, "Decision", "'Approve'", "JD version", jd_id, version, comment, source=source)),
+    ]
+    changes = [
+        ("Back_to_draft", update_row("ta_jdversions", f"@{{{jd_id}}}", {"ta_versionstatus": v("Version status", "Draft")})),
+        ("Log_changes", log_row(req_id, "Decision", "'RequestChanges'", "JD version", jd_id, version, comment, source=source)),
+    ]
+    return approve, changes
+
+
+JD_INPUTS = {
+    "jdVersionId": "The JD version the screen showed",
+    "decision": "Approve or RequestChanges",
+    "comment": "The person's comment; required for RequestChanges",
+    "actorId": "System user id of the person who decided",
+    "rowVersion": "The JD version's row version when the screen read it; empty skips the check",
+}
+
+
+def flow_app_jd_decision() -> dict:
+    """The code app's Approve and Request changes for an optimized JD. Refuses when the version is no longer Proposed or
+    changed since the screen read it, and Request changes without a comment."""
+    jd_row = "first(outputs('Get_jd')?['body/value'])"
+    req_id, jd_id, version = f"{jd_row}?['_ta_requisition_value']", f"{jd_row}?['ta_jdversionid']", f"{jd_row}?['ta_version']"
+    comment = f"if(empty(trim(coalesce({TB('comment')}, ''))), '(no comment)', {TB('comment')})"
+    approve, changes = jd_decision_steps(req_id, jd_id, version, comment, "App")
+    current = {
+        "and": [
+            {"equals": [f"@{jd_row}?['ta_versionstatus']", v("Version status", "Proposed")]},
+            {
+                "or": [
+                    {"equals": [f"@empty(coalesce({TB('rowVersion')}, ''))", True]},
+                    {"equals": [f"@string({jd_row}?['versionnumber'])", f"@{TB('rowVersion')}"]},
+                ]
+            },
+        ]
+    }
+    decide = condition(
+        {"and": [{"equals": [f"@{TB('decision')}", "Approve"]}]},
+        [*approve, ("Set_approved", set_var("result", "ok"))],
+        [
+            (
+                "If_comment",
+                condition(
+                    {"and": [{"equals": [f"@empty(trim(coalesce({TB('comment')}, '')))", False]}]},
+                    [*changes, ("Set_changed", set_var("result", "ok"))],
+                    [("Set_need_comment", set_var("message", "A comment is required to request changes."))],
+                ),
+            )
+        ],
+    )
+    stale = [
+        (
+            "Set_stale",
+            set_var(
+                "message",
+                "@{concat('JD v', string(" + version + "), ' is no longer Proposed or changed since the screen loaded. "
+                "Refresh and try again.')}",
+            ),
+        )
+    ]
+    try_actions = [
+        ("Get_jd", list_rows("ta_jdversions", f"ta_jdversionid eq @{{{TB('jdVersionId')}}}", None, 1)),
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+        ("Get_actor", list_rows("systemusers", f"systemuserid eq @{{{TB('actorId')}}}", None, 1)),
+        ("If_current", {**condition(current, [], stale), "actions": {"Decide": {**decide, "runAfter": {}}}}),
+    ]
+    return app_flow(try_actions, req_id, "App JD decision", JD_INPUTS, ["jdVersionId", "decision", "actorId"])
+
+
 BRIEF_INPUTS = {
     "marketBriefId": "The market brief the screen showed",
     "comment": "Optional comment",
@@ -1284,6 +1400,11 @@ APP_FLOWS = [
         "Called by the TA OS code app: acknowledge a market brief (the same steps as the brief card)",
         flow_app_brief_acknowledge,
     ),
+    (
+        "TA - App JD decision",
+        "Called by the TA OS code app: approve an optimized JD or request changes",
+        flow_app_jd_decision,
+    ),
 ]
 
 
@@ -1314,7 +1435,7 @@ def main() -> None:
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
     print(
-        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 1 notice: scorecard assigned; 4 app flows: criteria decision, record outcome, kit decision, brief acknowledge"
+        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 1 notice: scorecard assigned; 5 app flows: criteria decision, record outcome, kit decision, brief acknowledge, JD decision"
     )
     if args.write_only:
         for name, description, build in APP_FLOWS:

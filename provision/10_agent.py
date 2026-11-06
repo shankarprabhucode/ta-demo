@@ -114,6 +114,7 @@ def lookup_steps() -> list[tuple[str, dict]]:
         latest("List_criteria_versions", "ta_criteriaversions"),
         latest("List_briefs", "ta_marketbriefs"),
         latest("List_kits", "ta_interviewkits"),
+        latest("List_jds", "ta_jdversions"),
         ("List_candidates", list_rows("ta_candidates", f"_ta_requisition_value eq @{{{REQ_ID}}}", "ta_name asc")),
     ]
 
@@ -201,6 +202,7 @@ def flow_pending(req_link: str) -> dict:
             "Compose_items",
             compose(
                 "@{concat("
+                f"{if_proposed('List_jds', manager, 'approve optimized JD')}, "
                 f"{if_proposed('List_criteria_versions', manager, 'review and lock criteria')}, "
                 f"{if_proposed('List_briefs', recruiter, 'acknowledge market brief')}, "
                 "if(empty(body('Select_screened')), '', "
