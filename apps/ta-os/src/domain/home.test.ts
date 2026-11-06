@@ -138,6 +138,7 @@ describe('timeline', () => {
 describe('startAction', () => {
   const source = (now: RunState): HomeDataSource & { requestAction: Mock<HomeDataSource['requestAction']> } => ({
     loadHome: async () => home(),
+    loadAllRequisitions: async () => [],
     readRun: async () => now,
     requestAction: vi.fn<HomeDataSource['requestAction']>(async () => {}),
     requisitionTransition: async () => ({ from: '', to: '' }),
@@ -200,6 +201,7 @@ describe('statusAction', () => {
     const transition = vi.fn<HomeDataSource['requisitionTransition']>(async () => ({ from: 'Interviewing', to: 'Decision pending' }));
     const data = (rowVersion: string): HomeDataSource => ({
       loadHome: async () => home(),
+      loadAllRequisitions: async () => [],
       readRun: async () => ({ requestedAction: null, lastRun: null, rowVersion }),
       requestAction: async () => {},
       requisitionTransition: transition,

@@ -351,3 +351,34 @@ describe('JD review', () => {
     expect(screen.queryByRole('button', { name: 'Edit rewrite' })).toBeNull();
   });
 });
+
+describe('Requisitions list', () => {
+  function renderList() {
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <App data={createFakeData()} launch={{ reqId: null, candidateId: null }} />
+      </FluentProvider>,
+    );
+    return screen.findByRole('table', { name: 'Requisitions' });
+  }
+
+  it('opens on the list with status, candidates and what waits', async () => {
+    const table = await renderList();
+    expect(within(table).getByText('REQ-0002 Data analyst (synthetic)')).toBeTruthy();
+    const row = within(table).getByText('REQ-0001 Platform Engineer (synthetic)').closest('tr')!;
+    expect(within(row).getByText('Interviewing')).toBeTruthy();
+    expect(within(row).getByText(/decisions?$/)).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Criteria' })).toBeNull();
+  });
+
+  it('searches, opens a requisition and comes back', async () => {
+    const table = await renderList();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search requisitions' }), { target: { value: 'analyst' } });
+    await waitFor(() => expect(within(table).queryByText('REQ-0001 Platform Engineer (synthetic)')).toBeNull());
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search requisitions' }), { target: { value: '' } });
+    fireEvent.click(await within(table).findByText('REQ-0001 Platform Engineer (synthetic)'));
+    expect(await screen.findByRole('tab', { name: 'Home', selected: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'All requisitions' }));
+    expect(await screen.findByRole('table', { name: 'Requisitions' })).toBeTruthy();
+  });
+});

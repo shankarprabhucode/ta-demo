@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import type { HomeData } from '../data/types';
+import { filterRows, listRows } from './requisitions';
+
+const home = (code: string, status: HomeData['requisition']['status'], over: Partial<HomeData> = {}): HomeData => ({
+  requisition: {
+    id: code,
+    code,
+    name: code === 'REQ-1000' ? 'Senior data engineer' : 'Platform engineer',
+    status,
+    level: 'Senior',
+    location: 'Toronto',
+    hiringManagerId: 'hm',
+    recruiterId: null,
+    ownerId: 'hm',
+    openedAt: null,
+    requestedAction: null,
+    lastRun: null,
+    rowVersion: null,
+  },
+  jd: null,
+  criteria: null,
+  brief: null,
+  kit: null,
+  candidates: [],
+  log: [],
+  scorecards: { submitted: 0, pending: 0 },
+  users: { hm: 'HR Manager 1' },
+  ...over,
+});
+
+describe('listRows', () => {
+  it('counts candidates and lists what waits on people with the shared rules', () => {
+    const [row] = listRows([
+      home('REQ-1000', 'Interviewing', {
+        criteria: { id: 'cv', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null },
+        candidates: [
+          { id: 'c1', code: 'C-0001', queue: 'Interview' },
+          { id: 'c2', code: 'C-0002', queue: 'Mixed' },
+        ],
+      }),
+    ]);
+    expect(row).toMatchObject({ candidates: 2, inInterview: 1, levelLocation: 'Senior · Toronto', hiringManager: 'HR Manager 1', recruiter: null });
+    expect(row.waiting.map((w) => w.text)).toEqual([
+      'Review and lock criteria v2',
+      'Move to interview or hold: C-0002',
+      'Record the outcome once scorecards are in: C-0001',
+    ]);
+  });
+});
+
+describe('filterRows', () => {
+  const rows = listRows([home('REQ-999', 'Closed'), home('REQ-1000', 'Interviewing'), home('REQ-1001', 'Draft')]);
+
+  it('shows open requisitions newest first by default', () => {
+    expect(filterRows(rows, 'Open', '').map((r) => r.code)).toEqual(['REQ-1001', 'REQ-1000']);
+  });
+
+  it('filters closed and all, and searches code or title', () => {
+    expect(filterRows(rows, 'Closed', '').map((r) => r.code)).toEqual(['REQ-999']);
+    expect(filterRows(rows, 'All', '').map((r) => r.code)).toEqual(['REQ-1001', 'REQ-1000', 'REQ-999']);
+    expect(filterRows(rows, 'All', 'data eng').map((r) => r.code)).toEqual(['REQ-1000']);
+    expect(filterRows(rows, 'Open', '1001').map((r) => r.code)).toEqual(['REQ-1001']);
+  });
+});

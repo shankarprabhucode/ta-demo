@@ -27,7 +27,10 @@ import type {
  * Moves are accepted without the kernel's rules; the real app always goes through ta_Transition.
  */
 export function createFakeData(): TaOsData {
-  const requisitions: Requisition[] = [{ id: 'r1', code: 'REQ-0001', name: 'Platform Engineer (synthetic)', status: 'Interviewing' }];
+  const requisitions: Requisition[] = [
+    { id: 'r1', code: 'REQ-0001', name: 'Platform Engineer (synthetic)', status: 'Interviewing' },
+    { id: 'r2', code: 'REQ-0002', name: 'Data analyst (synthetic)', status: 'Draft' },
+  ];
   let status: RequisitionStatus = 'Interviewing';
   const board: BoardData = {
     candidates: [
@@ -301,6 +304,22 @@ export function createFakeData(): TaOsData {
       return { result: 'ok', message: 'Done.' };
     },
     loadHome: async () => home(),
+    loadAllRequisitions: async () => {
+      const draft = home();
+      return [
+        home(),
+        {
+          ...draft,
+          requisition: { ...draft.requisition, id: 'r2', code: 'REQ-0002', name: 'Data analyst (synthetic)', status: 'Draft' },
+          jd: null,
+          criteria: null,
+          brief: null,
+          kit: null,
+          candidates: [],
+          log: [],
+        },
+      ];
+    },
     requisitionTransition: async (_id, action, actorId, comment) => {
       const from = status;
       if (action === 'AllScorecardsIn' && status !== 'Interviewing') throw new Error('ta_Transition: not allowed');

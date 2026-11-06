@@ -1,17 +1,16 @@
 import {
   Button,
-  Dropdown,
   MessageBar,
   MessageBarBody,
-  Option,
   Spinner,
   Tab,
   TabList,
+  Text,
   Title3,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import { ArrowClockwise20Regular } from '@fluentui/react-icons';
+import { ArrowClockwise20Regular, ChevronLeft20Regular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import type { Requisition, TaOsData } from './data/types';
 import { CriteriaReview } from './screens/CriteriaReview';
@@ -20,6 +19,7 @@ import { KitReview } from './screens/KitReview';
 import { MarketBrief } from './screens/MarketBrief';
 import { MyScorecards } from './screens/MyScorecards';
 import { RatingsReview } from './screens/RatingsReview';
+import { RequisitionList } from './screens/RequisitionList';
 import { RequisitionHome } from './screens/RequisitionHome';
 import { ScreeningQueues } from './screens/ScreeningQueues';
 
@@ -33,7 +33,6 @@ const useStyles = makeStyles({
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
     flexWrap: 'wrap',
   },
-  picker: { minWidth: '320px' },
   spacer: { flex: 1 },
   center: { padding: tokens.spacingHorizontalL },
 });
@@ -69,7 +68,6 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       .then(([reqs, user]) => {
         setRequisitions(reqs);
         setActorId(user);
-        setReqId((current) => current ?? reqs[0]?.id ?? null);
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [data]);
@@ -82,23 +80,18 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
     <div className={styles.root}>
       <header className={styles.bar}>
         <Title3>TA OS</Title3>
-        {requisitions && (
-          <Dropdown
-            className={styles.picker}
-            aria-label="Requisition"
-            placeholder="Choose a requisition"
-            value={current ? label(current) : ''}
-            selectedOptions={reqId ? [reqId] : []}
-            onOptionSelect={(_, d) => setReqId(d.optionValue ?? null)}
-          >
-            {requisitions.map((r) => (
-              <Option key={r.id} value={r.id} text={label(r)}>
-                {label(r)}
-              </Option>
-            ))}
-          </Dropdown>
+        {!reqId ? (
+          <Text weight="semibold">Requisitions</Text>
+        ) : (
+          <>
+            <Button appearance="subtle" icon={<ChevronLeft20Regular />} onClick={() => setReqId(null)}>
+              All requisitions
+            </Button>
+            <Text weight="semibold">{current ? label(current) : ''}</Text>
+          </>
         )}
-        <TabList selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)}>
+        {reqId && (
+          <TabList selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)}>
           <Tab value="home">Home</Tab>
           <Tab value="jd">JD</Tab>
           <Tab value="criteria">Criteria</Tab>
@@ -108,6 +101,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           <Tab value="scorecards">My scorecards</Tab>
           <Tab value="ratings">Ratings</Tab>
         </TabList>
+        )}
         <span className={styles.spacer} />
         <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={() => setReloadKey((k) => k + 1)}>
           Refresh
@@ -119,6 +113,16 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         </MessageBar>
       )}
       {!requisitions && !error && <Spinner className={styles.center} label="Loading requisitions" />}
+      {!reqId && requisitions && (
+        <RequisitionList
+          data={data}
+          reloadKey={reloadKey}
+          onOpen={(id) => {
+            setPage('home');
+            setReqId(id);
+          }}
+        />
+      )}
       {reqId && page === 'home' && (
         <RequisitionHome
           key={reqId}

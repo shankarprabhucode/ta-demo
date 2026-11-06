@@ -159,6 +159,11 @@ export type RequisitionAction = 'AllScorecardsIn' | 'CloseRequisition';
 
 export interface HomeDataSource {
   loadHome(requisitionId: string): Promise<HomeData>;
+  /**
+   * Every requisition with what the list page needs: latest versions, candidates and outcome rows (the log holds only
+   * Outcome rows here). A few queries across all requisitions, not per requisition.
+   */
+  loadAllRequisitions(): Promise<HomeData[]>;
   /** Calls ta_Transition with Scope Requisition and Source App. */
   requisitionTransition(requisitionId: string, action: RequisitionAction, actorId: string | null, comment: string | null): Promise<TransitionResult>;
   readRun(requisitionId: string): Promise<RunState>;

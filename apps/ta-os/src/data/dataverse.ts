@@ -243,6 +243,107 @@ export function createDataverseData(): TaOsData {
       return home;
     },
 
+    async loadAllRequisitions(): Promise<HomeData[]> {
+      const active = 'statecode eq 0';
+      const outcomeKind = Number(Object.entries(Ta_activitylogsta_kind).find(([, k]) => k === 'Outcome')?.[0]);
+      const versionCols = ['_ta_requisition_value', 'ta_version', 'ta_versionstatus'];
+      const [reqs, jds, criteria, briefs, kits, candidates, outcomes] = await Promise.all([
+        Ta_requisitionsService.getAll({
+          select: [
+            'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', '_ta_hiringmanager_value',
+            '_ta_recruiter_value', '_owninguser_value', 'ta_openedat', 'createdon',
+          ],
+          filter: active,
+        }),
+        Ta_jdversionsService.getAll({ select: ['ta_jdversionid', ...versionCols], filter: active }),
+        Ta_criteriaversionsService.getAll({ select: ['ta_criteriaversionid', ...versionCols], filter: active }),
+        Ta_marketbriefsService.getAll({ select: ['ta_marketbriefid', ...versionCols], filter: active }),
+        Ta_interviewkitsService.getAll({ select: ['ta_interviewkitid', ...versionCols], filter: active }),
+        Ta_candidatesService.getAll({ select: ['ta_candidateid', '_ta_requisition_value', 'ta_candidatecode', 'ta_name', 'ta_queue'], filter: active }),
+        Ta_activitylogsService.getAll({
+          select: ['ta_activitylogid', '_ta_requisition_value', '_ta_candidate_value', 'ta_action'],
+          filter: `${active} and ta_kind eq ${outcomeKind} and _ta_candidate_value ne null`,
+        }),
+      ]);
+      /** The newest version per requisition, as an ArtifactVersion. */
+      const latest = <T extends { _ta_requisition_value?: string; ta_version?: number; ta_versionstatus?: number }>(
+        rows: T[],
+        table: string,
+        idOf: (row: T) => string,
+      ) => {
+        const out = new Map<string, ArtifactVersion>();
+        for (const row of rows) {
+          const req = row._ta_requisition_value;
+          if (!req) continue;
+          const seen = out.get(req);
+          if (seen && seen.version >= (row.ta_version ?? 0)) continue;
+          out.set(req, {
+            id: idOf(row),
+            table,
+            version: row.ta_version ?? 0,
+            status: row.ta_versionstatus !== undefined ? ((VERSION_STATUS as Record<number, string>)[row.ta_versionstatus] ?? null) : null,
+            decidedAt: null,
+            decidedById: null,
+          });
+        }
+        return out;
+      };
+      const jd = latest(unwrap(jds, 'job descriptions'), 'ta_jdversion', (r) => r.ta_jdversionid);
+      const cv = latest(unwrap(criteria, 'criteria versions'), 'ta_criteriaversion', (r) => r.ta_criteriaversionid);
+      const mb = latest(unwrap(briefs, 'market briefs'), 'ta_marketbrief', (r) => r.ta_marketbriefid);
+      const kt = latest(unwrap(kits, 'interview kits'), 'ta_interviewkit', (r) => r.ta_interviewkitid);
+      const allCandidates = unwrap(candidates, 'candidates');
+      const allOutcomes = unwrap(outcomes, 'outcomes');
+      const rows = unwrap(reqs, 'requisitions');
+      const users = await userNames(rows.flatMap((r) => [r._ta_hiringmanager_value ?? null, r._ta_recruiter_value ?? null, r._owninguser_value ?? null]));
+      return rows.map((r) => ({
+        requisition: {
+          id: r.ta_requisitionid,
+          code: r.ta_requisitioncode ?? '',
+          name: r.ta_name ?? '',
+          status: r.ta_status !== undefined ? (Ta_requisitionsta_status[r.ta_status] as RequisitionStatus) : null,
+          level: r.ta_level ?? null,
+          location: r.ta_location ?? null,
+          hiringManagerId: r._ta_hiringmanager_value ?? null,
+          recruiterId: r._ta_recruiter_value ?? null,
+          ownerId: r._owninguser_value ?? null,
+          openedAt: r.ta_openedat ?? r.createdon ?? null,
+          requestedAction: null,
+          lastRun: null,
+          rowVersion: null,
+        },
+        jd: jd.get(r.ta_requisitionid) ?? null,
+        criteria: cv.get(r.ta_requisitionid) ?? null,
+        brief: mb.get(r.ta_requisitionid) ?? null,
+        kit: kt.get(r.ta_requisitionid) ?? null,
+        candidates: allCandidates
+          .filter((c) => c._ta_requisition_value === r.ta_requisitionid)
+          .map((c) => ({
+            id: c.ta_candidateid,
+            code: c.ta_candidatecode ?? c.ta_name ?? c.ta_candidateid,
+            queue: c.ta_queue !== undefined ? (Ta_candidatesta_queue[c.ta_queue] as Queue) : null,
+          })),
+        log: allOutcomes
+          .filter((o) => o._ta_requisition_value === r.ta_requisitionid)
+          .map((o) => ({
+            id: o.ta_activitylogid,
+            kind: 'Outcome' as const,
+            action: o.ta_action ?? null,
+            from: null,
+            to: null,
+            actorId: null,
+            source: null,
+            comment: null,
+            artifact: null,
+            artifactVersion: null,
+            candidateId: o._ta_candidate_value ?? null,
+            occurredAt: null,
+          })),
+        scorecards: { submitted: 0, pending: 0 },
+        users,
+      }));
+    },
+
     async readRun(requisitionId): Promise<RunState> {
       const r = unwrap(
         await Ta_requisitionsService.get(guid(requisitionId), { select: ['ta_requestedaction', 'ta_lastrun', 'versionnumber'] }),
