@@ -49,6 +49,12 @@ Versions: each flow reads the highest existing version number and writes the nex
 The Teams cards in `cards/` are not generated in the POC; `docs/build/03-first-ai-flow.md` shows how to add the
 criteria-review card to the Extract criteria flow by hand.
 
+## Notices
+
+| Flow | Trigger | Does |
+|---|---|---|
+| `TA - Notify scorecard assigned` (step 11) | Scorecard created with Scorecard status Pending and an interviewer | Posts `cards/scorecard-assigned.json` to the interviewer (Flow bot, no wait) with a link to the scorecard on My scorecards. Writes nothing; a failure is an Error row on the requisition. |
+
 ## Called by the code app
 
 | Flow | Trigger | Does | Answers |

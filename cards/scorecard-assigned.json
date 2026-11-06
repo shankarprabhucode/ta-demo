@@ -1,0 +1,20 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "body": [
+    { "type": "TextBlock", "text": "${reqCode} · ${roleTitle}", "isSubtle": true, "wrap": true },
+    { "type": "TextBlock", "text": "You are on the interview panel for ${candidateCode}", "size": "Large", "weight": "Bolder", "wrap": true },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Interview kit", "value": "v${kitVersion}" },
+        { "title": "Scorecard due", "value": "${dueText}" }
+      ]
+    },
+    { "type": "TextBlock", "text": "After the interview, rate each criterion against the kit's rubric and note the evidence you heard. Your ratings stay your own until you submit.", "wrap": true, "spacing": "Medium" }
+  ],
+  "actions": [
+    { "type": "Action.OpenUrl", "title": "Open my scorecard", "url": "${scorecardUrl}" }
+  ]
+}

@@ -39,6 +39,11 @@ blocks the Dataverse action flows use to call Custom APIs until it is allowed fo
   tools, and require web answers to be cited and labelled advisory. Web answers stay in the chat: they are not stored
   in Dataverse and are not market findings. The market brief stays grounded on the curated dataset, so it is
   versioned, sourced and repeatable (CLAUDE.md rule 8 and "external market data feeds" are unchanged for the brief).
+- **Scorecard notice (added 2026-11-06, project owner's choice).** When a pending scorecard is created, the Flow
+  bot posts the interviewer a notice card with a link to that scorecard in the TA OS code app (ADR 0004). It is not a
+  sixth decision card: it carries no submit action, and ratings are entered only in the app. Filling the scorecard on
+  the card was considered and rejected: no drafts, the rubric would be cut to fit the card size limit, the
+  evidence-for-every-rating rule could not be checked on the card, and the rating rules would exist in two places.
 - **Connector policy.** The environment's own Advanced Connector Policy allows Dataverse "Perform an unbound action"
   and "Perform a bound action". The environment is kept out of the Microsoft-managed Default Environment Group.
 

@@ -30,7 +30,8 @@ candidate and kit, from the card or the app) and "TA - App kit decision" (kit_de
 The candidate card's Open button goes to the screening queues screen of the TA OS code app (ADR 0004) when the
 environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the candidate form in the model-driven app.
 Likewise the criteria card's Edit button and the kit card's Open button open the code app's Criteria and Interview
-kit screens.
+kit screens, and the scorecard notice ("TA - Notify scorecard assigned", a card without a decision, posted when a
+pending scorecard is created) opens the interviewer's scorecard on My scorecards.
 `--code-app-url <url>` stores it (the URL `pa app push` prints, without its query string).
 
 Usage: python provision/11_cards.py --env-url https://<org>.crm.dynamics.com [--write-only] [--code-app-url <url>]
@@ -161,6 +162,23 @@ def post_card(recipient_upn: str) -> dict:
                 "body/body/recipient/to": f"@{{{recipient_upn}}};",
                 "body/body/messageBody": "@{string(outputs('Compose_card'))}",
                 "body/body/updateMessage": "Thanks. Your decision is recorded in TA OS.",
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+    }
+
+
+def post_notice(recipient_upn: str) -> dict:
+    """Post a card to one person without waiting: a notice with a link, not a decision."""
+    return {
+        "type": "OpenApiConnection",
+        "inputs": {
+            "host": {"apiId": TEAMS_API, "connectionName": TEAMS_CONN, "operationId": "PostCardToConversation"},
+            "parameters": {
+                "poster": "Flow bot",
+                "location": "Chat with Flow bot",
+                "body/recipient": f"@{{{recipient_upn}}};",
+                "body/messageBody": "@{string(outputs('Compose_card'))}",
             },
             "authentication": "@parameters('$authentication')",
         },
@@ -874,6 +892,38 @@ def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
     return definition(trigger, with_catch(try_actions, "Candidate evidence", req_id))
 
 
+def flow_scorecard_assigned(app_url: str, code_app: str | None = None) -> dict:
+    """A new pending scorecard: a Teams notice to its interviewer with a link to the scorecard in TA OS. Assigned from
+    the app's Ratings tab or the back office alike. The interviewer rates in the app, where drafts, the full rubric and
+    the evidence rule are; the card carries no ratings."""
+    req_id, card_id = T("_ta_requisition_value"), T("ta_scorecardid")
+    kit = "first(outputs('Get_kit')?['body/value'])"
+    interviewer = "first(outputs('Get_interviewer')?['body/value'])"
+    url = (
+        f"concat('{code_app}?page=scorecards&reqId=', {req_id}, '&scorecardId=', {card_id})"
+        if code_app
+        else record_url(app_url, "ta_scorecard", card_id)
+    )
+    values = {
+        "reqCode": f"{REQ_ROW}?['ta_requisitioncode']",
+        "roleTitle": f"{REQ_ROW}?['ta_name']",
+        "candidateCode": f"coalesce({fmt(TRIGGER_ROW, '_ta_candidate_value')}, 'a candidate')",
+        "kitVersion": f"string(coalesce({kit}?['ta_version'], '?'))",
+        "dueText": f"if(empty({T('ta_dueat')}), 'No due date', formatDateTime({T('ta_dueat')}, 'd MMM yyyy'))",
+        "scorecardUrl": url,
+    }
+    try_actions = [
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+        ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{T('_ta_interviewkit_value')}}}", None, 1)),
+        ("Get_interviewer", list_rows("systemusers", f"systemuserid eq @{{{T('_ta_interviewer_value')}}}", None, 1)),
+        ("Compose_card", compose(card("scorecard-assigned", values))),
+        ("Post_notice", post_notice(f"{interviewer}?['domainname']")),
+    ]
+    when = f"@and(equals({T('ta_scorecardstatus')}, 'Pending'), not(empty({T('_ta_interviewer_value')})))"
+    trigger = row_trigger("ta_scorecard", "ta_scorecardstatus", when, message=1)
+    return definition(trigger, with_catch(try_actions, "Scorecard notice", req_id))
+
+
 def kit_decision_steps(
     req_id: str, kit_id: str, version: str, comment: str, source: str
 ) -> tuple[list[tuple[str, dict]], list[tuple[str, dict]]]:
@@ -1144,6 +1194,11 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
             flow_kit_ready(app_url, code_app),
         ),
         (
+            "TA - Notify scorecard assigned",
+            "New pending scorecard -> Teams notice to its interviewer with a link to the scorecard (no decision)",
+            flow_scorecard_assigned(app_url, code_app),
+        ),
+        (
             "TA - Card record outcome",
             f"{OUTCOME_AFTER} scorecards submitted -> card to the hiring manager: record the outcome",
             flow_record_outcome(app_url),
@@ -1197,7 +1252,7 @@ def main() -> None:
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
     print(
-        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 3 app flows: criteria decision, record outcome, kit decision"
+        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 1 notice: scorecard assigned; 3 app flows: criteria decision, record outcome, kit decision"
     )
     if args.write_only:
         for name, description, build in APP_FLOWS:

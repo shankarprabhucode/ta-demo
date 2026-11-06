@@ -10,6 +10,11 @@ Five cards, one per decision that shows "agent proposes, human approves". Everyt
 | `kit-ready.json` | Hiring manager | Publish the kit or request changes |
 | `record-outcome.json` | Hiring manager | Proceed, hold or close a candidate |
 
+One notice, not a decision: `scorecard-assigned.json` goes to an interviewer when a pending scorecard is created for
+them, with an **Open my scorecard** link to My scorecards in the TA OS code app. It is posted without waiting
+(Post card in a chat or channel), carries no `Action.Submit`, and asks nothing of the card itself: ratings are entered
+in the app, where drafts, the full rubric and the evidence rule are (ADR 0002, 2026-11-06).
+
 ## How a flow uses a template
 
 1. Paste the JSON into the Teams action **Post adaptive card and wait for a response** (Flow bot, to a user).
