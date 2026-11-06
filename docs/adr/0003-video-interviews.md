@@ -70,6 +70,26 @@ session was taken, not what was said. No transcription, no speech or facial anal
 | Identity | The Function's managed identity reaches Storage. It reaches Dataverse as an application user through an app registration that trusts the managed identity (federated credential), so no client secret exists. This is checked on the first build; if Dataverse cannot use it, the fallback is a certificate in Key Vault, which needs an amendment to this ADR. |
 | Region and billing | One resource group in the same geography as the TA environment, on the Azure subscription already used for Copilot Credits (ADR 0002), with a budget alert. |
 
+### Tech stack
+
+Versions and prices are confirmed against current Microsoft docs on the first build and recorded in its PR.
+
+| Layer | Choice |
+|---|---|
+| Site framework | React and TypeScript built with Vite; Fluent UI React v9 (Fluent 2), shared with the code app of ADR 0004; React Router; TanStack Query for API calls. |
+| Recording | Browser `getUserMedia` and `MediaRecorder`, no library. WebM in Chromium and Firefox, MP4 in Safari. |
+| Upload | `@azure/storage-blob`: each chunk is staged as a block with a write-only SAS and the blob is committed at the end of the answer, so a dropped connection loses one chunk, not the answer. |
+| Proctoring signals | Page Visibility API, window focus and blur, Fullscreen API, `screen.isExtended` (Chromium only), and the `@mediapipe/tasks-vision` face detector with its model file served from the site. |
+| Site tests | Vitest and Testing Library; Playwright end to end with Chromium's fake camera and microphone, so CI needs no device. |
+| Hosting and sign-in | Azure Static Web Apps, Standard plan, with a tenant-only Entra provider. Route rules make `/i/*` (candidate pages, link token only) anonymous and require sign-in on `/staff/*`. No MSAL in the site. |
+| API | Azure Functions, .NET 8 isolated worker, Flex Consumption, linked to the site. References `TA.Kernel`. `Microsoft.PowerPlatform.Dataverse.Client` with `Azure.Identity` for Dataverse; `Azure.Storage.Blobs` for user-delegation SAS. Tokens are 256-bit random values; only their SHA-256 hash is stored. xUnit tests. |
+| Storage | Containers `prompts` and `recordings` (`<requisition>/<video interview>/<answer>`). Shared-key access off; CORS allows only the site's origin; lifecycle rule deletes recordings after 90 days. |
+| Playback | The browser's own `<video>` element with a short-lived read SAS. No transcoding: Azure Media Services is retired and current browsers play both WebM and MP4. |
+| Infrastructure | Bicep under `apps/video-interview-api/infra/`, deployed by a new `provision/` step so `make build-env` still builds an environment end to end. |
+| CI/CD | GitHub Actions: build, lint and test on every push; deploy with OIDC federated sign-in to Azure (no stored credentials) and the Static Web Apps deploy action. |
+| Monitoring | Application Insights through the Functions integration; every call logs the interview's correlation id. |
+| Not used | Azure AI Speech, Azure Face, Azure Communication Services, Media Services, SignalR, Key Vault: they bring transcription, biometrics or live calls, which this ADR rules out, or store secrets that do not exist. |
+
 ### Data model
 
 Two new tables, both with a parental Requisition lookup so a case file still deletes as one unit. Both are written
@@ -114,7 +134,8 @@ project owner; resumes and other candidate data stay synthetic.
   reads as "by exactly one writer" for them.
 - MediaRecorder output differs by browser (WebM in Chromium and Firefox, MP4 in Safari); the player handles both and
   the site states the supported browsers.
-- Cost on TA-Dev is a few dollars a month at demo volumes: no Speech, Face or other AI services are used.
+- Cost on TA-Dev is about ten dollars a month at demo volumes, mostly the Static Web Apps Standard plan: no
+  Speech, Face or other AI services are used.
 
 ## Alternatives considered
 
