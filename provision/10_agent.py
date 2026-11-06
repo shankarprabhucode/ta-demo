@@ -141,7 +141,7 @@ def find_and_branch(found_actions: list[tuple[str, dict]], answer_compose: str) 
     )
 
 
-def flow_summary(app_url: str) -> dict:
+def flow_summary(req_link: str) -> dict:
     lines = select(
         "@outputs('List_candidates')?['body/value']",
         f"@concat('- ', item()?['ta_name'], ': ', coalesce({fmt('item()', 'ta_queue')}, 'no queue'))",
@@ -156,14 +156,14 @@ def flow_summary(app_url: str) -> dict:
         "'Candidates (', string(length(body('Select_candidates'))), '):', decodeUriComponent('%0A'), "
         "join(body('Select_candidates'), decodeUriComponent('%0A')), decodeUriComponent('%0A'), "
         f"'Last run: ', coalesce({FOUND}?['ta_lastrun'], 'nothing yet'), decodeUriComponent('%0A'), "
-        f"'Open in TA OS: {app_url}&pagetype=entityrecord&etn=ta_requisition&id=', {REQ_ID}"
+        f"'Open in TA OS: {req_link}', {REQ_ID}"
         ")}"
     )
     found = [*lookup_steps(), ("Select_candidates", lines), ("Compose_answer", compose(answer))]
     return definition(find_and_branch(found, "Compose_answer"))
 
 
-def flow_pending(app_url: str) -> dict:
+def flow_pending(req_link: str) -> dict:
     proposed = v("Version status", "Proposed")
     screened = "or(" + ", ".join(f"equals(item()?['ta_queue'], {v('Queue', q)})" for q in SCREENED) + ")"
 
@@ -217,7 +217,7 @@ def flow_pending(app_url: str) -> dict:
                 "@{concat("
                 f"'**', {FOUND}?['ta_requisitioncode'], '** pending decisions', decodeUriComponent('%0A'), "
                 "if(empty(outputs('Compose_items')), 'Nothing is waiting for a person.', outputs('Compose_items')), "
-                f"decodeUriComponent('%0A'), 'Open in TA OS: {app_url}&pagetype=entityrecord&etn=ta_requisition&id=', {REQ_ID}"
+                f"decodeUriComponent('%0A'), 'Open in TA OS: {req_link}', {REQ_ID}"
                 ")}"
             ),
         ),
@@ -237,7 +237,7 @@ FORM_INPUTS = {
 }
 
 
-def flow_create_requisition(app_url: str) -> dict:
+def flow_create_requisition(req_link: str) -> dict:
     field = "trim(coalesce(triggerBody()?['{}'], ''))".format
     requester = "first(outputs('Get_requester')?['body/value'])?['systemuserid']"
     created = "outputs('Create_requisition')?['body/{}']".format
@@ -249,7 +249,7 @@ def flow_create_requisition(app_url: str) -> dict:
     answer = (
         f"@{{concat('Created **', {code}, ' · ', {field('title')}, '** with you as hiring manager and JD v1. ', "
         "'Next: open it and choose Extract criteria.', decodeUriComponent('%0A'), "
-        f"'Open in TA OS: {app_url}&pagetype=entityrecord&etn=ta_requisition&id=', {created('ta_requisitionid')})}}"
+        f"'Open in TA OS: {req_link}', {created('ta_requisitionid')})}}"
     )
     corr = "@{outputs('Compose_correlation')}"
     create = [
@@ -348,6 +348,28 @@ def flow_create_requisition(app_url: str) -> dict:
     return definition(actions, FORM_INPUTS, ["title", "jdText", "requester"])
 
 
+def code_app_url(dv: Dataverse) -> str | None:
+    """The TA OS code app's play URL from the ta_CodeAppUrl environment variable (set by step 11), if any."""
+    definition = dv.first(
+        "environmentvariabledefinitions?$select=environmentvariabledefinitionid,defaultvalue&$filter=schemaname eq 'ta_CodeAppUrl'"
+    )
+    if not definition:
+        return None
+    value = dv.first(
+        "environmentvariablevalues?$select=value"
+        f"&$filter=_environmentvariabledefinitionid_value eq {definition['environmentvariabledefinitionid']}"
+    )
+    return (value or {}).get("value") or definition.get("defaultvalue") or None
+
+
+def requisition_link(dv: Dataverse | None) -> str:
+    """Start of the "Open in TA OS" link; the requisition id follows. The code app's Home when it is set (ADR 0004)."""
+    code_app = code_app_url(dv) if dv else None
+    if code_app:
+        return f"{code_app}?reqId="
+    return f"{app_url(dv)}&pagetype=entityrecord&etn=ta_requisition&id="
+
+
 def app_url(dv: Dataverse | None) -> str:
     if dv is None:
         return "https://<org>.crm.dynamics.com/main.aspx?appid=<app>"
@@ -381,7 +403,7 @@ def build_all(url: str) -> list[tuple[str, str, dict]]:
 
 def run(dv: Dataverse) -> None:
     connection_id = F.ensure_connection_reference(dv)
-    for name, description, defn in build_all(app_url(dv)):
+    for name, description, defn in build_all(requisition_link(dv)):
         F.upsert_flow(dv, name, description, defn, bool(connection_id), row=AGENT_FLOW)
 
 
@@ -391,7 +413,7 @@ def main() -> None:
     args = p.parse_args()
     print("3 agent flows: requisition summary, pending decisions, create requisition")
     if args.write_only:
-        for name, description, defn in build_all(app_url(None)):
+        for name, description, defn in build_all(requisition_link(None)):
             F.upsert_flow(None, name, description, defn, False)
         return
     if args.dry_run:

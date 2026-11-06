@@ -1,8 +1,13 @@
 # Build step 7: the TA OS code app
 
-The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The first screen is **Screening queues**:
-candidates by queue, the evidence for each must-have with its verbatim quote, and Move to interview, Put on hold and
-Return to review, each through `ta_Transition`. The model-driven app stays as the back office.
+The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The model-driven app stays as the back office.
+
+- **Home** (the landing page, `?reqId=`): status track, latest JD, criteria, brief and kit versions, candidate counts
+  per queue, what is waiting on whom (the same rules as the agent's pending-decisions tool), the four AI actions
+  (they set Requested action, as the back office does) and the Activity log as a timeline.
+- **Screening queues** (`?reqId=&candidateId=`, the candidate card's link): candidates by queue, the evidence for each
+  must-have with its verbatim quote, and Move to interview, Put on hold and Return to review, each through
+  `ta_Transition`.
 
 ## Once per environment, by hand
 
@@ -26,7 +31,7 @@ npx pa app push --non-interactive --solution-id <TA OS solution id>
 environment run `pa app init` there, then refresh the generated services:
 
 ```
-npx pa app add data-source --non-interactive --connector dataverse --table ta_requisition   # likewise ta_candidate, ta_evidenceversion, ta_evidenceitem, ta_criterion
+npx pa app add data-source --non-interactive --connector dataverse --table ta_requisition   # likewise ta_candidate, ta_evidenceversion, ta_evidenceitem, ta_criterion, ta_activitylog, ta_jdversion, ta_criteriaversion, ta_marketbrief, ta_interviewkit, systemuser
 npx pa app add dataverse-api --non-interactive --api-name ta_Transition                     # and WhoAmI
 ```
 
@@ -45,7 +50,12 @@ requisition and candidate selected:
 ```
 
 It writes the `ta_CodeAppUrl` environment variable and regenerates the card flows. While the variable is empty the
-button opens the candidate form in the model-driven app.
+button opens the candidate form in the model-driven app. Then rerun step 10 so the agent's "Open in TA OS" links go to
+the requisition's Home in the code app:
+
+```
+.venv/bin/python provision/10_agent.py --env-url https://<org>.crm.dynamics.com
+```
 
 ## Share
 
