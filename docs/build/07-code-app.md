@@ -7,6 +7,8 @@ The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The mode
   (they set Requested action, as the back office does) and the Activity log as a timeline.
 - **Criteria** (`?page=criteria&reqId=`, the criteria card's Edit link): review, edit before the lock, JD source
   sentences highlighted; Lock and Request changes run `TA - App criteria decision`.
+- **Interview kit** (`?page=kit&reqId=`, the kit card's Open link): questions by criterion with their four-level
+  rubric, probes per candidate; edit before publishing; Publish and Request changes run `TA - App kit decision`.
 - **Ratings** (`?page=ratings&reqId=`): submitted scorecards side by side per criterion, never totalled; pending ones
   shown empty; Record outcome runs `TA - App record outcome`.
 - **Screening queues** (`?reqId=&candidateId=`, the candidate card's link): candidates by queue, the evidence for each

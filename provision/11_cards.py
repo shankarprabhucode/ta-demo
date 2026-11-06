@@ -24,12 +24,13 @@ creates a Microsoft Teams connection once and assigns it to "TA OS Teams" in the
 saved but stay off. Safe to rerun.
 Two more flows are called by the code app (Power Apps V2 trigger), each running the same steps as its card with Source
 App and the person the app sends, and answering result and message: "TA - App criteria decision" (lock_steps,
-request_changes_steps) and "TA - App record outcome" (outcome_steps, which also stops a second outcome for the same
-candidate and kit, from the card or the app).
+request_changes_steps), "TA - App record outcome" (outcome_steps, which also stops a second outcome for the same
+candidate and kit, from the card or the app) and "TA - App kit decision" (kit_decision_steps).
 
 The candidate card's Open button goes to the screening queues screen of the TA OS code app (ADR 0004) when the
 environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the candidate form in the model-driven app.
-Likewise the criteria card's Edit button opens the code app's Criteria screen.
+Likewise the criteria card's Edit button and the kit card's Open button open the code app's Criteria and Interview
+kit screens.
 `--code-app-url <url>` stores it (the URL `pa app push` prints, without its query string).
 
 Usage: python provision/11_cards.py --env-url https://<org>.crm.dynamics.com [--write-only] [--code-app-url <url>]
@@ -668,6 +669,68 @@ def flow_app_record_outcome() -> dict:
     return app_flow(try_actions, req_id, "App record outcome", OUTCOME_INPUTS, ["candidateId", "interviewKitId", "decision", "actorId"])
 
 
+KIT_INPUTS = {
+    "interviewKitId": "The interview kit the screen showed",
+    "decision": "Publish or RequestChanges",
+    "comment": "The person's comment; required for RequestChanges",
+    "actorId": "System user id of the person who decided",
+    "rowVersion": "The kit's row version when the screen read it; empty skips the check",
+}
+
+
+def flow_app_kit_decision() -> dict:
+    """The code app's Publish and Request changes for an interview kit: the kit card's own steps, started from the
+    Interview kit screen. Refuses when the kit is no longer Proposed or changed since the screen read it, and Request
+    changes without a comment."""
+    kit_row = "first(outputs('Get_kit')?['body/value'])"
+    req_id, kit_id, version = f"{kit_row}?['_ta_requisition_value']", f"{kit_row}?['ta_interviewkitid']", f"{kit_row}?['ta_version']"
+    comment = f"if(empty(trim(coalesce({TB('comment')}, ''))), '(no comment)', {TB('comment')})"
+    publish, changes = kit_decision_steps(req_id, kit_id, version, comment, "App")
+    current = {
+        "and": [
+            {"equals": [f"@{kit_row}?['ta_versionstatus']", v("Version status", "Proposed")]},
+            {
+                "or": [
+                    {"equals": [f"@empty(coalesce({TB('rowVersion')}, ''))", True]},
+                    {"equals": [f"@string({kit_row}?['versionnumber'])", f"@{TB('rowVersion')}"]},
+                ]
+            },
+        ]
+    }
+    no_comment = [("Set_need_comment", set_var("message", "A comment is required to request changes."))]
+    decide = condition(
+        {"and": [{"equals": [f"@{TB('decision')}", "Publish"]}]},
+        [*publish, ("Set_published", set_var("result", "ok"))],
+        [
+            (
+                "If_comment",
+                condition(
+                    {"and": [{"equals": [f"@empty(trim(coalesce({TB('comment')}, '')))", False]}]},
+                    [*changes, ("Set_changed", set_var("result", "ok"))],
+                    no_comment,
+                ),
+            )
+        ],
+    )
+    stale = [
+        (
+            "Set_stale",
+            set_var(
+                "message",
+                "@{concat('Interview kit v', string(" + version + "), ' is no longer Proposed or changed since the screen loaded. "
+                "Refresh and try again.')}",
+            ),
+        )
+    ]
+    try_actions = [
+        ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{TB('interviewKitId')}}}", None, 1)),
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+        ("Get_actor", list_rows("systemusers", f"systemuserid eq @{{{TB('actorId')}}}", None, 1)),
+        ("If_current", {**condition(current, [], stale), "actions": {"Decide": {**decide, "runAfter": {}}}}),
+    ]
+    return app_flow(try_actions, req_id, "App kit decision", KIT_INPUTS, ["interviewKitId", "decision", "actorId"])
+
+
 def app_flow(try_actions: list[tuple[str, dict]], req_id: str, title: str, inputs: dict[str, str], required: list[str]) -> dict:
     """A flow the code app calls: result/message variables, the steps in a Try scope, an Error row if they fail, and
     the answer to the app."""
@@ -811,19 +874,11 @@ def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
     return definition(trigger, with_catch(try_actions, "Candidate evidence", req_id))
 
 
-def flow_kit_ready(app_url: str) -> dict:
-    req_id, kit_id, version = T("_ta_requisition_value"), T("ta_interviewkitid"), T("ta_version")
-    is_question = f"equals(item()?['ta_kind'], {v('Question kind', 'Question')})"
-    values = {
-        **common(req_id, version, kit_id),
-        "criteriaVersion": f"last(split(coalesce({fmt(TRIGGER_ROW, '_ta_criteriaversion_value')}, 'v?'), 'v'))",
-        "questionCount": "length(body('Filter_questions'))",
-        "criterionCount": "length(union(body('Select_question_criteria'), body('Select_question_criteria')))",
-        "probeCount": "length(body('Filter_probes'))",
-        "candidateCount": "length(union(body('Select_probe_candidates'), body('Select_probe_candidates')))",
-        "questionsText": f"join(body('Select_questions'), {NL})",
-        "kitUrl": record_url(app_url, "ta_interviewkit", kit_id),
-    }
+def kit_decision_steps(
+    req_id: str, kit_id: str, version: str, comment: str, source: str
+) -> tuple[list[tuple[str, dict]], list[tuple[str, dict]]]:
+    """Publish an interview kit, or send it back to Draft: shared by the Teams kit card and the code app. Publishing
+    does not move the requisition status."""
     publish = [
         (
             "Publish_kit",
@@ -837,12 +892,29 @@ def flow_kit_ready(app_url: str) -> dict:
                 },
             ),
         ),
-        ("Log_publish", log_row(req_id, "Decision", "'Publish'", "Interview kit", kit_id, version, comment_of())),
+        ("Log_publish", log_row(req_id, "Decision", "'Publish'", "Interview kit", kit_id, version, comment, source=source)),
     ]
     changes = [
         ("Back_to_draft", update_row("ta_interviewkits", f"@{{{kit_id}}}", {"ta_versionstatus": v("Version status", "Draft")})),
-        ("Log_changes", log_row(req_id, "Decision", "'RequestChanges'", "Interview kit", kit_id, version, comment_of())),
+        ("Log_changes", log_row(req_id, "Decision", "'RequestChanges'", "Interview kit", kit_id, version, comment, source=source)),
     ]
+    return publish, changes
+
+
+def flow_kit_ready(app_url: str, code_app: str | None = None) -> dict:
+    req_id, kit_id, version = T("_ta_requisition_value"), T("ta_interviewkitid"), T("ta_version")
+    is_question = f"equals(item()?['ta_kind'], {v('Question kind', 'Question')})"
+    values = {
+        **common(req_id, version, kit_id),
+        "criteriaVersion": f"last(split(coalesce({fmt(TRIGGER_ROW, '_ta_criteriaversion_value')}, 'v?'), 'v'))",
+        "questionCount": "length(body('Filter_questions'))",
+        "criterionCount": "length(union(body('Select_question_criteria'), body('Select_question_criteria')))",
+        "probeCount": "length(body('Filter_probes'))",
+        "candidateCount": "length(union(body('Select_probe_candidates'), body('Select_probe_candidates')))",
+        "questionsText": f"join(body('Select_questions'), {NL})",
+        "kitUrl": f"concat('{code_app}?page=kit&reqId=', {req_id})" if code_app else record_url(app_url, "ta_interviewkit", kit_id),
+    }
+    publish, changes = kit_decision_steps(req_id, kit_id, version, comment_of(), "Card")
     try_actions = [
         *people_steps(req_id, "manager"),
         ("List_questions", list_rows("ta_kitquestions", f"_ta_interviewkit_value eq @{{{kit_id}}}", "ta_ordinal asc")),
@@ -1069,7 +1141,7 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
         (
             "TA - Card kit ready",
             "Interview kit Proposed -> card to the hiring manager: publish or request changes",
-            flow_kit_ready(app_url),
+            flow_kit_ready(app_url, code_app),
         ),
         (
             "TA - Card record outcome",
@@ -1089,6 +1161,11 @@ APP_FLOWS = [
         "TA - App record outcome",
         "Called by the TA OS code app: record Proceed, Hold or Close for a candidate (the same steps as the outcome card)",
         flow_app_record_outcome,
+    ),
+    (
+        "TA - App kit decision",
+        "Called by the TA OS code app: publish an interview kit or request changes (the same steps as the kit card)",
+        flow_app_kit_decision,
     ),
 ]
 
@@ -1120,7 +1197,7 @@ def main() -> None:
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
     print(
-        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 2 app flows: criteria decision, record outcome"
+        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 3 app flows: criteria decision, record outcome, kit decision"
     )
     if args.write_only:
         for name, description, build in APP_FLOWS:
