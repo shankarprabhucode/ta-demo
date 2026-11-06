@@ -50,7 +50,9 @@ button opens the candidate form in the model-driven app.
 ## Share
 
 Share the app with the demo users: make.powerapps.com, Apps, TA OS, Share; or `npx pa app share`. Every user needs
-Power Apps Premium, pay-as-you-go, an App Pass or auto-claim.
+Power Apps Premium, pay-as-you-go, an App Pass or auto-claim. On TA-Dev (a Developer environment) the demo accounts
+ran the app once shared (2026-11-06). Each demo account also needs the System Administrator role on the environment
+(`00-new-environment.md`, C7); without it the app shows "missing prvReadta_requisition privilege".
 
 ## Run locally
 

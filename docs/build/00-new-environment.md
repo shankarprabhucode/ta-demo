@@ -51,6 +51,13 @@ If a step stops: fix what it names, then `make build-env ... FROM=<step>`.
 5. **Teams**: try a Website tab with the app URL (ADR 0002). Cards arrive in the Flow bot (Workflows) chat.
 6. **Users**: set Hiring manager and Recruiter on the demo requisition to the demo accounts who should get the cards
    (empty means the requisition owner gets them).
+7. **Demo user roles**: the POC has no access control (CLAUDE.md rule 6), so every demo account is a System
+   Administrator on the environment. Power Platform admin center > Manage > Environments > the environment > Settings >
+   Users + permissions > Users; for each demo account (recruiter, hiring manager, panel, TA lead, TA admin): select it >
+   Manage security roles > tick **System Administrator** > Save. Without it a demo account opening the app gets
+   "missing prvReadta_requisition privilege". A user appears in the list only after their first sign-in or after
+   **Add user**.
+8. **Code app**: build, push and share the TA OS code app and set the card link, `docs/build/07-code-app.md`.
 
 ## D. Check it works (10 minutes)
 
@@ -63,5 +70,6 @@ If a step stops: fix what it names, then `make build-env ... FROM=<step>`.
 | Run matching | candidates spread over Strong evidence / Mixed / Unclear / Needs review; one evidence card each |
 | Ask the agent "What is waiting on REQ-1000?" | a list of pending decisions with an Open in TA OS link |
 | Agent: "new requisition", fill the form | "Created REQ-…", with you as hiring manager |
+| Open the code app as the recruiter demo account | the requisition list loads; no privilege error |
 
 Activity log rows of kind Error on the requisition explain any card or flow failure.
