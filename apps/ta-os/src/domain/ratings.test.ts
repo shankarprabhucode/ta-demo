@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RatingsData, RatingsDataSource } from '../data/types';
-import { buildGrid, kitFor, OutcomeRefusedError, ratingsCandidates, recordOutcome } from './ratings';
+import { buildGrid, kitFor, outcomeBlocker, OutcomeRefusedError, ratingsCandidates, recordOutcome } from './ratings';
 
 const data = (): RatingsData => ({
   candidates: [
@@ -101,5 +101,19 @@ describe('recordOutcome', () => {
   it('turns a refusal into an error with its message', async () => {
     const s = source({ result: 'refused', message: 'An outcome is already recorded for this candidate.' });
     await expect(recordOutcome(s, { ...base, decision: 'Proceed' })).rejects.toThrow('already recorded');
+  });
+});
+
+describe('outcomeBlocker', () => {
+  it('allows the outcome once a scorecard is submitted on a kit', () => {
+    expect(outcomeBlocker(buildGrid(data(), 'c1'))).toBeNull();
+  });
+
+  it('explains when there are no scorecards or no kit', () => {
+    expect(outcomeBlocker(buildGrid(data(), 'c2'))).toMatch(/No scorecards on interview kit v2/);
+    const noKit = { ...data(), kits: [] };
+    expect(outcomeBlocker(buildGrid(noKit, 'c2'))).toMatch(/No interview kit yet/);
+    const pendingOnly = { ...data(), scorecards: data().scorecards.map((s) => ({ ...s, submitted: false })) };
+    expect(outcomeBlocker(buildGrid(pendingOnly, 'c1'))).toMatch(/No scorecard is submitted yet/);
   });
 });

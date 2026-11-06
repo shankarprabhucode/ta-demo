@@ -150,3 +150,13 @@ describe('Ratings', () => {
     expect(await within(screen.getByRole('region', { name: 'Outcome' })).findByText(/Hold · /)).toBeTruthy();
   });
 });
+
+describe('Ratings without scorecards', () => {
+  it('explains instead of offering the outcome form', async () => {
+    await openRatings();
+    fireEvent.click(screen.getByText('C-0006'));
+    const outcome = await screen.findByRole('region', { name: 'Outcome' });
+    expect(within(outcome).getByText(/No scorecard is submitted yet/)).toBeTruthy();
+    expect(within(outcome).queryByRole('button', { name: 'Record outcome' })).toBeNull();
+  });
+});

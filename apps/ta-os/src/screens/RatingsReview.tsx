@@ -27,7 +27,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { formatTime } from '../components/home/format';
 import type { Outcome, Rating, RatingsData, TaOsData } from '../data/types';
 import { OUTCOMES } from '../data/types';
-import { buildGrid, ratingsCandidates, recordOutcome } from '../domain/ratings';
+import { buildGrid, outcomeBlocker, ratingsCandidates, recordOutcome } from '../domain/ratings';
 
 const useStyles = makeStyles({
   root: { flex: 1, overflowY: 'auto', padding: tokens.spacingHorizontalL, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
@@ -236,6 +236,8 @@ export function RatingsReview({
                     {current.outcome.at ? ` · ${formatTime(current.outcome.at)}` : ''}
                     {current.outcome.reason ? ` · ${current.outcome.reason}` : ''}
                   </Body1>
+                ) : outcomeBlocker(grid) ? (
+                  <Body1 className={styles.muted}>{outcomeBlocker(grid)}</Body1>
                 ) : (
                   <>
                     <Caption1 className={styles.muted}>

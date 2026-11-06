@@ -101,6 +101,20 @@ function name(data: RatingsData, id: string | null): string {
   return (id && data.users[id]) || 'Interviewer';
 }
 
+/**
+ * Why the outcome cannot be recorded yet, or null when it can: the candidate needs an interview kit and at least one
+ * submitted scorecard on it, so a decision always follows an interview.
+ */
+export function outcomeBlocker(grid: Grid): string | null {
+  if (!grid.kit) return 'No interview kit yet. Build and publish the interview kit, then interviewers submit scorecards.';
+  if (!grid.columns.some((c) => c.submitted)) {
+    return grid.columns.length === 0
+      ? `No scorecards on interview kit v${grid.kit.version} yet. The outcome is recorded once interviewers have submitted theirs.`
+      : 'No scorecard is submitted yet. The outcome is recorded once at least one interviewer has submitted.';
+  }
+  return null;
+}
+
 export class OutcomeRefusedError extends Error {}
 
 /** Record Proceed, Hold or Close through the shared flow; Close needs a reason. */
