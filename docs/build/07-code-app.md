@@ -1,0 +1,66 @@
+# Build step 7: the TA OS code app
+
+The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The first screen is **Screening queues**:
+candidates by queue, the evidence for each must-have with its verbatim quote, and Move to interview, Put on hold and
+Return to review, each through `ta_Transition`. The model-driven app stays as the back office.
+
+## Once per environment, by hand
+
+1. Power Platform admin center, Manage, Environments, the environment, Settings, Product, Features: turn on
+   **Enable code apps**, Save.
+2. Node.js 22 and the Power Apps CLI on the machine: `npm install --global @microsoft/power-apps-cli`.
+3. `pa auth login` and sign in as an environment admin.
+
+## Build and push
+
+From `apps/ta-os/`:
+
+```
+npm ci
+npx pa app init --non-interactive --environment-id <environment-id> --display-name "TA OS"   # new environment only
+npm run build
+npx pa app push --non-interactive --solution-id <TA OS solution id>
+```
+
+`pa solution list` shows the solution id. `power.config.json` holds the environment and app id of TA-Dev; for another
+environment run `pa app init` there, then refresh the generated services:
+
+```
+npx pa app add data-source --non-interactive --connector dataverse --table ta_requisition   # likewise ta_candidate, ta_evidenceversion, ta_evidenceitem, ta_criterion
+npx pa app add dataverse-api --non-interactive --api-name ta_Transition                     # and WhoAmI
+```
+
+`src/generated/` and `.power/` are generated and committed so `make check` can type-check without an environment.
+Never edit them by hand.
+
+Push prints the play URL, `https://apps.powerapps.com/play/e/<environment-id>/app/<app-id>?…`.
+
+## Teams card link
+
+Store the play URL (the part before `?`) so the candidate card's Open button goes to Screening queues with the
+requisition and candidate selected:
+
+```
+.venv/bin/python provision/11_cards.py --env-url https://<org>.crm.dynamics.com --code-app-url "<play URL>"
+```
+
+It writes the `ta_CodeAppUrl` environment variable and regenerates the card flows. While the variable is empty the
+button opens the candidate form in the model-driven app.
+
+## Share
+
+Share the app with the demo users: make.powerapps.com, Apps, TA OS, Share; or `npx pa app share`. Every user needs
+Power Apps Premium, pay-as-you-go, an App Pass or auto-claim.
+
+## Run locally
+
+- `VITE_FAKE_DATA=1 npm run dev`: the screens on synthetic data in a plain browser, no environment needed.
+- `npx pa app run`: the app against Dataverse; open the Local Play URL it prints in the browser profile signed in to
+  the tenant.
+
+## Check
+
+Open the play URL as the recruiter demo account, choose the demo requisition, select a candidate in a screened queue,
+Move to interview. The candidate moves to Interview and the requisition's Activity log has a Transition row with
+action MoveToInterview, the recruiter as actor and Source App. Put another on hold without a reason: the dialog
+refuses until a reason is entered.

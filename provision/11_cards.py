@@ -22,7 +22,11 @@ README's repost-with-validationMessage loop is not built.
 Connections: the flows use the Dataverse reference from step 7 and a Teams reference, ta_teams, created here. A person
 creates a Microsoft Teams connection once and assigns it to "TA OS Teams" in the solution; until then the flows are
 saved but stay off. Safe to rerun.
-Usage: python provision/11_cards.py --env-url https://<org>.crm.dynamics.com [--write-only]
+The candidate card's Open button goes to the screening queues screen of the TA OS code app (ADR 0004) when the
+environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the candidate form in the model-driven app.
+`--code-app-url <url>` stores it (the URL `pa app push` prints, without its query string).
+
+Usage: python provision/11_cards.py --env-url https://<org>.crm.dynamics.com [--write-only] [--code-app-url <url>]
 """
 
 from __future__ import annotations
@@ -271,6 +275,10 @@ def record_url(app_url: str, entity: str, id_expr: str) -> str:
     return f"concat('{app_url}&pagetype=entityrecord&etn={entity}&id=', {id_expr})"
 
 
+def code_app_url(base: str, req_id: str, cand_id: str) -> str:
+    return f"concat('{base}?reqId=', {req_id}, '&candidateId=', {cand_id})"
+
+
 def common(req_id: str, version: str, artifact_id: str) -> dict[str, str]:
     return {
         "reqCode": f"{REQ_ROW}?['ta_requisitioncode']",
@@ -477,7 +485,7 @@ def flow_market_brief(app_url: str) -> dict:
     return definition(trigger, with_catch(try_actions, "Market brief", req_id))
 
 
-def flow_candidate_evidence(app_url: str) -> dict:
+def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
     req_id, cand_id = T("_ta_requisition_value"), T("ta_candidateid")
     ev = "first(outputs('Get_evidence')?['body/value'])"
     ev_id, version = f"{ev}?['ta_evidenceversionid']", f"{ev}?['ta_version']"
@@ -494,7 +502,7 @@ def flow_candidate_evidence(app_url: str) -> dict:
         "triageReason": f"coalesce({ev}?['ta_triagereason'], '')",
         "criteriaVersion": f"last(split(coalesce({fmt(ev, '_ta_criteriaversion_value')}, 'v?'), 'v'))",
         "evidenceText": f"join(body('Select_items'), {NL})",
-        "candidateUrl": record_url(app_url, "ta_candidate", cand_id),
+        "candidateUrl": code_app_url(code_app, req_id, cand_id) if code_app else record_url(app_url, "ta_candidate", cand_id),
     }
 
     def move(action: str) -> list[tuple[str, dict]]:
@@ -704,7 +712,50 @@ def ensure_teams_reference(dv: Dataverse) -> str | None:
     return connection_id
 
 
-def build_all(app_url: str) -> list[tuple[str, str, dict]]:
+CODE_APP_VARIABLE = "ta_CodeAppUrl"
+
+
+def code_app_setting(dv: Dataverse, new_url: str | None) -> str | None:
+    """The code app's play URL from the ta_CodeAppUrl environment variable, created in the solution on first use."""
+    definition = dv.first(
+        f"environmentvariabledefinitions?$select=environmentvariabledefinitionid,defaultvalue&$filter=schemaname eq '{CODE_APP_VARIABLE}'"
+    )
+    if not definition:
+        def_id = dv.create(
+            "environmentvariabledefinitions",
+            {
+                "schemaname": CODE_APP_VARIABLE,
+                "displayname": "TA OS code app URL",
+                "description": "Play URL of the TA OS code app; Teams cards open its screens when set (ADR 0004)",
+                "type": 100000000,
+            },
+            in_solution=True,
+        )
+        definition = {"environmentvariabledefinitionid": def_id, "defaultvalue": None}
+        print(f"env variable    {CODE_APP_VARIABLE} created")
+    def_id = definition["environmentvariabledefinitionid"]
+    value = dv.first(
+        f"environmentvariablevalues?$select=environmentvariablevalueid,value&$filter=_environmentvariabledefinitionid_value eq {def_id}"
+    )
+    if new_url:
+        url = new_url.split("?", 1)[0]
+        if value:
+            dv.update("environmentvariablevalues", value["environmentvariablevalueid"], {"value": url})
+        else:
+            dv.create(
+                "environmentvariablevalues",
+                {"value": url, "EnvironmentVariableDefinitionId@odata.bind": f"/environmentvariabledefinitions({def_id})"},
+                in_solution=True,
+            )
+        print(f"env variable    {CODE_APP_VARIABLE} = {url}")
+        return url
+    url = (value or {}).get("value") or definition.get("defaultvalue")
+    if not url:
+        print(f"env variable    {CODE_APP_VARIABLE} is empty: the candidate card opens the model-driven form")
+    return url or None
+
+
+def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str, dict]]:
     return [
         (
             "TA - Card criteria review",
@@ -715,7 +766,7 @@ def build_all(app_url: str) -> list[tuple[str, str, dict]]:
         (
             "TA - Card candidate evidence",
             "Candidate triaged by ta_Screen -> card to the recruiter: move to interview or hold",
-            flow_candidate_evidence(app_url),
+            flow_candidate_evidence(app_url, code_app),
         ),
         (
             "TA - Card kit ready",
@@ -730,11 +781,12 @@ def build_all(app_url: str) -> list[tuple[str, str, dict]]:
     ]
 
 
-def run(dv: Dataverse) -> None:
+def run(dv: Dataverse, new_code_app_url: str | None = None) -> None:
     dataverse = F.ensure_connection_reference(dv)
     teams = ensure_teams_reference(dv)
+    code_app = code_app_setting(dv, new_code_app_url)
     failed = []
-    for name, description, defn in build_all(A.app_url(dv)):
+    for name, description, defn in build_all(A.app_url(dv), code_app):
         try:
             F.upsert_flow(dv, name, description, defn, bool(dataverse and teams), teams_reference())
         except RuntimeError as exc:
@@ -747,6 +799,7 @@ def run(dv: Dataverse) -> None:
 def main() -> None:
     p = parser(__doc__)
     p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
+    p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
     print("5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome")
     if args.write_only:
@@ -756,7 +809,7 @@ def main() -> None:
     if args.dry_run:
         return
     try:
-        run(connect(args))
+        run(connect(args), args.code_app_url)
         print("done")
     except StepSkipped as exc:
         print(f"\nSKIPPED: {exc}")

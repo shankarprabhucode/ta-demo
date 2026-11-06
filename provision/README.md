@@ -32,7 +32,7 @@ make.powerapps.com under the gear icon > Session details > Instance url.
 | 9 | `09_kernel.py` | kernel plugin assembly (signed) and the Custom APIs `ta_Redact`, `ta_Screen`, `ta_Transition`; runs before step 7 | `kernel/` | the .NET 8 SDK on the machine (`brew install dotnet@8`) |
 | 7 | `07_flows.py` | 5 button flows and the Dataverse connection reference (assigned automatically) | `flows/README.md` | a Microsoft Dataverse connection; the connector policy allowing "Perform an unbound action" |
 | 10 | `10_agent.py` | 3 agent tools as Copilot Studio flows: requisition summary, pending decisions, create requisition | `cards/new-requisition.json` | the agent itself, by hand (`docs/build/05-teams-agent-cards.md`) |
-| 11 | `11_cards.py` | 5 decision card flows and the Teams connection reference (assigned automatically) | `cards/*.json` | a Microsoft Teams connection |
+| 11 | `11_cards.py` | 5 decision card flows, the Teams connection reference (assigned automatically) and the `ta_CodeAppUrl` environment variable | `cards/*.json` | a Microsoft Teams connection; the code app pushed (`docs/build/07-code-app.md`) for the candidate card to open it |
 | 8 | `08_demo_data.py` | demo requisition (opened by `ta_Transition`), JD v1, candidates with resumes; after matching and a kit, two candidates in Interview and synthetic scorecards. `--demo-state` also runs the AI buttons and seeds the decisions in between (logged as demo data) | `evals/synthetic/output` | without `--demo-state`: the clicks, then rerun step 8 for scorecards |
 | | `build_env.py` | runs 0-6, 9, 7, 10, 11, 8 in order, skips what needs a hand first, prints what is left | | |
 
