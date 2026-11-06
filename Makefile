@@ -1,4 +1,4 @@
-.PHONY: setup check kernel-test solution-pull solution-push synth evals schemas build-env preflight
+.PHONY: setup check app-check kernel-test solution-pull solution-push synth evals schemas build-env preflight
 
 VENV := .venv
 PY := $(VENV)/bin/python
@@ -7,13 +7,18 @@ ENV_URL ?= $(TA_ENV_URL)
 setup:
 	@command -v dotnet >/dev/null || echo "dotnet SDK not found: https://dotnet.microsoft.com/download (needed for the kernel)"
 	@command -v pac >/dev/null || echo "pac CLI not found: dotnet tool install --global Microsoft.PowerApps.CLI.Tool"
+	@command -v node >/dev/null || echo "Node.js 22 not found: https://nodejs.org (needed for the code app)"
+	@command -v pa >/dev/null || echo "pa CLI not found: npm install --global @microsoft/power-apps-cli (needed to push the code app)"
 	python3 -m venv $(VENV)
 	$(PY) -m pip install --quiet --upgrade pip
 	$(PY) -m pip install --quiet ruff jsonschema pyyaml
 
-check: schemas kernel-test
+check: schemas kernel-test app-check
 	$(VENV)/bin/ruff check evals scripts provision
 	$(VENV)/bin/ruff format --check evals scripts provision
+
+app-check:
+	cd apps/ta-os && npm ci --no-audit --no-fund --silent && npm run lint && npm run typecheck && npm test
 
 schemas:
 	$(PY) scripts/validate_schemas.py
