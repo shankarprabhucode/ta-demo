@@ -14,13 +14,13 @@ Four cooperating AI agents that help a talent-acquisition team, delivered inside
 
 People make every decision. Agents propose; humans approve.
 
-The purpose of phase 1 is a working, demonstrable proof of concept: one requisition taken end to end through all four agents, with every artifact versioned and every decision logged. It is deliberately small: one environment, one solution, no access control, the fewest tables, flows and cards that show the loop. The TA team builds and owns the low-code parts; developers own the kernel.
+The purpose of phase 1 is a working, demonstrable proof of concept: one requisition taken end to end through all four agents, with every artifact versioned and every decision logged. It is deliberately small: one environment, one solution, no access control, the fewest tables, flows and cards that show the loop. The TA team builds and owns the low-code parts; developers own the kernel and the code app.
 
 ## Architecture (do not change without an ADR)
 
 Built on Microsoft Power Platform in the TA team's existing environment. No Azure resources in phase 1; the only Azure use is billing: on TA-Dev the agent's Copilot Credits are billed pay-as-you-go to an Azure subscription through a Power Platform billing plan (ADR 0002).
 
-- **Screens:** one Power Apps app, opened in the browser from Teams links (model-driven apps can no longer be embedded in Teams; ADR 0002). Model-driven app over the case file tables, with custom pages for the review screens (criteria lock, screening queues, side-by-side ratings, case file history). Entra single sign-on comes from Teams.
+- **Screens:** one React code app, `TA OS` (React, TypeScript, Fluent UI 2 on `@microsoft/power-apps`), in the `TA OS` solution and opened in the browser from Teams links (ADR 0002, ADR 0004). It reads Dataverse through generated services and makes every decision through the kernel's Custom APIs; it never writes status or queue. Screens are moved from the model-driven app one at a time, screening queues first. The model-driven app over the case file tables stays as the back office (admin, troubleshooting, resume upload). Entra single sign-on comes from Power Apps.
 - **Chat:** one Copilot Studio agent published to Teams. It answers questions about a requisition, lists pending decisions, and starts a requisition from the New requisition form (ADR 0002). It may use web search for advisory labour-market questions only, never with candidate data; web answers stay in chat and never feed the market brief (ADR 0002). Its actions call Power Automate flows; it never writes Dataverse directly and holds no logic.
 - **Cards:** Adaptive Cards posted by Power Automate ("post a card and wait for a response") for five decisions: criteria lock, market brief acknowledgement, candidate queue move, kit publish, outcome. JD approval, scorecards and the side-by-side view are app pages. One card per decision, addressed to one role, carrying the requisition id and artifact version in its action payload. Cards update in place after the action.
 - **Case file:** Dataverse tables in one solution, `TA OS`. Every artifact is versioned (criteria v1, v2…) as new rows, never edited after lock. Each artifact table is written by exactly one agent's flows. Downstream rows carry a lookup to the exact upstream version they were built from.
@@ -39,6 +39,8 @@ Not in phase 1 (do not add without an ADR): security roles, business units, colu
 ## Repository layout
 
 ```
+apps/
+  ta-os/            React code app for the TA team's screens (ADR 0004)
 solutions/
   ta_os/            the one solution as unpacked source (pac solution unpack): tables, choices, env variables, Custom APIs, flows, prompts, app, Copilot Studio agent
 kernel/
@@ -74,6 +76,7 @@ docs/demo/          demo script and presenter notes
 - Dataverse: publisher prefix `ta_`. Tables, columns, flows and prompts are named in `data-model/naming.md`. Every editable table keeps Dataverse's row version; flows compare the version they read with the one the card or screen carried and refuse stale writes.
 - Users are referenced by Dataverse system user, which maps to the Entra object ID, never by email.
 - Kernel: C#, nullable enabled, analyzers on, xUnit. Pure logic in `TA.Kernel` has no reference to Dataverse SDKs. Plugins are thin wrappers that map Custom API parameters to kernel calls.
+- Code app: React, TypeScript strict, Fluent UI React v9, ESLint, Vitest. Reads use generated Dataverse services with `select`; every decision calls a Custom API, never a table update of status or queue. No numeric scores or rankings on any screen.
 - Prompts: never edit a released AI Builder prompt; create `<name> v<N+1>`, save a copy under `prompts/`, and update the flow to call it.
 - Schemas: every prompt output and card action payload has a JSON schema in `schemas/`; the flow's Parse JSON step uses that schema verbatim.
 - Cards: templates in `cards/` with placeholders; action payload always includes `reqId`, `artifact`, `version`, `action`.
@@ -85,7 +88,7 @@ docs/demo/          demo script and presenter notes
 
 - **Plan first.** For any task larger than a single flow or function, write a short plan (solutions, tables, flows, kernel files, tests, risks) and wait for approval before editing.
 - **Tests first** for everything in the kernel.
-- **Verify before claiming done:** run `make check` (kernel build and tests, solution checker, schema validation, ruff on evals). For prompt changes, run the synthetic eval set in the environment and record the result in `evals/results/`. Report the actual output, including failures.
+- **Verify before claiming done:** run `make check` (kernel build and tests, solution checker, schema validation, ruff on evals, code app lint, type check and tests). For prompt changes, run the synthetic eval set in the environment and record the result in `evals/results/`. Report the actual output, including failures.
 - **Stay in scope.** Don't add agents, tables, premium connectors or licences not in the current task. Propose them instead.
 - **Ask before** changing architecture, adding a connector that needs a DLP exception, adding access control, or deleting tables or data.
 - When unsure about a Dataverse, Power Automate, AI Builder or Copilot Studio detail, check the current Microsoft docs rather than guessing; note the doc URL in the PR description.
@@ -96,7 +99,7 @@ docs/demo/          demo script and presenter notes
 make setup          # dotnet SDK check, pac CLI check, Python venv for evals, pre-commit
 make preflight      # read-only checks of an environment before a build (ENV_URL=..., ACCOUNT=...)
 make build-env      # build an environment end to end: ENV_URL=... ACCOUNT=... [DEMO=1] [FROM=<step>]; see docs/build/00-new-environment.md
-make check          # kernel build + tests, solution checker, schema validation, ruff
+make check          # kernel build + tests, solution checker, schema validation, ruff, code app checks
 make kernel-test    # xUnit incl. redaction recall against synthetic manifest
 make solution-pull  # export solutions from the TA environment and unpack into solutions/
 make solution-push  # pack and import solutions into the TA environment

@@ -1,6 +1,6 @@
 # ADR 0004: TA team screens as a React code app
 
-Date: 2026-11-05. Status: proposed.
+Date: 2026-11-05. Status: accepted (2026-11-06).
 
 ## Context
 
