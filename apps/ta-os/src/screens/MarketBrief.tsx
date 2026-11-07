@@ -1,5 +1,4 @@
 import {
-  Badge,
   Body1,
   Button,
   Caption1,
@@ -20,7 +19,6 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {
-  Checkmark16Regular,
   DataBarVertical24Regular,
   Database16Regular,
   Diamond20Regular,
@@ -28,44 +26,39 @@ import {
   Money20Regular,
   PeopleCommunity20Regular,
   ShieldLock20Regular,
-  Warning16Regular,
 } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { formatTime } from '../components/home/format';
+import { formatDay, formatWhen as formatTime } from '../domain/format';
+import { Chip } from '../components/ui/Chip';
+import { C } from '../components/ui/colors';
 import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import type { BriefContent, BriefVersionRow, TaOsData } from '../data/types';
-import { acknowledgeBrief, canAcknowledge, findingGroups, formatValue } from '../domain/market';
+import { acknowledgeBrief, canAcknowledge, findingGroups, formatValue, numberMismatch } from '../domain/market';
 
 const useStyles = makeStyles({
-  query: { display: 'flex', gap: tokens.spacingHorizontalM, alignItems: 'flex-start', padding: tokens.spacingHorizontalL },
-  queryIcon: {
-    flexShrink: 0,
-    width: '36px',
-    height: '36px',
-    borderRadius: tokens.borderRadiusCircular,
-    backgroundColor: tokens.colorPaletteGreenBackground1,
-    color: tokens.colorPaletteGreenForeground1,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '20px',
-  },
-  queryText: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS, minWidth: 0 },
-  groups: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: tokens.spacingHorizontalL, alignItems: 'start' },
+  inputs: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap', padding: '12px 20px' },
+  inputsIcon: { color: C.met.text, display: 'flex' },
+  pre: { margin: 0, padding: '12px 20px', borderTop: `1px solid ${C.divider}`, whiteSpace: 'pre-wrap', fontFamily: 'Consolas, Menlo, monospace', fontSize: '12px', color: C.muted },
+  tiles: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' },
+  tile: { padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '4px' },
+  value: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, color: C.text },
+  groups: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '20px', alignItems: 'start' },
   findings: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
   finding: {
     display: 'flex',
     flexDirection: 'column',
-    gap: tokens.spacingVerticalXS,
-    padding: `${tokens.spacingVerticalM} 0`,
-    borderTop: `1px solid ${tokens.colorNeutralStroke3}`,
+    gap: '6px',
+    padding: '12px 0',
+    borderTop: `1px solid ${C.divider}`,
     ':first-child': { borderTop: 'none', paddingTop: 0 },
   },
   head: { display: 'flex', justifyContent: 'space-between', gap: tokens.spacingHorizontalM, alignItems: 'start' },
-  source: { display: 'flex', alignItems: 'flex-start', gap: tokens.spacingHorizontalXS, color: tokens.colorNeutralForeground2 },
-  sourceIcon: { flexShrink: 0, marginTop: '1px', color: tokens.colorNeutralForeground3 },
-  warn: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXXS, color: tokens.colorPaletteMarigoldForeground2 },
+  source: { display: 'flex', alignItems: 'flex-start', gap: '4px', color: C.muted },
+  sourceIcon: { flexShrink: 0, marginTop: '1px' },
+  flags: { display: 'flex', gap: '6px', flexWrap: 'wrap' },
+  muted: { color: C.muted },
+  link: { background: 'none', border: 'none', padding: 0, font: 'inherit', color: C.link, cursor: 'pointer', marginLeft: 'auto', ':hover': { textDecoration: 'underline' } },
 });
 
 const CATEGORY_ICON: Record<string, ReactElement> = {
@@ -74,7 +67,7 @@ const CATEGORY_ICON: Record<string, ReactElement> = {
   'Scarce skills': <Diamond20Regular />,
 };
 
-const CONFIDENCE_COLOR = { High: 'success', Medium: 'warning', Low: 'danger' } as const;
+const CONFIDENCE: Record<string, 'met' | 'partly' | 'notMet'> = { High: 'met', Medium: 'partly', Low: 'notMet' };
 
 type Message = { intent: 'success' | 'error'; text: string };
 
@@ -99,6 +92,7 @@ export function MarketBrief({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
+  const [showInputs, setShowInputs] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,13 +124,15 @@ export function MarketBrief({
   }, [data, brief]);
 
   const groups = useMemo(() => (content ? findingGroups(content) : []), [content]);
+  const confidences = new Set(content?.findings.map((f) => f.confidence).filter(Boolean));
+  const sameConfidence = confidences.size === 1 ? [...confidences][0] : null;
 
   if (!briefs) return <Spinner className={page.root} label="Loading market brief" />;
   if (!brief) {
     return (
       <div className={page.root}>
         <div className={page.page}>
-          <Body1>No market brief yet. Use Build market brief on Home once the criteria are proposed or locked.</Body1>
+          <Body1>No market brief yet. Use Build market brief on Overview once the criteria are proposed or locked.</Body1>
         </div>
       </div>
     );
@@ -186,22 +182,38 @@ export function MarketBrief({
         />
         {brief.status === 'Draft' && brief.id === briefs[0]?.id && (
           <MessageBar intent="info">
-            <MessageBarBody>This brief is still a draft. Use Build market brief on Home to propose a new version.</MessageBarBody>
+            <MessageBarBody>This brief is still a draft. Use Build market brief on Overview to propose a new version.</MessageBarBody>
           </MessageBar>
         )}
-        <section className={mergeClasses(page.card, styles.query)} aria-label="What was sent">
-          <span className={styles.queryIcon} aria-hidden>
-            <ShieldLock20Regular />
-          </span>
-          <div className={styles.queryText}>
-            <Text weight="semibold">What was sent</Text>
-            <Body1>{brief.querySummary || 'No query recorded on this brief.'}</Body1>
-            <Caption1 className={page.muted}>
-              Role, level, location and criterion names only. No candidate or employee data. Grounded on the synthetic market dataset
-              (phase 1). Advisory: it informs pay and sourcing conversations and decides nothing about candidates.
-            </Caption1>
+        <section className={page.card} aria-label="What was sent">
+          <div className={styles.inputs}>
+            <span className={styles.inputsIcon} aria-hidden>
+              <ShieldLock20Regular />
+            </span>
+            <Body1>
+              <Text weight="semibold">Inputs:</Text> role, level, location and criterion names only; no candidate or employee data. Synthetic market dataset (phase 1). Advisory:
+              it decides nothing about candidates.
+            </Body1>
+            <button type="button" className={styles.link} aria-expanded={showInputs} onClick={() => setShowInputs((v) => !v)}>
+              {showInputs ? 'Hide inputs' : 'View inputs'}
+            </button>
           </div>
+          {showInputs && <pre className={styles.pre}>{prettyInputs(brief.querySummary)}</pre>}
         </section>
+        {content && content.dataPoints.length > 0 && (
+          <div className={styles.tiles} aria-label="Figures">
+            {content.dataPoints.map((d) => (
+              <section key={d.id} className={mergeClasses(page.card, styles.tile)} aria-label={d.metric ?? d.name}>
+                <Caption1 className={styles.muted}>{d.metric ?? d.name}</Caption1>
+                <span className={styles.value}>{formatValue(d)}</span>
+                <Caption1 className={styles.muted}>
+                  {d.sourceName ?? 'Market dataset'}
+                  {d.asOf ? ` · as of ${formatDay(d.asOf)}` : ''}
+                </Caption1>
+              </section>
+            ))}
+          </div>
+        )}
         {!content ? (
           <Spinner label="Loading findings" />
         ) : groups.length === 0 ? (
@@ -209,34 +221,48 @@ export function MarketBrief({
         ) : (
           <div className={styles.groups}>
             {groups.map((g) => (
-              <SectionCard key={g.category} title={g.category} icon={CATEGORY_ICON[g.category] ?? <Lightbulb20Regular />}>
+              <SectionCard
+                key={g.category}
+                title={g.category}
+                icon={CATEGORY_ICON[g.category] ?? <Lightbulb20Regular />}
+                aside={sameConfidence && g === groups[0] ? <Caption1 className={styles.muted}>All findings: {sameConfidence} confidence</Caption1> : undefined}
+              >
                 <ul className={styles.findings}>
-                  {g.findings.map((f) => (
-                    <li key={f.id} className={styles.finding}>
-                      <div className={styles.head}>
-                        <Body1>{f.text}</Body1>
-                        {f.confidence && (
-                          <Badge appearance="tint" color={CONFIDENCE_COLOR[f.confidence]}>
-                            {f.confidence} confidence
-                          </Badge>
-                        )}
-                      </div>
-                      {f.source ? (
-                        <Caption1 className={styles.source}>
-                          <Database16Regular className={styles.sourceIcon} aria-hidden />
-                          <span>
-                            Source: {f.source.sourceName ?? 'Market dataset'} · {f.source.name} · {f.source.metric}: {formatValue(f.source)}
-                            {f.source.asOf ? ` · as of ${f.source.asOf}` : ''}
+                  {g.findings.map((f) => {
+                    const mismatch = numberMismatch(f, f.source);
+                    return (
+                      <li key={f.id} className={styles.finding}>
+                        <div className={styles.head}>
+                          <Body1>{f.text}</Body1>
+                          {f.confidence && !sameConfidence && (
+                            <Chip kind={CONFIDENCE[f.confidence] ?? 'neutral'} size="small">
+                              {f.confidence} confidence
+                            </Chip>
+                          )}
+                        </div>
+                        {mismatch && (
+                          <span className={styles.flags}>
+                            <Chip kind="partly" size="small">
+                              Sentence says {mismatch.stated}; the source says {mismatch.source}
+                            </Chip>
                           </span>
-                        </Caption1>
-                      ) : (
-                        <Caption1 className={styles.warn}>
-                          <Warning16Regular aria-hidden /> The cited data point was not found; treat this finding with care.
-                        </Caption1>
-                      )}
-                      {f.citation && <Caption1 className={page.muted}>Citation: {f.citation}</Caption1>}
-                    </li>
-                  ))}
+                        )}
+                        {f.source ? (
+                          <Caption1 className={styles.source}>
+                            <Database16Regular className={styles.sourceIcon} aria-hidden />
+                            <span>
+                              {f.source.sourceName ?? 'Market dataset'} · {f.source.metric}: {formatValue(f.source)}
+                              {f.source.asOf ? ` · as of ${formatDay(f.source.asOf)}` : ''}
+                            </span>
+                          </Caption1>
+                        ) : (
+                          <Chip kind="partly" size="small">
+                            The cited data point was not found{f.citation ? ` (${f.citation})` : ''}; treat this finding with care
+                          </Chip>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </SectionCard>
             ))}
@@ -244,8 +270,8 @@ export function MarketBrief({
         )}
       </div>
       {open && (
-        <DecisionBar text="Read the findings and their sources, then acknowledge the brief.">
-          <Button appearance="primary" icon={<Checkmark16Regular />} disabled={busy} onClick={() => setConfirming(true)}>
+        <DecisionBar label="Brief decision" text="Acknowledging records that you have read this brief, with your name. It stays advisory and decides nothing about candidates.">
+          <Button appearance="primary" disabled={busy} onClick={() => setConfirming(true)}>
             Acknowledge
           </Button>
         </DecisionBar>
@@ -275,6 +301,16 @@ export function MarketBrief({
       )}
     </div>
   );
+}
+
+/** The stored query, pretty-printed when it is JSON; shown only behind "View inputs". */
+function prettyInputs(query: string | null): string {
+  if (!query) return 'No query recorded on this brief.';
+  try {
+    return JSON.stringify(JSON.parse(query), null, 2);
+  } catch {
+    return query;
+  }
 }
 
 function errorText(e: unknown): string {

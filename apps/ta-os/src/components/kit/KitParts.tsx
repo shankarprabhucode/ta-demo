@@ -72,6 +72,8 @@ export function QuestionCard({
   onEdit: () => void;
 }) {
   const styles = useStyles();
+  // Collapsed by default: four dense columns per question hid the questions themselves.
+  const [open, setOpen] = useState(false);
   return (
     <Card className={styles.card} size="small" aria-label={label}>
       <div className={styles.head}>
@@ -79,14 +81,21 @@ export function QuestionCard({
         {editable && <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${label}`} onClick={onEdit} />}
       </div>
       {note && <Caption1 className={styles.muted}>{note}</Caption1>}
-      <div className={styles.rubric} role="list" aria-label="Rubric">
-        {LEVELS.map((l) => (
-          <div key={l.key} className={mergeClasses(styles.level, styles[l.key])} role="listitem">
-            <Caption1 className={styles.levelName}>{l.label}</Caption1>
-            <Body1>{question.rubric[l.key] || '—'}</Body1>
-          </div>
-        ))}
+      <div>
+        <Button size="small" appearance="transparent" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? 'Hide rubric' : 'Show rubric · 4 levels'}
+        </Button>
       </div>
+      {open && (
+        <div className={styles.rubric} role="list" aria-label="Rubric">
+          {LEVELS.map((l) => (
+            <div key={l.key} className={mergeClasses(styles.level, styles[l.key])} role="listitem">
+              <Caption1 className={styles.levelName}>{l.label}</Caption1>
+              <Body1>{question.rubric[l.key] || '—'}</Body1>
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CriterionCard } from '../components/criteria/CriterionCard';
 import { DecisionDialog, EditDialog } from '../components/criteria/Dialogs';
 import { JdPanel } from '../components/criteria/JdPanel';
-import { formatTime } from '../components/home/format';
+import { formatWhen as formatTime } from '../domain/format';
 import { DecisionBar, VersionHeader } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import type { CriteriaDecision, CriteriaVersionRow, CriterionDetail, CriterionEdit, TaOsData } from '../data/types';
@@ -197,7 +197,14 @@ export function CriteriaReview({
               />
             ))}
           </div>
-          <JdPanel title="Job description" segments={segments} selectedId={selectedId} onSelect={setSelectedId} />
+          <JdPanel
+            title="Job description"
+            segments={segments}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            leftOut={new Set((criteria ?? []).filter((c) => (open ? leaveOut.has(c.id) : !c.includedInLock)).map((c) => c.id))}
+            ordinals={Object.fromEntries((criteria ?? []).map((c) => [c.id, c.ordinal]))}
+          />
         </div>
       )}
       </div>

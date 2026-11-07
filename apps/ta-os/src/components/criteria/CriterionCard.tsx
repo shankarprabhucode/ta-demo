@@ -1,5 +1,6 @@
-import { Badge, Body1, Button, Caption1, Card, Switch, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { Body1, Button, Caption1, Card, Switch, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { Edit16Regular, TextQuote16Regular, Warning16Regular } from '@fluentui/react-icons';
+import { Chip, PriorityChip } from '../ui/Chip';
 import type { CriterionDetail } from '../../data/types';
 
 const useStyles = makeStyles({
@@ -94,15 +95,18 @@ export function CriterionCard({
             {c.text}
           </Text>
           <div className={styles.badges}>
-            <Badge appearance="tint" color={c.mustHave ? 'brand' : 'informative'}>
-              {c.mustHave ? 'Must have' : 'Nice to have'}
-            </Badge>
+            <PriorityChip mustHave={c.mustHave} size="small" />
             {c.flag !== 'None' && (
-              <Badge appearance="tint" color={c.flag === 'Discriminatory' ? 'danger' : 'warning'}>
+              <Chip kind={c.flag === 'Discriminatory' ? 'notMet' : 'partly'} size="small">
                 Flagged: {c.flag}
-              </Badge>
+              </Chip>
             )}
-            {!deciding && <Badge appearance="outline">{c.includedInLock ? 'In the lock' : 'Left out'}</Badge>}
+            {!deciding &&
+              (c.includedInLock ? (
+                <Chip kind="met" size="small">In the lock</Chip>
+              ) : (
+                <Chip kind="unclear" size="small">Left out of lock</Chip>
+              ))}
           </div>
         </div>
         {editable && (
@@ -118,6 +122,11 @@ export function CriterionCard({
           />
         )}
       </div>
+      {!deciding && !c.includedInLock && (
+        <Caption1 className={styles.muted}>
+          Left out of the lock{c.flagReason ? `: ${c.flagReason}` : ' by the hiring manager'}. Screening, the JD rewrite and the interview kit do not use it.
+        </Caption1>
+      )}
       {c.flag !== 'None' && c.flagReason && (
         <Caption1 className={styles.flag}>
           <Warning16Regular aria-hidden />

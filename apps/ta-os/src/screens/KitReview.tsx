@@ -16,11 +16,12 @@ import {
 } from '@fluentui/react-components';
 import { Briefcase24Regular, ChatHelp20Regular, PersonQuestionMark20Regular, ShieldCheckmark16Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { formatTime } from '../components/home/format';
+import { formatWhen as formatTime } from '../domain/format';
 import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
+import { StatusBanner } from '../components/ui/Parts';
 import { KitDecisionDialog, KitEditDialog, QuestionCard } from '../components/kit/KitParts';
-import type { KitContent, KitDecision, KitQuestionEdit, KitQuestionRow, KitVersionRow, TaOsData } from '../data/types';
+import type { KitContent, KitDecision, KitQuestionEdit, KitQuestionRow, KitVersionRow, TaOsData, HomeData } from '../data/types';
 import { canDecideKit, canEditKit, decideKit, probeGroups, questionGroups, saveKitQuestion } from '../domain/kit';
 
 const useStyles = makeStyles({
@@ -56,9 +57,15 @@ export function KitReview({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
+  const [cards, setCards] = useState<HomeData['cards']>([]);
 
   useEffect(() => {
     let cancelled = false;
+    // Scorecards still pending on an older kit, for the version warning.
+    data
+      .loadHome(requisitionId)
+      .then((h) => !cancelled && setCards(h.cards))
+      .catch(() => undefined);
     data
       .listKits(requisitionId)
       .then((rows) => {
@@ -94,12 +101,14 @@ export function KitReview({
     return (
       <div className={page.root}>
         <div className={page.page}>
-          <Body1>No interview kit yet. Use Build interview kit on Home once candidates are in Interview.</Body1>
+          <Body1>No interview kit yet. Use Build interview kit on Overview once candidates are in Interview.</Body1>
         </div>
       </div>
     );
   }
 
+  const newest = kits.filter((k) => k.status === 'Published').sort((a, b) => b.version - a.version)[0] ?? null;
+  const onOlder = newest ? cards.filter((c) => !c.submitted && c.kitVersion !== null && c.kitVersion < newest.version) : [];
   const editable = canEditKit(kit.status);
   const open = canDecideKit(kit.status);
 
@@ -165,10 +174,16 @@ export function KitReview({
             </Button>
           }
         />
+        {newest && onOlder.length > 0 && (
+          <StatusBanner tone="waiting" lead={`${onOlder.length} pending ${onOlder.length === 1 ? 'scorecard is' : 'scorecards are'} on an older kit.`}>
+            Kit v{newest.version} is published, but {onOlder.length === 1 ? 'one interviewer is' : 'some interviewers are'} still on v
+            {Math.min(...onOlder.map((c) => c.kitVersion!))}. Ratings will compare two rubrics; the Ratings tab flags each one.
+          </StatusBanner>
+        )}
         {kit.status === 'Draft' && kit.id === kits[0]?.id && (
           <MessageBar intent="info">
             <MessageBarBody>
-              Changes were requested on this kit. Use Build interview kit on Home to make a new version to review and publish.
+              Changes were requested on this kit. Use Build interview kit on Overview to make a new version to review and publish.
             </MessageBarBody>
           </MessageBar>
         )}

@@ -43,7 +43,7 @@ export function FilterBar({ filter, options, onChange }: { filter: DashboardFilt
   const changed = JSON.stringify({ ...filter, mine: false }) !== JSON.stringify(NO_FILTER);
 
   return (
-    <div className={mergeClasses(card.card, styles.bar)} role="search" aria-label="Filter the dashboard">
+    <div className={mergeClasses(card.card, styles.bar)} role="search" aria-label="Filter requisitions">
       <Filter16Regular className={styles.icon} aria-hidden />
       {pick('Recruiter', 'Any recruiter', filter.recruiterId, options.recruiters.map((p) => ({ value: p.id, text: p.name })), (v) =>
         onChange({ ...filter, recruiterId: v }),

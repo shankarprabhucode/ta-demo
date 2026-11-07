@@ -2,57 +2,55 @@
 
 The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The model-driven app stays as the back office.
 
-- **Landing page** (no `reqId`): a left navigation with Dashboard, Inbox and Requisitions (`?page=` picks one).
-- **Dashboard** (opens first), top to bottom:
-  - A scope line (open requisitions; decisions waiting on people and the oldest age) with the My requisitions switch
-    (recruiter or hiring manager), then one filter bar: recruiter, hiring manager, location, level and opened period. A
-    filter that is set is drawn in the brand colour; the last filter is remembered in the browser only.
-  - Counts: candidates in screening and in interview, decisions waiting on people and pending scorecards, each with its
-    oldest age in days, and outcomes recorded (Proceed, Hold, Close). Decisions waiting turns amber when one has waited
-    over 3 days; amber is used only for that.
-  - Needs attention: a work queue of the decisions waiting, oldest first (up to 10), with tabs for all, hiring managers
-    and recruiters; over 3 days is marked; a row opens the page where the decision is made.
-  - Beside it, Pipeline (requisitions by stage, candidates by queue with empty queues left out) and Workload (candidates
-    waiting for review per recruiter, decisions waiting per hiring manager; select a person to filter by them).
-  - Requisitions to watch: tabs for the 5 with most candidates waiting for review, the 5 most recently opened, and those
-    stalled (open, 14 days or more in one status), each with stage, days in stage, next decision and recruiter.
-  - Beside it, Trends: requisitions opened per week (from the first week with one, within 8 weeks) and average days in
-    the current status.
-  - Bars are plain Fluent UI markup; no chart library. Ages come from `createdon` of the proposed version, the latest
-    Transition row of the requisition or candidate, and pending scorecards' `createdon`. Rankings are of requisitions or
-    workload only: no candidate scores, rankings or ratings, and nothing per interviewer. Same query as the list.
-- **Inbox**: coming soon. A placeholder for application intake (LinkedIn External Apply to a TA OS page, Apply Connect
-  through the ATS, or a demo mailbox with synthetic emails); nothing is connected and intake needs its own ADR.
-- **Requisitions**: every requisition with status, level and location, hiring manager
-  and recruiter, candidates and how many are in interview, what is waiting on people (the same rules as Home and the
-  agent) and the opened date; Open, All or Closed and a search on code or role. Opening one puts its code, role and status, level,
-  location, hiring manager and recruiter in the top bar with its tabs below; ‹ Home, beside Refresh, goes back to the page it was opened from.
-- **Home** (`?reqId=`): status track, latest JD, criteria, brief and kit versions, candidate counts
-  per queue, what is waiting on whom (the same rules as the agent's pending-decisions tool), the four AI actions
-  (they set Requested action, as the back office does) and the Activity log as a timeline. Under the status track,
-  the person's status step through `ta_Transition`: **All scorecards are in** (Interviewing to Decision pending, once
-  no scorecard is pending) and **Close requisition** (from Decision pending, naming candidates without an outcome).
-- **JD** (`?page=jd&reqId=`): job description versions; for an optimized one, the original and the rewrite side by side
-  with removed and added paragraphs marked, the change summary and compliance notes; edit the rewrite before approving;
-  Approve and Request changes run `TA - App JD decision`. Optimize JD (an AI action on Home, once criteria are locked)
-  runs `TA - Optimize JD`.
-- **Criteria** (`?page=criteria&reqId=`, the criteria card's Edit link): review, edit before the lock, JD source
-  sentences highlighted; Lock and Request changes run `TA - App criteria decision`.
-- **Market** (`?page=market&reqId=`, the brief card's Open link): the exact query sent (role, level, location,
-  criterion names only), findings by category with confidence and the data point each one cites; Acknowledge runs
-  `TA - App brief acknowledge`.
-- **Interview kit** (`?page=kit&reqId=`, the kit card's Open link): questions by criterion with their four-level
-  rubric, probes per candidate; edit before publishing; Publish and Request changes run `TA - App kit decision`.
-- **My scorecards** (`?page=scorecards&reqId=`): the signed-in interviewer's own scorecards; per criterion the kit's
-  questions and this candidate's probes, a rating (nothing preselected) with the rubric line beside each level, and the
-  evidence heard (required for any rating); Save draft, then Submit, after which the scorecard is read-only. Never
-  shows other interviewers' ratings. Scorecards are written by people, directly, as in the back office.
-- **Ratings** (`?page=ratings&reqId=`), also: Add interviewer creates a pending scorecard on the published kit (one per
-  interviewer, candidate and kit); a pending one without ratings can be removed. submitted scorecards side by side per criterion, never totalled; pending ones
-  shown empty; Record outcome runs `TA - App record outcome`.
-- **Screening queues** (`?reqId=&candidateId=`, the candidate card's link): candidates by queue, the evidence for each
-  must-have with its verbatim quote, and Move to interview, Put on hold and Return to review, each through
-  `ta_Transition`.
+The screens follow the UX redesign hand-off (taos-handoff: SPEC.md, design-tokens.json, mockups). Colours, chips, the
+rating control and the sticky action bar come from `src/theme.ts` and `src/components/ui/`; one blue (#0F5FAE) for the
+current stage and the one primary button. Dates read "Nov 6, 4:17 PM"; events read as sentences; no raw JSON, event
+names or markdown on screen. Ratings are never totalled, averaged or ranked; screening shows evidence, never a score.
+
+- **Top bar** (every page): TA OS, Dashboard · Requisitions · Interviews, and "Viewing as {name} · {roles}". Roles are
+  worked out per requisition from its hiring manager, recruiter and scorecards. They are labels, not permissions
+  (CLAUDE.md rule 6): a person acting on someone else's decision sees whose it is, and the action is logged under their
+  own name.
+- **Dashboard** (opens first, `?page=dashboard`): Your work. Act now lists the decisions the viewer can make (oldest
+  first, each with an SLA chip: neutral, Due today, Overdue · n days; limits in `SLA_DAYS`, `src/domain/work.ts`).
+  Waiting on others is grouped by requisition and says what blocks it (pending scorecards, from whom, earliest due, older
+  kit). Requisitions you recruit for. Beside it: Governance alerts (scorecard on an older kit, an interviewer on a
+  candidate outside Interview, an outcome without a reason), Pipeline by stage, candidates by queue. Scope: requisitions
+  where the viewer is recruiter or hiring manager; everyone else sees all open ones, with a note.
+- **Requisitions** (`?page=requisitions`): every requisition with stage, people, queue counts, what waits and when it
+  opened; Open, All or Closed, search, and the filters that used to be on the dashboard.
+- **Interviews** (`?page=interviews`): the viewer's scorecards across requisitions; opening one opens the scorecard.
+- **Requisition header**: back link, code and name, stage chip, level · location · opened · hiring manager · recruiter
+  (you), Refresh, and the tabs Overview · Job description · Criteria · Market · Screening · Interview kit · Ratings ·
+  Activity. Six stages everywhere (Draft, Criteria, Screening, Interviewing, Decision, Closed), mapped from the seven
+  stored statuses for display only (`src/domain/stages.ts`).
+- **Overview** (`?reqId=`): lifecycle rail; a status banner for what blocks the outcome (and the status step through
+  `ta_Transition`: Move to Decision, Close requisition); What happens next, one card per person; Governed artifacts (AI
+  draft → human decision, with names, times and what the lock left out); Draft with AI, each action enabled or greyed
+  with its reason (`aiActionStates`); recent activity with a filter.
+- **Job description** (`?page=jd&reqId=`): the JD rendered (markdown headings and lists), or Compare with the version it
+  was built from, word by word; what was removed; one tagged change list (Compliance, Scope, Clarity); history; Approve
+  JD and Request changes in the bottom bar run `TA - App JD decision`.
+- **Criteria** (`?page=criteria&reqId=`): review and edit before the lock; each criterion's source line numbered in the
+  JD; criteria left out of the lock marked there and on the card with the reason; Lock and Request changes run
+  `TA - App criteria decision`.
+- **Market** (`?page=market&reqId=`): inputs behind View inputs; figures as tiles from the source data points; findings
+  by category with one source line; a sentence whose number disagrees with its source is flagged; confidence shown only
+  when it varies. Acknowledge runs `TA - App brief acknowledge`.
+- **Screening** (`?page=queues&reqId=&candidateId=`): a matrix, one column per must-have with Met, Partly or Unclear,
+  grouped by queue with the recruiter's decisions first; Why opens the evidence rule, what was found and the verified
+  quote. Select candidates, give a reason, then Move to Interview or Hold: one `ta_Transition` call per candidate, each
+  logged with the reason. Sort by decision or ID only. The board stays as a second view.
+- **Interview kit** (`?page=kit&reqId=`): questions by criterion with the rubric behind a toggle, probes per candidate, a
+  warning when pending scorecards are on an older kit; Publish and Request changes run `TA - App kit decision`.
+- **Ratings** (`?page=ratings&reqId=`): candidates by readiness (ready, waiting on scorecards, decided); submitted
+  scorecards side by side with score tiles and Agree, Within 1 or Differ (tinted on a must-have); pending scorecards
+  listed apart, removable from a menu after confirming; every scorecard kept whatever kit it was issued on, flagged when
+  older. Record outcome needs Proceed, Hold or Close and a reason, and runs `TA - App record outcome`.
+- **Scorecard** (`?page=scorecards&reqId=&scorecardId=`, from Interviews): the 1–4 rating control with the chosen
+  level's rubric, all four behind a toggle, a jump list of criteria, n of m rated, evidence required for every rating, a
+  banner when a newer kit is published; Save draft and Submit in the bottom bar. Never shows other interviewers'
+  ratings.
 
 ## Once per environment, by hand
 

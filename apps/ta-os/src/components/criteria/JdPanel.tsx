@@ -20,7 +20,9 @@ const useStyles = makeStyles({
   heading: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS },
   icon: { color: tokens.colorBrandForeground1, display: 'flex' },
   text: { whiteSpace: 'pre-wrap', lineHeight: tokens.lineHeightBase500, margin: 0 },
-  mark: { backgroundColor: tokens.colorPaletteYellowBackground2, color: 'inherit', cursor: 'pointer', borderRadius: '3px', padding: '0 2px' },
+  mark: { backgroundColor: '#FCEFDC', color: 'inherit', cursor: 'pointer', borderRadius: '3px', padding: '0 2px' },
+  out: { backgroundColor: 'transparent', textDecorationLine: 'line-through', textDecorationColor: '#9A9A9A', color: '#5C5C5C', outline: '1px dashed #9A9A9A' },
+  num: { fontSize: '10px', fontWeight: tokens.fontWeightSemibold, color: '#5C5C5C', marginLeft: '2px' },
   active: { backgroundColor: tokens.colorPaletteYellowBackground3, outline: `2px solid ${tokens.colorPaletteMarigoldBorderActive}` },
   muted: { color: tokens.colorNeutralForeground3 },
 });
@@ -30,11 +32,17 @@ export function JdPanel({
   segments,
   selectedId,
   onSelect,
+  leftOut,
+  ordinals,
 }: {
   title: string;
   segments: JdSegment[] | null;
   selectedId: string | null;
   onSelect: (criterionId: string) => void;
+  /** Criteria left out of the lock: their source lines are marked as such, not highlighted like the rest. */
+  leftOut: ReadonlySet<string>;
+  /** Each criterion's number, shown beside its source line. */
+  ordinals: Record<string, number>;
 }) {
   const styles = useStyles();
   const active = useRef<HTMLElement | null>(null);
@@ -57,14 +65,20 @@ export function JdPanel({
           {segments.map((s, i) => {
             if (s.criterionIds.length === 0) return <span key={i}>{s.text}</span>;
             const isActive = selectedId !== null && s.criterionIds.includes(selectedId);
+            const out = s.criterionIds.every((id) => leftOut.has(id));
             return (
               <mark
                 key={i}
                 ref={isActive ? (el) => void (active.current = el) : undefined}
-                className={mergeClasses(styles.mark, isActive && styles.active)}
+                className={mergeClasses(styles.mark, out && styles.out, isActive && styles.active)}
                 onClick={() => onSelect(s.criterionIds[0])}
+                title={out ? 'Left out of the lock' : undefined}
               >
                 {s.text}
+                <sup className={styles.num}>
+                  {s.criterionIds.map((id) => ordinals[id]).filter(Boolean).join(',')}
+                  {out ? ' left out' : ''}
+                </sup>
               </mark>
             );
           })}

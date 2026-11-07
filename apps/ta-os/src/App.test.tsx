@@ -217,8 +217,10 @@ async function openKit() {
 }
 
 describe('Interview kit', () => {
-  it('shows questions by criterion with all four rubric levels and no candidate rating', async () => {
+  it('shows questions by criterion with the four rubric levels behind a toggle, and no candidate rating', async () => {
     const questions = await openKit();
+    expect(within(questions).queryByRole('list', { name: 'Rubric' })).toBeNull();
+    fireEvent.click(within(questions).getAllByRole('button', { name: 'Show rubric · 4 levels' })[0]!);
     expect(within(questions).getByText('Tell me about a production Kubernetes incident you handled.')).toBeTruthy();
     const rubric = within(questions).getAllByRole('list', { name: 'Rubric' })[0];
     expect(within(rubric).getAllByRole('listitem')).toHaveLength(4);
@@ -256,6 +258,7 @@ describe('Interview kit', () => {
     fireEvent.change(within(dialog).getByLabelText('3 Meets'), { target: { value: 'Walks through their own incident end to end.' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Question saved.')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show rubric · 4 levels' })[0]!);
     expect(await screen.findByText('Walks through their own incident end to end.')).toBeTruthy();
   });
 });
@@ -350,14 +353,18 @@ describe('Home status step', () => {
 });
 
 describe('Market brief', () => {
-  it('shows what was sent and every finding with its source and confidence', async () => {
+  it('keeps the inputs behind View inputs, shows figures from the source, and flags a sentence that disagrees', async () => {
     renderApp();
     fireEvent.click(await screen.findByRole('tab', { name: 'Market' }));
     const sent = await screen.findByRole('region', { name: 'What was sent' });
+    expect(within(sent).queryByText(/Platform Engineer · Senior · Toronto/)).toBeNull();
+    fireEvent.click(within(sent).getByRole('button', { name: 'View inputs' }));
     expect(within(sent).getByText(/Platform Engineer · Senior · Toronto/)).toBeTruthy();
-    const pay = await screen.findByRole('region', { name: 'Pay' });
+    expect(within(await screen.findByRole('region', { name: 'Median pay' })).getByText(/135,000 CAD/)).toBeTruthy();
+    const pay = screen.getByRole('region', { name: 'Pay' });
     expect(within(pay).getByText('High confidence')).toBeTruthy();
-    expect(within(pay).getByText(/Source: Synthetic salary survey/)).toBeTruthy();
+    expect(within(pay).getByText('Sentence says 130,000; the source says 135,000 CAD')).toBeTruthy();
+    expect(within(pay).queryByText(/Citation:/)).toBeNull();
     const scarce = screen.getByRole('region', { name: 'Scarce skills' });
     expect(within(scarce).getByText(/cited data point was not found/)).toBeTruthy();
     expect(screen.queryByText(/C-000/)).toBeNull();
