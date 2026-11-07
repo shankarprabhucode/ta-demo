@@ -352,13 +352,43 @@ describe('JD review', () => {
   });
 });
 
+function renderLanding() {
+  render(
+    <FluentProvider theme={webLightTheme}>
+      <App data={createFakeData()} launch={{ reqId: null, candidateId: null }} />
+    </FluentProvider>,
+  );
+}
+
+describe('Landing dashboard', () => {
+  it('opens on the dashboard with counts and charts, and no scores', async () => {
+    renderLanding();
+    expect(await screen.findByRole('tab', { name: 'Dashboard', selected: true })).toBeTruthy();
+    const open = await screen.findByRole('group', { name: 'Open requisitions' });
+    expect(within(open).getByText('5')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Requisitions by stage' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Candidates by queue' })).toBeTruthy();
+    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
+  });
+
+  it('lists the requisitions behind a kind of decision and opens one', async () => {
+    renderLanding();
+    const list = await screen.findByRole('group', { name: 'Lock criteria requisitions' });
+    fireEvent.click(within(list).getByText('REQ-0003 QA lead (synthetic)'));
+    expect(await screen.findByRole('tab', { name: 'Home', selected: true })).toBeTruthy();
+  });
+
+  it('shows the inbox as coming soon', async () => {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('tab', { name: /Inbox/ }));
+    expect(await screen.findByText('Coming soon')).toBeTruthy();
+  });
+});
+
 describe('Requisitions list', () => {
-  function renderList() {
-    render(
-      <FluentProvider theme={webLightTheme}>
-        <App data={createFakeData()} launch={{ reqId: null, candidateId: null }} />
-      </FluentProvider>,
-    );
+  async function renderList() {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Requisitions' }));
     return screen.findByRole('table', { name: 'Requisitions' });
   }
 

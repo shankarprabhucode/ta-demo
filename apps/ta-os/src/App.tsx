@@ -1,4 +1,5 @@
 import {
+  Badge,
   Button,
   MessageBar,
   MessageBarBody,
@@ -10,10 +11,18 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import { ArrowClockwise20Regular, ChevronLeft20Regular } from '@fluentui/react-icons';
+import {
+  ArrowClockwise20Regular,
+  ChevronLeft20Regular,
+  DataBarVertical20Regular,
+  DocumentBulletList20Regular,
+  Mail20Regular,
+} from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import type { Requisition, TaOsData } from './data/types';
 import { CriteriaReview } from './screens/CriteriaReview';
+import { Dashboard } from './screens/Dashboard';
+import { Inbox } from './screens/Inbox';
 import { JdReview } from './screens/JdReview';
 import { KitReview } from './screens/KitReview';
 import { MarketBrief } from './screens/MarketBrief';
@@ -35,6 +44,13 @@ const useStyles = makeStyles({
   },
   spacer: { flex: 1 },
   center: { padding: tokens.spacingHorizontalL },
+  landing: { flex: 1, display: 'flex', minHeight: 0 },
+  nav: {
+    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalS}`,
+    borderRight: `1px solid ${tokens.colorNeutralStroke2}`,
+    backgroundColor: tokens.colorNeutralBackground2,
+  },
+  main: { flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 },
 });
 
 /** Where the app was opened from: query parameters of the app URL (Teams cards, the agent) and the environment. */
@@ -43,7 +59,10 @@ export interface LaunchParams {
   candidateId: string | null;
   /** A scorecard to open on My scorecards (the Teams scorecard notice links here). */
   scorecardId?: string | null;
-  /** Which tab to open: home (default), jd, criteria, market, queues, kit, scorecards or ratings. */
+  /**
+   * Which page to open. With a requisition: home (default), jd, criteria, market, queues, kit, scorecards or ratings.
+   * Without one: dashboard (default), inbox or requisitions.
+   */
   page?: string | null;
   /** Dataverse URL, for links to the model-driven back office. */
   orgUrl?: string | null;
@@ -51,6 +70,9 @@ export interface LaunchParams {
 
 type Page = 'home' | 'jd' | 'criteria' | 'market' | 'queues' | 'kit' | 'scorecards' | 'ratings';
 const PAGES: readonly Page[] = ['home', 'jd', 'criteria', 'market', 'queues', 'kit', 'scorecards', 'ratings'];
+type Section = 'dashboard' | 'inbox' | 'requisitions';
+const SECTIONS: readonly Section[] = ['dashboard', 'inbox', 'requisitions'];
+const SECTION_TITLE: Record<Section, string> = { dashboard: 'Dashboard', inbox: 'Inbox', requisitions: 'Requisitions' };
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
   const styles = useStyles();
@@ -59,6 +81,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const [page, setPage] = useState<Page>(
     launch.candidateId ? 'queues' : PAGES.includes(launch.page as Page) ? (launch.page as Page) : 'home',
   );
+  const [section, setSection] = useState<Section>(SECTIONS.includes(launch.page as Section) ? (launch.page as Section) : 'dashboard');
   const [actorId, setActorId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +96,10 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   }, [data]);
 
   const current = requisitions?.find((r) => r.id === reqId);
+  const open = (id: string) => {
+    setPage('home');
+    setReqId(id);
+  };
   const recordUrl = (table: string, id: string) =>
     launch.orgUrl ? `${launch.orgUrl.replace(/\/$/, '')}/main.aspx?pagetype=entityrecord&etn=${table}&id=${id}` : null;
 
@@ -81,10 +108,17 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       <header className={styles.bar}>
         <Title3>TA OS</Title3>
         {!reqId ? (
-          <Text weight="semibold">Requisitions</Text>
+          <Text weight="semibold">{SECTION_TITLE[section]}</Text>
         ) : (
           <>
-            <Button appearance="subtle" icon={<ChevronLeft20Regular />} onClick={() => setReqId(null)}>
+            <Button
+              appearance="subtle"
+              icon={<ChevronLeft20Regular />}
+              onClick={() => {
+                setSection('requisitions');
+                setReqId(null);
+              }}
+            >
               All requisitions
             </Button>
             <Text weight="semibold">{current ? label(current) : ''}</Text>
@@ -114,14 +148,26 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       )}
       {!requisitions && !error && <Spinner className={styles.center} label="Loading requisitions" />}
       {!reqId && requisitions && (
-        <RequisitionList
-          data={data}
-          reloadKey={reloadKey}
-          onOpen={(id) => {
-            setPage('home');
-            setReqId(id);
-          }}
-        />
+        <div className={styles.landing}>
+          <nav className={styles.nav} aria-label="TA OS">
+            <TabList vertical selectedValue={section} onTabSelect={(_, d) => setSection(d.value as Section)}>
+              <Tab value="dashboard" icon={<DataBarVertical20Regular />}>
+                Dashboard
+              </Tab>
+              <Tab value="inbox" icon={<Mail20Regular />}>
+                Inbox <Badge appearance="tint" color="informative" size="small">Soon</Badge>
+              </Tab>
+              <Tab value="requisitions" icon={<DocumentBulletList20Regular />}>
+                Requisitions
+              </Tab>
+            </TabList>
+          </nav>
+          <main className={styles.main}>
+            {section === 'dashboard' && <Dashboard data={data} reloadKey={reloadKey} onOpen={open} />}
+            {section === 'inbox' && <Inbox />}
+            {section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} />}
+          </main>
+        </div>
       )}
       {reqId && page === 'home' && (
         <RequisitionHome

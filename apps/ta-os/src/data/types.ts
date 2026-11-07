@@ -160,7 +160,7 @@ export type RequisitionAction = 'AllScorecardsIn' | 'CloseRequisition';
 export interface HomeDataSource {
   loadHome(requisitionId: string): Promise<HomeData>;
   /**
-   * Every requisition with what the list page needs: latest versions, candidates and outcome rows (the log holds only
+   * Every requisition with what the list and dashboard need: latest versions, candidates, scorecard counts and outcome rows (the log holds only
    * Outcome rows here). A few queries across all requisitions, not per requisition.
    */
   loadAllRequisitions(): Promise<HomeData[]>;

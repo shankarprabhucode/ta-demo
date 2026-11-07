@@ -247,7 +247,7 @@ export function createDataverseData(): TaOsData {
       const active = 'statecode eq 0';
       const outcomeKind = Number(Object.entries(Ta_activitylogsta_kind).find(([, k]) => k === 'Outcome')?.[0]);
       const versionCols = ['_ta_requisition_value', 'ta_version', 'ta_versionstatus'];
-      const [reqs, jds, criteria, briefs, kits, candidates, outcomes] = await Promise.all([
+      const [reqs, jds, criteria, briefs, kits, candidates, outcomes, scorecards] = await Promise.all([
         Ta_requisitionsService.getAll({
           select: [
             'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', '_ta_hiringmanager_value',
@@ -264,6 +264,7 @@ export function createDataverseData(): TaOsData {
           select: ['ta_activitylogid', '_ta_requisition_value', '_ta_candidate_value', 'ta_action'],
           filter: `${active} and ta_kind eq ${outcomeKind} and _ta_candidate_value ne null`,
         }),
+        Ta_scorecardsService.getAll({ select: ['_ta_requisition_value', 'ta_scorecardstatus'], filter: active }),
       ]);
       /** The newest version per requisition, as an ArtifactVersion. */
       const latest = <T extends { _ta_requisition_value?: string; ta_version?: number; ta_versionstatus?: number }>(
@@ -295,6 +296,7 @@ export function createDataverseData(): TaOsData {
       const allCandidates = unwrap(candidates, 'candidates');
       const allOutcomes = unwrap(outcomes, 'outcomes');
       const rows = unwrap(reqs, 'requisitions');
+      const allScorecards = unwrap(scorecards, 'scorecards');
       const users = await userNames(rows.flatMap((r) => [r._ta_hiringmanager_value ?? null, r._ta_recruiter_value ?? null, r._owninguser_value ?? null]));
       return rows.map((r) => ({
         requisition: {
@@ -339,7 +341,10 @@ export function createDataverseData(): TaOsData {
             candidateId: o._ta_candidate_value ?? null,
             occurredAt: null,
           })),
-        scorecards: { submitted: 0, pending: 0 },
+        scorecards: {
+          submitted: allScorecards.filter((c) => c._ta_requisition_value === r.ta_requisitionid && c.ta_scorecardstatus === 'Submitted').length,
+          pending: allScorecards.filter((c) => c._ta_requisition_value === r.ta_requisitionid && c.ta_scorecardstatus !== 'Submitted').length,
+        },
         users,
       }));
     },

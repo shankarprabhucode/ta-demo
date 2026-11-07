@@ -14,6 +14,7 @@ import type {
   ScorecardRow,
   HomeData,
   LogRow,
+  Queue,
   QueueState,
   Requisition,
   RunState,
@@ -318,6 +319,20 @@ export function createFakeData(): TaOsData {
           candidates: [],
           log: [],
         },
+        fakeRequisition(draft, 'r3', 'REQ-0003', 'QA lead (synthetic)', 'Criteria review', '2026-10-21T09:00:00Z', {
+          criteria: { id: 'cv3', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null },
+        }),
+        fakeRequisition(draft, 'r4', 'REQ-0004', 'Cloud architect (synthetic)', 'Screening', '2026-10-14T09:00:00Z', {
+          candidates: fakeCandidates('r4', ['Unscreened', 'Unscreened', 'Strong evidence', 'Mixed', 'Mixed', 'Unclear', 'Needs review', 'Hold']),
+        }),
+        fakeRequisition(draft, 'r5', 'REQ-0005', 'Scrum master (synthetic)', 'Decision pending', '2026-09-23T09:00:00Z', {
+          kit: { id: 'k5', table: 'ta_interviewkit', version: 1, status: 'Published', decidedAt: null, decidedById: null },
+          candidates: fakeCandidates('r5', ['Interview', 'Interview', 'Hold']),
+          scorecards: { submitted: 3, pending: 1 },
+        }),
+        fakeRequisition(draft, 'r6', 'REQ-0006', 'Business analyst (synthetic)', 'Closed', '2026-09-16T09:00:00Z', {
+          candidates: fakeCandidates('r6', ['Interview', 'Hold', 'Hold']),
+        }),
       ];
     },
     requisitionTransition: async (_id, action, actorId, comment) => {
@@ -370,4 +385,32 @@ function entry(
   occurredAt: string,
 ): LogRow {
   return { id, kind, action, from, to, actorId, source, comment: null, artifact: null, artifactVersion: null, candidateId: null, occurredAt };
+}
+
+/** Another requisition for the list and dashboard, from a template home. Synthetic only. */
+function fakeRequisition(
+  template: HomeData,
+  id: string,
+  code: string,
+  name: string,
+  status: HomeData['requisition']['status'],
+  openedAt: string,
+  over: Partial<HomeData>,
+): HomeData {
+  return {
+    ...template,
+    requisition: { ...template.requisition, id, code, name, status, openedAt },
+    jd: null,
+    criteria: null,
+    brief: null,
+    kit: null,
+    candidates: [],
+    log: [],
+    scorecards: { submitted: 0, pending: 0 },
+    ...over,
+  };
+}
+
+function fakeCandidates(reqId: string, queues: Queue[]): HomeData['candidates'] {
+  return queues.map((queue, i) => ({ id: `${reqId}-c${i + 1}`, code: `C-${reqId.slice(1).padStart(2, '0')}${String(i + 1).padStart(2, '0')}`, queue }));
 }

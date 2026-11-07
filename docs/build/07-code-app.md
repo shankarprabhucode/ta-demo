@@ -2,7 +2,15 @@
 
 The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The model-driven app stays as the back office.
 
-- **Requisitions** (the landing page, no `reqId`): every requisition with status, level and location, hiring manager
+- **Landing page** (no `reqId`): a left navigation with Dashboard, Inbox and Requisitions (`?page=` picks one).
+- **Dashboard** (opens first): counts of open requisitions, candidates in screening and in interview, decisions waiting
+  on people and pending scorecards, and four charts (`@fluentui/react-charts`, Microsoft, MIT): requisitions by stage,
+  candidates by queue across open requisitions, waiting on people by kind (select a bar to list and open those
+  requisitions) and requisitions opened per week over the last 8 weeks. Counts only; no candidate scores or rankings,
+  and ratings are never shown. Same query as the list.
+- **Inbox**: coming soon. A placeholder for application intake (LinkedIn External Apply to a TA OS page, Apply Connect
+  through the ATS, or a demo mailbox with synthetic emails); nothing is connected and intake needs its own ADR.
+- **Requisitions**: every requisition with status, level and location, hiring manager
   and recruiter, candidates and how many are in interview, what is waiting on people (the same rules as Home and the
   agent) and the opened date; Open, All or Closed and a search on code or role. Opening one shows its tabs; All
   requisitions goes back.
