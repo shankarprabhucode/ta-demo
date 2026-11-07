@@ -378,15 +378,24 @@ describe('JD review', () => {
   async function openJd() {
     renderApp();
     fireEvent.click(await screen.findByRole('tab', { name: 'Job description' }));
-    return screen.findByRole('region', { name: 'Rewrite (v2)' });
+    return screen.findByRole('article', { name: 'JD v2' });
   }
 
-  it('shows the original and the rewrite side by side with removals and additions marked', async () => {
-    const rewrite = await openJd();
-    const original = screen.getByRole('region', { name: 'Original (v1)' });
-    expect(within(original).getByText('You must be a young, energetic digital native.').className).toMatch(/\S/);
-    expect(within(rewrite).getByText('We welcome applicants of every background and age.')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Compliance notes' })).getByText(/young, energetic digital native/)).toBeTruthy();
+  it('shows the rewrite rendered, what was removed, and one tagged change list', async () => {
+    const article = await openJd();
+    expect(within(article).getByRole('heading', { name: 'Platform Engineer (synthetic job description)' })).toBeTruthy();
+    expect(within(article).getByText('We welcome applicants of every background and age.')).toBeTruthy();
+    expect(within(screen.getByRole('note', { name: 'Removed from v1' })).getByText(/young, energetic digital native/)).toBeTruthy();
+    const aside = screen.getByRole('complementary', { name: 'About this version' });
+    expect(within(aside).getByText('Compliance')).toBeTruthy();
+    expect(screen.queryByText(/^#+ /)).toBeNull();
+  });
+
+  it('compares with v1 word by word', async () => {
+    await openJd();
+    fireEvent.click(screen.getByRole('radio', { name: 'Compare' }));
+    const compare = await screen.findByRole('article', { name: 'Compare with v1' });
+    expect(within(compare).getByText('You must be a young, energetic digital native.')).toBeTruthy();
   });
 
   it('needs a comment to request changes, then approves and becomes read-only', async () => {
@@ -396,11 +405,11 @@ describe('JD review', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Request changes' }));
     expect(await within(dialog).findByText('Enter a comment to request changes.')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve JD' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve JD v2' }));
     dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve JD' }));
     expect(await screen.findByText('JD v2 approved; it is now the JD in use.')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve JD' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve JD v2' })).toBeNull());
     expect(screen.queryByRole('button', { name: 'Edit rewrite' })).toBeNull();
   });
 });

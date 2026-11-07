@@ -12,46 +12,43 @@ import {
   MessageBar,
   MessageBarBody,
   Spinner,
+  Text,
   Textarea,
   makeStyles,
-  mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import {
-  ArrowSwap20Regular,
-  CheckmarkCircle16Regular,
-  DocumentText20Regular,
-  DocumentText24Regular,
-  Edit16Regular,
-  ShieldCheckmark20Regular,
-} from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
-import { formatTime } from '../components/home/format';
+import { DocumentText24Regular, Edit16Regular } from '@fluentui/react-icons';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
+import { Chip } from '../components/ui/Chip';
+import { C } from '../components/ui/colors';
+import { Segmented } from '../components/ui/Parts';
 import type { JdDecision, JdVersionRow, TaOsData } from '../data/types';
-import { canDecideJd, canEditJd, compareJds, decideJd, parseChangeSummary, saveJdText, type CompareLine } from '../domain/jd';
+import { formatDay, formatWhen } from '../domain/format';
+import { canDecideJd, canEditJd, decideJd, inlineBold, inlineCompare, jdBlocks, parseChangeSummary, saveJdText } from '../domain/jd';
 
 const useStyles = makeStyles({
-  notes: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: tokens.spacingHorizontalL },
-  list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
-  point: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'flex-start' },
-  pointIcon: { color: tokens.colorBrandForeground1, flexShrink: 0, marginTop: '2px' },
-  columns: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: tokens.spacingHorizontalL, alignItems: 'start' },
-  text: { maxHeight: '65vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
-  para: { margin: 0, padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM}`, whiteSpace: 'pre-wrap', borderRadius: tokens.borderRadiusMedium, lineHeight: tokens.lineHeightBase400 },
-  added: { backgroundColor: tokens.colorPaletteGreenBackground1, boxShadow: `inset 3px 0 0 ${tokens.colorPaletteGreenBorderActive}` },
-  removed: {
-    backgroundColor: tokens.colorPaletteRedBackground1,
-    boxShadow: `inset 3px 0 0 ${tokens.colorPaletteRedBorderActive}`,
-    textDecorationLine: 'line-through',
-    color: tokens.colorNeutralForeground3,
-  },
-  legend: { display: 'flex', gap: tokens.spacingHorizontalM },
-  key: { display: 'inline-flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
-  swatch: { width: '10px', height: '10px', borderRadius: '2px' },
-  addedKey: { backgroundColor: tokens.colorPaletteGreenBorderActive },
-  removedKey: { backgroundColor: tokens.colorPaletteRedBorderActive },
+  layout: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 360px', gap: '20px', alignItems: 'start', '@media (max-width: 1100px)': { gridTemplateColumns: 'minmax(0, 1fr)' } },
+  article: { padding: '32px 40px', display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '15px', lineHeight: '24px', color: C.text },
+  h1: { fontSize: '24px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0 },
+  h2: { fontSize: '17px', lineHeight: '24px', fontWeight: tokens.fontWeightBold, margin: '12px 0 0' },
+  h3: { fontSize: '15px', lineHeight: '22px', fontWeight: tokens.fontWeightBold, margin: '8px 0 0' },
+  p: { margin: 0 },
+  ul: { margin: 0, paddingLeft: '22px', display: 'flex', flexDirection: 'column', gap: '4px' },
+  removedBox: { border: `1px dashed ${C.notMet.border}`, borderRadius: '8px', padding: '12px 16px', backgroundColor: '#FFFBFB', display: 'flex', flexDirection: 'column', gap: '6px' },
+  struck: { textDecorationLine: 'line-through', color: C.notMet.text, backgroundColor: C.notMet.fill },
+  addedText: { backgroundColor: C.met.fill, color: C.met.text },
+  wholeRemoved: { margin: 0, textDecorationLine: 'line-through', color: C.muted, borderLeft: `3px solid ${C.notMet.border}`, paddingLeft: '10px' },
+  wholeAdded: { margin: 0, borderLeft: `3px solid ${C.met.border}`, paddingLeft: '10px', backgroundColor: '#F6FBF8' },
+  aside: { position: 'sticky', top: 0, display: 'flex', flexDirection: 'column', gap: '16px' },
+  list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' },
+  change: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' },
+  history: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' },
+  historyRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  muted: { color: C.muted },
+  link: { background: 'none', border: 'none', padding: 0, font: 'inherit', color: C.link, cursor: 'pointer', ':hover': { textDecoration: 'underline' } },
+  barText: { display: 'flex', flexDirection: 'column', gap: '2px' },
 });
 
 type Message = { intent: 'success' | 'error'; text: string };
@@ -86,7 +83,8 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
 
   const jd = jds?.find((j) => j.id === jdId) ?? null;
   const base = jd?.basedOnId ? (jds?.find((j) => j.id === jd.basedOnId) ?? null) : null;
-  const comparison = useMemo(() => (jd && base ? compareJds(base.text, jd.text) : null), [jd, base]);
+  const comparison = useMemo(() => (jd && base ? inlineCompare(base.text, jd.text) : null), [jd, base]);
+  const [view, setView] = useState<'Clean' | 'Compare'>('Clean');
   const summary = useMemo(() => parseChangeSummary(jd?.changeSummary ?? null), [jd]);
 
   if (!jds) return <Spinner className={page.root} label="Loading job descriptions" />;
@@ -138,99 +136,156 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
     }
   };
 
-  const column = (title: string, lines: CompareLine[] | null, text: string, legend = false) => (
-    <SectionCard title={title} icon={<DocumentText20Regular />} aside={legend ? <Legend /> : undefined}>
-      <div className={styles.text}>
-        {(lines ?? text.split(/\r?\n/).filter((l) => l.trim()).map((t): CompareLine => ({ text: t, change: 'same' }))).map((l, i) => (
-          <p key={i} className={mergeClasses(styles.para, l.change === 'added' && styles.added, l.change === 'removed' && styles.removed)}>
-            {l.text}
-          </p>
-        ))}
-      </div>
-    </SectionCard>
-  );
-  const points = (items: string[]) => (
-    <ul className={styles.list}>
-      {items.map((c, i) => (
-        <li key={i} className={styles.point}>
-          <CheckmarkCircle16Regular className={styles.pointIcon} aria-hidden />
-          <Body1>{c}</Body1>
-        </li>
-      ))}
-    </ul>
-  );
+  const removed = comparison?.filter((p) => p.kind === 'removed').map((p) => (p as { text: string }).text) ?? [];
+  const changes = [
+    ...summary.compliance.map((t) => ({ tag: 'Compliance' as const, text: t })),
+    ...summary.changes.map((t) => ({ tag: /scope|criteri|nice to have|removed/i.test(t) ? ('Scope' as const) : ('Clarity' as const), text: t })),
+  ];
+  const showCompare = view === 'Compare' && comparison && base;
 
   return (
     <div className={page.root}>
       <div className={page.page}>
-      {message && (
-        <MessageBar intent={message.intent}>
-          <MessageBarBody>{message.text}</MessageBarBody>
-        </MessageBar>
-      )}
-      <VersionHeader
-        icon={<DocumentText24Regular />}
-        title="Job description"
-        label="JD version"
-        value={`JD v${jd.version} ${jd.kind.toLowerCase()}`}
-        selected={jd.id}
-        options={jds.map((j) => ({ id: j.id, text: `JD v${j.version} ${j.kind.toLowerCase()}`, detail: `JD v${j.version} ${j.kind.toLowerCase()} (${j.status ?? 'no status'})` }))}
-        onSelect={setJdId}
-        status={jd.status}
-        open={open}
-        decided={jd.approvedAt ? `Approved ${formatTime(jd.approvedAt)}${jd.approvedBy ? ` by ${jd.approvedBy}` : ''}` : null}
-        promptVersion={jd.promptVersion}
-        model={jd.model}
-        actions={
-          canEditJd(jd) && (
-            <Button
-              appearance="outline"
-              icon={<Edit16Regular />}
-              onClick={() => {
-                setDialogError(null);
-                setEditing(jd.text);
-              }}
-            >
-              Edit rewrite
-            </Button>
-          )
-        }
-      />
-      {jd.kind === 'Optimized' && jd.status === 'Draft' && jd.id === jds[0]?.id && (
-        <MessageBar intent="info">
-          <MessageBarBody>Changes were requested on this rewrite. Edit it here, or use Optimize JD on Home to propose a new version.</MessageBarBody>
-        </MessageBar>
-      )}
-      {jd.kind === 'Original' && (
-        <MessageBar intent="info">
-          <MessageBarBody>
-            The original job description. Once the criteria are locked, Optimize JD on Home proposes a rewrite that states exactly the locked
-            criteria.
-          </MessageBarBody>
-        </MessageBar>
-      )}
-      {jd.kind === 'Optimized' && (summary.changes.length > 0 || summary.compliance.length > 0) && (
-        <div className={styles.notes}>
-          <SectionCard title="Changes" icon={<ArrowSwap20Regular />}>
-            {points(summary.changes)}
-          </SectionCard>
-          <SectionCard title="Compliance notes" icon={<ShieldCheckmark20Regular />}>
-            {points(summary.compliance)}
-          </SectionCard>
+        {message && (
+          <MessageBar intent={message.intent}>
+            <MessageBarBody>{message.text}</MessageBarBody>
+          </MessageBar>
+        )}
+        <VersionHeader
+          icon={<DocumentText24Regular />}
+          title="Job description"
+          label="JD version"
+          value={versionText(jd)}
+          selected={jd.id}
+          options={jds.map((j) => ({ id: j.id, text: versionText(j), detail: `${versionText(j)} (${j.status ?? 'no status'})` }))}
+          onSelect={(id) => {
+            setJdId(id);
+            setView('Clean');
+          }}
+          status={jd.status}
+          open={open}
+          decided={jd.approvedAt ? `Approved ${formatWhen(jd.approvedAt)}${jd.approvedBy ? ` by ${jd.approvedBy}` : ''}` : null}
+          promptVersion={jd.kind === 'Optimized' ? jd.promptVersion : null}
+          model={jd.model}
+          actions={
+            <>
+              {base && <Segmented label="View" options={['Clean', 'Compare'] as const} value={view} onChange={setView} />}
+              {canEditJd(jd) && (
+                <Button
+                  appearance="secondary"
+                  icon={<Edit16Regular />}
+                  onClick={() => {
+                    setDialogError(null);
+                    setEditing(jd.text);
+                  }}
+                >
+                  Edit rewrite
+                </Button>
+              )}
+            </>
+          }
+        />
+        {jd.kind === 'Optimized' && jd.status === 'Draft' && jd.id === jds[0]?.id && (
+          <MessageBar intent="info">
+            <MessageBarBody>Changes were requested on this rewrite. Edit it here, or run Optimize JD on Overview to propose a new version.</MessageBarBody>
+          </MessageBar>
+        )}
+        {jd.kind === 'Original' && (
+          <MessageBar intent="info">
+            <MessageBarBody>The original job description. Once the criteria are locked, Optimize JD on Overview proposes a rewrite that states exactly the locked criteria.</MessageBarBody>
+          </MessageBar>
+        )}
+        <div className={styles.layout}>
+          <article className={page.card} aria-label={showCompare ? `Compare with v${base.version}` : `JD v${jd.version}`}>
+            <div className={styles.article}>
+              {showCompare ? (
+                <>
+                  <Caption1 className={styles.muted}>
+                    Compared with v{base.version}: <span className={styles.struck}>removed</span> · <span className={styles.addedText}>added</span>
+                  </Caption1>
+                  {comparison.map((p, i) =>
+                    p.kind === 'same' ? (
+                      <p key={i} className={styles.p}>
+                        {p.text}
+                      </p>
+                    ) : p.kind === 'changed' ? (
+                      <p key={i} className={styles.p}>
+                        {p.words.map((w, k) => (
+                          <span key={k} className={w.change === 'removed' ? styles.struck : w.change === 'added' ? styles.addedText : undefined}>
+                            {w.text}
+                          </span>
+                        ))}
+                      </p>
+                    ) : (
+                      <p key={i} className={p.kind === 'removed' ? styles.wholeRemoved : styles.wholeAdded}>
+                        {p.text}
+                      </p>
+                    ),
+                  )}
+                </>
+              ) : (
+                <>
+                  {jdBlocks(jd.text).map((b, i) => (
+                    <Block key={i} block={b} />
+                  ))}
+                  {removed.length > 0 && (
+                    <div className={styles.removedBox} role="note" aria-label={`Removed from v${base!.version}`}>
+                      <Text weight="semibold">Removed from v{base!.version}</Text>
+                      {removed.map((t, i) => (
+                        <Body1 key={i}>“{t}”</Body1>
+                      ))}
+                      <span>
+                        <button type="button" className={styles.link} onClick={() => setView('Compare')}>
+                          Compare with v{base!.version}
+                        </button>
+                      </span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </article>
+          <aside className={styles.aside} aria-label="About this version">
+            {jd.kind === 'Optimized' && changes.length > 0 && (
+              <SectionCard title="What changed and why" aside={<Caption1 className={styles.muted}>{changes.length} edits · one list</Caption1>}>
+                <ol className={styles.list}>
+                  {changes.map((c, i) => (
+                    <li key={i} className={styles.change}>
+                      <Chip kind={c.tag === 'Compliance' ? 'compliance' : c.tag === 'Scope' ? 'scope' : 'clarity'} size="small">
+                        {c.tag}
+                      </Chip>
+                      <Body1>{c.text}</Body1>
+                    </li>
+                  ))}
+                </ol>
+              </SectionCard>
+            )}
+            <SectionCard title="History">
+              <ol className={styles.history}>
+                {jds.map((j) => (
+                  <li key={j.id} className={styles.historyRow}>
+                    {j.kind === 'Optimized' ? <Chip kind="aiDraft" size="small">AI draft</Chip> : <Chip kind="neutral" size="small">Intake</Chip>}
+                    <Text weight={j.id === jd.id ? 'semibold' : 'regular'}>v{j.version}</Text>
+                    {j.status === 'Approved' ? <Chip kind="human" size="small">Approved</Chip> : <Caption1 className={styles.muted}>{j.status ?? 'No status'}</Caption1>}
+                    {j.approvedAt && <Caption1 className={styles.muted}>{formatDay(j.approvedAt)}</Caption1>}
+                  </li>
+                ))}
+              </ol>
+            </SectionCard>
+          </aside>
         </div>
-      )}
-      {jd.kind === 'Optimized' && base && comparison ? (
-        <div className={styles.columns}>
-          {column(`Original (v${base.version})`, comparison.left, base.text, true)}
-          {column(`Rewrite (v${jd.version})`, comparison.right, jd.text, true)}
-        </div>
-      ) : (
-        <div className={styles.columns}>{column(`JD v${jd.version}`, null, jd.text)}</div>
-      )}
       </div>
       {open && (
-        <DecisionBar text="Approving makes this rewrite the job description in use.">
+        <DecisionBar
+          label="JD decision"
+          text={
+            <span>
+              <Text weight="semibold">Approving v{jd.version}</Text> makes it the posting text and records your name in the activity log. The criteria stay locked.
+            </span>
+          }
+        >
           <Button
+            appearance="secondary"
             disabled={busy}
             onClick={() => {
               setDialogError(null);
@@ -247,7 +302,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
               setDeciding('Approve');
             }}
           >
-            Approve JD
+            Approve JD v{jd.version}
           </Button>
         </DecisionBar>
       )}
@@ -309,21 +364,24 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
   );
 }
 
-function Legend() {
+function versionText(j: JdVersionRow): string {
+  return j.kind === 'Original' ? `v${j.version} — original intake` : `v${j.version} — optimized`;
+}
+
+function Block({ block }: { block: ReturnType<typeof jdBlocks>[number] }) {
   const styles = useStyles();
-  const page = usePage();
-  return (
-    <span className={styles.legend}>
-      <Caption1 className={mergeClasses(page.muted, styles.key)}>
-        <span className={mergeClasses(styles.swatch, styles.addedKey)} />
-        Added
-      </Caption1>
-      <Caption1 className={mergeClasses(page.muted, styles.key)}>
-        <span className={mergeClasses(styles.swatch, styles.removedKey)} />
-        Removed
-      </Caption1>
-    </span>
-  );
+  const inline = (t: string): ReactNode =>
+    inlineBold(t).map((x, i) => (x.bold ? <strong key={i}>{x.text}</strong> : <Fragment key={i}>{x.text}</Fragment>));
+  if (block.kind === 'ul')
+    return (
+      <ul className={styles.ul}>
+        {block.items.map((t, i) => (
+          <li key={i}>{inline(t)}</li>
+        ))}
+      </ul>
+    );
+  const Tag = block.kind;
+  return <Tag className={styles[block.kind]}>{inline(block.text)}</Tag>;
 }
 
 function errorText(e: unknown): string {

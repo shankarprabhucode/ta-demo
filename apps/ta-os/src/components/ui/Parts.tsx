@@ -42,6 +42,7 @@ const useStyles = makeStyles({
 
   segment: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', border: `1px solid ${C.borderStrong}`, borderRadius: '6px', overflow: 'hidden' },
   cell: {
+    position: 'relative',
     minHeight: '44px',
     display: 'flex',
     flexDirection: 'column',

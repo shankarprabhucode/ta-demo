@@ -260,7 +260,6 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           actorId={actorId}
           reloadKey={reloadKey}
           initialScorecardId={scorecardId}
-          onBack={() => go('interviews')}
         />
       )}
       {reqId && page === 'ratings' && <RatingsReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}

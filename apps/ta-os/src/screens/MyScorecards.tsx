@@ -18,7 +18,6 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import { ArrowLeft16Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { DecisionBar } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
@@ -32,26 +31,13 @@ import { shortLabel } from '../domain/screening';
 import { initialEntries, saveScorecard, scorecardSections, submitProblems } from '../domain/scorecards';
 
 const useStyles = makeStyles({
-  back: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '4px',
-    color: C.link,
-    background: 'none',
-    border: 'none',
-    padding: 0,
-    font: 'inherit',
-    fontSize: '13px',
-    cursor: 'pointer',
-    ':hover': { textDecoration: 'underline' },
-  },
   head: { display: 'flex', alignItems: 'flex-end', gap: tokens.spacingHorizontalL, flexWrap: 'wrap' },
   headText: { flex: '1 1 480px', display: 'flex', flexDirection: 'column', gap: '4px' },
   h2: { fontSize: '22px', lineHeight: '28px', fontWeight: tokens.fontWeightBold, margin: 0 },
   progress: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' },
   track: { width: '160px', height: '6px', borderRadius: '3px', backgroundColor: '#E1E1E1', overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: C.text },
-  layout: { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: '20px', alignItems: 'start' },
+  layout: { display: 'grid', gridTemplateColumns: '264px minmax(0, 1fr)', gap: '20px', alignItems: 'start' },
   rail: { position: 'sticky', top: 0, display: 'flex', flexDirection: 'column', gap: '2px', padding: '8px', backgroundColor: '#FFFFFF', border: `1px solid ${C.border}`, borderRadius: '8px' },
   railHead: { padding: '6px 10px', fontSize: '12px', fontWeight: tokens.fontWeightSemibold, textTransform: 'uppercase', letterSpacing: '0.03em', color: C.muted },
   jump: {
@@ -99,15 +85,12 @@ export function MyScorecards({
   actorId,
   reloadKey,
   initialScorecardId = null,
-  onBack,
 }: {
   data: TaOsData;
   requisitionId: string;
   actorId: string | null;
   reloadKey: number;
   initialScorecardId?: string | null;
-  /** Back to My interviews. */
-  onBack?: () => void;
 }) {
   const styles = useStyles();
   const page = usePage();
@@ -211,11 +194,6 @@ export function MyScorecards({
   return (
     <div className={page.root}>
       <div className={page.page}>
-        {onBack && (
-          <button type="button" className={styles.back} onClick={onBack}>
-            <ArrowLeft16Regular aria-hidden /> My interviews
-          </button>
-        )}
         {message && (
           <MessageBar intent={message.intent}>
             <MessageBarBody>{message.text}</MessageBarBody>

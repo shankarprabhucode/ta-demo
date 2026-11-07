@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { JdDataSource, JdVersionRow } from '../data/types';
-import { canDecideJd, canEditJd, compareJds, decideJd, JdRefusedError, parseChangeSummary, saveJdText } from './jd';
+import { canDecideJd, canEditJd, compareJds, decideJd, JdRefusedError, parseChangeSummary, saveJdText, inlineBold, inlineCompare, jdBlocks } from './jd';
 
 const jd = (over: Partial<JdVersionRow>): JdVersionRow => ({
   id: 'jd2',
@@ -84,5 +84,33 @@ describe('decideJd', () => {
   it('reports a refusal from the flow', async () => {
     const s = source('3', { result: 'refused', message: 'JD v2 is no longer Proposed' });
     await expect(decideJd(s, { jd: jd({}), decision: 'Approve', comment: '', actorId: 'hm' })).rejects.toThrow('no longer Proposed');
+  });
+});
+
+describe('rendering and comparing the JD', () => {
+  it('renders markdown as blocks and never as text', () => {
+    expect(jdBlocks('## What you will do\n- Build pipelines\n- Own the model\n\nPlain **bold** line')).toEqual([
+      { kind: 'h2', text: 'What you will do' },
+      { kind: 'ul', items: ['Build pipelines', 'Own the model'] },
+      { kind: 'p', text: 'Plain **bold** line' },
+    ]);
+    expect(inlineBold('Plain **bold** line')).toEqual([
+      { text: 'Plain ', bold: false },
+      { text: 'bold', bold: true },
+      { text: ' line', bold: false },
+    ]);
+    expect(jdBlocks('Senior Data Engineer\nWe build things.')[0]).toEqual({ kind: 'h1', text: 'Senior Data Engineer' });
+  });
+
+  it('marks a reworded line word by word, not as a whole-line strikethrough', () => {
+    const c = inlineCompare('Title\nJoin the on-call rota one week in six.\nA digital native.', 'Title\nJoin the on-call rotation one week in six.\nWe welcome everyone.');
+    expect(c[0]).toEqual({ kind: 'same', text: 'Title' });
+    expect(c[1]).toMatchObject({ kind: 'changed' });
+    const words = (c[1] as { words: { text: string; change: string }[] }).words;
+    expect(words.filter((w) => w.change !== 'same').map((w) => [w.change, w.text])).toEqual([
+      ['removed', 'rota'],
+      ['added', 'rotation'],
+    ]);
+    expect(c.slice(2).map((p) => p.kind)).toEqual(['removed', 'added']);
   });
 });

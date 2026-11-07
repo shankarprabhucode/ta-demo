@@ -96,3 +96,118 @@ export async function decideJd(
   });
   if (out.result !== 'ok') throw new JdRefusedError(out.message || 'The decision was refused.');
 }
+
+export type JdBlock = { kind: 'h1' | 'h2' | 'h3' | 'p'; text: string } | { kind: 'ul'; items: string[] };
+
+/**
+ * Markdown as the prompt writes it (#, ##, ###, - and * lists, **bold**) into blocks to render, so "##" is never shown
+ * as text. Plain text without headings gets its first short line as the title.
+ */
+export function jdBlocks(text: string): JdBlock[] {
+  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  const marked = lines.some((l) => /^#{1,3}\s/.test(l));
+  const out: JdBlock[] = [];
+  let list: string[] | null = null;
+  lines.forEach((line, i) => {
+    if (!line) {
+      list = null;
+      return;
+    }
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    const item = /^[-*•]\s+(.*)$/.exec(line);
+    if (item) {
+      if (!list) {
+        list = [];
+        out.push({ kind: 'ul', items: list });
+      }
+      list.push(item[1]!);
+      return;
+    }
+    list = null;
+    if (heading) out.push({ kind: (['h1', 'h2', 'h3'] as const)[heading[1]!.length - 1]!, text: heading[2]! });
+    else if (!marked && i === lines.findIndex(Boolean) && line.length <= 80) out.push({ kind: 'h1', text: line });
+    else out.push({ kind: 'p', text: line });
+  });
+  return out;
+}
+
+/** "**bold** rest" -> segments; the screen renders bold ones in a strong tag. */
+export function inlineBold(text: string): { text: string; bold: boolean }[] {
+  return text
+    .split(/(\*\*[^*]+\*\*)/)
+    .filter(Boolean)
+    .map((t) => (t.startsWith('**') && t.endsWith('**') ? { text: t.slice(2, -2), bold: true } : { text: t, bold: false }));
+}
+
+export interface WordChange {
+  text: string;
+  change: 'same' | 'removed' | 'added';
+}
+
+/** Word-level difference between two paragraphs, so a capitalisation fix marks one word, not a whole line. */
+export function wordDiff(a: string, b: string): WordChange[] {
+  const x = a.split(/(\s+)/).filter((w) => w !== '');
+  const y = b.split(/(\s+)/).filter((w) => w !== '');
+  const lcs = Array.from({ length: x.length + 1 }, () => new Array<number>(y.length + 1).fill(0));
+  for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) lcs[i]![j] = x[i] === y[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+  const out: WordChange[] = [];
+  const push = (text: string, change: WordChange['change']) => {
+    const last = out[out.length - 1];
+    if (last && last.change === change) last.text += text;
+    else out.push({ text, change });
+  };
+  let i = 0;
+  let j = 0;
+  while (i < x.length && j < y.length) {
+    if (x[i] === y[j]) {
+      push(x[i]!, 'same');
+      i++;
+      j++;
+    } else if (lcs[i + 1]![j]! >= lcs[i]![j + 1]!) push(x[i++]!, 'removed');
+    else push(y[j++]!, 'added');
+  }
+  while (i < x.length) push(x[i++]!, 'removed');
+  while (j < y.length) push(y[j++]!, 'added');
+  return out;
+}
+
+export type CompareParagraph = { kind: 'same'; text: string } | { kind: 'changed'; words: WordChange[] } | { kind: 'removed'; text: string } | { kind: 'added'; text: string };
+
+/**
+ * One reading of the rewrite against the original: unchanged paragraphs plain, a reworded paragraph diffed word by
+ * word, and whole paragraphs that were dropped or added marked as such. Headings are compared as paragraphs.
+ */
+export function inlineCompare(original: string, rewrite: string): CompareParagraph[] {
+  const { left, right } = compareJds(original, rewrite);
+  const out: CompareParagraph[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < left.length || j < right.length) {
+    const l = left[i];
+    const r = right[j];
+    if (l?.change === 'same' && r?.change === 'same') {
+      out.push({ kind: 'same', text: r.text });
+      i++;
+      j++;
+    } else if (l?.change === 'removed' && r?.change === 'added' && similar(l.text, r.text)) {
+      out.push({ kind: 'changed', words: wordDiff(l.text, r.text) });
+      i++;
+      j++;
+    } else if (l?.change === 'removed') {
+      out.push({ kind: 'removed', text: l.text });
+      i++;
+    } else if (r) {
+      out.push({ kind: 'added', text: r.text });
+      j++;
+    } else i++;
+  }
+  return out;
+}
+
+/** Paragraphs sharing at least half their words are the same paragraph reworded. */
+function similar(a: string, b: string): boolean {
+  const wa = new Set(a.toLowerCase().split(/\W+/).filter(Boolean));
+  const wb = b.toLowerCase().split(/\W+/).filter(Boolean);
+  const shared = wb.filter((w) => wa.has(w)).length;
+  return shared >= Math.max(1, Math.min(wa.size, wb.length) / 2);
+}
