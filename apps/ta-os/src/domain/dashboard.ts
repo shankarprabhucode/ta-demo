@@ -1,6 +1,6 @@
 import type { HomeData, Outcome, Queue } from '../data/types';
-import { OUTCOMES, QUEUES, STATUSES } from '../data/types';
-import { pendingDecisions, type PendingTarget } from './home';
+import { OUTCOMES, STATUSES } from '../data/types';
+import { pendingDecisions, queueCounts, type PendingTarget } from './home';
 
 /** A decision waiting longer than this is highlighted. */
 export const ATTENTION_DAYS = 3;
@@ -280,10 +280,7 @@ export function dashboard(homes: HomeData[], now: Date): Dashboard {
         return { stage, avgDays: rows.length ? Math.round(rows.reduce((n, x) => n + x.days, 0) / rows.length) : 0, requisitions: rows.length };
       })
       .filter((s) => s.requisitions > 0),
-    pipeline: QUEUES.map((queue) => ({
-      queue,
-      count: candidates.filter((c) => c.queue === queue || (queue === 'Unscreened' && c.queue === null)).length,
-    })),
+    pipeline: queueCounts(candidates),
     openedPerWeek: weeks.slice(firstWeek),
     openedWithoutDate,
   };

@@ -126,6 +126,8 @@ describe('Criteria review', () => {
 async function openRatings() {
   renderApp();
   fireEvent.click(await screen.findByRole('tab', { name: 'Ratings' }));
+  fireEvent.click(await screen.findByText('C-0005'));
+  await waitFor(() => expect(screen.getByText('2 of 3 scorecards submitted')).toBeTruthy());
   return screen.findByRole('table', { name: 'Ratings side by side' });
 }
 
@@ -145,7 +147,7 @@ describe('Ratings', () => {
     const outcome = screen.getByRole('region', { name: 'Outcome' });
     fireEvent.click(within(outcome).getByLabelText('Close'));
     fireEvent.click(within(outcome).getByRole('button', { name: 'Record outcome' }));
-    expect(await within(outcome).findByText('Enter a reason to close a candidate.')).toBeTruthy();
+    expect(await within(outcome).findByText('Enter a reason. Every outcome is recorded with the reason for it.')).toBeTruthy();
     fireEvent.click(within(outcome).getByLabelText('Hold'));
     fireEvent.change(within(outcome).getByRole('textbox'), { target: { value: 'Waiting for budget' } });
     fireEvent.click(within(outcome).getByRole('button', { name: 'Record outcome' }));
@@ -295,7 +297,7 @@ describe('Home status step', () => {
     renderApp();
     const button = await screen.findByRole('button', { name: 'All scorecards are in' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('2 scorecards are still pending.')).toBeTruthy();
+    expect(screen.getByText('3 scorecards are still pending.')).toBeTruthy();
   });
 });
 

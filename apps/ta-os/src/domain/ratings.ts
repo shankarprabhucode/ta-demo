@@ -15,29 +15,36 @@ export function ratingsCandidates(data: RatingsData): RatingsCandidate[] {
   return data.candidates
     .filter((c) => c.queue === 'Interview' || withCards.has(c.id))
     .map((c) => {
-      const kit = kitFor(data, c.id);
-      const cards = data.scorecards.filter((s) => s.candidateId === c.id && (!kit || s.kitId === kit.id));
+      // Every scorecard counts, whichever kit it was issued on; the grid flags the ones on an older kit.
+      const cards = data.scorecards.filter((s) => s.candidateId === c.id);
       return {
         id: c.id,
         code: c.code,
         submitted: cards.filter((s) => s.submitted).length,
         expected: cards.length,
-        outcome: data.outcomes.find((o) => o.candidateId === c.id && (!kit || o.kitId === kit.id)) ?? null,
+        outcome: data.outcomes.filter((o) => o.candidateId === c.id).at(-1) ?? null,
       };
     })
     .sort((a, b) => a.code.localeCompare(b.code));
 }
 
-/** The kit a candidate was interviewed on: the newest kit among their scorecards, else the newest Published kit. */
+/**
+ * The kit the grid compares on: the newest Published kit, else the newest among the candidate's scorecards. A
+ * scorecard on another kit stays in the grid, flagged, so publishing a kit never hides an in-flight scorecard.
+ */
 export function kitFor(data: RatingsData, candidateId: string): KitRow | null {
   const ids = new Set(data.scorecards.filter((s) => s.candidateId === candidateId).map((s) => s.kitId));
   const newest = (kits: KitRow[]) => [...kits].sort((a, b) => b.version - a.version)[0] ?? null;
-  return newest(data.kits.filter((k) => ids.has(k.id))) ?? newest(data.kits.filter((k) => k.status === 'Published'));
+  return newest(data.kits.filter((k) => k.status === 'Published')) ?? newest(data.kits.filter((k) => ids.has(k.id)));
 }
 
 export interface GridColumn {
   scorecardId: string;
   interviewer: string;
+  /** The kit version this scorecard was issued on. */
+  kitVersion: number | null;
+  /** Issued on a different kit from the one the grid shows: two rubrics are being compared. */
+  otherKit: boolean;
   submitted: boolean;
   dueAt: string | null;
   submittedAt: string | null;
@@ -67,12 +74,15 @@ export interface Grid {
 
 export function buildGrid(data: RatingsData, candidateId: string): Grid {
   const kit = kitFor(data, candidateId);
+  const kits = new Map(data.kits.map((k) => [k.id, k]));
   const cards = data.scorecards
-    .filter((s) => s.candidateId === candidateId && (!kit || s.kitId === kit.id))
+    .filter((s) => s.candidateId === candidateId)
     .sort((a, b) => Number(b.submitted) - Number(a.submitted) || name(data, a.interviewerId).localeCompare(name(data, b.interviewerId)));
   const columns = cards.map((s) => ({
     scorecardId: s.id,
     interviewer: name(data, s.interviewerId),
+    kitVersion: s.kitId ? (kits.get(s.kitId)?.version ?? null) : null,
+    otherKit: !!kit && s.kitId !== kit.id,
     submitted: s.submitted,
     dueAt: s.dueAt,
     submittedAt: s.submittedAt,
@@ -117,14 +127,14 @@ export function outcomeBlocker(grid: Grid): string | null {
 
 export class OutcomeRefusedError extends Error {}
 
-/** Record Proceed, Hold or Close through the shared flow; Close needs a reason. */
+/** Record Proceed, Hold or Close through the shared flow. Every outcome needs a reason. */
 export async function recordOutcome(
   data: RatingsDataSource,
   input: { candidateId: string; kitId: string | null; decision: Outcome | null; reason: string; actorId: string | null },
 ): Promise<void> {
   const reason = input.reason.trim();
   if (!input.decision) throw new OutcomeRefusedError('Choose Proceed, Hold or Close.');
-  if (input.decision === 'Close' && !reason) throw new OutcomeRefusedError('Enter a reason to close a candidate.');
+  if (!reason) throw new OutcomeRefusedError('Enter a reason. Every outcome is recorded with the reason for it.');
   if (!input.kitId) throw new OutcomeRefusedError('This candidate has no interview kit, so there is nothing to decide on yet.');
   if (!input.actorId) throw new OutcomeRefusedError('Your user could not be identified. Reload the app and try again.');
   const out = await data.recordOutcome({

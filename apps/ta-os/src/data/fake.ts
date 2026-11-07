@@ -48,9 +48,9 @@ export function createFakeData(): TaOsData {
       { id: 'e3', name: 'C-0003 evidence v1 (criteria v1)', triageReason: 'At least one must-have is Unclear' },
     ],
     criteria: [
-      { id: 'k1', text: 'Runs production Kubernetes clusters', mustHave: true, ordinal: 1 },
-      { id: 'k2', text: 'Infrastructure as code with Terraform', mustHave: true, ordinal: 2 },
-      { id: 'k3', text: 'Writes services in Go', mustHave: false, ordinal: 3 },
+      { id: 'k1', text: 'Runs production Kubernetes clusters', mustHave: true, ordinal: 1, evidenceRule: 'Names production clusters they ran.' },
+      { id: 'k2', text: 'Infrastructure as code with Terraform', mustHave: true, ordinal: 2, evidenceRule: 'Terraform used for real environments.' },
+      { id: 'k3', text: 'Writes services in Go', mustHave: false, ordinal: 3, evidenceRule: null },
     ],
     items: [
       { id: 'i1', evidenceVersionId: 'e1', criterionId: 'k1', verdict: 'Met', quote: 'Operated 12 production Kubernetes clusters', quoteVerified: true, rationale: null },
@@ -94,7 +94,8 @@ export function createFakeData(): TaOsData {
       submitted: scorecards.filter((c) => c.submitted).length,
       pending: scorecards.filter((c) => !c.submitted).length,
     },
-    users,
+    cards: scorecards.map((c) => ({ id: c.id, candidateId: c.candidateId, interviewerId: c.interviewerId, submitted: c.submitted, dueAt: c.dueAt, kitVersion: 1 })),
+    users: people,
   });
 
   const jdText = [
@@ -122,6 +123,8 @@ export function createFakeData(): TaOsData {
       { id: 's2', candidateId: 'c5', kitId: 'kit1', interviewerId: 'p2', submitted: true, dueAt: null, submittedAt: '2026-11-05T16:00:00Z', overallNotes: 'Less depth on Terraform.' },
       { id: 's3', candidateId: 'c5', kitId: 'kit1', interviewerId: 'u1', submitted: false, dueAt: '2026-11-08T17:00:00Z', submittedAt: null, overallNotes: null },
       { id: 's4', candidateId: 'c6', kitId: 'kit1', interviewerId: 'p1', submitted: false, dueAt: '2026-11-09T17:00:00Z', submittedAt: null, overallNotes: null },
+      // An interviewer assigned while the candidate is still in Unclear: shown as a governance alert.
+      { id: 's5', candidateId: 'c3', kitId: 'kit1', interviewerId: 'p2', submitted: false, dueAt: '2026-11-10T17:00:00Z', submittedAt: null, overallNotes: null },
   ];
   const items: (ScorecardItemRow & { id: string })[] = [
       { id: 'i1', scorecardId: 's1', criterionId: 'k1', rating: '4 Exceeds', evidenceHeard: 'Described running 12 production clusters.' },
@@ -195,7 +198,7 @@ export function createFakeData(): TaOsData {
     loadBrief: async () => ({
       findings: [
         { id: 'f1', text: 'About 420 senior platform engineers in the Toronto pool.', category: 'Availability', confidence: 'Medium', citation: 'Synthetic talent census 2026', dataPointId: 'd1' },
-        { id: 'f2', text: 'Median pay for the level is around 135,000 CAD.', category: 'Pay', confidence: 'High', citation: 'Synthetic salary survey', dataPointId: 'd2' },
+        { id: 'f2', text: 'Median pay for the level is around 130,000 CAD.', category: 'Pay', confidence: 'High', citation: 'Synthetic salary survey', dataPointId: 'd2' },
         { id: 'f3', text: 'Kubernetes with Terraform together is scarce.', category: 'Scarce skills', confidence: 'Low', citation: null, dataPointId: 'gone' },
       ],
       dataPoints: [
@@ -210,6 +213,26 @@ export function createFakeData(): TaOsData {
       log.push({ ...entry(`l${log.length + 1}`, 'Decision', 'Acknowledge', null, null, req.actorId, 'App', new Date().toISOString()), artifact: 'Market brief', artifactVersion: b.version });
       return { result: 'ok', message: 'Done.' };
     },
+    listAllMyScorecards: async (userId) =>
+      scorecards
+        .filter((c) => c.interviewerId === userId && c.candidateId && c.kitId)
+        .map((c) => ({
+          id: c.id,
+          requisitionId: 'r1',
+          requisitionCode: 'REQ-0001',
+          requisitionName: 'Platform Engineer (synthetic)',
+          candidateId: c.candidateId!,
+          candidateCode: code(c.candidateId!),
+          kitId: c.kitId!,
+          kitVersion: 1,
+          criteriaVersionId: 'cv1',
+          interviewerId: c.interviewerId,
+          submitted: c.submitted,
+          dueAt: c.dueAt,
+          submittedAt: c.submittedAt,
+          overallNotes: c.overallNotes,
+          rowVersion: rowVersion(c.id),
+        })),
     listMyScorecards: async (_req, userId) =>
       scorecards
         .filter((c) => c.interviewerId === userId && c.candidateId && c.kitId)
@@ -332,9 +355,15 @@ export function createFakeData(): TaOsData {
         }),
         fakeRequisition(draft, 'r5', 'REQ-0005', 'Scrum master (synthetic)', 'Decision pending', ago(44), {
           requisition: { stageSince: ago(2), level: 'Lead' },
-          kit: { id: 'k5', table: 'ta_interviewkit', version: 1, status: 'Published', decidedAt: null, decidedById: null, createdAt: ago(20) },
+          kit: { id: 'k5', table: 'ta_interviewkit', version: 2, status: 'Published', decidedAt: null, decidedById: null, createdAt: ago(20) },
           candidates: fakeCandidates('r5', ['Interview', 'Interview', 'Hold']).map((c, i) => ({ ...c, since: ago(12 + i) })),
           scorecards: { submitted: 3, pending: 1, oldestPendingAt: ago(7) },
+          cards: [
+            { id: 'r5-s1', candidateId: 'r5-c1', interviewerId: 'p1', submitted: true, dueAt: null, kitVersion: 2 },
+            { id: 'r5-s2', candidateId: 'r5-c1', interviewerId: 'p2', submitted: true, dueAt: null, kitVersion: 2 },
+            { id: 'r5-s3', candidateId: 'r5-c2', interviewerId: 'p1', submitted: true, dueAt: null, kitVersion: 2 },
+            { id: 'r5-s4', candidateId: 'r5-c1', interviewerId: 'u1', submitted: false, dueAt: ago(-2), kitVersion: 1 },
+          ],
           log: [outcomeRow('r5-o1', 'r5-c2', 'Proceed', ago(2))],
         }),
         fakeRequisition(draft, 'r6', 'REQ-0006', 'Business analyst (synthetic)', 'Closed', ago(51), {
@@ -365,6 +394,7 @@ export function createFakeData(): TaOsData {
       }, 1500);
     },
     currentUserId: async () => 'u1',
+    userName: async (id) => (people as Record<string, string>)[id] ?? null,
     listRequisitions: async () => requisitions,
     loadBoard: async () => structuredClone(board),
     readQueue: async (id): Promise<QueueState> => {
@@ -417,6 +447,7 @@ function fakeRequisition(
     candidates: [],
     log: [],
     scorecards: { submitted: 0, pending: 0 },
+    cards: [],
     ...rest,
   };
 }

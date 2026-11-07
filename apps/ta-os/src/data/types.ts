@@ -46,6 +46,8 @@ export interface CriterionRow {
   text: string;
   mustHave: boolean;
   ordinal: number;
+  /** What the resume must show; the screening "why" panel quotes it. */
+  evidenceRule?: string | null;
 }
 
 export interface BoardData {
@@ -75,6 +77,8 @@ export interface TransitionResult {
 
 export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource, JdDataSource {
   currentUserId(): Promise<string | null>;
+  /** The signed-in person's display name, for "Viewing as". */
+  userName(userId: string): Promise<string | null>;
   listRequisitions(): Promise<Requisition[]>;
   loadBoard(requisitionId: string): Promise<BoardData>;
   readQueue(candidateId: string): Promise<QueueState>;
@@ -150,8 +154,19 @@ export interface HomeData {
   log: LogRow[];
   /** Scorecards on the requisition by status; never their ratings. `oldestPendingAt` is for the dashboard only. */
   scorecards: { submitted: number; pending: number; oldestPendingAt?: string | null };
+  /** Every scorecard on the requisition: who, for whom, on which kit version, due when. Never its ratings. */
+  cards: ScorecardSummary[];
   /** Display names of the users the page mentions, by system user id. */
   users: Record<string, string>;
+}
+
+export interface ScorecardSummary {
+  id: string;
+  candidateId: string | null;
+  interviewerId: string | null;
+  submitted: boolean;
+  dueAt: string | null;
+  kitVersion: number | null;
 }
 
 export interface RunState {
@@ -420,8 +435,17 @@ export interface NewScorecard {
   dueAt: string | null;
 }
 
+/** A scorecard on the Interviews page, which lists them across requisitions. */
+export interface MyInterview extends ScorecardDetail {
+  requisitionId: string;
+  requisitionCode: string;
+  requisitionName: string;
+}
+
 export interface ScorecardDataSource {
   listMyScorecards(requisitionId: string, userId: string): Promise<ScorecardDetail[]>;
+  /** The person's scorecards on every open requisition. */
+  listAllMyScorecards(userId: string): Promise<MyInterview[]>;
   loadScorecard(requisitionId: string, card: ScorecardDetail): Promise<ScorecardContent>;
   readScorecardState(scorecardId: string): Promise<{ rowVersion: string | null; submitted: boolean }>;
   /** Creates or updates one item per entry, then the scorecard's notes, and when submitting its status and time. */

@@ -25,6 +25,7 @@ const home = (code: string, status: HomeData['requisition']['status'], over: Par
   candidates: [],
   log: [],
   scorecards: { submitted: 0, pending: 0 },
+  cards: [],
   users: { hm: 'HR Manager 1' },
   ...over,
 });

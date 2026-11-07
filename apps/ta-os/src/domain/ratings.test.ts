@@ -80,6 +80,27 @@ describe('buildGrid', () => {
   });
 });
 
+describe('scorecards on an older kit', () => {
+  const withOld = (): RatingsData => {
+    const d = data();
+    d.scorecards.push({ id: 's4', candidateId: 'c1', kitId: 'kit1', interviewerId: 'p4', submitted: false, dueAt: '2026-11-10', submittedAt: null, overallNotes: null });
+    d.users.p4 = 'Panel 4';
+    return d;
+  };
+
+  it('keeps an in-flight scorecard on an older kit in the grid, flagged with its version', () => {
+    const grid = buildGrid(withOld(), 'c1');
+    expect(grid.kit?.id).toBe('kit2');
+    const old = grid.columns.find((c) => c.interviewer === 'Panel 4');
+    expect(old).toMatchObject({ kitVersion: 1, otherKit: true });
+    expect(grid.columns.filter((c) => c.otherKit)).toHaveLength(1);
+  });
+
+  it('counts it among the expected scorecards', () => {
+    expect(ratingsCandidates(withOld()).find((c) => c.id === 'c1')).toMatchObject({ submitted: 2, expected: 4 });
+  });
+});
+
 describe('recordOutcome', () => {
   const source = (result = { result: 'ok', message: 'Done.' }) => ({
     loadRatings: async () => data(),
@@ -93,14 +114,16 @@ describe('recordOutcome', () => {
     expect(s.recordOutcome).toHaveBeenCalledWith({ candidateId: 'c1', interviewKitId: 'kit2', decision: 'Hold', reason: 'wait for budget', actorId: 'hm' });
   });
 
-  it('needs a decision, and a reason for Close', async () => {
+  it('needs a decision, and a reason for every outcome', async () => {
     await expect(recordOutcome(source(), { ...base, decision: null })).rejects.toBeInstanceOf(OutcomeRefusedError);
-    await expect(recordOutcome(source(), { ...base, decision: 'Close' })).rejects.toThrow('reason');
+    for (const decision of ['Proceed', 'Hold', 'Close'] as const) {
+      await expect(recordOutcome(source(), { ...base, decision, reason: '  ' })).rejects.toThrow('reason');
+    }
   });
 
   it('turns a refusal into an error with its message', async () => {
     const s = source({ result: 'refused', message: 'An outcome is already recorded for this candidate.' });
-    await expect(recordOutcome(s, { ...base, decision: 'Proceed' })).rejects.toThrow('already recorded');
+    await expect(recordOutcome(s, { ...base, decision: 'Proceed', reason: 'Strong panel' })).rejects.toThrow('already recorded');
   });
 });
 

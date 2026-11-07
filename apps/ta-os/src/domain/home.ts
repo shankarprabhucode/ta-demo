@@ -1,5 +1,5 @@
 import type { AiAction, HomeData, HomeDataSource, LogKind, LogRow, Queue, RequisitionAction, RequisitionStatus, RunState } from '../data/types';
-import { STATUSES } from '../data/types';
+import { QUEUES, STATUSES } from '../data/types';
 
 /** Position on the status track; -1 before the requisition is opened. */
 export function stageIndex(status: RequisitionStatus | null): number {
@@ -90,10 +90,12 @@ function codes(candidates: { code: string }[]): string {
     .join(', ');
 }
 
-/** Queue counts for the summary, in board order. A count is how many wait in a queue, never a score. */
-export function queueCounts(home: HomeData): { queue: Queue; count: number }[] {
-  const order: Queue[] = ['Unscreened', 'Strong evidence', 'Mixed', 'Unclear', 'Needs review', 'Interview', 'Hold'];
-  return order.map((queue) => ({ queue, count: home.candidates.filter((c) => (c.queue ?? 'Unscreened') === queue).length }));
+/**
+ * Queue counts in board order. The one count every screen uses (dashboard, Home, screening), so they never disagree.
+ * A count is how many wait in a queue, never a score.
+ */
+export function queueCounts(candidates: { queue: Queue | null }[]): { queue: Queue; count: number }[] {
+  return QUEUES.map((queue) => ({ queue, count: candidates.filter((c) => (c.queue ?? 'Unscreened') === queue).length }));
 }
 
 /** Newest first, optionally only some kinds. Rows without a time sort last. */

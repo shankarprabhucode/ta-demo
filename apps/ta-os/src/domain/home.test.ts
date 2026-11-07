@@ -53,6 +53,7 @@ const home = (over: Partial<HomeData> = {}): HomeData => ({
   candidates: [],
   log: [],
   scorecards: { submitted: 0, pending: 0 },
+  cards: [],
   users: { hm: 'HR Manager 1', owner: 'TA Admin 1' },
   ...over,
 });
@@ -108,7 +109,7 @@ describe('summary helpers', () => {
   });
 
   it('counts candidates per queue, unscreened included', () => {
-    const counts = queueCounts(home({ candidates: [{ id: 'a', code: 'C-1', queue: null }, { id: 'b', code: 'C-2', queue: 'Mixed' }] }));
+    const counts = queueCounts(home({ candidates: [{ id: "a", code: "C-1", queue: null }, { id: "b", code: "C-2", queue: "Mixed" }] }).candidates);
     expect(counts.find((c) => c.queue === 'Unscreened')?.count).toBe(1);
     expect(counts.find((c) => c.queue === 'Mixed')?.count).toBe(1);
     expect(counts).toHaveLength(7);

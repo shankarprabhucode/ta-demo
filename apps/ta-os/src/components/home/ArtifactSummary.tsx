@@ -107,7 +107,7 @@ export function ArtifactSummary({
         <People24Regular />,
         <>
           <div className={styles.queues}>
-            {queueCounts(home)
+            {queueCounts(home.candidates)
               .filter((q) => q.count > 0)
               .map((q) => (
                 <Badge key={q.queue} appearance="tint" color="informative">

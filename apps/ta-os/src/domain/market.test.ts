@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BriefContent, DataPointRow, MarketDataSource } from '../data/types';
-import { acknowledgeBrief, AcknowledgeRefusedError, findingGroups, formatValue } from './market';
+import { acknowledgeBrief, AcknowledgeRefusedError, findingGroups, formatValue, numberMismatch } from './market';
 
 const point = (over: Partial<DataPointRow>): DataPointRow => ({
   id: 'd',
@@ -58,5 +58,25 @@ describe('acknowledgeBrief', () => {
   it('reports a refusal and needs a known person', async () => {
     await expect(acknowledgeBrief(source({ result: 'refused', message: 'no longer Proposed' }), { briefId: 'b1', rowVersion: null, comment: '', actorId: 'u2' })).rejects.toThrow('no longer Proposed');
     await expect(acknowledgeBrief(source(), { briefId: 'b1', rowVersion: null, comment: '', actorId: null })).rejects.toBeInstanceOf(AcknowledgeRefusedError);
+  });
+});
+
+describe('numberMismatch', () => {
+  const point = (value: number, currency: string | null = null): DataPointRow => ({ id: 'd', name: 'n', metric: 'Scarcity', value, currency, sourceName: 's', asOf: null });
+
+  it('flags a sentence whose number disagrees with its cited source', () => {
+    expect(numberMismatch({ text: 'Scarcity index is 0.87 for this combination.' }, point(0.9))).toEqual({ stated: '0.87', source: '0.9' });
+  });
+
+  it('accepts a matching number, thousands separators, k and percentages', () => {
+    expect(numberMismatch({ text: 'Median pay is around 135,000 CAD.' }, point(135000, 'CAD'))).toBeNull();
+    expect(numberMismatch({ text: 'Median pay is around 135k.' }, point(135000))).toBeNull();
+    expect(numberMismatch({ text: 'About 90% of postings ask for it.' }, point(0.9))).toBeNull();
+    expect(numberMismatch({ text: 'Scarce in 2026 at 0.9.' }, point(0.9))).toBeNull();
+  });
+
+  it('says nothing without a number or a source', () => {
+    expect(numberMismatch({ text: 'Kubernetes with Terraform is scarce.' }, point(0.9))).toBeNull();
+    expect(numberMismatch({ text: 'Scarcity 0.87' }, null)).toBeNull();
   });
 });

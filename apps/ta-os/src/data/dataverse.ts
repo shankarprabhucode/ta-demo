@@ -46,12 +46,14 @@ import type {
   KitContent,
   KitVersionRow,
   LogKind,
+  MyInterview,
   Queue,
   Rating,
   RatingsData,
   RequisitionStatus,
   ScorecardContent,
   ScorecardDetail,
+  ScorecardSummary,
   RunState,
   TaOsData,
   Verdict,
@@ -69,6 +71,10 @@ export function createDataverseData(): TaOsData {
       if (ctx.user.systemUserId) return ctx.user.systemUserId;
       const who = unwrap(await WhoAmIService.WhoAmI(), 'WhoAmI');
       return typeof who.UserId === 'string' ? who.UserId : null;
+    },
+
+    async userName(userId) {
+      return (await userNames([userId]))[userId] ?? null;
     },
 
     async listRequisitions() {
@@ -100,7 +106,7 @@ export function createDataverseData(): TaOsData {
           select: ['ta_evidenceitemid', '_ta_evidenceversion_value', '_ta_criterion_value', 'ta_verdict', 'ta_quote', 'ta_quoteverified', 'ta_rationale'],
           filter,
         }),
-        Ta_criterionsService.getAll({ select: ['ta_criterionid', 'ta_name', 'ta_criteriontype', 'ta_ordinal'], filter }),
+        Ta_criterionsService.getAll({ select: ['ta_criterionid', 'ta_name', 'ta_criteriontype', 'ta_ordinal', 'ta_evidencerule'], filter }),
       ]);
 
       return {
@@ -130,6 +136,7 @@ export function createDataverseData(): TaOsData {
           text: k.ta_name ?? '',
           mustHave: k.ta_criteriontype !== undefined && Ta_criterionsta_criteriontype[k.ta_criteriontype] === 'Must have',
           ordinal: k.ta_ordinal ?? Number.MAX_SAFE_INTEGER,
+          evidenceRule: k.ta_evidencerule ?? null,
         })),
       };
     },
@@ -146,17 +153,17 @@ export function createDataverseData(): TaOsData {
       const id = guid(requisitionId);
       const filter = `_ta_requisition_value eq ${id} and statecode eq 0`;
       const latest = { filter, orderBy: ['ta_version desc'], top: 1 };
-      const [req, jd, criteria, brief, kit, candidates, log, cards] = await Promise.all([
+      const [req, jd, criteria, brief, kit, candidates, log, cards, kitVersions] = await Promise.all([
         Ta_requisitionsService.get(id, {
           select: [
             'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', '_ta_hiringmanager_value',
             '_ta_recruiter_value', '_owninguser_value', 'ta_openedat', 'ta_requestedaction', 'ta_lastrun', 'versionnumber',
           ],
         }),
-        Ta_jdversionsService.getAll({ ...latest, select: ['ta_jdversionid', 'ta_version', 'ta_versionstatus', 'ta_approvedat', '_ta_approvedby_value'] }),
-        Ta_criteriaversionsService.getAll({ ...latest, select: ['ta_criteriaversionid', 'ta_version', 'ta_versionstatus', 'ta_lockedat', '_ta_lockedby_value'] }),
-        Ta_marketbriefsService.getAll({ ...latest, select: ['ta_marketbriefid', 'ta_version', 'ta_versionstatus', 'ta_acknowledgedat', '_ta_acknowledgedby_value'] }),
-        Ta_interviewkitsService.getAll({ ...latest, select: ['ta_interviewkitid', 'ta_version', 'ta_versionstatus', 'ta_publishedat', '_ta_publishedby_value'] }),
+        Ta_jdversionsService.getAll({ ...latest, select: ['ta_jdversionid', 'ta_version', 'ta_versionstatus', 'ta_approvedat', '_ta_approvedby_value', 'createdon'] }),
+        Ta_criteriaversionsService.getAll({ ...latest, select: ['ta_criteriaversionid', 'ta_version', 'ta_versionstatus', 'ta_lockedat', '_ta_lockedby_value', 'createdon'] }),
+        Ta_marketbriefsService.getAll({ ...latest, select: ['ta_marketbriefid', 'ta_version', 'ta_versionstatus', 'ta_acknowledgedat', '_ta_acknowledgedby_value', 'createdon'] }),
+        Ta_interviewkitsService.getAll({ ...latest, select: ['ta_interviewkitid', 'ta_version', 'ta_versionstatus', 'ta_publishedat', '_ta_publishedby_value', 'createdon'] }),
         Ta_candidatesService.getAll({ select: ['ta_candidateid', 'ta_candidatecode', 'ta_name', 'ta_queue'], filter }),
         Ta_activitylogsService.getAll({
           select: [
@@ -167,12 +174,17 @@ export function createDataverseData(): TaOsData {
           orderBy: ['createdon desc'],
           top: LOG_LIMIT,
         }),
-        Ta_scorecardsService.getAll({ select: ['ta_scorecardstatus'], filter }),
+        Ta_scorecardsService.getAll({
+          select: ['ta_scorecardid', '_ta_candidate_value', '_ta_interviewer_value', '_ta_interviewkit_value', 'ta_scorecardstatus', 'ta_dueat'],
+          filter,
+        }),
+        Ta_interviewkitsService.getAll({ select: ['ta_interviewkitid', 'ta_version'], filter }),
       ]);
-      const statuses = unwrap(cards, 'scorecards').map((c) => c.ta_scorecardstatus);
+      const kitVersion = new Map(unwrap(kitVersions, 'interview kits').map((k) => [k.ta_interviewkitid, k.ta_version ?? null]));
+      const summaries = unwrap(cards, 'scorecards').map((c) => scorecardSummary(c, kitVersion));
 
       const r = unwrap(req, 'requisition');
-      const version = (table: string, row: { id: string; version?: number; status?: number; at?: string; by?: string } | undefined): ArtifactVersion | null =>
+      const version = (table: string, row: { id: string; version?: number; status?: number; at?: string; by?: string; created?: string } | undefined): ArtifactVersion | null =>
         row
           ? {
               id: row.id,
@@ -181,6 +193,7 @@ export function createDataverseData(): TaOsData {
               status: row.status !== undefined ? (VERSION_STATUS as Record<number, string>)[row.status] ?? null : null,
               decidedAt: row.at ?? null,
               decidedById: row.by ?? null,
+              createdAt: row.created ?? null,
             }
           : null;
       const j = unwrap(jd, 'JD versions')[0];
@@ -204,10 +217,10 @@ export function createDataverseData(): TaOsData {
           lastRun: r.ta_lastrun ?? null,
           rowVersion: r.versionnumber !== undefined ? String(r.versionnumber) : null,
         },
-        jd: version('ta_jdversion', j && { id: j.ta_jdversionid, version: j.ta_version, status: j.ta_versionstatus, at: j.ta_approvedat, by: j._ta_approvedby_value }),
-        criteria: version('ta_criteriaversion', c && { id: c.ta_criteriaversionid, version: c.ta_version, status: c.ta_versionstatus, at: c.ta_lockedat, by: c._ta_lockedby_value }),
-        brief: version('ta_marketbrief', b && { id: b.ta_marketbriefid, version: b.ta_version, status: b.ta_versionstatus, at: b.ta_acknowledgedat, by: b._ta_acknowledgedby_value }),
-        kit: version('ta_interviewkit', k && { id: k.ta_interviewkitid, version: k.ta_version, status: k.ta_versionstatus, at: k.ta_publishedat, by: k._ta_publishedby_value }),
+        jd: version('ta_jdversion', j && { id: j.ta_jdversionid, version: j.ta_version, status: j.ta_versionstatus, at: j.ta_approvedat, by: j._ta_approvedby_value, created: j.createdon }),
+        criteria: version('ta_criteriaversion', c && { id: c.ta_criteriaversionid, version: c.ta_version, status: c.ta_versionstatus, at: c.ta_lockedat, by: c._ta_lockedby_value, created: c.createdon }),
+        brief: version('ta_marketbrief', b && { id: b.ta_marketbriefid, version: b.ta_version, status: b.ta_versionstatus, at: b.ta_acknowledgedat, by: b._ta_acknowledgedby_value, created: b.createdon }),
+        kit: version('ta_interviewkit', k && { id: k.ta_interviewkitid, version: k.ta_version, status: k.ta_versionstatus, at: k.ta_publishedat, by: k._ta_publishedby_value, created: k.createdon }),
         candidates: unwrap(candidates, 'candidates').map((x) => ({
           id: x.ta_candidateid,
           code: x.ta_candidatecode ?? x.ta_name ?? x.ta_candidateid,
@@ -228,9 +241,10 @@ export function createDataverseData(): TaOsData {
           occurredAt: l.ta_occurredat ?? l.createdon ?? null,
         })),
         scorecards: {
-          submitted: statuses.filter((s) => s === 'Submitted').length,
-          pending: statuses.filter((s) => s !== 'Submitted').length,
+          submitted: summaries.filter((s) => s.submitted).length,
+          pending: summaries.filter((s) => !s.submitted).length,
         },
+        cards: summaries,
         users: {},
       };
       home.users = await userNames([
@@ -239,6 +253,7 @@ export function createDataverseData(): TaOsData {
         home.requisition.ownerId,
         ...[home.jd, home.criteria, home.brief, home.kit].map((a) => a?.decidedById ?? null),
         ...home.log.map((l) => l.actorId),
+        ...home.cards.map((c) => c.interviewerId),
       ]);
       return home;
     },
@@ -265,10 +280,16 @@ export function createDataverseData(): TaOsData {
           filter: active,
         }),
         Ta_activitylogsService.getAll({
-          select: ['ta_activitylogid', '_ta_requisition_value', '_ta_candidate_value', 'ta_action', 'ta_occurredat', 'createdon'],
+          select: ['ta_activitylogid', '_ta_requisition_value', '_ta_candidate_value', 'ta_action', 'ta_comment', '_ta_actor_value', 'ta_occurredat', 'createdon'],
           filter: `${active} and ta_kind eq ${outcomeKind} and _ta_candidate_value ne null`,
         }),
-        Ta_scorecardsService.getAll({ select: ['_ta_requisition_value', 'ta_scorecardstatus', 'createdon'], filter: active }),
+        Ta_scorecardsService.getAll({
+          select: [
+            'ta_scorecardid', '_ta_requisition_value', '_ta_candidate_value', '_ta_interviewer_value', '_ta_interviewkit_value', 'ta_scorecardstatus',
+            'ta_dueat', 'createdon',
+          ],
+          filter: active,
+        }),
         Ta_activitylogsService.getAll({
           select: ['_ta_requisition_value', '_ta_candidate_value', 'ta_occurredat', 'createdon'],
           filter: `${active} and ta_kind eq ${kindOf('Transition')}`,
@@ -302,10 +323,12 @@ export function createDataverseData(): TaOsData {
       const cv = latest(unwrap(criteria, 'criteria versions'), 'ta_criteriaversion', (r) => r.ta_criteriaversionid);
       const mb = latest(unwrap(briefs, 'market briefs'), 'ta_marketbrief', (r) => r.ta_marketbriefid);
       const kt = latest(unwrap(kits, 'interview kits'), 'ta_interviewkit', (r) => r.ta_interviewkitid);
+
       const allCandidates = unwrap(candidates, 'candidates');
       const allOutcomes = unwrap(outcomes, 'outcomes');
       const rows = unwrap(reqs, 'requisitions');
       const allScorecards = unwrap(scorecards, 'scorecards');
+      const kitVersion = new Map(unwrap(kits, 'interview kits').map((k) => [k.ta_interviewkitid, k.ta_version ?? null]));
       /** The latest Transition time per requisition (no candidate) and per candidate. */
       const since = new Map<string, string>();
       for (const t of unwrap(transitions, 'transitions')) {
@@ -313,7 +336,10 @@ export function createDataverseData(): TaOsData {
         const at = t.ta_occurredat ?? t.createdon;
         if (key && at && (!since.has(key) || since.get(key)! < at)) since.set(key, at);
       }
-      const users = await userNames(rows.flatMap((r) => [r._ta_hiringmanager_value ?? null, r._ta_recruiter_value ?? null, r._owninguser_value ?? null]));
+      const users = await userNames([
+        ...rows.flatMap((r) => [r._ta_hiringmanager_value ?? null, r._ta_recruiter_value ?? null, r._owninguser_value ?? null]),
+        ...allScorecards.map((c) => c._ta_interviewer_value ?? null),
+      ]);
       return rows.map((r) => ({
         requisition: {
           id: r.ta_requisitionid,
@@ -351,9 +377,9 @@ export function createDataverseData(): TaOsData {
             action: o.ta_action ?? null,
             from: null,
             to: null,
-            actorId: null,
+            actorId: o._ta_actor_value ?? null,
             source: null,
-            comment: null,
+            comment: o.ta_comment ?? null,
             artifact: null,
             artifactVersion: null,
             candidateId: o._ta_candidate_value ?? null,
@@ -368,6 +394,7 @@ export function createDataverseData(): TaOsData {
               .map((c) => c.createdon!)
               .sort()[0] ?? null,
         },
+        cards: allScorecards.filter((c) => c._ta_requisition_value === r.ta_requisitionid).map((c) => scorecardSummary(c, kitVersion)),
         users,
       }));
     },
@@ -671,6 +698,57 @@ export function createDataverseData(): TaOsData {
           };
         })
         .sort((a, b) => Number(a.submitted) - Number(b.submitted) || a.candidateCode.localeCompare(b.candidateCode));
+    },
+
+    async listAllMyScorecards(userId): Promise<MyInterview[]> {
+      const cards = unwrap(
+        await Ta_scorecardsService.getAll({
+          select: [
+            'ta_scorecardid', '_ta_requisition_value', '_ta_candidate_value', '_ta_interviewkit_value', '_ta_interviewer_value', 'ta_scorecardstatus',
+            'ta_dueat', 'ta_submittedat', 'ta_overallnotes', 'versionnumber',
+          ],
+          filter: `statecode eq 0 and _ta_interviewer_value eq ${guid(userId)}`,
+        }),
+        'scorecards',
+      ).filter((c) => c._ta_requisition_value && c._ta_candidate_value && c._ta_interviewkit_value);
+      const reqIds = [...new Set(cards.map((c) => guid(c._ta_requisition_value!)))];
+      if (reqIds.length === 0) return [];
+      const byReq = `statecode eq 0 and (${reqIds.map((id) => `_ta_requisition_value eq ${id}`).join(' or ')})`;
+      const [reqs, candidates, kits] = await Promise.all([
+        Ta_requisitionsService.getAll({
+          select: ['ta_requisitionid', 'ta_requisitioncode', 'ta_name'],
+          filter: reqIds.map((id) => `ta_requisitionid eq ${id}`).join(' or '),
+        }),
+        Ta_candidatesService.getAll({ select: ['ta_candidateid', 'ta_candidatecode', 'ta_name'], filter: byReq }),
+        Ta_interviewkitsService.getAll({ select: ['ta_interviewkitid', 'ta_version', '_ta_criteriaversion_value'], filter: byReq }),
+      ]);
+      const reqRows = new Map(unwrap(reqs, 'requisitions').map((r) => [r.ta_requisitionid, r]));
+      const codes = new Map(unwrap(candidates, 'candidates').map((c) => [c.ta_candidateid, c.ta_candidatecode ?? c.ta_name ?? '']));
+      const kitRows = new Map(unwrap(kits, 'interview kits').map((k) => [k.ta_interviewkitid, k]));
+      return cards
+        .filter((c) => reqRows.has(c._ta_requisition_value!))
+        .map((c) => {
+          const kit = kitRows.get(c._ta_interviewkit_value!);
+          const req = reqRows.get(c._ta_requisition_value!)!;
+          return {
+            id: c.ta_scorecardid,
+            requisitionId: req.ta_requisitionid,
+            requisitionCode: req.ta_requisitioncode ?? '',
+            requisitionName: req.ta_name ?? '',
+            candidateId: c._ta_candidate_value!,
+            candidateCode: codes.get(c._ta_candidate_value!) ?? 'Candidate',
+            kitId: c._ta_interviewkit_value!,
+            kitVersion: kit?.ta_version ?? 0,
+            criteriaVersionId: kit?._ta_criteriaversion_value ?? null,
+            interviewerId: c._ta_interviewer_value ?? null,
+            submitted: c.ta_scorecardstatus === 'Submitted',
+            dueAt: c.ta_dueat ?? null,
+            submittedAt: c.ta_submittedat ?? null,
+            overallNotes: c.ta_overallnotes ?? null,
+            rowVersion: c.versionnumber !== undefined ? String(c.versionnumber) : null,
+          };
+        })
+        .sort((a, b) => Number(a.submitted) - Number(b.submitted) || (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9') || a.candidateCode.localeCompare(b.candidateCode));
     },
 
     async loadScorecard(requisitionId, card): Promise<ScorecardContent> {
@@ -1017,6 +1095,20 @@ export function createDataverseData(): TaOsData {
       );
       return { from: String(out.From ?? ''), to: String(out.To ?? '') };
     },
+  };
+}
+
+function scorecardSummary(
+  c: { ta_scorecardid: string; _ta_candidate_value?: string; _ta_interviewer_value?: string; _ta_interviewkit_value?: string; ta_scorecardstatus?: string; ta_dueat?: string },
+  kitVersion: Map<string, number | null>,
+): ScorecardSummary {
+  return {
+    id: c.ta_scorecardid,
+    candidateId: c._ta_candidate_value ?? null,
+    interviewerId: c._ta_interviewer_value ?? null,
+    submitted: c.ta_scorecardstatus === 'Submitted',
+    dueAt: c.ta_dueat ?? null,
+    kitVersion: c._ta_interviewkit_value ? (kitVersion.get(c._ta_interviewkit_value) ?? null) : null,
   };
 }
 

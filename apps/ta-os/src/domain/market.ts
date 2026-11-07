@@ -35,6 +35,27 @@ export function formatValue(point: DataPointRow): string {
   return point.currency ? `${number} ${point.currency}` : number;
 }
 
+/**
+ * Numbers in an AI sentence that disagree with the cited source. The screen shows the source's value as the figure,
+ * so a mismatch is flagged, never shown as fact. Null when the sentence has no number or one of them matches.
+ */
+export function numberMismatch(finding: Pick<FindingRow, 'text'>, source: DataPointRow | null): { stated: string; source: string } | null {
+  if (!source || source.value === null) return null;
+  const found = [...finding.text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(%|k\b)?/gi)];
+  if (found.length === 0) return null;
+  const value = source.value;
+  const close = (n: number) => Math.abs(n - value) <= Math.abs(value) * 1e-9;
+  const values = found.map((m) => {
+    const n = Number(m[1]!.replace(/,/g, ''));
+    const unit = m[2]?.toLowerCase();
+    return unit === '%' ? [n, n / 100] : unit === 'k' ? [n * 1000] : [n];
+  });
+  if (values.some((vs) => vs.some(close))) return null;
+  // The number nearest the source value is the one the sentence meant.
+  const nearest = found.map((m, i) => ({ text: m[0].trim(), d: Math.min(...values[i]!.map((v) => Math.abs(v - value))) })).sort((a, b) => a.d - b.d)[0]!;
+  return { stated: nearest.text, source: formatValue(source) };
+}
+
 export class AcknowledgeRefusedError extends Error {}
 
 export async function acknowledgeBrief(
