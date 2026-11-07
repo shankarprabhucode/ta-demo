@@ -467,7 +467,7 @@ describe('Requisitions list', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Search requisitions' }), { target: { value: '' } });
     fireEvent.click(await within(table).findByText('REQ-0001 Platform Engineer (synthetic)'));
     expect(await screen.findByRole('tab', { name: 'Home', selected: true })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'All requisitions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     expect(await screen.findByRole('table', { name: 'Requisitions' })).toBeTruthy();
   });
 });

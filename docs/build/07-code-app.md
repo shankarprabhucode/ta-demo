@@ -25,8 +25,8 @@ The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The mode
   through the ATS, or a demo mailbox with synthetic emails); nothing is connected and intake needs its own ADR.
 - **Requisitions**: every requisition with status, level and location, hiring manager
   and recruiter, candidates and how many are in interview, what is waiting on people (the same rules as Home and the
-  agent) and the opened date; Open, All or Closed and a search on code or role. Opening one shows its tabs; All
-  requisitions goes back.
+  agent) and the opened date; Open, All or Closed and a search on code or role. Opening one puts its code, role and status, level,
+  location, hiring manager and recruiter in the top bar with its tabs below; ‹ Home, beside Refresh, goes back to the page it was opened from.
 - **Home** (`?reqId=`): status track, latest JD, criteria, brief and kit versions, candidate counts
   per queue, what is waiting on whom (the same rules as the agent's pending-decisions tool), the four AI actions
   (they set Requested action, as the back office does) and the Activity log as a timeline. Under the status track,

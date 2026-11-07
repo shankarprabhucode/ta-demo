@@ -1,24 +1,35 @@
 import {
   Badge,
+  Body1,
   Button,
+  Caption1,
   MessageBar,
   MessageBarBody,
   Spinner,
   Tab,
   TabList,
   Text,
+  Title2,
   Title3,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
 import {
   ArrowClockwise20Regular,
+  Briefcase20Regular,
   ChevronLeft20Regular,
+  ClipboardTextEdit20Regular,
   DataBarVertical20Regular,
   DocumentBulletList20Regular,
+  DocumentText20Regular,
+  Home20Regular,
   Mail20Regular,
+  People16Regular,
+  PeopleQueue20Regular,
+  TableSimple20Regular,
+  TaskListSquareLtr20Regular,
 } from '@fluentui/react-icons';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Requisition, TaOsData } from './data/types';
 import type { PendingTarget } from './domain/home';
 import { CriteriaReview } from './screens/CriteriaReview';
@@ -30,7 +41,7 @@ import { MarketBrief } from './screens/MarketBrief';
 import { MyScorecards } from './screens/MyScorecards';
 import { RatingsReview } from './screens/RatingsReview';
 import { RequisitionList } from './screens/RequisitionList';
-import { RequisitionHome } from './screens/RequisitionHome';
+import { RequisitionHome, type RequisitionHeading } from './screens/RequisitionHome';
 import { ScreeningQueues } from './screens/ScreeningQueues';
 
 const useStyles = makeStyles({
@@ -52,6 +63,19 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground2,
   },
   main: { flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 },
+  reqBar: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: tokens.spacingHorizontalM,
+    flexWrap: 'wrap',
+    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXL} ${tokens.spacingVerticalS}`,
+  },
+  reqTitle: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS, minWidth: 0 },
+  titleLine: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
+  people: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
+  muted: { color: tokens.colorNeutralForeground3 },
+  reqHead: { padding: `0 ${tokens.spacingHorizontalL}`, borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
+  tabs: { flexWrap: 'wrap' },
 });
 
 /** Where the app was opened from: query parameters of the app URL (Teams cards, the agent) and the environment. */
@@ -101,47 +125,67 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
     setPage(target && target.kind !== 'record' ? target.kind : 'home');
     setReqId(id);
   };
+  // Home tells the header what it loaded, so a status step shows above at once.
+  const [loaded, setLoaded] = useState<RequisitionHeading | null>(null);
+  const onLoaded = useCallback((r: RequisitionHeading) => setLoaded(r), []);
+  const shownReq: Partial<RequisitionHeading> | undefined = loaded?.id === reqId ? loaded : current;
   const recordUrl = (table: string, id: string) =>
     launch.orgUrl ? `${launch.orgUrl.replace(/\/$/, '')}/main.aspx?pagetype=entityrecord&etn=${table}&id=${id}` : null;
 
   return (
     <div className={styles.root}>
-      <header className={styles.bar}>
-        <Title3>TA OS</Title3>
-        {!reqId ? (
+      {!reqId ? (
+        <header className={styles.bar}>
+          <Title3>TA OS</Title3>
           <Text weight="semibold">{SECTION_TITLE[section]}</Text>
-        ) : (
-          <>
-            <Button
-              appearance="subtle"
-              icon={<ChevronLeft20Regular />}
-              onClick={() => {
-                setSection('requisitions');
-                setReqId(null);
-              }}
-            >
-              All requisitions
+          <span className={styles.spacer} />
+          <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={() => setReloadKey((k) => k + 1)}>
+            Refresh
+          </Button>
+        </header>
+      ) : (
+        <header className={styles.reqHead}>
+          <div className={styles.reqBar}>
+            <div className={styles.reqTitle}>
+              <div className={styles.titleLine}>
+                <Title2 as="h1">{shownReq ? `${shownReq.code} ${shownReq.name}` : ''}</Title2>
+                {shownReq && (
+                  <Badge size="large" appearance="filled" color={shownReq.status === 'Closed' ? 'informative' : 'brand'}>
+                    {shownReq.status ?? 'Not opened'}
+                  </Badge>
+                )}
+              </div>
+              {(shownReq?.level || shownReq?.location) && (
+                <Body1 className={styles.muted}>{[shownReq.level, shownReq.location].filter(Boolean).join(' · ')}</Body1>
+              )}
+              {shownReq?.hiringManager !== undefined && (
+                <Caption1 className={styles.people}>
+                  <People16Regular aria-hidden />
+                  Hiring manager: {shownReq.hiringManager ?? 'not set'} · Recruiter: {shownReq.recruiter ?? 'not set'}
+                </Caption1>
+              )}
+            </div>
+            <span className={styles.spacer} />
+            {/* Back to the landing page the requisition was opened from. */}
+            <Button appearance="outline" icon={<ChevronLeft20Regular />} onClick={() => setReqId(null)}>
+              Home
             </Button>
-            <Text weight="semibold">{current ? label(current) : ''}</Text>
-          </>
-        )}
-        {reqId && (
-          <TabList selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)}>
-          <Tab value="home">Home</Tab>
-          <Tab value="jd">JD</Tab>
-          <Tab value="criteria">Criteria</Tab>
-          <Tab value="market">Market</Tab>
-          <Tab value="queues">Screening queues</Tab>
-          <Tab value="kit">Interview kit</Tab>
-          <Tab value="scorecards">My scorecards</Tab>
-          <Tab value="ratings">Ratings</Tab>
-        </TabList>
-        )}
-        <span className={styles.spacer} />
-        <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={() => setReloadKey((k) => k + 1)}>
-          Refresh
-        </Button>
-      </header>
+            <Button appearance="outline" icon={<ArrowClockwise20Regular />} onClick={() => setReloadKey((k) => k + 1)}>
+              Refresh
+            </Button>
+          </div>
+          <TabList className={styles.tabs} selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)} aria-label="Requisition pages">
+            <Tab value="home" icon={<Home20Regular />}>Home</Tab>
+            <Tab value="jd" icon={<DocumentText20Regular />}>JD</Tab>
+            <Tab value="criteria" icon={<TaskListSquareLtr20Regular />}>Criteria</Tab>
+            <Tab value="market" icon={<DataBarVertical20Regular />}>Market</Tab>
+            <Tab value="queues" icon={<PeopleQueue20Regular />}>Screening queues</Tab>
+            <Tab value="kit" icon={<Briefcase20Regular />}>Interview kit</Tab>
+            <Tab value="scorecards" icon={<ClipboardTextEdit20Regular />}>My scorecards</Tab>
+            <Tab value="ratings" icon={<TableSimple20Regular />}>Ratings</Tab>
+          </TabList>
+        </header>
+      )}
       {error && (
         <MessageBar intent="error" className={styles.center}>
           <MessageBarBody>{error}</MessageBarBody>
@@ -186,6 +230,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           onOpenKit={() => setPage('kit')}
           onOpenMarket={() => setPage('market')}
           onOpenJd={() => setPage('jd')}
+          onLoaded={onLoaded}
         />
       )}
       {reqId && page === 'jd' && <JdReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
@@ -223,8 +268,4 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       )}
     </div>
   );
-}
-
-function label(r: Requisition): string {
-  return `${r.code} ${r.name}${r.status ? ` (${r.status})` : ''}`;
 }

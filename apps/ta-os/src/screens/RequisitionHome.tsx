@@ -1,25 +1,31 @@
-import { Badge, Body1, Caption1, MessageBar, MessageBarBody, Spinner, Title2, makeStyles, tokens } from '@fluentui/react-components';
+import { MessageBar, MessageBarBody, Spinner, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useEffect, useMemo, useState } from 'react';
 import { AiActions } from '../components/home/AiActions';
 import { ArtifactSummary } from '../components/home/ArtifactSummary';
-import { formatTime } from '../components/home/format';
 import { PendingList } from '../components/home/PendingList';
 import { StageTrack } from '../components/home/StageTrack';
 import { StatusStep } from '../components/home/StatusStep';
 import { Timeline } from '../components/home/Timeline';
-import type { AiAction, HomeData, RunState, TaOsData } from '../data/types';
+import { useHomeCard } from '../components/home/card';
+import type { AiAction, HomeData, Requisition, RunState, TaOsData } from '../data/types';
 import { pendingDecisions, runFinished, runStatusAction, startAction, statusAction } from '../domain/home';
+
+/** What the requisition header shows: the requisition and its people, by name. */
+export interface RequisitionHeading extends Requisition {
+  level: string | null;
+  location: string | null;
+  hiringManager: string | null;
+  recruiter: string | null;
+}
 
 const POLL_MS = 10_000;
 const POLL_LIMIT_MS = 5 * 60_000;
 
 const useStyles = makeStyles({
-  root: { flex: 1, overflowY: 'auto', padding: tokens.spacingHorizontalL },
-  page: { maxWidth: '1100px', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXL },
-  head: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
-  title: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
-  muted: { color: tokens.colorNeutralForeground3 },
-  twoCol: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: tokens.spacingHorizontalXXL },
+  root: { flex: 1, overflowY: 'auto', backgroundColor: tokens.colorNeutralBackground2, padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXL} ${tokens.spacingVerticalXXXL}` },
+  page: { maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
+  stage: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, padding: tokens.spacingHorizontalL },
+  twoCol: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: tokens.spacingHorizontalL, alignItems: 'stretch' },
 });
 
 type Message = { intent: 'success' | 'error' | 'warning'; text: string };
@@ -36,6 +42,7 @@ export function RequisitionHome({
   onOpenKit,
   onOpenMarket,
   onOpenJd,
+  onLoaded,
 }: {
   data: TaOsData;
   requisitionId: string;
@@ -48,8 +55,11 @@ export function RequisitionHome({
   onOpenKit: () => void;
   onOpenMarket: () => void;
   onOpenJd: () => void;
+  /** Told the requisition after each load, so the header above shows its current name, status and people. */
+  onLoaded?: (r: RequisitionHeading) => void;
 }) {
   const styles = useStyles();
+  const card = useHomeCard();
   const [home, setHome] = useState<HomeData | null>(null);
   const [loads, setLoads] = useState(0);
   const [run, setRun] = useState<{ action: string; started: RunState; at: number } | null>(null);
@@ -63,6 +73,18 @@ export function RequisitionHome({
       .then((h) => {
         if (cancelled) return;
         setHome(h);
+        const q = h.requisition;
+        const name = (id: string | null) => (id ? (h.users[id] ?? 'Unknown user') : null);
+        onLoaded?.({
+          id: requisitionId,
+          code: q.code,
+          name: q.name,
+          status: q.status,
+          level: q.level,
+          location: q.location,
+          hiringManager: name(q.hiringManagerId),
+          recruiter: name(q.recruiterId),
+        });
         // A run started elsewhere (back office, another tab) is followed here too.
         const pressed = h.requisition.requestedAction;
         setRun((current) =>
@@ -73,7 +95,7 @@ export function RequisitionHome({
     return () => {
       cancelled = true;
     };
-  }, [data, requisitionId, reloadKey, loads]);
+  }, [data, requisitionId, reloadKey, loads, onLoaded]);
 
   useEffect(() => {
     if (!run) return;
@@ -148,7 +170,6 @@ export function RequisitionHome({
   }
 
   const r = home.requisition;
-  const person = (id: string | null) => (id && home.users[id]) || 'not set';
 
   return (
     <div className={styles.root}>
@@ -158,25 +179,10 @@ export function RequisitionHome({
             <MessageBarBody>{message.text}</MessageBarBody>
           </MessageBar>
         )}
-        <header className={styles.head}>
-          <div className={styles.title}>
-            <Title2>
-              {r.code} {r.name}
-            </Title2>
-            <Badge appearance="filled" color="brand">
-              {r.status ?? 'Not opened'}
-            </Badge>
-          </div>
-          <Body1 className={styles.muted}>
-            {[r.level, r.location].filter(Boolean).join(' · ')}
-            {r.openedAt ? ` · opened ${formatTime(r.openedAt)}` : ''}
-          </Body1>
-          <Caption1 className={styles.muted}>
-            Hiring manager {person(r.hiringManagerId)} · Recruiter {person(r.recruiterId)}
-          </Caption1>
-        </header>
-        <StageTrack status={r.status} />
-        {statusAction(home) && <StatusStep step={statusAction(home)!} busy={busy} onConfirm={(c) => void onStatusStep(c)} />}
+        <section aria-label="Status" className={mergeClasses(card.card, styles.stage)}>
+          <StageTrack status={r.status} />
+          {statusAction(home) && <StatusStep step={statusAction(home)!} busy={busy} onConfirm={(c) => void onStatusStep(c)} />}
+        </section>
         <ArtifactSummary home={home} recordUrl={recordUrl} onOpenQueues={onOpenQueues} onOpenMarket={onOpenMarket} onOpenJd={onOpenJd} />
         <div className={styles.twoCol}>
           <PendingList items={pending} recordUrl={recordUrl} onOpenQueues={onOpenQueues} onOpenCriteria={onOpenCriteria} onOpenRatings={onOpenRatings} onOpenKit={onOpenKit} onOpenMarket={onOpenMarket} onOpenJd={onOpenJd} />

@@ -13,26 +13,29 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
+import { Info16Regular } from '@fluentui/react-icons';
 import { useState } from 'react';
+import { useHomeCard } from './card';
 import type { StatusAction } from '../../domain/home';
 
 const useStyles = makeStyles({
-  row: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
-  muted: { color: tokens.colorNeutralForeground3 },
+  icon: { color: tokens.colorBrandForeground1, display: 'flex' },
 });
 
 /** The person's status step on Home: Interviewing -> Decision pending, Decision pending -> Closed, through ta_Transition. */
 export function StatusStep({ step, busy, onConfirm }: { step: StatusAction; busy: boolean; onConfirm: (comment: string) => void }) {
   const styles = useStyles();
+  const card = useHomeCard();
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState('');
   const closing = step.action === 'CloseRequisition';
   return (
-    <div className={styles.row}>
-      <Button appearance={closing ? 'secondary' : 'primary'} disabled={!step.enabled || busy} onClick={() => setOpen(true)}>
+    <div className={card.info}>
+      <Info16Regular className={styles.icon} aria-hidden />
+      <Button size="small" appearance={closing ? 'secondary' : 'primary'} disabled={!step.enabled || busy} onClick={() => setOpen(true)}>
         {step.label}
       </Button>
-      {step.note && <Caption1 className={styles.muted}>{step.note}</Caption1>}
+      {step.note && <Caption1>{step.note}</Caption1>}
       {open && (
         <Dialog open onOpenChange={(_, d) => !d.open && setOpen(false)}>
           <DialogSurface>
