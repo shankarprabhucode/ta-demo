@@ -70,6 +70,8 @@ export function MyScorecards({
   actorId: string | null;
   reloadKey: number;
   initialScorecardId?: string | null;
+  /** Back to My interviews. */
+  onBack?: () => void;
 }) {
   const styles = useStyles();
   const page = usePage();

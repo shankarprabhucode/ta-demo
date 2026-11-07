@@ -1,6 +1,4 @@
 import {
-  Badge,
-  Body1,
   Caption1,
   Dropdown,
   Option,
@@ -10,8 +8,8 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import { CheckmarkCircle16Filled, Info20Regular, Sparkle12Regular } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode } from 'react';
+import { Chip } from '../ui/Chip';
 import { usePage } from './styles';
 
 /** A white card with an icon heading; `aside` sits at the right of the heading. */
@@ -41,7 +39,7 @@ export function SectionCard({
             {icon}
           </span>
         )}
-        <Subtitle1 className={styles.title}>{title}</Subtitle1>
+        <h2 className={mergeClasses(page.h2, styles.title)}>{title}</h2>
         {aside && <div className={styles.aside}>{aside}</div>}
       </div>
       {children}
@@ -50,16 +48,16 @@ export function SectionCard({
 }
 
 const useStyles = makeStyles({
-  title: { fontSize: tokens.fontSizeBase400, lineHeight: tokens.lineHeightBase400 },
+  title: { flexShrink: 1, minWidth: 0 },
   aside: { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
-  header: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL, flexWrap: 'wrap', padding: tokens.spacingHorizontalL },
+  header: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL, flexWrap: 'wrap', padding: '16px 20px' },
   iconBadge: {
     flexShrink: 0,
-    width: '44px',
-    height: '44px',
-    borderRadius: tokens.borderRadiusCircular,
-    backgroundColor: tokens.colorBrandBackground2,
-    color: tokens.colorBrandForeground1,
+    width: '40px',
+    height: '40px',
+    borderRadius: '8px',
+    backgroundColor: '#F3F4F6',
+    color: '#404040',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -68,26 +66,22 @@ const useStyles = makeStyles({
   headerText: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS, minWidth: 0 },
   headerLine: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
   dropdown: { minWidth: '200px' },
-  tick: { color: tokens.colorPaletteGreenForeground1, display: 'flex' },
   meta: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
-  model: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalXXS,
-    padding: `0 ${tokens.spacingHorizontalS}`,
-    borderRadius: tokens.borderRadiusCircular,
-    backgroundColor: tokens.colorNeutralBackground3,
-    color: tokens.colorNeutralForeground3,
-  },
+  model: { display: 'inline-flex', alignItems: 'center', gap: tokens.spacingHorizontalXS, color: '#5C5C5C' },
   actions: { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  // Fixed to the bottom of the screen, edge to edge: explanation left, inputs and buttons right, one primary.
   bar: {
     position: 'sticky',
     bottom: 0,
-    zIndex: 1,
+    zIndex: 2,
     marginTop: 'auto',
-    padding: `${tokens.spacingVerticalM} 0`,
-    backgroundColor: tokens.colorNeutralBackground2,
+    marginLeft: '-24px',
+    marginRight: '-24px',
+    backgroundColor: '#FFFFFF',
+    borderTop: '1px solid #E1E1E1',
+    boxShadow: '0 -4px 16px rgba(0,0,0,.08)',
   },
+  dark: { backgroundColor: '#1B2733', color: '#FFFFFF', borderTop: '1px solid #1B2733' },
   barInner: {
     width: '100%',
     maxWidth: '1440px',
@@ -97,14 +91,9 @@ const useStyles = makeStyles({
     alignItems: 'center',
     gap: tokens.spacingHorizontalM,
     flexWrap: 'wrap',
-    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL}`,
-    backgroundColor: tokens.colorNeutralBackground1,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusXLarge,
-    boxShadow: tokens.shadow8,
+    padding: '14px 24px',
   },
-  barIcon: { color: tokens.colorBrandForeground1, display: 'flex' },
-  barText: { flex: '1 1 240px', minWidth: 0 },
+  barText: { flex: '1 1 280px', minWidth: 0, fontSize: '14px', lineHeight: '20px' },
 });
 
 const DECIDED = new Set(['Approved', 'Locked', 'Acknowledged', 'Published', 'Submitted']);
@@ -143,7 +132,7 @@ export function VersionHeader({
 }) {
   const page = usePage();
   const styles = useStyles();
-  const made = [promptVersion, model].filter(Boolean).join(' · ');
+  const made = promptVersion ?? '';
   return (
     <header className={mergeClasses(page.card, styles.header)}>
       <span className={styles.iconBadge} aria-hidden>
@@ -159,20 +148,23 @@ export function VersionHeader({
               </Option>
             ))}
           </Dropdown>
-          <Badge size="large" appearance="filled" color={open ? 'warning' : 'informative'}>
-            {status ?? 'No status'}
-          </Badge>
-          {status && DECIDED.has(status) && <CheckmarkCircle16Filled className={styles.tick} aria-hidden />}
+          {open ? (
+            <Chip kind="partly">Awaiting decision</Chip>
+          ) : status && DECIDED.has(status) ? (
+            <Chip kind="human">{status}</Chip>
+          ) : (
+            <Chip kind="neutral">{status ?? 'No status'}</Chip>
+          )}
         </div>
         {(decided || made) && (
           <div className={styles.meta}>
             {decided && <Caption1 className={page.muted}>{decided}</Caption1>}
             {made && (
-              <Tooltip content="The AI prompt version and model that drafted this version" relationship="description">
-                <Caption1 className={styles.model}>
-                  <Sparkle12Regular aria-hidden />
-                  {made}
-                </Caption1>
+              <Tooltip content={`Drafted by the prompt ${made}${model ? ` on ${model}` : ''}`} relationship="description">
+                <span className={styles.model}>
+                  <Chip kind="aiDraft" size="small">AI draft</Chip>
+                  <Caption1>{made}</Caption1>
+                </span>
               </Tooltip>
             )}
           </div>
@@ -183,14 +175,13 @@ export function VersionHeader({
   );
 }
 
-/** The decision buttons, held at the bottom of the screen while the page scrolls. */
-export function DecisionBar({ text, children }: { text: ReactNode; children: ReactNode }) {
+/** The sticky action bar: the decision buttons, held at the bottom of the screen while the page scrolls. */
+export function DecisionBar({ text, children, dark, label }: { text: ReactNode; children?: ReactNode; dark?: boolean; label?: string }) {
   const styles = useStyles();
   return (
-    <div className={styles.bar}>
+    <div className={mergeClasses(styles.bar, dark && styles.dark)} role="region" aria-label={label ?? 'Decision'}>
       <div className={styles.barInner}>
-        <Info20Regular className={styles.barIcon} aria-hidden />
-        <Body1 className={styles.barText}>{text}</Body1>
+        <div className={styles.barText}>{text}</div>
         {children}
       </div>
     </div>

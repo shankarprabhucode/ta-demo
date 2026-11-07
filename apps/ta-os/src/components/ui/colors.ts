@@ -1,0 +1,26 @@
+// Semantic colours from taos-handoff/design-tokens.json. One meaning per colour; every colour carries its word.
+
+export const C = {
+  text: '#1F1F1F',
+  muted: '#5C5C5C',
+  canvas: '#F3F4F6',
+  surface: '#FFFFFF',
+  border: '#E1E1E1',
+  borderStrong: '#C7C7C7',
+  divider: '#EDEDED',
+  appBar: '#1B2733',
+  appBarText: '#D7DCE3',
+  link: '#0F5FAE',
+  selectedRow: '#F2F7FC',
+  info: '#F2F7FC',
+  stage: '#0F5FAE',
+  met: { fill: '#E3F2EC', text: '#0B5C45', border: '#9FD4BF' },
+  partly: { fill: '#FCEFDC', text: '#8A4B06', border: '#F2C68A' },
+  unclear: { fill: '#F0F0F0', text: '#505050', border: '#9A9A9A' },
+  notMet: { fill: '#FBE7E6', text: '#9A2B23', border: '#F0A9A4' },
+  aiDraft: { fill: '#EFE9F8', text: '#4F2E8C', border: '#CDBEE8' },
+  human: { fill: '#1F1F1F', text: '#FFFFFF' },
+  onTime: { fill: '#F0F0F0', text: '#404040' },
+  infoBanner: { fill: '#F2F7FC', border: '#B7CFEA', icon: '#0F5FAE' },
+  tint: '#FFF8F0',
+} as const;

@@ -23,6 +23,7 @@ export interface CriterionEvidence {
   criterionId: string | null;
   criterion: string;
   mustHave: boolean;
+  evidenceRule?: string | null;
   verdict: Verdict | null;
   quote: string | null;
   quoteVerified: boolean;
@@ -57,6 +58,7 @@ export function buildBoard(data: BoardData): Board {
               criterionId: item.criterionId,
               criterion: criterion?.text ?? 'Criterion not found',
               mustHave: criterion?.mustHave ?? false,
+              evidenceRule: criterion?.evidenceRule ?? null,
               verdict: item.verdict,
               quote: item.quote,
               quoteVerified: item.quoteVerified,

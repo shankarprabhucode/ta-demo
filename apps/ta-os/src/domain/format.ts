@@ -1,3 +1,5 @@
+import type { Rating } from '../data/types';
+
 // Text rules from the component sheet: dates read "Nov 6, 4:17 PM", never an ISO timestamp.
 
 const when = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -59,3 +61,6 @@ export function codeList(codes: string[]): string {
   const run = nums.every((m, i) => m && m[1] === nums[0]![1] && Number(m[2]) === Number(nums[0]![2]) + i);
   return run ? `${sorted[0]} to ${sorted[sorted.length - 1]}` : sorted.join(', ');
 }
+
+/** The rating's word without its number: "Partly meets". */
+export const RATING_WORD: Record<Rating, string> = { '1 Below bar': 'Below bar', '2 Partly meets': 'Partly meets', '3 Meets': 'Meets', '4 Exceeds': 'Exceeds' };

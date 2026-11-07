@@ -1,40 +1,17 @@
-import {
-  Badge,
-  Body1,
-  Button,
-  Caption1,
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-  Tab,
-  TabList,
-  Text,
-  Title2,
-  Title3,
-  makeStyles,
-  tokens,
-} from '@fluentui/react-components';
-import {
-  ArrowClockwise20Regular,
-  Briefcase20Regular,
-  ChevronLeft20Regular,
-  ClipboardTextEdit20Regular,
-  DataBarVertical20Regular,
-  DocumentBulletList20Regular,
-  DocumentText20Regular,
-  Home20Regular,
-  Mail20Regular,
-  People16Regular,
-  PeopleQueue20Regular,
-  TableSimple20Regular,
-  TaskListSquareLtr20Regular,
-} from '@fluentui/react-icons';
+import { Button, MessageBar, MessageBarBody, Spinner, Tab, TabList, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { ArrowClockwise16Regular, ArrowLeft16Regular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useState } from 'react';
+import { Chip } from './components/ui/Chip';
+import { C } from './components/ui/colors';
 import type { Requisition, TaOsData } from './data/types';
+import { daysSince, formatDay, plural } from './domain/format';
 import type { PendingTarget } from './domain/home';
+import { stageOf } from './domain/stages';
+import { roleLabel } from './domain/work';
+import { Activity } from './screens/Activity';
 import { CriteriaReview } from './screens/CriteriaReview';
 import { Dashboard } from './screens/Dashboard';
-import { Inbox } from './screens/Inbox';
+import { Interviews } from './screens/Interviews';
 import { JdReview } from './screens/JdReview';
 import { KitReview } from './screens/KitReview';
 import { MarketBrief } from './screens/MarketBrief';
@@ -42,72 +19,105 @@ import { MyScorecards } from './screens/MyScorecards';
 import { RatingsReview } from './screens/RatingsReview';
 import { RequisitionList } from './screens/RequisitionList';
 import { RequisitionHome, type RequisitionHeading } from './screens/RequisitionHome';
-import { ScreeningQueues } from './screens/ScreeningQueues';
+import { ScreeningMatrix } from './screens/ScreeningMatrix';
 
 const useStyles = makeStyles({
-  root: { height: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: tokens.colorNeutralBackground1 },
-  bar: {
+  root: { height: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: C.canvas },
+  appBar: {
+    height: '52px',
+    flexShrink: 0,
     display: 'flex',
     alignItems: 'center',
-    gap: tokens.spacingHorizontalL,
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalL}`,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    flexWrap: 'wrap',
+    gap: '4px',
+    padding: '0 24px',
+    backgroundColor: C.appBar,
+    color: C.appBarText,
   },
+  brand: { color: '#FFFFFF', fontWeight: tokens.fontWeightBold, fontSize: '16px', marginRight: '20px', letterSpacing: '0.02em' },
+  navItem: {
+    height: '52px',
+    padding: '0 12px',
+    background: 'none',
+    border: 'none',
+    borderBottom: '3px solid transparent',
+    color: C.appBarText,
+    font: 'inherit',
+    fontSize: '14px',
+    fontWeight: tokens.fontWeightSemibold,
+    cursor: 'pointer',
+    ':hover': { color: '#FFFFFF' },
+    ':focus-visible': { outline: '2px solid #FFFFFF', outlineOffset: '-4px' },
+  },
+  navOn: { color: '#FFFFFF', borderBottom: '3px solid #FFFFFF' },
   spacer: { flex: 1 },
-  center: { padding: tokens.spacingHorizontalL },
-  landing: { flex: 1, display: 'flex', minHeight: 0 },
-  nav: {
-    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalS}`,
-    borderRight: `1px solid ${tokens.colorNeutralStroke2}`,
-    backgroundColor: tokens.colorNeutralBackground2,
+  viewing: { fontSize: '13px', color: C.appBarText, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  viewingName: { color: '#FFFFFF', fontWeight: tokens.fontWeightSemibold },
+  center: { margin: '16px 24px' },
+  reqHead: { backgroundColor: '#FFFFFF', borderBottom: `1px solid ${C.border}`, flexShrink: 0 },
+  reqInner: { maxWidth: '1392px', margin: '0 auto', padding: '14px 24px 0', boxSizing: 'border-box' },
+  back: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    color: C.link,
+    background: 'none',
+    border: 'none',
+    padding: 0,
+    font: 'inherit',
+    fontSize: '13px',
+    cursor: 'pointer',
+    ':hover': { textDecoration: 'underline' },
   },
-  main: { flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 },
-  reqBar: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: tokens.spacingHorizontalM,
-    flexWrap: 'wrap',
-    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXL} ${tokens.spacingVerticalS}`,
-  },
-  reqTitle: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS, minWidth: 0 },
-  titleLine: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
-  people: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
-  muted: { color: tokens.colorNeutralForeground3 },
-  reqHead: { padding: `0 ${tokens.spacingHorizontalL}`, borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
-  tabs: { flexWrap: 'wrap' },
+  titleRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap', marginTop: '6px' },
+  h1: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0, color: C.text },
+  meta: { color: C.muted, fontSize: '14px', marginTop: '4px' },
+  tabs: { marginTop: '10px', marginLeft: '-10px', flexWrap: 'wrap' },
 });
 
 /** Where the app was opened from: query parameters of the app URL (Teams cards, the agent) and the environment. */
 export interface LaunchParams {
   reqId: string | null;
   candidateId: string | null;
-  /** A scorecard to open on My scorecards (the Teams scorecard notice links here). */
+  /** A scorecard to open (the Teams scorecard notice links here). */
   scorecardId?: string | null;
   /**
-   * Which page to open. With a requisition: home (default), jd, criteria, market, queues, kit, scorecards or ratings.
-   * Without one: dashboard (default), inbox or requisitions.
+   * Which page to open. With a requisition: home (default), jd, criteria, market, queues, kit, ratings, activity or scorecards.
+   * Without one: dashboard (default), requisitions or interviews.
    */
   page?: string | null;
   /** Dataverse URL, for links to the model-driven back office. */
   orgUrl?: string | null;
 }
 
-type Page = 'home' | 'jd' | 'criteria' | 'market' | 'queues' | 'kit' | 'scorecards' | 'ratings';
-const PAGES: readonly Page[] = ['home', 'jd', 'criteria', 'market', 'queues', 'kit', 'scorecards', 'ratings'];
-type Section = 'dashboard' | 'inbox' | 'requisitions';
-const SECTIONS: readonly Section[] = ['dashboard', 'inbox', 'requisitions'];
-const SECTION_TITLE: Record<Section, string> = { dashboard: 'Dashboard', inbox: 'Inbox', requisitions: 'Requisitions' };
+type Page = 'home' | 'jd' | 'criteria' | 'market' | 'queues' | 'kit' | 'ratings' | 'activity' | 'scorecards';
+const PAGES: readonly Page[] = ['home', 'jd', 'criteria', 'market', 'queues', 'kit', 'ratings', 'activity', 'scorecards'];
+const TABS: [Page, string][] = [
+  ['home', 'Overview'],
+  ['jd', 'Job description'],
+  ['criteria', 'Criteria'],
+  ['market', 'Market'],
+  ['queues', 'Screening'],
+  ['kit', 'Interview kit'],
+  ['ratings', 'Ratings'],
+  ['activity', 'Activity'],
+];
+type Section = 'dashboard' | 'requisitions' | 'interviews';
+const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'interviews'];
+const NAV: [Section, string][] = [
+  ['dashboard', 'Dashboard'],
+  ['requisitions', 'Requisitions'],
+  ['interviews', 'Interviews'],
+];
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
   const styles = useStyles();
   const [requisitions, setRequisitions] = useState<Requisition[] | null>(null);
   const [reqId, setReqId] = useState<string | null>(launch.reqId);
-  const [page, setPage] = useState<Page>(
-    launch.candidateId ? 'queues' : PAGES.includes(launch.page as Page) ? (launch.page as Page) : 'home',
-  );
+  const [page, setPage] = useState<Page>(launch.candidateId ? 'queues' : PAGES.includes(launch.page as Page) ? (launch.page as Page) : 'home');
   const [section, setSection] = useState<Section>(SECTIONS.includes(launch.page as Section) ? (launch.page as Section) : 'dashboard');
+  const [scorecardId, setScorecardId] = useState<string | null>(launch.reqId ? (launch.scorecardId ?? null) : null);
   const [actorId, setActorId] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<{ name: string; role: string } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -120,71 +130,100 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [data]);
 
+  // "Viewing as": the person's name and the roles they hold on open requisitions (labels, not permissions).
+  useEffect(() => {
+    if (!actorId) return;
+    let cancelled = false;
+    Promise.all([data.userName(actorId), data.loadAllRequisitions()])
+      .then(([name, homes]) => !cancelled && setViewer({ name: name ?? 'You', role: roleLabel(homes.filter((h) => h.requisition.status !== 'Closed'), actorId) }))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [data, actorId]);
+
   const current = requisitions?.find((r) => r.id === reqId);
   const open = (id: string, target?: PendingTarget) => {
     setPage(target && target.kind !== 'record' ? target.kind : 'home');
     setReqId(id);
   };
-  // Home tells the header what it loaded, so a status step shows above at once.
+  const openScorecard = (requisitionId: string, id: string) => {
+    setScorecardId(id);
+    setPage('scorecards');
+    setReqId(requisitionId);
+  };
+  const go = (s: Section) => {
+    setSection(s);
+    setReqId(null);
+  };
+  // Home tells the header what it loaded, so the header shows the requisition's people and stage at once.
   const [loaded, setLoaded] = useState<RequisitionHeading | null>(null);
   const onLoaded = useCallback((r: RequisitionHeading) => setLoaded(r), []);
   const shownReq: Partial<RequisitionHeading> | undefined = loaded?.id === reqId ? loaded : current;
-  const recordUrl = (table: string, id: string) =>
-    launch.orgUrl ? `${launch.orgUrl.replace(/\/$/, '')}/main.aspx?pagetype=entityrecord&etn=${table}&id=${id}` : null;
+  const opened = shownReq?.openedAt ? `Opened ${formatDay(shownReq.openedAt)} (${plural(daysSince(shownReq.openedAt, new Date()) ?? 0, 'day')})` : null;
+  const you = (id: string | null | undefined) => (id && id === actorId ? ' (you)' : '');
 
   return (
     <div className={styles.root}>
-      {!reqId ? (
-        <header className={styles.bar}>
-          <Title3>TA OS</Title3>
-          <Text weight="semibold">{SECTION_TITLE[section]}</Text>
-          <span className={styles.spacer} />
-          <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={() => setReloadKey((k) => k + 1)}>
-            Refresh
-          </Button>
-        </header>
-      ) : (
-        <header className={styles.reqHead}>
-          <div className={styles.reqBar}>
-            <div className={styles.reqTitle}>
-              <div className={styles.titleLine}>
-                <Title2 as="h1">{shownReq ? `${shownReq.code} ${shownReq.name}` : ''}</Title2>
-                {shownReq && (
-                  <Badge size="large" appearance="filled" color={shownReq.status === 'Closed' ? 'informative' : 'brand'}>
-                    {shownReq.status ?? 'Not opened'}
-                  </Badge>
-                )}
-              </div>
-              {(shownReq?.level || shownReq?.location) && (
-                <Body1 className={styles.muted}>{[shownReq.level, shownReq.location].filter(Boolean).join(' · ')}</Body1>
-              )}
-              {shownReq?.hiringManager !== undefined && (
-                <Caption1 className={styles.people}>
-                  <People16Regular aria-hidden />
-                  Hiring manager: {shownReq.hiringManager ?? 'not set'} · Recruiter: {shownReq.recruiter ?? 'not set'}
-                </Caption1>
-              )}
+      <header className={styles.appBar}>
+        <span className={styles.brand}>TA OS</span>
+        <nav aria-label="TA OS" style={{ display: 'flex' }}>
+          {NAV.map(([s, label]) => (
+            <button
+              key={s}
+              type="button"
+              className={mergeClasses(styles.navItem, !reqId && section === s && styles.navOn)}
+              aria-current={!reqId && section === s ? 'page' : undefined}
+              onClick={() => go(s)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <span className={styles.spacer} />
+        {viewer && (
+          <span className={styles.viewing}>
+            Viewing as <span className={styles.viewingName}>{viewer.name}</span> · {viewer.role}
+          </span>
+        )}
+      </header>
+      {reqId && (
+        <div className={styles.reqHead}>
+          <div className={styles.reqInner}>
+            <button type="button" className={styles.back} onClick={() => setReqId(null)}>
+              <ArrowLeft16Regular aria-hidden />
+              {section === 'requisitions' ? 'All requisitions' : section === 'interviews' ? 'My interviews' : 'Dashboard'}
+            </button>
+            <div className={styles.titleRow}>
+              <h1 className={styles.h1}>{shownReq ? `${shownReq.code} ${shownReq.name}` : ''}</h1>
+              {shownReq && <Chip kind="stage">{stageOf(shownReq.status ?? null)}</Chip>}
+              <span className={styles.spacer} />
+              <Button appearance="subtle" size="small" icon={<ArrowClockwise16Regular />} onClick={() => setReloadKey((k) => k + 1)}>
+                Refresh
+              </Button>
             </div>
-            <span className={styles.spacer} />
-            {/* Back to the landing page the requisition was opened from. */}
-            <Button appearance="outline" icon={<ChevronLeft20Regular />} onClick={() => setReqId(null)}>
-              Home
-            </Button>
-            <Button appearance="outline" icon={<ArrowClockwise20Regular />} onClick={() => setReloadKey((k) => k + 1)}>
-              Refresh
-            </Button>
+            {shownReq?.hiringManager !== undefined && (
+              <div className={styles.meta}>
+                {[
+                  shownReq.level,
+                  shownReq.location,
+                  opened,
+                  `Hiring manager ${shownReq.hiringManager ?? 'not set'}${you(shownReq.hiringManagerId)}`,
+                  `Recruiter ${shownReq.recruiter ?? 'not set'}${you(shownReq.recruiterId)}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
+            <TabList className={styles.tabs} selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)} aria-label="Requisition pages">
+              {TABS.map(([value, label]) => (
+                <Tab key={value} value={value}>
+                  {label}
+                </Tab>
+              ))}
+            </TabList>
           </div>
-          <TabList className={styles.tabs} selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)} aria-label="Requisition pages">
-            <Tab value="home" icon={<Home20Regular />}>Home</Tab>
-            <Tab value="jd" icon={<DocumentText20Regular />}>JD</Tab>
-            <Tab value="criteria" icon={<TaskListSquareLtr20Regular />}>Criteria</Tab>
-            <Tab value="market" icon={<DataBarVertical20Regular />}>Market</Tab>
-            <Tab value="queues" icon={<PeopleQueue20Regular />}>Screening queues</Tab>
-            <Tab value="kit" icon={<Briefcase20Regular />}>Interview kit</Tab>
-            <Tab value="scorecards" icon={<ClipboardTextEdit20Regular />}>My scorecards</Tab>
-            <Tab value="ratings" icon={<TableSimple20Regular />}>Ratings</Tab>
-          </TabList>
-        </header>
+        </div>
       )}
       {error && (
         <MessageBar intent="error" className={styles.center}>
@@ -192,30 +231,11 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         </MessageBar>
       )}
       {!requisitions && !error && <Spinner className={styles.center} label="Loading requisitions" />}
-      {!reqId && requisitions && (
-        <div className={styles.landing}>
-          <nav className={styles.nav} aria-label="TA OS">
-            <TabList vertical selectedValue={section} onTabSelect={(_, d) => setSection(d.value as Section)}>
-              <Tab value="dashboard" icon={<DataBarVertical20Regular />}>
-                Dashboard
-              </Tab>
-              <Tab value="inbox" icon={<Mail20Regular />}>
-                Inbox <Badge appearance="tint" color="informative" size="small">Soon</Badge>
-              </Tab>
-              <Tab value="requisitions" icon={<DocumentBulletList20Regular />}>
-                Requisitions
-              </Tab>
-            </TabList>
-          </nav>
-          <main className={styles.main}>
-            {section === 'dashboard' && (
-              <Dashboard data={data} reloadKey={reloadKey} actorId={actorId} onOpen={open} onShowAll={() => setSection('requisitions')} />
-            )}
-            {section === 'inbox' && <Inbox />}
-            {section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} />}
-          </main>
-        </div>
+      {!reqId && requisitions && section === 'dashboard' && (
+        <Dashboard data={data} reloadKey={reloadKey} actorId={actorId} onOpen={open} onShowAll={() => setSection('requisitions')} />
       )}
+      {!reqId && requisitions && section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} />}
+      {!reqId && requisitions && section === 'interviews' && <Interviews data={data} actorId={actorId} reloadKey={reloadKey} onOpen={openScorecard} />}
       {reqId && page === 'home' && (
         <RequisitionHome
           key={reqId}
@@ -223,20 +243,12 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           requisitionId={reqId}
           actorId={actorId}
           reloadKey={reloadKey}
-          recordUrl={recordUrl}
-          onOpenQueues={() => setPage('queues')}
-          onOpenCriteria={() => setPage('criteria')}
-          onOpenRatings={() => setPage('ratings')}
-          onOpenKit={() => setPage('kit')}
-          onOpenMarket={() => setPage('market')}
-          onOpenJd={() => setPage('jd')}
+          onOpen={(p) => setPage(p)}
           onLoaded={onLoaded}
         />
       )}
       {reqId && page === 'jd' && <JdReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
-      {reqId && page === 'market' && (
-        <MarketBrief key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />
-      )}
+      {reqId && page === 'market' && <MarketBrief key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
       {reqId && page === 'kit' && (
         <KitReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} onOpenCriteria={() => setPage('criteria')} />
       )}
@@ -247,23 +259,22 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           requisitionId={reqId}
           actorId={actorId}
           reloadKey={reloadKey}
-          initialScorecardId={reqId === launch.reqId ? (launch.scorecardId ?? null) : null}
+          initialScorecardId={scorecardId}
+          onBack={() => go('interviews')}
         />
       )}
-      {reqId && page === 'ratings' && (
-        <RatingsReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />
-      )}
-      {reqId && page === 'criteria' && (
-        <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />
-      )}
+      {reqId && page === 'ratings' && <RatingsReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
+      {reqId && page === 'criteria' && <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
+      {reqId && page === 'activity' && <Activity key={reqId} data={data} requisitionId={reqId} reloadKey={reloadKey} />}
       {reqId && page === 'queues' && (
-        <ScreeningQueues
+        <ScreeningMatrix
           key={reqId}
           data={data}
           requisitionId={reqId}
           actorId={actorId}
           initialCandidateId={reqId === launch.reqId ? launch.candidateId : null}
           reloadKey={reloadKey}
+          onOpenRatings={() => setPage('ratings')}
         />
       )}
     </div>

@@ -2,6 +2,7 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { HomeData, HomeDataSource, LogRow, RunState } from '../data/types';
 import {
   ActionRunningError,
+  aiActionStates,
   runStatusAction,
   statusAction,
   describe as describeRow,
@@ -211,5 +212,33 @@ describe('statusAction', () => {
     await expect(runStatusAction(data('6'), 'r1', seen, 'AllScorecardsIn', 'u1', '')).rejects.toBeInstanceOf(StaleRequisitionError);
     await runStatusAction(data('5'), 'r1', seen, 'AllScorecardsIn', 'u1', ' all in ');
     expect(transition).toHaveBeenCalledWith('r1', 'AllScorecardsIn', 'u1', 'all in');
+  });
+});
+
+describe('aiActionStates', () => {
+  const locked = { id: 'cv', table: 'ta_criteriaversion', version: 11, status: 'Locked', decidedAt: null, decidedById: null };
+  const states = (over: Partial<HomeData>) => Object.fromEntries(aiActionStates(home(over)).map((s) => [s.action, s]));
+
+  it('offers only extraction before there are criteria, as the primary', () => {
+    const s = states({ criteria: null });
+    expect(s['Extract criteria']).toMatchObject({ available: true, primary: true });
+    expect(s['Run matching']).toMatchObject({ available: false, context: 'Not available · needs locked criteria.' });
+  });
+
+  it('greys out what is done, with the reason, and never makes it primary', () => {
+    const s = states({
+      criteria: locked,
+      jd: { id: 'j', table: 'ta_jdversion', version: 2, status: 'Approved', decidedAt: null, decidedById: null },
+      kit: { id: 'k', table: 'ta_interviewkit', version: 5, status: 'Proposed', decidedAt: null, decidedById: null },
+      candidates: [{ id: 'a', code: 'C-1', queue: 'Unclear' }],
+    });
+    expect(s['Extract criteria']!.context).toBe('Not available · criteria v11 are locked.');
+    expect(s['Optimize JD']).toMatchObject({ available: false, context: 'Not available · already approved (JD v2).' });
+    expect(s['Build interview kit']).toMatchObject({ available: false, primary: false });
+    expect(Object.values(s).filter((x) => x.primary)).toHaveLength(1);
+  });
+
+  it('stops every action at Decision', () => {
+    expect(aiActionStates(home({ requisition: { ...home().requisition, status: 'Decision pending' } })).every((s) => !s.available && !s.primary)).toBe(true);
   });
 });

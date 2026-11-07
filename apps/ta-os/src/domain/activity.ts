@@ -66,7 +66,8 @@ export function activityLine(row: LogRow, users: Record<string, string>, codes: 
         const from = stageOf(row.from || null);
         const to = stageOf(row.to || null);
         const by = actor ? ` by ${actor}` : '';
-        return { ...base, sentence: from === to ? `${row.to || 'Status'} reached${by} (stage ${to})` : `Stage moved from ${from} to ${to}${by}` };
+        if (!row.from) return { ...base, sentence: actor ? `${actor} opened the requisition` : 'The requisition was opened' };
+        return { ...base, sentence: from === to ? `${row.to || 'Status'}${by}` : `Stage moved from ${from} to ${to}${by}` };
       }
       return { ...base, sentence: actor ? `${actor} ran ${action || 'a step'}` : `AI ran ${action || 'a step'}` };
     }

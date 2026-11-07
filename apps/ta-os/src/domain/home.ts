@@ -221,3 +221,85 @@ export async function runStatusAction(
   if (seen.rowVersion !== null && now.rowVersion !== null && seen.rowVersion !== now.rowVersion) throw new StaleRequisitionError();
   await data.requisitionTransition(requisitionId, action, actorId, comment.trim() || null);
 }
+
+export interface AiActionState {
+  action: AiAction;
+  available: boolean;
+  /** The one action most worth running now; at most one, and never something already done. */
+  primary: boolean;
+  /** Its current context when available, or why it is not. */
+  context: string;
+}
+
+/**
+ * Which AI steps make sense now and why the others do not. Display only: the flow and the kernel still decide
+ * whether a run may start.
+ */
+export function aiActionStates(home: HomeData): AiActionState[] {
+  const { requisition: r, criteria, jd, brief, kit, candidates } = home;
+  const stopped = r.status === 'Decision pending' || r.status === 'Closed';
+  const locked = criteria?.status === 'Locked';
+  const notLocked = 'Not available · needs locked criteria.';
+  const unscreened = candidates.filter((c) => !c.queue || c.queue === 'Unscreened').length;
+  const unclear = candidates.filter((c) => c.queue === 'Unclear').length;
+  const interviewing = candidates.filter((c) => c.queue === 'Interview').length;
+  const optimized = !!jd && jd.version > 1;
+  const date = (at: string | null | undefined) => (at ? ` ${formatDayShort(at)}` : '');
+
+  const states: Omit<AiActionState, 'primary'>[] = [
+    criteria?.status === 'Locked'
+      ? { action: 'Extract criteria', available: false, context: `Not available · criteria v${criteria.version} are locked.` }
+      : criteria?.status === 'Proposed'
+        ? { action: 'Extract criteria', available: true, context: `Criteria v${criteria.version} wait to be locked · a re-run drafts v${criteria.version + 1}.` }
+        : { action: 'Extract criteria', available: true, context: 'Reads the JD and drafts testable criteria for the hiring manager to lock.' },
+    !locked
+      ? { action: 'Optimize JD', available: false, context: notLocked }
+      : jd?.status === 'Proposed' && optimized
+        ? { action: 'Optimize JD', available: false, context: `Not available · JD v${jd.version} is waiting for approval.` }
+        : jd?.status === 'Approved' && optimized
+          ? { action: 'Optimize JD', available: false, context: `Not available · already approved (JD v${jd.version}).` }
+          : { action: 'Optimize JD', available: true, context: `Rewrites the JD from criteria v${criteria!.version}.` },
+    !criteria
+      ? { action: 'Build market brief', available: false, context: 'Not available · needs criteria to name the skills.' }
+      : brief?.status === 'Proposed'
+        ? { action: 'Build market brief', available: false, context: `Not available · brief v${brief.version} is waiting to be acknowledged.` }
+        : brief
+          ? { action: 'Build market brief', available: true, context: `Refresh · v${brief.version} ${(brief.status ?? '').toLowerCase()}${date(brief.decidedAt)}.` }
+          : { action: 'Build market brief', available: true, context: 'Sends role, level, location and criterion names only.' },
+    !locked
+      ? { action: 'Run matching', available: false, context: notLocked }
+      : candidates.length === 0
+        ? { action: 'Run matching', available: false, context: 'Not available · no resumes uploaded yet.' }
+        : { action: 'Run matching', available: true, context: `${unscreened} not matched yet · ${unclear} unclear.` },
+    !locked
+      ? { action: 'Build interview kit', available: false, context: notLocked }
+      : kit?.status === 'Proposed'
+        ? { action: 'Build interview kit', available: false, context: `Not available · kit v${kit.version} is waiting to be published.` }
+        : kit?.status === 'Published'
+          ? { action: 'Build interview kit', available: true, context: `Kit v${kit.version} is published · a rebuild drafts v${kit.version + 1} for review.` }
+          : { action: 'Build interview kit', available: true, context: `Questions, rubrics and probes for ${interviewing} interview candidate${interviewing === 1 ? '' : 's'}.` },
+  ];
+
+  const stop = 'Not available · AI actions stop once the requisition reaches Decision.';
+  const shown = states.map((s) => (stopped ? { ...s, available: false, context: stop } : s));
+  // The one most worth running: the first missing artifact, in the order a requisition needs them.
+  const wanted: AiAction | null = stopped
+    ? null
+    : !criteria
+      ? 'Extract criteria'
+      : locked && unscreened > 0
+        ? 'Run matching'
+        : locked && !optimized
+          ? 'Optimize JD'
+          : !brief
+            ? 'Build market brief'
+            : locked && !kit && interviewing > 0
+              ? 'Build interview kit'
+              : null;
+  return shown.map((s) => ({ ...s, primary: s.available && s.action === wanted }));
+}
+
+function formatDayShort(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
