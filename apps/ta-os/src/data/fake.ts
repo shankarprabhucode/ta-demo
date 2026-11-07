@@ -62,7 +62,7 @@ export function createFakeData(): TaOsData {
     ],
   };
 
-  const users = { u1: 'HR Manager 1 (synthetic)', u2: 'Recruiter 1 (synthetic)' };
+  const users = { u1: 'HR Manager 1 (synthetic)', u2: 'Recruiter 1 (synthetic)', u3: 'HR Manager 2 (synthetic)', u4: 'Recruiter 2 (synthetic)' };
   const run: RunState = { requestedAction: null, lastRun: 'Extract criteria: criteria v1 with 3 criteria', rowVersion: '1' };
   const log: LogRow[] = [
     entry('l1', 'Transition', 'Open', '', 'Draft', 'u1', 'App', '2026-11-01T09:00:00Z'),
@@ -306,32 +306,41 @@ export function createFakeData(): TaOsData {
     },
     loadHome: async () => home(),
     loadAllRequisitions: async () => {
+      // Dates relative to today so the dashboard's ages and periods look the same whenever it is opened.
+      const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
       const draft = home();
+      const first: HomeData = {
+        ...draft,
+        requisition: { ...draft.requisition, stageSince: ago(3) },
+        brief: draft.brief && { ...draft.brief, createdAt: ago(2) },
+        candidates: draft.candidates.map((c, i) => ({ ...c, since: ago(1 + i) })),
+        scorecards: { ...draft.scorecards, oldestPendingAt: draft.scorecards.pending ? ago(4) : null },
+      };
+      const second = { recruiterId: 'u4', hiringManagerId: 'u3' };
       return [
-        home(),
-        {
-          ...draft,
-          requisition: { ...draft.requisition, id: 'r2', code: 'REQ-0002', name: 'Data analyst (synthetic)', status: 'Draft' },
-          jd: null,
-          criteria: null,
-          brief: null,
-          kit: null,
-          candidates: [],
-          log: [],
-        },
-        fakeRequisition(draft, 'r3', 'REQ-0003', 'QA lead (synthetic)', 'Criteria review', '2026-10-21T09:00:00Z', {
-          criteria: { id: 'cv3', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null },
+        first,
+        fakeRequisition(draft, 'r2', 'REQ-0002', 'Data analyst (synthetic)', 'Draft', ago(1), {
+          requisition: { ...second, stageSince: ago(1), location: 'Montreal', level: 'Junior' },
         }),
-        fakeRequisition(draft, 'r4', 'REQ-0004', 'Cloud architect (synthetic)', 'Screening', '2026-10-14T09:00:00Z', {
-          candidates: fakeCandidates('r4', ['Unscreened', 'Unscreened', 'Strong evidence', 'Mixed', 'Mixed', 'Unclear', 'Needs review', 'Hold']),
+        fakeRequisition(draft, 'r3', 'REQ-0003', 'QA lead (synthetic)', 'Criteria review', ago(16), {
+          requisition: { stageSince: ago(6) },
+          criteria: { id: 'cv3', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null, createdAt: ago(6) },
         }),
-        fakeRequisition(draft, 'r5', 'REQ-0005', 'Scrum master (synthetic)', 'Decision pending', '2026-09-23T09:00:00Z', {
-          kit: { id: 'k5', table: 'ta_interviewkit', version: 1, status: 'Published', decidedAt: null, decidedById: null },
-          candidates: fakeCandidates('r5', ['Interview', 'Interview', 'Hold']),
-          scorecards: { submitted: 3, pending: 1 },
+        fakeRequisition(draft, 'r4', 'REQ-0004', 'Cloud architect (synthetic)', 'Screening', ago(23), {
+          requisition: { ...second, stageSince: ago(18), location: 'Montreal' },
+          candidates: fakeCandidates('r4', ['Unscreened', 'Unscreened', 'Strong evidence', 'Mixed', 'Mixed', 'Unclear', 'Needs review', 'Hold']).map((c, i) => ({ ...c, since: ago(5 + i) })),
         }),
-        fakeRequisition(draft, 'r6', 'REQ-0006', 'Business analyst (synthetic)', 'Closed', '2026-09-16T09:00:00Z', {
+        fakeRequisition(draft, 'r5', 'REQ-0005', 'Scrum master (synthetic)', 'Decision pending', ago(44), {
+          requisition: { stageSince: ago(2), level: 'Lead' },
+          kit: { id: 'k5', table: 'ta_interviewkit', version: 1, status: 'Published', decidedAt: null, decidedById: null, createdAt: ago(20) },
+          candidates: fakeCandidates('r5', ['Interview', 'Interview', 'Hold']).map((c, i) => ({ ...c, since: ago(12 + i) })),
+          scorecards: { submitted: 3, pending: 1, oldestPendingAt: ago(7) },
+          log: [outcomeRow('r5-o1', 'r5-c2', 'Proceed', ago(2))],
+        }),
+        fakeRequisition(draft, 'r6', 'REQ-0006', 'Business analyst (synthetic)', 'Closed', ago(51), {
+          requisition: { ...second, stageSince: ago(9) },
           candidates: fakeCandidates('r6', ['Interview', 'Hold', 'Hold']),
+          log: [outcomeRow('r6-o1', 'r6-c1', 'Close', ago(10)), outcomeRow('r6-o2', 'r6-c2', 'Hold', ago(10))],
         }),
       ];
     },
@@ -395,11 +404,12 @@ function fakeRequisition(
   name: string,
   status: HomeData['requisition']['status'],
   openedAt: string,
-  over: Partial<HomeData>,
+  over: Omit<Partial<HomeData>, 'requisition'> & { requisition?: Partial<HomeData['requisition']> },
 ): HomeData {
+  const { requisition, ...rest } = over;
   return {
     ...template,
-    requisition: { ...template.requisition, id, code, name, status, openedAt },
+    requisition: { ...template.requisition, id, code, name, status, openedAt, ...requisition },
     jd: null,
     criteria: null,
     brief: null,
@@ -407,10 +417,27 @@ function fakeRequisition(
     candidates: [],
     log: [],
     scorecards: { submitted: 0, pending: 0 },
-    ...over,
+    ...rest,
   };
 }
 
 function fakeCandidates(reqId: string, queues: Queue[]): HomeData['candidates'] {
-  return queues.map((queue, i) => ({ id: `${reqId}-c${i + 1}`, code: `C-${reqId.slice(1).padStart(2, '0')}${String(i + 1).padStart(2, '0')}`, queue }));
+  return queues.map((queue, i): HomeData['candidates'][number] => ({ id: `${reqId}-c${i + 1}`, code: `C-${reqId.slice(1).padStart(2, '0')}${String(i + 1).padStart(2, '0')}`, queue }));
+}
+
+function outcomeRow(id: string, candidateId: string, action: string, occurredAt: string): LogRow {
+  return {
+    id,
+    kind: 'Outcome',
+    action,
+    from: null,
+    to: null,
+    actorId: null,
+    source: null,
+    comment: null,
+    artifact: null,
+    artifactVersion: null,
+    candidateId,
+    occurredAt,
+  };
 }

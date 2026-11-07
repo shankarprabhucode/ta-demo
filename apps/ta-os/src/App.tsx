@@ -20,6 +20,7 @@ import {
 } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import type { Requisition, TaOsData } from './data/types';
+import type { PendingTarget } from './domain/home';
 import { CriteriaReview } from './screens/CriteriaReview';
 import { Dashboard } from './screens/Dashboard';
 import { Inbox } from './screens/Inbox';
@@ -96,8 +97,8 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   }, [data]);
 
   const current = requisitions?.find((r) => r.id === reqId);
-  const open = (id: string) => {
-    setPage('home');
+  const open = (id: string, target?: PendingTarget) => {
+    setPage(target && target.kind !== 'record' ? target.kind : 'home');
     setReqId(id);
   };
   const recordUrl = (table: string, id: string) =>
@@ -163,7 +164,9 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
             </TabList>
           </nav>
           <main className={styles.main}>
-            {section === 'dashboard' && <Dashboard data={data} reloadKey={reloadKey} onOpen={open} />}
+            {section === 'dashboard' && (
+              <Dashboard data={data} reloadKey={reloadKey} actorId={actorId} onOpen={open} onShowAll={() => setSection('requisitions')} />
+            )}
             {section === 'inbox' && <Inbox />}
             {section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} />}
           </main>

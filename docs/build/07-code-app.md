@@ -3,11 +3,24 @@
 The TA team's screens are a React code app in `apps/ta-os/` (ADR 0004). The model-driven app stays as the back office.
 
 - **Landing page** (no `reqId`): a left navigation with Dashboard, Inbox and Requisitions (`?page=` picks one).
-- **Dashboard** (opens first): counts of open requisitions, candidates in screening and in interview, decisions waiting
-  on people and pending scorecards, and four charts (`@fluentui/react-charts`, Microsoft, MIT): requisitions by stage,
-  candidates by queue across open requisitions, waiting on people by kind (select a bar to list and open those
-  requisitions) and requisitions opened per week over the last 8 weeks. Counts only; no candidate scores or rankings,
-  and ratings are never shown. Same query as the list.
+- **Dashboard** (opens first), top to bottom:
+  - A scope line (open requisitions; decisions waiting on people and the oldest age) with the My requisitions switch
+    (recruiter or hiring manager), then one filter bar: recruiter, hiring manager, location, level and opened period. A
+    filter that is set is drawn in the brand colour; the last filter is remembered in the browser only.
+  - Counts: candidates in screening and in interview, decisions waiting on people and pending scorecards, each with its
+    oldest age in days, and outcomes recorded (Proceed, Hold, Close). Decisions waiting turns amber when one has waited
+    over 3 days; amber is used only for that.
+  - Needs attention: a work queue of the decisions waiting, oldest first (up to 10), with tabs for all, hiring managers
+    and recruiters; over 3 days is marked; a row opens the page where the decision is made.
+  - Beside it, Pipeline (requisitions by stage, candidates by queue with empty queues left out) and Workload (candidates
+    waiting for review per recruiter, decisions waiting per hiring manager; select a person to filter by them).
+  - Requisitions to watch: tabs for the 5 with most candidates waiting for review, the 5 most recently opened, and those
+    stalled (open, 14 days or more in one status), each with stage, days in stage, next decision and recruiter.
+  - Beside it, Trends: requisitions opened per week (from the first week with one, within 8 weeks) and average days in
+    the current status.
+  - Bars are plain Fluent UI markup; no chart library. Ages come from `createdon` of the proposed version, the latest
+    Transition row of the requisition or candidate, and pending scorecards' `createdon`. Rankings are of requisitions or
+    workload only: no candidate scores, rankings or ratings, and nothing per interviewer. Same query as the list.
 - **Inbox**: coming soon. A placeholder for application intake (LinkedIn External Apply to a TA OS page, Apply Connect
   through the ATS, or a demo mailbox with synthetic emails); nothing is connected and intake needs its own ADR.
 - **Requisitions**: every requisition with status, level and location, hiring manager

@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import App from './App';
 import { createFakeData } from './data/fake';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 function renderApp() {
   render(
@@ -361,21 +364,77 @@ function renderLanding() {
 }
 
 describe('Landing dashboard', () => {
-  it('opens on the dashboard with counts and charts, and no scores', async () => {
+  const scope = (n: number) => screen.findByText(`${n} open requisitions`);
+
+  it('opens on the dashboard with the scope, counts and pipeline, and no scores', async () => {
     renderLanding();
     expect(await screen.findByRole('tab', { name: 'Dashboard', selected: true })).toBeTruthy();
-    const open = await screen.findByRole('group', { name: 'Open requisitions' });
-    expect(within(open).getByText('5')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Requisitions by stage' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Candidates by queue' })).toBeTruthy();
+    expect(await scope(5)).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Decisions waiting on people' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Requisitions by stage' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Candidates by queue' })).toBeTruthy();
     expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
   });
 
-  it('lists the requisitions behind a kind of decision and opens one', async () => {
+  it('filters every count by recruiter and remembers the filter', async () => {
     renderLanding();
-    const list = await screen.findByRole('group', { name: 'Lock criteria requisitions' });
-    fireEvent.click(within(list).getByText('REQ-0003 QA lead (synthetic)'));
-    expect(await screen.findByRole('tab', { name: 'Home', selected: true })).toBeTruthy();
+    await scope(5);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Recruiter' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Recruiter 2 (synthetic)' }));
+    expect(await scope(2)).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('ta-os.dashboard.filter') ?? '{}')).toMatchObject({ recruiterId: 'u4' });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await scope(5)).toBeTruthy();
+  });
+
+  it('shows my requisitions only', async () => {
+    renderLanding();
+    await scope(5);
+    fireEvent.click(screen.getByRole('switch', { name: 'My requisitions' }));
+    expect(await scope(3)).toBeTruthy();
+  });
+
+  it('filters by a recruiter selected in Workload', async () => {
+    renderLanding();
+    const workload = await screen.findByRole('region', { name: 'Workload' });
+    fireEvent.click(within(workload).getByRole('button', { name: /Recruiter 2 \(synthetic\)/ }));
+    expect(await scope(2)).toBeTruthy();
+  });
+
+  it('lists the longest-waiting decisions with their age and opens the right page', async () => {
+    renderLanding();
+    const list = await screen.findByRole('list', { name: 'Decisions waiting' });
+    const [oldest] = within(list).getAllByRole('listitem');
+    expect(within(oldest).getByText('Record outcome')).toBeTruthy();
+    expect(within(oldest).getByText('12 days')).toBeTruthy();
+    const row = within(list).getByText('REQ-0004 Cloud architect (synthetic)').closest('li')!;
+    expect(within(row).getByText('Move screened candidates')).toBeTruthy();
+    expect(within(row).getByText('Recruiter 2 (synthetic)')).toBeTruthy();
+    fireEvent.click(within(list).getByText('Lock criteria'));
+    expect(await screen.findByRole('tab', { name: 'Criteria', selected: true })).toBeTruthy();
+  });
+
+  it('shows only what waits on hiring managers', async () => {
+    renderLanding();
+    const queue = await screen.findByRole('region', { name: 'Needs attention' });
+    fireEvent.click(within(queue).getByRole('tab', { name: /Hiring managers/ }));
+    const roles = within(within(queue).getByRole('list', { name: 'Decisions waiting' })).getAllByText(/^(Hiring manager|Recruiter)$/);
+    expect(roles.length).toBeGreaterThan(0);
+    expect(roles.every((r) => r.textContent === 'Hiring manager')).toBe(true);
+  });
+
+  it('watches the busiest, recent and stalled requisitions', async () => {
+    renderLanding();
+    const watch = await screen.findByRole('region', { name: 'Requisitions to watch' });
+    expect(within(watch).getByRole('table', { name: 'Most candidates waiting' })).toBeTruthy();
+    fireEvent.click(within(watch).getByRole('tab', { name: 'Recently opened' }));
+    expect(within(within(watch).getByRole('table', { name: 'Recently opened' })).getAllByRole('row')).toHaveLength(6);
+    fireEvent.click(within(watch).getByRole('tab', { name: /Stalled/ }));
+    const stalled = within(watch).getByRole('table', { name: 'Stalled' });
+    expect(within(stalled).getByText('REQ-0004 Cloud architect (synthetic)')).toBeTruthy();
+    expect(within(stalled).queryByText(/REQ-0001/)).toBeNull();
+    fireEvent.click(within(watch).getByText('All requisitions'));
+    expect(await screen.findByRole('table', { name: 'Requisitions' })).toBeTruthy();
   });
 
   it('shows the inbox as coming soon', async () => {

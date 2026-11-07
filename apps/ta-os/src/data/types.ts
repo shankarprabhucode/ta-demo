@@ -107,6 +107,8 @@ export interface RequisitionDetail {
   requestedAction: string | null;
   lastRun: string | null;
   rowVersion: string | null;
+  /** When the current status began: the latest requisition Transition row. Loaded for the dashboard only. */
+  stageSince?: string | null;
 }
 
 /** The latest version of one artifact: JD, criteria, market brief or interview kit. */
@@ -118,6 +120,8 @@ export interface ArtifactVersion {
   /** When it was locked, approved, acknowledged or published, and by whom. */
   decidedAt: string | null;
   decidedById: string | null;
+  /** When this version was created; how long a proposed one has waited. Loaded for the dashboard only. */
+  createdAt?: string | null;
 }
 
 export interface LogRow {
@@ -141,10 +145,11 @@ export interface HomeData {
   criteria: ArtifactVersion | null;
   brief: ArtifactVersion | null;
   kit: ArtifactVersion | null;
-  candidates: { id: string; code: string; queue: Queue | null }[];
+  /** `since`: when the candidate entered the current queue (latest candidate Transition row, else created). Dashboard only. */
+  candidates: { id: string; code: string; queue: Queue | null; since?: string | null }[];
   log: LogRow[];
-  /** Scorecards on the requisition by status; never their ratings. */
-  scorecards: { submitted: number; pending: number };
+  /** Scorecards on the requisition by status; never their ratings. `oldestPendingAt` is for the dashboard only. */
+  scorecards: { submitted: number; pending: number; oldestPendingAt?: string | null };
   /** Display names of the users the page mentions, by system user id. */
   users: Record<string, string>;
 }
