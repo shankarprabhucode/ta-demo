@@ -161,40 +161,49 @@ describe('Criteria review', () => {
 async function openRatings() {
   renderApp();
   fireEvent.click(await screen.findByRole('tab', { name: 'Ratings' }));
-  fireEvent.click(await screen.findByText('C-0005'));
-  await waitFor(() => expect(screen.getByText('2 of 3 scorecards submitted')).toBeTruthy());
+  const rail = await screen.findByRole('navigation', { name: 'Candidates' });
+  fireEvent.click(within(rail).getByText('C-0005'));
   return screen.findByRole('table', { name: 'Ratings side by side' });
 }
 
 describe('Ratings', () => {
-  it('shows submitted ratings side by side, pending ones empty, and no figures', async () => {
+  it('shows submitted ratings side by side with agreement, lists pending ones apart, and no figures', async () => {
     const table = await openRatings();
     expect(within(table).getByText('Panel 1 (synthetic)')).toBeTruthy();
-    expect(within(table).getAllByText('Not submitted')).toHaveLength(2);
     expect(within(table).getByText('Only edited existing modules.')).toBeTruthy();
-    expect(within(table).getAllByText('Discuss')).toHaveLength(1);
-    expect(screen.queryByText(/\b(average|total|score|rank(ed|ing)?)\b/i)).toBeNull();
-    expect(screen.getByText('2 of 3 scorecards submitted')).toBeTruthy();
+    expect(within(table).getByText('Differ on a must-have')).toBeTruthy();
+    expect(within(table).queryByText('HR Manager 1 (synthetic)')).toBeNull();
+    expect(within(screen.getByRole('list', { name: 'Pending scorecards' })).getByText('HR Manager 1 (synthetic)')).toBeTruthy();
+    expect(screen.getByText('Interviewers differ on 1 must-have')).toBeTruthy();
+    expect(screen.queryByText(/\b(average|total(led)? of|score|rank(ed|ing)?)\b/i)).toBeNull();
   });
 
-  it('needs a reason to close and records a hold', async () => {
+  it('groups candidates by readiness and flags one outside Interview', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Ratings' }));
+    const rail = await screen.findByRole('navigation', { name: 'Candidates' });
+    expect(within(rail).getByText('Waiting on scorecards · 3')).toBeTruthy();
+    expect(within(rail).getByText('In Unclear queue')).toBeTruthy();
+  });
+
+  it('needs an outcome and a reason, then records it', async () => {
     await openRatings();
     const outcome = screen.getByRole('region', { name: 'Outcome' });
-    fireEvent.click(within(outcome).getByLabelText('Close'));
-    fireEvent.click(within(outcome).getByRole('button', { name: 'Record outcome' }));
-    expect(await within(outcome).findByText('Enter a reason. Every outcome is recorded with the reason for it.')).toBeTruthy();
-    fireEvent.click(within(outcome).getByLabelText('Hold'));
+    const record = within(outcome).getByRole('button', { name: 'Record outcome' }) as HTMLButtonElement;
+    fireEvent.click(within(outcome).getByRole('radio', { name: 'Hold' }));
+    expect(record.disabled).toBe(true);
     fireEvent.change(within(outcome).getByRole('textbox'), { target: { value: 'Waiting for budget' } });
-    fireEvent.click(within(outcome).getByRole('button', { name: 'Record outcome' }));
+    expect(record.disabled).toBe(false);
+    fireEvent.click(record);
     expect(await screen.findByText('Hold recorded for C-0005.')).toBeTruthy();
-    expect(await within(screen.getByRole('region', { name: 'Outcome' })).findByText(/Hold · /)).toBeTruthy();
+    expect(await within(screen.getByRole('region', { name: 'Outcome' })).findByText('Reason: Waiting for budget')).toBeTruthy();
   });
 });
 
 describe('Ratings without scorecards', () => {
   it('explains instead of offering the outcome form', async () => {
     await openRatings();
-    fireEvent.click(screen.getByText('C-0006'));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Candidates' })).getByText('C-0006'));
     const outcome = await screen.findByRole('region', { name: 'Outcome' });
     expect(within(outcome).getByText(/No scorecard is submitted yet/)).toBeTruthy();
     expect(within(outcome).queryByRole('button', { name: 'Record outcome' })).toBeNull();
@@ -291,7 +300,7 @@ describe('My scorecards', () => {
 });
 
 describe('Assigning interviewers', () => {
-  it('adds an interviewer as a pending column and removes a pending one', async () => {
+  it('adds an interviewer as pending and removes a pending one after confirming', async () => {
     await openRatings();
     fireEvent.click(screen.getByRole('button', { name: 'Add interviewer' }));
     const dialog = await screen.findByRole('dialog');
@@ -299,9 +308,12 @@ describe('Assigning interviewers', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'TA Lead 1 (synthetic)' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add interviewer' }));
     expect(await screen.findByText('TA Lead 1 (synthetic) added as an interviewer for C-0005.')).toBeTruthy();
-    const table = await screen.findByRole('table', { name: 'Ratings side by side' });
-    await waitFor(() => expect(within(table).getByText('TA Lead 1 (synthetic)')).toBeTruthy());
-    fireEvent.click(within(table).getAllByRole('button', { name: 'Remove' })[0]);
+    const pending = await screen.findByRole('list', { name: 'Pending scorecards' });
+    await waitFor(() => expect(within(pending).getByText('TA Lead 1 (synthetic)')).toBeTruthy());
+    fireEvent.click(within(pending).getByRole('button', { name: 'More for TA Lead 1 (synthetic)' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove interviewer' }));
+    const confirm = await screen.findByRole('dialog');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Remove interviewer' }));
     expect(await screen.findByText(/pending scorecard removed/)).toBeTruthy();
   });
 

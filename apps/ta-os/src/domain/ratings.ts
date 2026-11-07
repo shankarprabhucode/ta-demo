@@ -146,3 +146,24 @@ export async function recordOutcome(
   });
   if (out.result !== 'ok') throw new OutcomeRefusedError(out.message || 'The outcome was refused.');
 }
+
+export type Agreement = 'agree' | 'within1' | 'differ';
+
+/**
+ * How far apart the submitted ratings on one criterion are: a prompt for the panel to talk, never a figure. Null with
+ * fewer than two ratings.
+ */
+export function agreement(cells: (GridCell | null)[]): Agreement | null {
+  const levels = cells.map((c) => c?.rating).filter((r): r is Rating => !!r).map((r) => RATINGS.indexOf(r));
+  if (levels.length < 2) return null;
+  const spread = Math.max(...levels) - Math.min(...levels);
+  return spread === 0 ? 'agree' : spread === 1 ? 'within1' : 'differ';
+}
+
+export type Readiness = 'ready' | 'waiting' | 'decided';
+
+/** Where a candidate stands for the hiring manager: every scorecard in, still waiting, or an outcome recorded. */
+export function readiness(c: RatingsCandidate): Readiness {
+  if (c.outcome) return 'decided';
+  return c.expected > 0 && c.submitted === c.expected ? 'ready' : 'waiting';
+}

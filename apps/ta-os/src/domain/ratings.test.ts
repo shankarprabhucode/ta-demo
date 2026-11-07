@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RatingsData, RatingsDataSource } from '../data/types';
-import { buildGrid, kitFor, outcomeBlocker, OutcomeRefusedError, ratingsCandidates, recordOutcome } from './ratings';
+import { agreement, buildGrid, kitFor, outcomeBlocker, OutcomeRefusedError, ratingsCandidates, readiness, recordOutcome } from './ratings';
 
 const data = (): RatingsData => ({
   candidates: [
@@ -138,5 +138,23 @@ describe('outcomeBlocker', () => {
     expect(outcomeBlocker(buildGrid(noKit, 'c2'))).toMatch(/No interview kit yet/);
     const pendingOnly = { ...data(), scorecards: data().scorecards.map((s) => ({ ...s, submitted: false })) };
     expect(outcomeBlocker(buildGrid(pendingOnly, 'c1'))).toMatch(/No scorecard is submitted yet/);
+  });
+});
+
+describe('agreement and readiness', () => {
+  const cell = (rating: '1 Below bar' | '2 Partly meets' | '3 Meets' | '4 Exceeds') => ({ rating, evidenceHeard: null });
+
+  it('compares ratings without adding them up', () => {
+    expect(agreement([cell('3 Meets'), cell('3 Meets')])).toBe('agree');
+    expect(agreement([cell('3 Meets'), cell('4 Exceeds')])).toBe('within1');
+    expect(agreement([cell('2 Partly meets'), cell('4 Exceeds'), null])).toBe('differ');
+    expect(agreement([cell('3 Meets'), null])).toBeNull();
+  });
+
+  it('is ready only when every scorecard is in and nothing is decided', () => {
+    const [c1, c2] = ratingsCandidates(data());
+    expect(readiness(c1!)).toBe('waiting');
+    expect(readiness(c2!)).toBe('decided');
+    expect(readiness({ ...c1!, submitted: 3 })).toBe('ready');
   });
 });
