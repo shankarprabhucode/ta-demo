@@ -1,42 +1,26 @@
 import {
-  Badge,
   Body1,
   Button,
-  Caption1,
-  Dropdown,
   MessageBar,
   MessageBarBody,
-  Option,
   Spinner,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
+import { LockClosed16Regular, ShieldCheckmark24Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { CriterionCard } from '../components/criteria/CriterionCard';
 import { DecisionDialog, EditDialog } from '../components/criteria/Dialogs';
 import { JdPanel } from '../components/criteria/JdPanel';
 import { formatTime } from '../components/home/format';
+import { DecisionBar, VersionHeader } from '../components/page/Page';
+import { usePage } from '../components/page/styles';
 import type { CriteriaDecision, CriteriaVersionRow, CriterionDetail, CriterionEdit, TaOsData } from '../data/types';
 import { canDecide, canEdit, decide, defaultLeaveOut, findSource, jdSegments, ordered, saveCriterion } from '../domain/criteria';
 
 const useStyles = makeStyles({
-  root: { flex: 1, overflowY: 'auto', padding: tokens.spacingHorizontalL, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
-  bar: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
-  muted: { color: tokens.colorNeutralForeground3 },
-  layout: { display: 'grid', gridTemplateColumns: 'minmax(360px, 3fr) minmax(280px, 2fr)', gap: tokens.spacingHorizontalL, alignItems: 'start' },
-  list: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
-  footer: {
-    position: 'sticky',
-    bottom: 0,
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
-    flexWrap: 'wrap',
-    padding: tokens.spacingHorizontalM,
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
-  },
-  spacer: { flex: 1 },
+  layout: { display: 'grid', gridTemplateColumns: 'minmax(380px, 3fr) minmax(300px, 2fr)', gap: tokens.spacingHorizontalL, alignItems: 'start' },
+  list: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
 });
 
 type Message = { intent: 'success' | 'error'; text: string };
@@ -53,6 +37,7 @@ export function CriteriaReview({
   reloadKey: number;
 }) {
   const styles = useStyles();
+  const page = usePage();
   const [versions, setVersions] = useState<CriteriaVersionRow[] | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
   const [criteria, setCriteria] = useState<CriterionDetail[] | null>(null);
@@ -101,11 +86,13 @@ export function CriteriaReview({
 
   const segments = useMemo(() => (jd !== null && criteria ? jdSegments(jd, criteria) : null), [jd, criteria]);
 
-  if (!versions) return <Spinner className={styles.root} label="Loading criteria" />;
+  if (!versions) return <Spinner className={page.root} label="Loading criteria" />;
   if (!version) {
     return (
-      <div className={styles.root}>
-        <Body1>No criteria yet. Use Extract criteria on Home to propose them from the job description.</Body1>
+      <div className={page.root}>
+        <div className={page.page}>
+          <Body1>No criteria yet. Use Extract criteria on Home to propose them from the job description.</Body1>
+        </div>
       </div>
     );
   }
@@ -151,33 +138,27 @@ export function CriteriaReview({
   };
 
   return (
-    <div className={styles.root}>
+    <div className={page.root}>
+      <div className={page.page}>
       {message && (
         <MessageBar intent={message.intent}>
           <MessageBarBody>{message.text}</MessageBarBody>
         </MessageBar>
       )}
-      <div className={styles.bar}>
-        <Dropdown
-          aria-label="Criteria version"
-          value={`Criteria v${version.version}`}
-          selectedOptions={[version.id]}
-          onOptionSelect={(_, d) => d.optionValue && setVersionId(d.optionValue)}
-        >
-          {versions.map((v) => (
-            <Option key={v.id} value={v.id} text={`Criteria v${v.version}`}>
-              {`Criteria v${v.version} (${v.status ?? 'no status'})`}
-            </Option>
-          ))}
-        </Dropdown>
-        <Badge appearance="filled" color={open ? 'warning' : 'informative'}>
-          {version.status ?? 'No status'}
-        </Badge>
-        <Caption1 className={styles.muted}>
-          {version.lockedAt ? `Locked ${formatTime(version.lockedAt)} · ` : ''}
-          {[version.promptVersion, version.model].filter(Boolean).join(' · ')}
-        </Caption1>
-      </div>
+      <VersionHeader
+        icon={<ShieldCheckmark24Regular />}
+        title="Criteria"
+        label="Criteria version"
+        value={`Criteria v${version.version}`}
+        selected={version.id}
+        options={versions.map((v) => ({ id: v.id, text: `Criteria v${v.version}`, detail: `Criteria v${v.version} (${v.status ?? 'no status'})` }))}
+        onSelect={setVersionId}
+        status={version.status}
+        open={open}
+        decided={version.lockedAt ? `Locked ${formatTime(version.lockedAt)}` : null}
+        promptVersion={version.promptVersion}
+        model={version.model}
+      />
       {version.status === 'Draft' && version.id === versions[0]?.id && (
         <MessageBar intent="info">
           <MessageBarBody>
@@ -219,13 +200,16 @@ export function CriteriaReview({
           <JdPanel title="Job description" segments={segments} selectedId={selectedId} onSelect={setSelectedId} />
         </div>
       )}
+      </div>
       {open && criteria && (
-        <div className={styles.footer}>
-          <Body1>
-            {keeping} of {criteria.length} criteria go into the lock
-            {leftOutNames.length > 0 ? `; ${leftOutNames.length} left out` : ''}.
-          </Body1>
-          <span className={styles.spacer} />
+        <DecisionBar
+          text={
+            <>
+              {keeping} of {criteria.length} criteria go into the lock
+              {leftOutNames.length > 0 ? `; ${leftOutNames.length} left out` : ''}.
+            </>
+          }
+        >
           <Button
             onClick={() => {
               setDialogError(null);
@@ -237,6 +221,7 @@ export function CriteriaReview({
           </Button>
           <Button
             appearance="primary"
+            icon={<LockClosed16Regular />}
             onClick={() => {
               setDialogError(null);
               setDeciding('LockCriteria');
@@ -245,7 +230,7 @@ export function CriteriaReview({
           >
             Lock criteria
           </Button>
-        </div>
+        </DecisionBar>
       )}
       {editing && <EditDialog criterion={editing} busy={busy} error={dialogError} onSave={(e) => void onSave(e)} onCancel={() => setEditing(null)} />}
       {deciding && (

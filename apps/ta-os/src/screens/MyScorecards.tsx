@@ -23,8 +23,11 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
+import { ChatHelp16Regular, LockClosed16Regular, PersonQuestionMark16Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { formatTime } from '../components/home/format';
+import { DecisionBar } from '../components/page/Page';
+import { usePage, usePickList } from '../components/page/styles';
 import type { Rating, Rubric, ScorecardContent, ScorecardDetail, ScorecardEntry, TaOsData } from '../data/types';
 import { RATINGS } from '../data/types';
 import { initialEntries, saveScorecard, scorecardSections, submitProblems } from '../domain/scorecards';
@@ -37,26 +40,20 @@ const RUBRIC_KEY: Record<Rating, keyof Rubric> = {
 };
 
 const useStyles = makeStyles({
-  root: { flex: 1, overflowY: 'auto', padding: tokens.spacingHorizontalL, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
-  layout: { display: 'grid', gridTemplateColumns: '220px 1fr', gap: tokens.spacingHorizontalL, alignItems: 'start' },
-  list: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
-  selected: { outline: `2px solid ${tokens.colorBrandStroke1}` },
-  form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL, maxWidth: '900px' },
-  section: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
-  ask: { margin: 0, paddingLeft: tokens.spacingHorizontalXL, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS },
-  muted: { color: tokens.colorNeutralForeground3 },
-  footer: {
-    position: 'sticky',
-    bottom: 0,
-    display: 'flex',
-    gap: tokens.spacingHorizontalM,
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    padding: tokens.spacingHorizontalM,
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+  form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL, minWidth: 0 },
+  note: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, color: tokens.colorNeutralForeground3 },
+  ask: { margin: 0, padding: 0, listStyleType: 'none', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
+  askItem: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'flex-start' },
+  askIcon: { color: tokens.colorBrandForeground1, flexShrink: 0, marginTop: '3px' },
+  probeIcon: { color: tokens.colorPaletteMarigoldForeground2, flexShrink: 0, marginTop: '3px' },
+  ratings: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
+  rating: {
+    margin: 0,
+    padding: `${tokens.spacingVerticalXXS} ${tokens.spacingHorizontalS}`,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
   },
-  spacer: { flex: 1 },
+  picked: { border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: tokens.colorBrandBackground2 },
 });
 
 type Message = { intent: 'success' | 'error'; text: string };
@@ -75,6 +72,8 @@ export function MyScorecards({
   initialScorecardId?: string | null;
 }) {
   const styles = useStyles();
+  const page = usePage();
+  const pick = usePickList();
   const [cards, setCards] = useState<ScorecardDetail[] | null>(null);
   const [cardId, setCardId] = useState<string | null>(initialScorecardId);
   const [content, setContent] = useState<ScorecardContent | null>(null);
@@ -122,11 +121,13 @@ export function MyScorecards({
 
   const sections = useMemo(() => (content && card ? scorecardSections(content, card.candidateId) : []), [content, card]);
 
-  if (!actorId || !cards) return <Spinner className={styles.root} label="Loading your scorecards" />;
+  if (!actorId || !cards) return <Spinner className={page.root} label="Loading your scorecards" />;
   if (cards.length === 0) {
     return (
-      <div className={styles.root}>
-        <Body1>You have no scorecards on this requisition. The recruiter assigns interviewers from the Ratings tab.</Body1>
+      <div className={page.root}>
+        <div className={page.page}>
+          <Body1>You have no scorecards on this requisition. The recruiter assigns interviewers from the Ratings tab.</Body1>
+        </div>
       </div>
     );
   }
@@ -155,18 +156,22 @@ export function MyScorecards({
   const problems = submitProblems(sections, entries);
 
   return (
-    <div className={styles.root}>
+    <div className={page.root}>
+      <div className={page.page}>
       {message && (
         <MessageBar intent={message.intent}>
           <MessageBarBody>{message.text}</MessageBarBody>
         </MessageBar>
       )}
-      <div className={styles.layout}>
-        <nav className={styles.list} aria-label="My scorecards">
+      <div className={pick.layout}>
+        <nav className={pick.list} aria-label="My scorecards">
           {cards.map((c) => (
-            <Card key={c.id} size="small" className={mergeClasses(c.id === card?.id && styles.selected)} onClick={() => setCardId(c.id)}>
-              <Text weight="semibold">{c.candidateCode}</Text>
-              <Caption1 className={styles.muted}>
+            <Card key={c.id} size="small" className={mergeClasses(pick.item, c.id === card?.id && pick.selected)} onClick={() => setCardId(c.id)}>
+              <span className={pick.line}>
+                <span className={mergeClasses(pick.dot, c.submitted ? pick.done : pick.waiting)} aria-hidden />
+                <Text weight="semibold">{c.candidateCode}</Text>
+              </span>
+              <Caption1 className={page.muted}>
                 Kit v{c.kitVersion}
                 {c.dueAt && !c.submitted ? ` · due ${formatTime(c.dueAt)}` : ''}
               </Caption1>
@@ -178,7 +183,8 @@ export function MyScorecards({
         </nav>
         {card && content && (
           <div className={styles.form}>
-            <Caption1 className={styles.muted}>
+            <Caption1 className={styles.note}>
+              <LockClosed16Regular aria-hidden />
               Your ratings are your own: this page never shows other interviewers' scorecards.
               {readOnly && card.submittedAt ? ` Submitted ${formatTime(card.submittedAt)}; it can no longer be changed.` : ''}
             </Caption1>
@@ -186,22 +192,24 @@ export function MyScorecards({
               const entry = entries.find((e) => e.criterionId === s.criterionId);
               const ask = [...s.questions, ...s.probes];
               return (
-                <Card key={s.criterionId} className={styles.section} aria-label={`Criterion ${s.criterion}`}>
-                  <div>
-                    <Subtitle2>{s.criterion}</Subtitle2>{' '}
-                    <Badge appearance="tint" color={s.mustHave ? 'brand' : 'subtle'} size="small">
+                <section key={s.criterionId} className={mergeClasses(page.card, page.section)} aria-label={`Criterion ${s.criterion}`}>
+                  <div className={page.heading}>
+                    <Subtitle2>{s.criterion}</Subtitle2>
+                    <Badge appearance="tint" color={s.mustHave ? 'brand' : 'informative'} size="small">
                       {s.mustHave ? 'Must have' : 'Nice to have'}
                     </Badge>
                   </div>
                   {ask.length > 0 && (
                     <ul className={styles.ask}>
                       {s.questions.map((q) => (
-                        <li key={q.id}>
+                        <li key={q.id} className={styles.askItem}>
+                          <ChatHelp16Regular className={styles.askIcon} aria-hidden />
                           <Body1>{q.text}</Body1>
                         </li>
                       ))}
                       {s.probes.map((q) => (
-                        <li key={q.id}>
+                        <li key={q.id} className={styles.askItem}>
+                          <PersonQuestionMark16Regular className={styles.probeIcon} aria-hidden />
                           <Body1>
                             <Text weight="semibold">Probe: </Text>
                             {q.text}
@@ -212,13 +220,21 @@ export function MyScorecards({
                   )}
                   <Field label="Rating" required={s.mustHave}>
                     <RadioGroup
+                      className={styles.ratings}
                       value={entry?.rating ?? ''}
                       disabled={readOnly}
                       onChange={(_, d) => setEntry(s.criterionId, { rating: d.value as Rating })}
                     >
                       {RATINGS.map((r) => {
                         const guide = s.questions[0]?.rubric[RUBRIC_KEY[r]];
-                        return <Radio key={r} value={r} label={guide ? `${r}: ${guide}` : r} />;
+                        return (
+                          <Radio
+                            key={r}
+                            className={mergeClasses(styles.rating, entry?.rating === r && styles.picked)}
+                            value={r}
+                            label={guide ? `${r}: ${guide}` : r}
+                          />
+                        );
                       })}
                     </RadioGroup>
                   </Field>
@@ -230,26 +246,27 @@ export function MyScorecards({
                       onChange={(_, d) => setEntry(s.criterionId, { evidenceHeard: d.value })}
                     />
                   </Field>
-                </Card>
+                </section>
               );
             })}
-            <Field label="Overall notes">
-              <Textarea value={notes} maxLength={4000} disabled={readOnly} onChange={(_, d) => setNotes(d.value)} />
-            </Field>
+            <section className={mergeClasses(page.card, page.section)} aria-label="Overall notes">
+              <Field label="Overall notes">
+                <Textarea value={notes} maxLength={4000} disabled={readOnly} onChange={(_, d) => setNotes(d.value)} />
+              </Field>
+            </section>
           </div>
         )}
       </div>
+      </div>
       {card && content && !readOnly && (
-        <div className={styles.footer}>
-          <Body1 className={styles.muted}>{problems.length === 0 ? 'Ready to submit.' : problems[0]}</Body1>
-          <span className={styles.spacer} />
+        <DecisionBar text={problems.length === 0 ? 'Ready to submit.' : problems[0]}>
           <Button disabled={busy} onClick={() => void save(false)}>
             Save draft
           </Button>
           <Button appearance="primary" disabled={busy || problems.length > 0} onClick={() => setConfirming(true)}>
             Submit scorecard
           </Button>
-        </div>
+        </DecisionBar>
       )}
       {confirming && card && (
         <Dialog open onOpenChange={(_, d) => !d.open && setConfirming(false)}>

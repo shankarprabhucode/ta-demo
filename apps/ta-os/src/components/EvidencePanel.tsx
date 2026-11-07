@@ -1,4 +1,5 @@
 import {
+  Badge,
   Body1,
   Button,
   Caption1,
@@ -18,26 +19,36 @@ import { ACTION_LABELS, offeredActions, type BoardCandidate, type CriterionEvide
 import { VerdictBadge } from './VerdictBadge';
 
 const useStyles = makeStyles({
-  drawer: { width: '420px', borderLeft: `1px solid ${tokens.colorNeutralStroke2}` },
+  drawer: { width: '440px', borderLeft: `1px solid ${tokens.colorNeutralStroke2}`, backgroundColor: tokens.colorNeutralBackground1 },
+  sub: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  reason: {
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground3,
+  },
   item: {
     display: 'flex',
     flexDirection: 'column',
-    gap: tokens.spacingVerticalXS,
-    padding: `${tokens.spacingVerticalM} 0`,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
+    gap: tokens.spacingVerticalS,
+    padding: tokens.spacingHorizontalM,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusLarge,
   },
   head: { display: 'flex', justifyContent: 'space-between', gap: tokens.spacingHorizontalS, alignItems: 'start' },
   quote: {
     margin: 0,
-    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM}`,
-    borderLeft: `3px solid ${tokens.colorNeutralStroke1}`,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground2,
+    boxShadow: `inset 3px 0 0 ${tokens.colorBrandStroke1}`,
     fontStyle: 'italic',
+    lineHeight: tokens.lineHeightBase400,
   },
   ok: { display: 'flex', gap: tokens.spacingHorizontalXXS, alignItems: 'center', color: tokens.colorPaletteGreenForeground2 },
   warn: { display: 'flex', gap: tokens.spacingHorizontalXXS, alignItems: 'center', color: tokens.colorPaletteMarigoldForeground2 },
   muted: { color: tokens.colorNeutralForeground3 },
-  section: { marginTop: tokens.spacingVerticalL },
-  footer: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  section: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, marginTop: tokens.spacingVerticalL },
+  footer: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap', borderTop: `1px solid ${tokens.colorNeutralStroke2}`, paddingTop: tokens.spacingVerticalM },
 });
 
 export function EvidencePanel({
@@ -64,13 +75,15 @@ export function EvidencePanel({
         >
           {candidate.code}
         </DrawerHeaderTitle>
-        <Caption1 className={styles.muted}>
-          {candidate.queue ?? 'Unscreened'}
-          {candidate.evidenceVersionName ? ` · ${candidate.evidenceVersionName}` : ''}
-        </Caption1>
+        <div className={styles.sub}>
+          <Badge appearance="tint" color={candidate.queue === 'Interview' ? 'brand' : candidate.queue === 'Hold' ? 'warning' : 'informative'}>
+            {candidate.queue ?? 'Unscreened'}
+          </Badge>
+          {candidate.evidenceVersionName && <Caption1 className={styles.muted}>{candidate.evidenceVersionName}</Caption1>}
+        </div>
       </DrawerHeader>
       <DrawerBody>
-        {candidate.triageReason && <Body1>{candidate.triageReason}</Body1>}
+        {candidate.triageReason && <Body1 className={styles.reason}>{candidate.triageReason}</Body1>}
         {candidate.evidence.length === 0 && <Body1 className={styles.muted}>No evidence yet. Run matching for this requisition.</Body1>}
         {mustHaves.length > 0 && <Section title="Must-haves" items={mustHaves} />}
         {niceToHaves.length > 0 && <Section title="Nice-to-haves" items={niceToHaves} />}

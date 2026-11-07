@@ -119,7 +119,7 @@ describe('Criteria review', () => {
     fireEvent.change(text, { target: { value: 'Writes production services in Go' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Criterion 3 saved.')).toBeTruthy();
-    expect(await screen.findByText('3. Writes production services in Go')).toBeTruthy();
+    expect(await within(screen.getByRole('group', { name: 'Criterion 3' })).findByText('Writes production services in Go')).toBeTruthy();
   });
 });
 

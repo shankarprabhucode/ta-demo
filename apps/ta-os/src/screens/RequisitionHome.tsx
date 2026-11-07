@@ -7,6 +7,7 @@ import { StageTrack } from '../components/home/StageTrack';
 import { StatusStep } from '../components/home/StatusStep';
 import { Timeline } from '../components/home/Timeline';
 import { useHomeCard } from '../components/home/card';
+import { usePage } from '../components/page/styles';
 import type { AiAction, HomeData, Requisition, RunState, TaOsData } from '../data/types';
 import { pendingDecisions, runFinished, runStatusAction, startAction, statusAction } from '../domain/home';
 
@@ -22,8 +23,6 @@ const POLL_MS = 10_000;
 const POLL_LIMIT_MS = 5 * 60_000;
 
 const useStyles = makeStyles({
-  root: { flex: 1, overflowY: 'auto', backgroundColor: tokens.colorNeutralBackground2, padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXL} ${tokens.spacingVerticalXXXL}` },
-  page: { maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
   stage: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, padding: tokens.spacingHorizontalL },
   twoCol: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: tokens.spacingHorizontalL, alignItems: 'stretch' },
 });
@@ -60,6 +59,7 @@ export function RequisitionHome({
 }) {
   const styles = useStyles();
   const card = useHomeCard();
+  const page = usePage();
   const [home, setHome] = useState<HomeData | null>(null);
   const [loads, setLoads] = useState(0);
   const [run, setRun] = useState<{ action: string; started: RunState; at: number } | null>(null);
@@ -157,7 +157,7 @@ export function RequisitionHome({
 
   if (!home) {
     return (
-      <div className={styles.root}>
+      <div className={page.root}>
         {message ? (
           <MessageBar intent={message.intent}>
             <MessageBarBody>{message.text}</MessageBarBody>
@@ -172,8 +172,8 @@ export function RequisitionHome({
   const r = home.requisition;
 
   return (
-    <div className={styles.root}>
-      <div className={styles.page}>
+    <div className={page.root}>
+      <div className={page.page}>
         {message && (
           <MessageBar intent={message.intent}>
             <MessageBarBody>{message.text}</MessageBarBody>

@@ -6,6 +6,7 @@ import {
   Spinner,
   Subtitle2,
   makeStyles,
+  mergeClasses,
   tokens,
 } from '@fluentui/react-components';
 import { useEffect, useMemo, useState } from 'react';
@@ -16,21 +17,31 @@ import type { CandidateAction, TaOsData } from '../data/types';
 import { ACTION_LABELS, BOARD_COLUMNS, buildBoard, moveCandidate, type Board, type BoardCandidate } from '../domain/board';
 
 const useStyles = makeStyles({
-  root: { display: 'flex', flex: 1, minHeight: 0 },
-  main: { flex: 1, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, minWidth: 0, padding: tokens.spacingHorizontalL },
+  root: { display: 'flex', flex: 1, minHeight: 0, backgroundColor: tokens.colorNeutralBackground2 },
+  main: { flex: 1, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, minWidth: 0, padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXL}` },
   columns: { display: 'flex', gap: tokens.spacingHorizontalM, overflowX: 'auto', flex: 1, minHeight: 0, paddingBottom: tokens.spacingVerticalS },
   column: {
-    flex: '0 0 220px',
+    flex: '0 0 236px',
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalS,
     padding: tokens.spacingHorizontalS,
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
+    borderRadius: tokens.borderRadiusXLarge,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderTop: `4px solid ${tokens.colorNeutralStroke1}`,
+    backgroundColor: tokens.colorNeutralBackground1,
     overflowY: 'auto',
   },
-  columnHead: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: `0 ${tokens.spacingHorizontalXS}` },
-  empty: { color: tokens.colorNeutralForeground3, padding: tokens.spacingHorizontalXS },
+  interview: { borderTopColor: tokens.colorBrandStroke1 },
+  hold: { borderTopColor: tokens.colorPaletteMarigoldBorderActive },
+  columnHead: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalXS}` },
+  empty: {
+    color: tokens.colorNeutralForeground3,
+    padding: tokens.spacingVerticalL,
+    textAlign: 'center',
+    border: `1px dashed ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusLarge,
+  },
 });
 
 type Message = { intent: 'success' | 'error'; text: string };
@@ -110,10 +121,10 @@ export function ScreeningQueues({
         ) : (
           <div className={styles.columns}>
             {BOARD_COLUMNS.map((queue) => (
-              <section key={queue} className={styles.column} aria-label={queue}>
+              <section key={queue} className={mergeClasses(styles.column, queue === 'Interview' && styles.interview, queue === 'Hold' && styles.hold)} aria-label={queue}>
                 <div className={styles.columnHead}>
                   <Subtitle2>{queue}</Subtitle2>
-                  <Badge appearance="outline" color="informative">
+                  <Badge appearance="tint" color={queue === 'Interview' ? 'brand' : queue === 'Hold' ? 'warning' : 'informative'}>
                     {board[queue].length}
                   </Badge>
                 </div>

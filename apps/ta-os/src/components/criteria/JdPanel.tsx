@@ -1,4 +1,5 @@
-import { Body1, Subtitle2, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { Body1, Caption1, Subtitle2, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { DocumentText20Regular } from '@fluentui/react-icons';
 import { useEffect, useRef } from 'react';
 import type { JdSegment } from '../../domain/criteria';
 
@@ -6,14 +7,20 @@ const useStyles = makeStyles({
   panel: {
     position: 'sticky',
     top: 0,
-    maxHeight: 'calc(100vh - 160px)',
+    maxHeight: 'calc(100vh - 260px)',
     overflowY: 'auto',
-    padding: tokens.spacingHorizontalM,
-    backgroundColor: tokens.colorNeutralBackground2,
-    borderRadius: tokens.borderRadiusLarge,
+    padding: tokens.spacingHorizontalL,
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusXLarge,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalM,
   },
-  text: { whiteSpace: 'pre-wrap', lineHeight: tokens.lineHeightBase400 },
-  mark: { backgroundColor: tokens.colorPaletteYellowBackground2, color: 'inherit', cursor: 'pointer' },
+  heading: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS },
+  icon: { color: tokens.colorBrandForeground1, display: 'flex' },
+  text: { whiteSpace: 'pre-wrap', lineHeight: tokens.lineHeightBase500, margin: 0 },
+  mark: { backgroundColor: tokens.colorPaletteYellowBackground2, color: 'inherit', cursor: 'pointer', borderRadius: '3px', padding: '0 2px' },
   active: { backgroundColor: tokens.colorPaletteYellowBackground3, outline: `2px solid ${tokens.colorPaletteMarigoldBorderActive}` },
   muted: { color: tokens.colorNeutralForeground3 },
 });
@@ -38,7 +45,11 @@ export function JdPanel({
 
   return (
     <aside className={styles.panel} aria-label="Job description">
-      <Subtitle2>{title}</Subtitle2>
+      <div className={styles.heading}>
+        <DocumentText20Regular className={styles.icon} aria-hidden />
+        <Subtitle2>{title}</Subtitle2>
+        <Caption1 className={styles.muted}>Highlighted: where each criterion comes from</Caption1>
+      </div>
       {segments === null ? (
         <Body1 className={styles.muted}>No job description text for this version.</Body1>
       ) : (

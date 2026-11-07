@@ -1,21 +1,56 @@
 import { Badge, Body1, Button, Caption1, Card, Switch, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { Edit16Regular } from '@fluentui/react-icons';
+import { Edit16Regular, TextQuote16Regular, Warning16Regular } from '@fluentui/react-icons';
 import type { CriterionDetail } from '../../data/types';
 
 const useStyles = makeStyles({
-  card: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
-  selected: { outline: `2px solid ${tokens.colorBrandStroke1}` },
+  card: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalS,
+    padding: tokens.spacingHorizontalL,
+    borderRadius: tokens.borderRadiusXLarge,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    boxShadow: 'none',
+  },
+  selected: { border: `1px solid ${tokens.colorBrandStroke1}`, boxShadow: `0 0 0 1px ${tokens.colorBrandStroke1}` },
   out: { opacity: 0.6 },
-  head: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'start', justifyContent: 'space-between' },
+  head: { display: 'flex', gap: tokens.spacingHorizontalM, alignItems: 'flex-start' },
+  number: {
+    flexShrink: 0,
+    width: '28px',
+    height: '28px',
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorBrandForeground1,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  title: { flexGrow: 1, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS, minWidth: 0 },
   badges: { display: 'flex', gap: tokens.spacingHorizontalXS, flexWrap: 'wrap', alignItems: 'center' },
   flag: {
-    padding: tokens.spacingHorizontalS,
-    backgroundColor: tokens.colorPaletteMarigoldBackground1,
-    borderLeft: `3px solid ${tokens.colorPaletteMarigoldBorderActive}`,
+    display: 'flex',
+    gap: tokens.spacingHorizontalS,
+    alignItems: 'flex-start',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorPaletteYellowBackground1,
+    color: tokens.colorPaletteMarigoldForeground2,
   },
-  label: { fontWeight: tokens.fontWeightSemibold },
+  fields: { display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr)', columnGap: tokens.spacingHorizontalM, rowGap: tokens.spacingVerticalXS },
+  label: { color: tokens.colorNeutralForeground3 },
   muted: { color: tokens.colorNeutralForeground3 },
-  row: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  row: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+    flexWrap: 'wrap',
+    paddingTop: tokens.spacingVerticalS,
+    borderTop: `1px solid ${tokens.colorNeutralStroke3}`,
+  },
+  source: { display: 'inline-flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
 });
 
 export function CriterionCard({
@@ -51,9 +86,25 @@ export function CriterionCard({
       aria-label={`Criterion ${c.ordinal}`}
     >
       <div className={styles.head}>
-        <Text weight="semibold">
-          {c.ordinal}. {c.text}
-        </Text>
+        <span className={styles.number} aria-hidden>
+          {c.ordinal}
+        </span>
+        <div className={styles.title}>
+          <Text weight="semibold" size={400}>
+            {c.text}
+          </Text>
+          <div className={styles.badges}>
+            <Badge appearance="tint" color={c.mustHave ? 'brand' : 'informative'}>
+              {c.mustHave ? 'Must have' : 'Nice to have'}
+            </Badge>
+            {c.flag !== 'None' && (
+              <Badge appearance="tint" color={c.flag === 'Discriminatory' ? 'danger' : 'warning'}>
+                Flagged: {c.flag}
+              </Badge>
+            )}
+            {!deciding && <Badge appearance="outline">{c.includedInLock ? 'In the lock' : 'Left out'}</Badge>}
+          </div>
+        </div>
         {editable && (
           <Button
             size="small"
@@ -67,32 +118,31 @@ export function CriterionCard({
           />
         )}
       </div>
-      <div className={styles.badges}>
-        <Badge appearance="tint" color={c.mustHave ? 'brand' : 'subtle'}>
-          {c.mustHave ? 'Must have' : 'Nice to have'}
-        </Badge>
-        {c.flag !== 'None' && (
-          <Badge appearance="tint" color={c.flag === 'Discriminatory' ? 'danger' : 'warning'}>
-            Flagged: {c.flag}
-          </Badge>
-        )}
-        {!deciding && <Badge appearance="outline">{c.includedInLock ? 'In the lock' : 'Left out'}</Badge>}
-      </div>
-      {c.flag !== 'None' && c.flagReason && <Caption1 className={styles.flag}>{c.flagReason}</Caption1>}
-      {c.definition && (
-        <Body1>
-          <span className={styles.label}>Definition. </span>
-          {c.definition}
-        </Body1>
+      {c.flag !== 'None' && c.flagReason && (
+        <Caption1 className={styles.flag}>
+          <Warning16Regular aria-hidden />
+          {c.flagReason}
+        </Caption1>
       )}
-      {c.evidenceRule && (
-        <Body1>
-          <span className={styles.label}>Evidence rule. </span>
-          {c.evidenceRule}
-        </Body1>
+      {(c.definition || c.evidenceRule) && (
+        <div className={styles.fields}>
+          {c.definition && (
+            <>
+              <Caption1 className={styles.label}>Definition</Caption1>
+              <Body1>{c.definition}</Body1>
+            </>
+          )}
+          {c.evidenceRule && (
+            <>
+              <Caption1 className={styles.label}>Evidence rule</Caption1>
+              <Body1>{c.evidenceRule}</Body1>
+            </>
+          )}
+        </div>
       )}
       <div className={styles.row}>
-        <Caption1 className={styles.muted}>
+        <Caption1 className={mergeClasses(styles.muted, styles.source)}>
+          <TextQuote16Regular aria-hidden />
           {c.sourceQuote ? (sourceFound ? 'Source highlighted in the JD' : `Source (not found in the JD text): “${c.sourceQuote}”`) : 'No source sentence'}
         </Caption1>
         {deciding && (

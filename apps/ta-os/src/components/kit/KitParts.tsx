@@ -14,6 +14,7 @@ import {
   Text,
   Textarea,
   makeStyles,
+  mergeClasses,
   tokens,
 } from '@fluentui/react-components';
 import { Edit16Regular } from '@fluentui/react-icons';
@@ -28,17 +29,31 @@ const LEVELS: { key: keyof Rubric; label: string }[] = [
 ];
 
 const useStyles = makeStyles({
-  card: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
+  card: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalM,
+    padding: tokens.spacingHorizontalL,
+    borderRadius: tokens.borderRadiusLarge,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    boxShadow: 'none',
+  },
   head: { display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: tokens.spacingHorizontalS },
-  rubric: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(120px, 1fr))', gap: tokens.spacingHorizontalS },
+  rubric: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: tokens.spacingHorizontalS },
   level: {
-    padding: tokens.spacingHorizontalS,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
     backgroundColor: tokens.colorNeutralBackground2,
     borderRadius: tokens.borderRadiusMedium,
+    borderTop: '3px solid transparent',
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalXXS,
   },
+  levelName: { fontWeight: tokens.fontWeightSemibold },
+  belowBar: { borderTopColor: tokens.colorPaletteRedBorderActive },
+  partlyMeets: { borderTopColor: tokens.colorPaletteMarigoldBorderActive },
+  meets: { borderTopColor: tokens.colorPaletteGreenBorderActive },
+  exceeds: { borderTopColor: tokens.colorBrandStroke1 },
   muted: { color: tokens.colorNeutralForeground3 },
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
 });
@@ -66,8 +81,8 @@ export function QuestionCard({
       {note && <Caption1 className={styles.muted}>{note}</Caption1>}
       <div className={styles.rubric} role="list" aria-label="Rubric">
         {LEVELS.map((l) => (
-          <div key={l.key} className={styles.level} role="listitem">
-            <Caption1 className={styles.muted}>{l.label}</Caption1>
+          <div key={l.key} className={mergeClasses(styles.level, styles[l.key])} role="listitem">
+            <Caption1 className={styles.levelName}>{l.label}</Caption1>
             <Body1>{question.rubric[l.key] || '—'}</Body1>
           </div>
         ))}

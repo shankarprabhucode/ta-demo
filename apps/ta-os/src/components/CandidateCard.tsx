@@ -4,8 +4,8 @@ import type { BoardCandidate } from '../domain/board';
 import { VerdictBadge } from './VerdictBadge';
 
 const useStyles = makeStyles({
-  card: { width: '100%' },
-  selected: { outline: `2px solid ${tokens.colorBrandStroke1}` },
+  card: { width: '100%', borderRadius: tokens.borderRadiusLarge, border: `1px solid ${tokens.colorNeutralStroke2}`, boxShadow: 'none', ':hover': { boxShadow: tokens.shadow4 } },
+  selected: { border: `1px solid ${tokens.colorBrandStroke1}`, boxShadow: `0 0 0 1px ${tokens.colorBrandStroke1}`, backgroundColor: tokens.colorBrandBackground2 },
   chips: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalXS },
   reason: { color: tokens.colorNeutralForeground3 },
   warn: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXXS, color: tokens.colorPaletteMarigoldForeground2 },

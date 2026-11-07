@@ -7,41 +7,27 @@ import {
   Body1,
   Button,
   Caption1,
-  Dropdown,
   MessageBar,
   MessageBarBody,
-  Option,
   Spinner,
-  Subtitle1,
   Subtitle2,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
+import { Briefcase24Regular, ChatHelp20Regular, PersonQuestionMark20Regular, ShieldCheckmark16Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { formatTime } from '../components/home/format';
+import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
+import { usePage } from '../components/page/styles';
 import { KitDecisionDialog, KitEditDialog, QuestionCard } from '../components/kit/KitParts';
 import type { KitContent, KitDecision, KitQuestionEdit, KitQuestionRow, KitVersionRow, TaOsData } from '../data/types';
 import { canDecideKit, canEditKit, decideKit, probeGroups, questionGroups, saveKitQuestion } from '../domain/kit';
 
 const useStyles = makeStyles({
-  root: { flex: 1, overflowY: 'auto', padding: tokens.spacingHorizontalL, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
-  bar: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
-  muted: { color: tokens.colorNeutralForeground3 },
-  page: { maxWidth: '1100px', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
-  group: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
+  group: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
+  criterion: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, paddingTop: tokens.spacingVerticalM, borderTop: `1px solid ${tokens.colorNeutralStroke3}`, ':first-of-type': { borderTop: 'none', paddingTop: 0 } },
   groupHead: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'center' },
-  footer: {
-    position: 'sticky',
-    bottom: 0,
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
-    flexWrap: 'wrap',
-    padding: tokens.spacingHorizontalM,
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
-  },
-  spacer: { flex: 1 },
+  probes: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
 });
 
 type Message = { intent: 'success' | 'error'; text: string };
@@ -60,6 +46,7 @@ export function KitReview({
   onOpenCriteria: () => void;
 }) {
   const styles = useStyles();
+  const page = usePage();
   const [kits, setKits] = useState<KitVersionRow[] | null>(null);
   const [kitId, setKitId] = useState<string | null>(null);
   const [content, setContent] = useState<KitContent | null>(null);
@@ -102,11 +89,13 @@ export function KitReview({
   const groups = useMemo(() => (content ? questionGroups(content) : []), [content]);
   const probes = useMemo(() => (content ? probeGroups(content) : []), [content]);
 
-  if (!kits) return <Spinner className={styles.root} label="Loading interview kit" />;
+  if (!kits) return <Spinner className={page.root} label="Loading interview kit" />;
   if (!kit) {
     return (
-      <div className={styles.root}>
-        <Body1>No interview kit yet. Use Build interview kit on Home once candidates are in Interview.</Body1>
+      <div className={page.root}>
+        <div className={page.page}>
+          <Body1>No interview kit yet. Use Build interview kit on Home once candidates are in Interview.</Body1>
+        </div>
       </div>
     );
   }
@@ -150,115 +139,106 @@ export function KitReview({
   };
 
   return (
-    <div className={styles.root}>
-      {message && (
-        <MessageBar intent={message.intent}>
-          <MessageBarBody>{message.text}</MessageBarBody>
-        </MessageBar>
-      )}
-      <div className={styles.bar}>
-        <Dropdown
-          aria-label="Interview kit version"
+    <div className={page.root}>
+      <div className={page.page}>
+        {message && (
+          <MessageBar intent={message.intent}>
+            <MessageBarBody>{message.text}</MessageBarBody>
+          </MessageBar>
+        )}
+        <VersionHeader
+          icon={<Briefcase24Regular />}
+          title="Interview kit"
+          label="Interview kit version"
           value={`Interview kit v${kit.version}`}
-          selectedOptions={[kit.id]}
-          onOptionSelect={(_, d) => d.optionValue && setKitId(d.optionValue)}
-        >
-          {kits.map((k) => (
-            <Option key={k.id} value={k.id} text={`Interview kit v${k.version}`}>
-              {`Interview kit v${k.version} (${k.status ?? 'no status'})`}
-            </Option>
-          ))}
-        </Dropdown>
-        <Badge appearance="filled" color={open ? 'warning' : 'informative'}>
-          {kit.status ?? 'No status'}
-        </Badge>
-        <Caption1 className={styles.muted}>
-          {kit.publishedAt
-            ? `Published ${formatTime(kit.publishedAt)}${kit.publishedBy ? ` by ${kit.publishedBy}` : ''} · `
-            : ''}
-          {[kit.promptVersion, kit.model].filter(Boolean).join(' · ')}
-        </Caption1>
-        <Button appearance="transparent" size="small" onClick={onOpenCriteria}>
-          Built from the locked criteria
-        </Button>
-      </div>
-      {kit.status === 'Draft' && kit.id === kits[0]?.id && (
-        <MessageBar intent="info">
-          <MessageBarBody>
-            Changes were requested on this kit. Use Build interview kit on Home to make a new version to review and publish.
-          </MessageBarBody>
-        </MessageBar>
-      )}
-      {!content ? (
-        <Spinner label="Loading questions" />
-      ) : (
-        <div className={styles.page}>
-          <section aria-label="Questions" className={styles.group}>
-            <Subtitle1>Questions</Subtitle1>
-            {groups.length === 0 && <Body1 className={styles.muted}>No questions in this kit.</Body1>}
-            {groups.map((g) => (
-              <div key={g.criterionId ?? 'other'} className={styles.group}>
-                <div className={styles.groupHead}>
-                  <Subtitle2>{g.criterion}</Subtitle2>
-                  {g.criterionId && (
-                    <Badge appearance="tint" color={g.mustHave ? 'brand' : 'subtle'} size="small">
-                      {g.mustHave ? 'Must have' : 'Nice to have'}
-                    </Badge>
-                  )}
+          selected={kit.id}
+          options={kits.map((k) => ({ id: k.id, text: `Interview kit v${k.version}`, detail: `Interview kit v${k.version} (${k.status ?? 'no status'})` }))}
+          onSelect={setKitId}
+          status={kit.status}
+          open={open}
+          decided={kit.publishedAt ? `Published ${formatTime(kit.publishedAt)}${kit.publishedBy ? ` by ${kit.publishedBy}` : ''}` : null}
+          promptVersion={kit.promptVersion}
+          model={kit.model}
+          actions={
+            <Button appearance="outline" icon={<ShieldCheckmark16Regular />} onClick={onOpenCriteria}>
+              Built from the locked criteria
+            </Button>
+          }
+        />
+        {kit.status === 'Draft' && kit.id === kits[0]?.id && (
+          <MessageBar intent="info">
+            <MessageBarBody>
+              Changes were requested on this kit. Use Build interview kit on Home to make a new version to review and publish.
+            </MessageBarBody>
+          </MessageBar>
+        )}
+        {!content ? (
+          <Spinner label="Loading questions" />
+        ) : (
+          <>
+            <SectionCard title="Questions" icon={<ChatHelp20Regular />} aside={<Caption1 className={page.muted}>By criterion, each with a four-level rubric</Caption1>}>
+              {groups.length === 0 && <Body1 className={page.muted}>No questions in this kit.</Body1>}
+              {groups.map((g) => (
+                <div key={g.criterionId ?? 'other'} className={styles.criterion}>
+                  <div className={styles.groupHead}>
+                    <Subtitle2>{g.criterion}</Subtitle2>
+                    {g.criterionId && (
+                      <Badge appearance="tint" color={g.mustHave ? 'brand' : 'informative'} size="small">
+                        {g.mustHave ? 'Must have' : 'Nice to have'}
+                      </Badge>
+                    )}
+                  </div>
+                  {g.questions.map((question, i) => (
+                    <QuestionCard
+                      key={question.id}
+                      question={question}
+                      label={`Question ${i + 1} on ${g.criterion}`}
+                      editable={editable}
+                      onEdit={() => {
+                        setDialogError(null);
+                        setEditing(question);
+                      }}
+                    />
+                  ))}
                 </div>
-                {g.questions.map((question, i) => (
-                  <QuestionCard
-                    key={question.id}
-                    question={question}
-                    label={`Question ${i + 1} on ${g.criterion}`}
-                    editable={editable}
-                    onEdit={() => {
-                      setDialogError(null);
-                      setEditing(question);
-                    }}
-                  />
-                ))}
-              </div>
-            ))}
-          </section>
-          <section aria-label="Probes" className={styles.group}>
-            <Subtitle1>Probes per candidate</Subtitle1>
-            <Caption1 className={styles.muted}>Follow-up questions for the evidence gaps screening found. Open a candidate to see them.</Caption1>
-            {probes.length === 0 ? (
-              <Body1 className={styles.muted}>No probes in this kit.</Body1>
-            ) : (
-              <Accordion multiple collapsible>
-                {probes.map((p) => (
-                  <AccordionItem key={p.candidateId} value={p.candidateId}>
-                    <AccordionHeader>
-                      {p.code} · {p.probes.length} {p.probes.length === 1 ? 'probe' : 'probes'}
-                    </AccordionHeader>
-                    <AccordionPanel className={styles.group}>
-                      {p.probes.map((probe, i) => (
-                        <QuestionCard
-                          key={probe.id}
-                          question={probe}
-                          label={`Probe ${i + 1} for ${p.code}`}
-                          note={`${probe.criterion}${probe.gapReason ? `: ${probe.gapReason}` : ''}`}
-                          editable={editable}
-                          onEdit={() => {
-                            setDialogError(null);
-                            setEditing(probe);
-                          }}
-                        />
-                      ))}
-                    </AccordionPanel>
-                  </AccordionItem>
-                ))}
-              </Accordion>
-            )}
-          </section>
-        </div>
-      )}
+              ))}
+            </SectionCard>
+            <SectionCard title="Probes per candidate" label="Probes" icon={<PersonQuestionMark20Regular />}>
+              <Caption1 className={page.muted}>Follow-up questions for the evidence gaps screening found. Open a candidate to see them.</Caption1>
+              {probes.length === 0 ? (
+                <Body1 className={page.muted}>No probes in this kit.</Body1>
+              ) : (
+                <Accordion multiple collapsible>
+                  {probes.map((p) => (
+                    <AccordionItem key={p.candidateId} value={p.candidateId}>
+                      <AccordionHeader>
+                        {p.code} · {p.probes.length} {p.probes.length === 1 ? 'probe' : 'probes'}
+                      </AccordionHeader>
+                      <AccordionPanel className={styles.probes}>
+                        {p.probes.map((probe, i) => (
+                          <QuestionCard
+                            key={probe.id}
+                            question={probe}
+                            label={`Probe ${i + 1} for ${p.code}`}
+                            note={`${probe.criterion}${probe.gapReason ? `: ${probe.gapReason}` : ''}`}
+                            editable={editable}
+                            onEdit={() => {
+                              setDialogError(null);
+                              setEditing(probe);
+                            }}
+                          />
+                        ))}
+                      </AccordionPanel>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
+              )}
+            </SectionCard>
+          </>
+        )}
+      </div>
       {open && (
-        <div className={styles.footer}>
-          <Body1>Review the questions and rubrics, then publish so interviewers can use them.</Body1>
-          <span className={styles.spacer} />
+        <DecisionBar text="Review the questions and rubrics, then publish so interviewers can use them.">
           <Button
             disabled={busy}
             onClick={() => {
@@ -278,7 +258,7 @@ export function KitReview({
           >
             Publish kit
           </Button>
-        </div>
+        </DecisionBar>
       )}
       {editing && <KitEditDialog question={editing} busy={busy} error={dialogError} onSave={(e) => void onSave(e)} onCancel={() => setEditing(null)} />}
       {deciding && (

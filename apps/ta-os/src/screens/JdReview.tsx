@@ -1,5 +1,4 @@
 import {
-  Badge,
   Body1,
   Button,
   Caption1,
@@ -9,65 +8,57 @@ import {
   DialogContent,
   DialogSurface,
   DialogTitle,
-  Dropdown,
   Field,
   MessageBar,
   MessageBarBody,
-  Option,
   Spinner,
-  Subtitle2,
   Textarea,
   makeStyles,
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
+import {
+  ArrowSwap20Regular,
+  CheckmarkCircle16Regular,
+  DocumentText20Regular,
+  DocumentText24Regular,
+  Edit16Regular,
+  ShieldCheckmark20Regular,
+} from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { formatTime } from '../components/home/format';
+import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
+import { usePage } from '../components/page/styles';
 import type { JdDecision, JdVersionRow, TaOsData } from '../data/types';
 import { canDecideJd, canEditJd, compareJds, decideJd, parseChangeSummary, saveJdText, type CompareLine } from '../domain/jd';
 
 const useStyles = makeStyles({
-  root: { flex: 1, overflowY: 'auto', padding: tokens.spacingHorizontalL, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
-  bar: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
-  muted: { color: tokens.colorNeutralForeground3 },
   notes: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: tokens.spacingHorizontalL },
-  list: { margin: 0, paddingLeft: tokens.spacingHorizontalXL },
-  columns: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: tokens.spacingHorizontalL },
-  column: {
-    maxHeight: '60vh',
-    overflowY: 'auto',
-    padding: tokens.spacingHorizontalM,
-    backgroundColor: tokens.colorNeutralBackground2,
-    borderRadius: tokens.borderRadiusLarge,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalS,
-  },
-  para: { margin: 0, padding: `${tokens.spacingVerticalXXS} ${tokens.spacingHorizontalS}`, whiteSpace: 'pre-wrap' },
-  added: { backgroundColor: tokens.colorPaletteGreenBackground1, borderLeft: `3px solid ${tokens.colorPaletteGreenBorderActive}` },
+  list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
+  point: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'flex-start' },
+  pointIcon: { color: tokens.colorBrandForeground1, flexShrink: 0, marginTop: '2px' },
+  columns: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: tokens.spacingHorizontalL, alignItems: 'start' },
+  text: { maxHeight: '65vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
+  para: { margin: 0, padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM}`, whiteSpace: 'pre-wrap', borderRadius: tokens.borderRadiusMedium, lineHeight: tokens.lineHeightBase400 },
+  added: { backgroundColor: tokens.colorPaletteGreenBackground1, boxShadow: `inset 3px 0 0 ${tokens.colorPaletteGreenBorderActive}` },
   removed: {
     backgroundColor: tokens.colorPaletteRedBackground1,
-    borderLeft: `3px solid ${tokens.colorPaletteRedBorderActive}`,
+    boxShadow: `inset 3px 0 0 ${tokens.colorPaletteRedBorderActive}`,
     textDecorationLine: 'line-through',
+    color: tokens.colorNeutralForeground3,
   },
-  footer: {
-    position: 'sticky',
-    bottom: 0,
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
-    flexWrap: 'wrap',
-    padding: tokens.spacingHorizontalM,
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
-  },
-  spacer: { flex: 1 },
+  legend: { display: 'flex', gap: tokens.spacingHorizontalM },
+  key: { display: 'inline-flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
+  swatch: { width: '10px', height: '10px', borderRadius: '2px' },
+  addedKey: { backgroundColor: tokens.colorPaletteGreenBorderActive },
+  removedKey: { backgroundColor: tokens.colorPaletteRedBorderActive },
 });
 
 type Message = { intent: 'success' | 'error'; text: string };
 
 export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: TaOsData; requisitionId: string; actorId: string | null; reloadKey: number }) {
   const styles = useStyles();
+  const page = usePage();
   const [jds, setJds] = useState<JdVersionRow[] | null>(null);
   const [jdId, setJdId] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -98,11 +89,13 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
   const comparison = useMemo(() => (jd && base ? compareJds(base.text, jd.text) : null), [jd, base]);
   const summary = useMemo(() => parseChangeSummary(jd?.changeSummary ?? null), [jd]);
 
-  if (!jds) return <Spinner className={styles.root} label="Loading job descriptions" />;
+  if (!jds) return <Spinner className={page.root} label="Loading job descriptions" />;
   if (!jd) {
     return (
-      <div className={styles.root}>
-        <Body1>No job description yet. Add one to the requisition from Teams (New requisition) or the back office.</Body1>
+      <div className={page.root}>
+        <div className={page.page}>
+          <Body1>No job description yet. Add one to the requisition from Teams (New requisition) or the back office.</Body1>
+        </div>
       </div>
     );
   }
@@ -145,103 +138,98 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
     }
   };
 
-  const column = (title: string, lines: CompareLine[] | null, text: string) => (
-    <section className={styles.column} aria-label={title}>
-      <Subtitle2>{title}</Subtitle2>
-      {(lines ?? text.split(/\r?\n/).filter((l) => l.trim()).map((t): CompareLine => ({ text: t, change: 'same' }))).map((l, i) => (
-        <p key={i} className={mergeClasses(styles.para, l.change === 'added' && styles.added, l.change === 'removed' && styles.removed)}>
-          {l.text}
-        </p>
+  const column = (title: string, lines: CompareLine[] | null, text: string, legend = false) => (
+    <SectionCard title={title} icon={<DocumentText20Regular />} aside={legend ? <Legend /> : undefined}>
+      <div className={styles.text}>
+        {(lines ?? text.split(/\r?\n/).filter((l) => l.trim()).map((t): CompareLine => ({ text: t, change: 'same' }))).map((l, i) => (
+          <p key={i} className={mergeClasses(styles.para, l.change === 'added' && styles.added, l.change === 'removed' && styles.removed)}>
+            {l.text}
+          </p>
+        ))}
+      </div>
+    </SectionCard>
+  );
+  const points = (items: string[]) => (
+    <ul className={styles.list}>
+      {items.map((c, i) => (
+        <li key={i} className={styles.point}>
+          <CheckmarkCircle16Regular className={styles.pointIcon} aria-hidden />
+          <Body1>{c}</Body1>
+        </li>
       ))}
-    </section>
+    </ul>
   );
 
   return (
-    <div className={styles.root}>
+    <div className={page.root}>
+      <div className={page.page}>
       {message && (
         <MessageBar intent={message.intent}>
           <MessageBarBody>{message.text}</MessageBarBody>
         </MessageBar>
       )}
-      <div className={styles.bar}>
-        <Dropdown
-          aria-label="JD version"
-          value={`JD v${jd.version} ${jd.kind.toLowerCase()}`}
-          selectedOptions={[jd.id]}
-          onOptionSelect={(_, d) => d.optionValue && setJdId(d.optionValue)}
-        >
-          {jds.map((j) => (
-            <Option key={j.id} value={j.id} text={`JD v${j.version} ${j.kind.toLowerCase()}`}>
-              {`JD v${j.version} ${j.kind.toLowerCase()} (${j.status ?? 'no status'})`}
-            </Option>
-          ))}
-        </Dropdown>
-        <Badge appearance="filled" color={open ? 'warning' : 'informative'}>
-          {jd.status ?? 'No status'}
-        </Badge>
-        <Caption1 className={styles.muted}>
-          {jd.approvedAt ? `Approved ${formatTime(jd.approvedAt)}${jd.approvedBy ? ` by ${jd.approvedBy}` : ''} · ` : ''}
-          {[jd.promptVersion, jd.model].filter(Boolean).join(' · ')}
-        </Caption1>
-        {canEditJd(jd) && (
-          <Button
-            size="small"
-            onClick={() => {
-              setDialogError(null);
-              setEditing(jd.text);
-            }}
-          >
-            Edit rewrite
-          </Button>
-        )}
-      </div>
+      <VersionHeader
+        icon={<DocumentText24Regular />}
+        title="Job description"
+        label="JD version"
+        value={`JD v${jd.version} ${jd.kind.toLowerCase()}`}
+        selected={jd.id}
+        options={jds.map((j) => ({ id: j.id, text: `JD v${j.version} ${j.kind.toLowerCase()}`, detail: `JD v${j.version} ${j.kind.toLowerCase()} (${j.status ?? 'no status'})` }))}
+        onSelect={setJdId}
+        status={jd.status}
+        open={open}
+        decided={jd.approvedAt ? `Approved ${formatTime(jd.approvedAt)}${jd.approvedBy ? ` by ${jd.approvedBy}` : ''}` : null}
+        promptVersion={jd.promptVersion}
+        model={jd.model}
+        actions={
+          canEditJd(jd) && (
+            <Button
+              appearance="outline"
+              icon={<Edit16Regular />}
+              onClick={() => {
+                setDialogError(null);
+                setEditing(jd.text);
+              }}
+            >
+              Edit rewrite
+            </Button>
+          )
+        }
+      />
       {jd.kind === 'Optimized' && jd.status === 'Draft' && jd.id === jds[0]?.id && (
         <MessageBar intent="info">
           <MessageBarBody>Changes were requested on this rewrite. Edit it here, or use Optimize JD on Home to propose a new version.</MessageBarBody>
         </MessageBar>
       )}
       {jd.kind === 'Original' && (
-        <Caption1 className={styles.muted}>
-          The original job description. Once the criteria are locked, Optimize JD on Home proposes a rewrite that states exactly the locked
-          criteria.
-        </Caption1>
+        <MessageBar intent="info">
+          <MessageBarBody>
+            The original job description. Once the criteria are locked, Optimize JD on Home proposes a rewrite that states exactly the locked
+            criteria.
+          </MessageBarBody>
+        </MessageBar>
       )}
       {jd.kind === 'Optimized' && (summary.changes.length > 0 || summary.compliance.length > 0) && (
         <div className={styles.notes}>
-          <section aria-label="Changes">
-            <Subtitle2>Changes</Subtitle2>
-            <ul className={styles.list}>
-              {summary.changes.map((c, i) => (
-                <li key={i}>
-                  <Body1>{c}</Body1>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section aria-label="Compliance notes">
-            <Subtitle2>Compliance notes</Subtitle2>
-            <ul className={styles.list}>
-              {summary.compliance.map((c, i) => (
-                <li key={i}>
-                  <Body1>{c}</Body1>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <SectionCard title="Changes" icon={<ArrowSwap20Regular />}>
+            {points(summary.changes)}
+          </SectionCard>
+          <SectionCard title="Compliance notes" icon={<ShieldCheckmark20Regular />}>
+            {points(summary.compliance)}
+          </SectionCard>
         </div>
       )}
       {jd.kind === 'Optimized' && base && comparison ? (
         <div className={styles.columns}>
-          {column(`Original (v${base.version})`, comparison.left, base.text)}
-          {column(`Rewrite (v${jd.version})`, comparison.right, jd.text)}
+          {column(`Original (v${base.version})`, comparison.left, base.text, true)}
+          {column(`Rewrite (v${jd.version})`, comparison.right, jd.text, true)}
         </div>
       ) : (
         <div className={styles.columns}>{column(`JD v${jd.version}`, null, jd.text)}</div>
       )}
+      </div>
       {open && (
-        <div className={styles.footer}>
-          <Body1>Approving makes this rewrite the job description in use.</Body1>
-          <span className={styles.spacer} />
+        <DecisionBar text="Approving makes this rewrite the job description in use.">
           <Button
             disabled={busy}
             onClick={() => {
@@ -261,7 +249,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
           >
             Approve JD
           </Button>
-        </div>
+        </DecisionBar>
       )}
       {editing !== null && (
         <Dialog open onOpenChange={(_, d) => !d.open && setEditing(null)}>
@@ -318,6 +306,23 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
         </Dialog>
       )}
     </div>
+  );
+}
+
+function Legend() {
+  const styles = useStyles();
+  const page = usePage();
+  return (
+    <span className={styles.legend}>
+      <Caption1 className={mergeClasses(page.muted, styles.key)}>
+        <span className={mergeClasses(styles.swatch, styles.addedKey)} />
+        Added
+      </Caption1>
+      <Caption1 className={mergeClasses(page.muted, styles.key)}>
+        <span className={mergeClasses(styles.swatch, styles.removedKey)} />
+        Removed
+      </Caption1>
+    </span>
   );
 }
 
