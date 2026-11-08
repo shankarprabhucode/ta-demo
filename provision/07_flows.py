@@ -7,7 +7,7 @@ does its work, writes the result or the error into "Last run", and clears "Reque
   Extract criteria        TA - Extract criteria       latest JD version            Criteria version + Criteria
   Build market brief      TA - Build market brief     must-have criteria, data     Market brief + Findings
   Parse resume (Resume)   TA - Parse resume           Original file                Parsed text, then ta_Redact
-  Run matching            TA - Run matching           criteria, redacted resumes   Evidence version + items per candidate
+  Run matching            TA - Run matching           criteria, redacted resumes   Evidence version + items per application
   Build interview kit     TA - Build interview kit    criteria, evidence gaps      Interview kit + questions + probes
 
 Every card is the Microsoft Dataverse connector, including the AI Builder ones (operation ids
@@ -816,7 +816,7 @@ def flow_parse_resume(ocr_model_id: str) -> dict:
     ]
     # Redaction is the kernel's job (ta_Redact); it writes Redacted text, Redaction map and Redaction version.
     try_actions.append(("Redact", unbound_action("ta_Redact", {"ResumeId": resume})))
-    # A resume that parsed and redacted cleanly becomes its candidate's Current resume (shown on the candidate's Overview).
+    # A resume that parsed and redacted cleanly becomes its application's Current resume (shown on the application's Overview).
     try_actions.append(
         (
             "If_parsed",
@@ -824,15 +824,15 @@ def flow_parse_resume(ocr_model_id: str) -> dict:
                 {
                     "and": [
                         {"equals": ["@outputs('Redact')?['body/ParseStatus']", "Parsed"]},
-                        {"equals": ["@empty(triggerOutputs()?['body/_ta_candidate_value'])", False]},
+                        {"equals": ["@empty(triggerOutputs()?['body/_ta_application_value'])", False]},
                     ]
                 },
                 [
                     (
                         "Set_current_resume",
                         update_row(
-                            "ta_candidates",
-                            "@{triggerOutputs()?['body/_ta_candidate_value']}",
+                            "ta_applications",
+                            "@{triggerOutputs()?['body/_ta_application_value']}",
                             {"ta_currentresume@odata.bind": bind("ta_resumes", "triggerOutputs()?['body/ta_resumeid']")},
                         ),
                     )
@@ -851,7 +851,7 @@ def flow_parse_resume(ocr_model_id: str) -> dict:
 
 def flow_auto_parse() -> dict:
     """A file uploaded to a resume presses Parse resume on it, after filling the name and requisition from its
-    candidate (a resume added from the candidate's Resume tab has neither)."""
+    application (a resume added from the application's Resume tab has neither)."""
     trigger = {
         "type": "OpenApiConnectionWebhook",
         "inputs": {
@@ -873,14 +873,14 @@ def flow_auto_parse() -> dict:
         ],
     }
     resume = "triggerOutputs()?['body/ta_resumeid']"
-    cand = "coalesce(triggerOutputs()?['body/_ta_candidate_value'], '00000000-0000-0000-0000-000000000000')"
-    req = f"coalesce(triggerOutputs()?['body/_ta_requisition_value'], {first('Get_candidate', '_ta_requisition_value')})"
+    app = "coalesce(triggerOutputs()?['body/_ta_application_value'], '00000000-0000-0000-0000-000000000000')"
+    req = f"coalesce(triggerOutputs()?['body/_ta_requisition_value'], {first('Get_application', '_ta_requisition_value')})"
     name = (
         "if(empty(triggerOutputs()?['body/ta_name']), "
-        f"concat(coalesce({first('Get_candidate', 'ta_candidatecode')}, 'Candidate'), ' resume'), triggerOutputs()?['body/ta_name'])"
+        f"concat(coalesce({first('Get_application', 'ta_name')}, 'Application'), ' resume'), triggerOutputs()?['body/ta_name'])"
     )
     steps = [
-        ("Get_candidate", list_rows("ta_candidates", f"ta_candidateid eq @{{{cand}}}", None, 1)),
+        ("Get_application", list_rows("ta_applications", f"ta_applicationid eq @{{{app}}}", None, 1)),
         # One write: name, requisition (parental, so the case file deletes as one) and the call to Parse resume.
         # It does not touch the file, so this flow does not start again.
         (
@@ -903,17 +903,17 @@ def flow_auto_parse() -> dict:
 
 
 def flow_run_matching(prompts: dict[str, str]) -> dict:
-    cand = "items('For_each_candidate')"
+    app = "items('For_each_application')"
     resume_text = "first(outputs('List_resumes')?['body/value'])?['ta_redactedtext']"
     verdicts = {"met": v("Verdict", "Met"), "partly_met": v("Verdict", "Partly met"), "unclear": v("Verdict", "Unclear")}
     model_verdict = choice_expr("items('For_each_item')?['verdict']", verdicts, verdicts["unclear"])
     quote = "items('For_each_item')?['quote']"
     criterion_match = "@equals(item()?['criterion_id'], items('For_each_item')?['criterion_id'])"
-    per_candidate = [
+    per_application = [
         (
             "List_resumes",
             list_rows(
-                "ta_resumes", f"_ta_candidate_value eq @{{{cand}?['ta_candidateid']}} and ta_redactedtext ne null", "createdon desc", 1
+                "ta_resumes", f"_ta_application_value eq @{{{app}?['ta_applicationid']}} and ta_redactedtext ne null", "createdon desc", 1
             ),
         ),
         (
@@ -931,7 +931,7 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
                     ("Parse_items", parse_json("Run_prompt", "match-evidence.v1.json")),
                     (
                         "List_evidence_versions",
-                        list_rows("ta_evidenceversions", f"_ta_candidate_value eq @{{{cand}?['ta_candidateid']}}", "ta_version desc", 1),
+                        list_rows("ta_evidenceversions", f"_ta_application_value eq @{{{app}?['ta_applicationid']}}", "ta_version desc", 1),
                     ),
                     ("Compose_version", compose(next_version("List_evidence_versions"))),
                     (
@@ -939,9 +939,9 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
                         create_row(
                             "ta_evidenceversions",
                             {
-                                "ta_name": f"@{{{cand}?['ta_name']}} evidence v@{{outputs('Compose_version')}} (criteria v@{{{first('List_criteria_versions', 'ta_version')}}})",
+                                "ta_name": f"@{{{app}?['ta_name']}} evidence v@{{outputs('Compose_version')}} (criteria v@{{{first('List_criteria_versions', 'ta_version')}}})",
                                 "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
-                                "ta_candidate@odata.bind": bind("ta_candidates", f"{cand}?['ta_candidateid']"),
+                                "ta_application@odata.bind": bind("ta_applications", f"{app}?['ta_applicationid']"),
                                 "ta_criteriaversion@odata.bind": bind(
                                     "ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")
                                 ),
@@ -987,7 +987,7 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
                             ],
                         ),
                     ),
-                    # The kernel verifies every quote, sets the final verdicts, the candidate's current evidence
+                    # The kernel verifies every quote, sets the final verdicts, the application's current evidence
                     # version and queue (ta_Screen, then ta_Transition inside it), and logs the move.
                     (
                         "Screen",
@@ -1003,11 +1003,11 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
         advance("Screening"),
         *latest_criteria(must_have_only=False),
         ("Select_criteria", select("@outputs('List_criteria')?['body/value']", CRITERIA_JSON)),
-        ("List_candidates", list_rows("ta_candidates", f"_ta_requisition_value eq {REQ}", "ta_name asc")),
-        ("For_each_candidate", foreach("@outputs('List_candidates')?['body/value']", per_candidate)),
+        ("List_applications", list_rows("ta_applications", f"_ta_requisition_value eq {REQ}", "ta_name asc")),
+        ("For_each_application", foreach("@outputs('List_applications')?['body/value']", per_application)),
     ]
     summary = (
-        "matched @{length(outputs('List_candidates')?['body/value'])} candidates against criteria v@{"
+        "matched @{length(outputs('List_applications')?['body/value'])} applications against criteria v@{"
         + first("List_criteria_versions", "ta_version")
         + "}"
     )
@@ -1017,7 +1017,7 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
 
 
 def flow_interview_kit(prompts: dict[str, str]) -> dict:
-    cand = "items('For_each_candidate')"
+    app = "items('For_each_application')"
     q = "items('For_each_question')"
     p = "items('For_each_probe')"
     gap = {
@@ -1029,12 +1029,12 @@ def flow_interview_kit(prompts: dict[str, str]) -> dict:
         "rationale": "@item()?['ta_rationale']",
     }
     kit_bind = bind("ta_interviewkits", "outputs('Create_kit')?['body/ta_interviewkitid']")
-    probes_per_candidate = [
+    probes_per_application = [
         (
             "List_gaps",
             list_rows(
                 "ta_evidenceitems",
-                f"_ta_evidenceversion_value eq @{{{cand}?['_ta_currentevidenceversion_value']}} and ta_verdict ne {v('Verdict', 'Met')}",
+                f"_ta_evidenceversion_value eq @{{{app}?['_ta_currentevidenceversion_value']}} and ta_verdict ne {v('Verdict', 'Met')}",
             ),
         ),
         (
@@ -1070,7 +1070,7 @@ def flow_interview_kit(prompts: dict[str, str]) -> dict:
                                             "ta_evidenceitem@odata.bind": bind_or_null(
                                                 "ta_evidenceitems", known_id(f"{p}?['evidence_item_id']", "body('Select_gap_items')")
                                             ),
-                                            "ta_candidate@odata.bind": bind("ta_candidates", f"{cand}?['ta_candidateid']"),
+                                            "ta_application@odata.bind": bind("ta_applications", f"{app}?['ta_applicationid']"),
                                             "ta_kind": v("Question kind", "Probe"),
                                             "ta_gapreason": "@{" + truncate(f"{p}?['gap_reason']", 500) + "}",
                                             "ta_ordinal": "@item()?['ordinal']",
@@ -1139,19 +1139,19 @@ def flow_interview_kit(prompts: dict[str, str]) -> dict:
             ),
         ),
         (
-            "List_interview_candidates",
+            "List_interview_applications",
             list_rows(
-                "ta_candidates",
+                "ta_applications",
                 f"_ta_requisition_value eq {REQ} and ta_queue eq {v('Queue', 'Interview')} and _ta_currentevidenceversion_value ne null",
             ),
         ),
-        ("For_each_candidate", foreach("@outputs('List_interview_candidates')?['body/value']", probes_per_candidate)),
+        ("For_each_application", foreach("@outputs('List_interview_applications')?['body/value']", probes_per_application)),
         *supersede_open("ta_interviewkits", "ta_interviewkitid", "Create_kit"),
         mark_proposed("ta_interviewkits", "outputs('Create_kit')?['body/ta_interviewkitid']"),
     ]
     summary = (
         "kit v@{outputs('Compose_version')} with @{length(body('Parse_questions')?['questions'])} questions and probes for "
-        "@{length(outputs('List_interview_candidates')?['body/value'])} candidates in Interview"
+        "@{length(outputs('List_interview_applications')?['body/value'])} applications in Interview"
     )
     actions = {"Try": scope(try_actions)}
     actions.update(dict(finish("ta_requisitions", REQ, "Build interview kit", summary)))
@@ -1302,7 +1302,7 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
         ),
         (
             "TA - Auto parse resume",
-            "File uploaded to a resume -> name and requisition from its candidate, Requested action = Parse resume",
+            "File uploaded to a resume -> name and requisition from its application, Requested action = Parse resume",
             flow_auto_parse(),
         ),
         (
@@ -1312,7 +1312,7 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
         ),
         (
             "TA - Build interview kit",
-            "Requested action = Build interview kit: questions and rubric per criterion, probes per candidate in Interview",
+            "Requested action = Build interview kit: questions and rubric per criterion, probes per application in Interview",
             flow_interview_kit(prompts),
         ),
     ]

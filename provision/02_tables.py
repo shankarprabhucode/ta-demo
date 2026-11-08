@@ -8,7 +8,7 @@ Usage: python provision/02_tables.py --env-url https://<org>.crm.dynamics.com
 from __future__ import annotations
 
 from dv import PREFIX, Dataverse, label, logical, plural, run_step
-from model import TABLES, Col, relationship_name
+from model import KEYS, TABLES, Col, relationship_name
 
 
 def required_level(col: Col) -> str:
@@ -98,10 +98,11 @@ def relationship_metadata(table: str, col: Col) -> dict:
             "Unshare": "Cascade",
         }
     else:
-        # Referential: deleting the target clears the lookup. Nothing restricts, so a demo requisition always deletes cleanly.
+        # Referential: deleting the target clears the lookup, so a demo requisition always deletes cleanly. The one
+        # restricted lookup is Application.Candidate: a candidate with applications cannot be deleted (ADR 0005).
         cascade = {
             "Assign": "NoCascade",
-            "Delete": "RemoveLink",
+            "Delete": "Restrict" if col.restrict else "RemoveLink",
             "Merge": "NoCascade",
             "Reparent": "NoCascade",
             "Share": "NoCascade",
@@ -117,7 +118,7 @@ def relationship_metadata(table: str, col: Col) -> dict:
             "@odata.type": "Microsoft.Dynamics.CRM.LookupAttributeMetadata",
             "SchemaName": logical(col.display),
             "DisplayName": label(col.display),
-            "RequiredLevel": {"Value": "None"},
+            "RequiredLevel": {"Value": required_level(col)},
         },
     }
 
@@ -204,14 +205,28 @@ def ensure_relationships(dv: Dataverse) -> None:
             if dv.exists(f"EntityDefinitions(LogicalName='{table}')/Attributes(LogicalName='{attr}')?$select=MetadataId"):
                 continue
             dv.call("POST", "RelationshipDefinitions", relationship_metadata(display, col))
-            kind = "parental" if col.parental else "referential"
+            kind = "parental" if col.parental else "referential, restrict delete" if col.restrict else "referential"
             print(f"  lookup        {display}.{col.display} -> {'User' if col.kind == 'user' else col.arg} ({kind})")
+
+
+def ensure_keys(dv: Dataverse) -> None:
+    """Alternate keys. Dataverse builds the index in the background; a key shows Active once it is ready."""
+    for display, keys in KEYS.items():
+        table = logical(display)
+        for key_display, columns in keys:
+            name = logical(key_display)
+            if dv.exists(f"EntityDefinitions(LogicalName='{table}')/Keys(LogicalName='{name}')?$select=MetadataId"):
+                continue
+            body = {"SchemaName": name, "DisplayName": label(key_display), "KeyAttributes": [logical(c) for c in columns]}
+            dv.call("POST", f"EntityDefinitions(LogicalName='{table}')/Keys", body)
+            print(f"  key           {display}: {' + '.join(columns)}")
 
 
 def run(dv: Dataverse) -> None:
     ids = choice_ids(dv)
     ensure_tables(dv, ids)
     ensure_relationships(dv)
+    ensure_keys(dv)
     print("publishing...")
     dv.publish_all()
 

@@ -30,7 +30,7 @@ erDiagram
 
 1. JD v1 (original) → criteria v1 (Draft → Proposed) → hiring manager requests changes → edits → locks criteria v1.
 2. Criteria v1 → JD v2 (optimized, Proposed → Approved); market brief v1 (Acknowledged).
-3. Resumes → evidence v1 per application against criteria v1 → queues. Some candidates have applications on two
-   requisitions, each screened against its own criteria.
+3. Resumes → evidence v1 per application against criteria v1 → queues. A candidate added to a second requisition
+   (Add existing candidate) gets a second application there, screened against that requisition's criteria only.
 4. Hiring manager reopens criteria → criteria v2 locked → candidates retriaged → evidence v2; criteria v1, evidence v1, brief v1 become Superseded.
 5. Kit v1 from criteria v2 → scorecards → outcomes.

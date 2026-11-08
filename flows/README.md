@@ -10,10 +10,10 @@ text starts Extract criteria, and uploading a resume file starts Parse resume. E
 | Extract criteria | Requisition | `TA - Extract criteria` | latest JD version, skipping an optimized one that is not Approved | Criteria version (Proposed) and Criteria |
 | Optimize JD | Requisition | `TA - Optimize JD` | the newest original JD, every criterion of the latest version (which must be Locked) with its type, flag and Included in lock | JD version (Kind Optimized, Proposed) based on the original, with the change summary and compliance notes; older open rewrites Superseded. Status does not move |
 | Build market brief | Requisition | `TA - Build market brief` | must-have criteria of the latest version, Market data points for the role and level | Market brief (Draft) and Findings, each citing one data point |
-| (uploading a file to a resume) | Resume | `TA - Auto parse resume` | the resume's candidate | Name (`<candidate code> resume`) and Requisition when empty, then Requested action = Parse resume; skips step 8's seeded resumes |
+| (uploading a file to a resume) | Resume | `TA - Auto parse resume` | the resume's application | Name (`<application name> resume`) and Requisition when empty, then Requested action = Parse resume; skips step 8's seeded resumes |
 | Parse resume | Resume | `TA - Parse resume` | Original file | Parsed text; then `ta_Redact` writes Redacted text |
-| Run matching | Requisition | `TA - Run matching` | latest criteria, every candidate's redacted resume | Evidence version and items (model verdict and quote) per candidate; then `ta_Screen` verifies quotes, sets verdicts, Current evidence version and queue |
-| Build interview kit | Requisition | `TA - Build interview kit` | latest criteria; evidence gaps of candidates in Interview | Interview kit (Draft), questions with rubric, probes per candidate |
+| Run matching | Requisition | `TA - Run matching` | latest criteria, every application's redacted resume | Evidence version and items (model verdict and quote) per application; then `ta_Screen` verifies quotes, sets verdicts, Current evidence version and queue |
+| Build interview kit | Requisition | `TA - Build interview kit` | latest criteria; evidence gaps of applications in Interview | Interview kit (Draft), questions with rubric, probes per application |
 
 Shape of every flow:
 
@@ -42,7 +42,7 @@ Versions: each flow reads the highest existing version number and writes the nex
 - **Lock criteria:** the hiring manager reviews the proposed criteria, unticks `Included in lock` where needed, and
   sets the criteria version's `Version status` to Locked.
 - **Acknowledge brief:** the recruiter sets the market brief to Acknowledged.
-- **Move to interview:** the recruiter sets the candidate `Queue` to Interview (or Hold with a comment in the
+- **Move to interview:** the recruiter sets the application `Queue` to Interview (or Hold with a comment in the
   Activity log).
 - **Publish kit:** the hiring manager sets the kit to Published.
 - **Scorecards and outcome:** created and filled in the app; outcomes are Activity log rows of kind Outcome.
@@ -61,7 +61,7 @@ criteria-review card to the Extract criteria flow by hand.
 | Flow | Trigger | Does | Answers |
 |---|---|---|---|
 | `TA - App criteria decision` (step 11) | Power Apps V2: criteriaVersionId, decision (LockCriteria or RequestChanges), leaveOut, comment, actorId, rowVersion | Refuses unless the version is still Proposed and unchanged since the screen read it. Lock: the criteria card's own steps (Included in lock per criterion, version Locked by the person, `ta_Transition` Advance to Criteria locked, Decision row; back to Draft and an Error row if the kernel refuses). Request changes: version back to Draft and a Decision row; a comment is required. Source App. | result (ok or refused) and message |
-| `TA - App record outcome` (step 11) | Power Apps V2: candidateId, interviewKitId, decision (Proceed, Hold or Close), reason, actorId | The outcome card's own steps: one Outcome row for the candidate and kit, Source App. Refuses an unknown decision, Close without a reason, and a second outcome for the same candidate and kit (the card now refuses a second one too, with an Error row). | result and message |
+| `TA - App record outcome` (step 11) | Power Apps V2: applicationId, interviewKitId, decision (Proceed, Hold or Close), reason, actorId | The outcome card's own steps: one Outcome row for the application and kit, Source App. Refuses an unknown decision, Close without a reason, and a second outcome for the same application and kit (the card now refuses a second one too, with an Error row). | result and message |
 | `TA - App JD decision` (step 11) | Power Apps V2: jdVersionId, decision (Approve or RequestChanges), comment, actorId, rowVersion | Approve: the optimized JD Approved by the person, the JD approved before Superseded, the requisition's JD in use set to it, Decision row. Request changes (comment required): back to Draft, Decision row. Refuses unless still Proposed and unchanged. No card: JD approval is an app page. | result and message |
 | `TA - App brief acknowledge` (step 11) | Power Apps V2: marketBriefId, comment, actorId, rowVersion | The brief card's own step: brief Acknowledged by the person and a Decision row. Refuses unless the brief is still Proposed and unchanged since the screen read it. Source App. | result and message |
 | `TA - App kit decision` (step 11) | Power Apps V2: interviewKitId, decision (Publish or RequestChanges), comment, actorId, rowVersion | The kit card's own steps: Publish (kit Published by the person, Decision row) or back to Draft with a Decision row; a comment is required for RequestChanges. Refuses unless the kit is still Proposed and unchanged since the screen read it. Source App. | result and message |
@@ -71,8 +71,8 @@ criteria-review card to the Extract criteria flow by hand.
 The flows call the three Custom APIs from step 9 with the Dataverse action **Perform an unbound action**. Power
 Automate refuses to save a flow that calls a missing Custom API, so step 7 stops until step 9 has run.
 
-Re-running matching: `ta_Screen` retriages a candidate in an automatic queue (Strong evidence, Mixed, Unclear, Needs
-review). A candidate a person put in Interview or Hold stays there; the new evidence version still records its triage.
+Re-running matching: `ta_Screen` retriages an application in an automatic queue (Strong evidence, Mixed, Unclear, Needs
+review). An application a person put in Interview or Hold stays there; the new evidence version still records its triage.
 
 ## Connection
 

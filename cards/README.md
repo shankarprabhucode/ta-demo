@@ -8,7 +8,7 @@ Five cards, one per decision that shows "agent proposes, human approves". Everyt
 | `market-brief.json` | Recruiter | Acknowledge the brief |
 | `candidate-evidence.json` | Recruiter | Move to interview or put on hold |
 | `kit-ready.json` | Hiring manager | Publish the kit or request changes |
-| `record-outcome.json` | Hiring manager | Proceed, hold or close a candidate |
+| `record-outcome.json` | Hiring manager | Proceed, hold or close an application |
 
 One notice, not a decision: `scorecard-assigned.json` goes to an interviewer when a pending scorecard is created for
 them, with an **Open my scorecard** link to My scorecards in the TA OS code app. It is posted without waiting
@@ -25,7 +25,7 @@ Schema version 1.4, `Action.Submit` and `Action.OpenUrl` only.
 
 ## Payload
 
-Every `Action.Submit` carries `cardId`, `reqId`, `artifact`, `artifactId`, `version`, `action`, `correlationId`, plus `candidateId` on candidate cards. Identifiers and version numbers only; no JD or resume text, no names.
+Every `Action.Submit` carries `cardId`, `reqId`, `artifact`, `artifactId`, `version`, `action`, `correlationId`, plus `applicationId` on candidate cards (the application: one candidate on one requisition, ADR 0005). Identifiers and version numbers only; no JD or resume text, no names.
 
 ## What the flow does with each action
 
@@ -34,7 +34,7 @@ Every `Action.Submit` carries `cardId`, `reqId`, `artifact`, `artifactId`, `vers
 | `LockCriteria` | Activity log Decision; `ta_Transition` LockCriteria; criteria version Locked |
 | `RequestChanges` | Activity log Decision with the comment; `ta_Transition` RequestChanges (criteria) or nothing else (kit) |
 | `Acknowledge` | Activity log Decision; brief Acknowledged |
-| `MoveToInterview` / `PutOnHold` | Activity log Decision; `ta_Transition` on the candidate |
+| `MoveToInterview` / `PutOnHold` | Activity log Decision; `ta_Transition` on the application (Scope Application) |
 | `Publish` | Activity log Decision; kit Published |
 | `RecordOutcome` | Activity log Outcome with decision and reason |
 

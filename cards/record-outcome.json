@@ -28,8 +28,8 @@
       "type": "Action.Submit",
       "title": "Record outcome",
       "style": "positive",
-      "data": { "cardId": "record-outcome", "reqId": "${reqId}", "candidateId": "${candidateId}", "artifact": "Outcome", "artifactId": "${artifactId}", "version": "${version}", "action": "RecordOutcome", "correlationId": "${correlationId}" }
+      "data": { "cardId": "record-outcome", "reqId": "${reqId}", "applicationId": "${applicationId}", "artifact": "Outcome", "artifactId": "${artifactId}", "version": "${version}", "action": "RecordOutcome", "correlationId": "${correlationId}" }
     },
-    { "type": "Action.OpenUrl", "title": "Open candidate", "url": "${candidateUrl}" }
+    { "type": "Action.OpenUrl", "title": "Open candidate", "url": "${applicationUrl}" }
   ]
 }

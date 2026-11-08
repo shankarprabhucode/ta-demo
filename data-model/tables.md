@@ -111,7 +111,7 @@ it stays when a requisition is deleted; it cannot be deleted while it has applic
 |---|---|---|
 | Name | Text 50 | Same as code |
 | Candidate code | Autonumber `C-{SEQNUM:4}` | |
-| External ref | Text 100 | The ATS candidate id when an ATS adapter exists (phase 2); empty in phase 1 |
+| External ref | Text 100 | The ATS candidate id when an ATS adapter exists (phase 2); `synthetic:<manifest code>` for demo candidates |
 | Correlation id | Text 64 | |
 
 ### 7. Application (`ta_application`)
@@ -121,7 +121,7 @@ Alternate key `ta_requisition_candidate` (Requisition + Candidate): one applicat
 
 | Column | Type | Notes |
 |---|---|---|
-| Name | Text 50 | Same as code |
+| Name | Text 50 | `<candidate code> on <requisition code>`, e.g. `C-0042 on REQ-0001` |
 | Application code | Autonumber `APP-{SEQNUM:4}` | |
 | Requisition | Lookup Requisition | Parental |
 | Candidate | Lookup Candidate | Required; restrict delete |
@@ -137,7 +137,7 @@ a new resume there, parsed and redacted again.
 
 | Column | Type | Notes |
 |---|---|---|
-| Name | Text 100 | `C-0317 resume` |
+| Name | Text 100 | `C-0317 on REQ-0001 resume` |
 | Requisition | Lookup Requisition | Parental |
 | Application | Lookup Application | |
 | Original file | File 32 MB | |
@@ -155,7 +155,7 @@ a new resume there, parsed and redacted again.
 
 | Column | Type | Notes |
 |---|---|---|
-| Name | Text 200 | `C-0317 evidence v1 (criteria v2)` |
+| Name | Text 200 | `C-0317 on REQ-0001 evidence v1 (criteria v2)` |
 | Requisition | Lookup Requisition | Parental |
 | Application | Lookup Application | |
 | Criteria version | Lookup Criteria version | |

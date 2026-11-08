@@ -9,9 +9,9 @@ queue moves, ta_Transition. A card whose artifact has moved on since it was post
   criteria-review      criteria version becomes Proposed                 hiring mgr    Lock (version Locked, Advance to
                                                                                        Criteria locked) | Request changes
   market-brief         market brief becomes Proposed                     recruiter     Acknowledge (brief Acknowledged)
-  candidate-evidence   ta_Screen puts a candidate in a screened queue    recruiter     Move to interview | Put on hold
+  candidate-evidence   ta_Screen puts an application in a screened queue recruiter     Move to interview | Put on hold
   kit-ready            interview kit becomes Proposed                    hiring mgr    Publish | Request changes
-  record-outcome       a candidate's OUTCOME_AFTER-th scorecard is in    hiring mgr    Proceed | Hold | Close (Outcome row)
+  record-outcome       an application's OUTCOME_AFTER-th scorecard is in hiring mgr    Proceed | Hold | Close (Outcome row)
 
 The recruiter is the requisition's Recruiter, else its Hiring manager, else its owner; the hiring manager likewise
 falls back to the owner. Cards name candidates by code only and never total or rank anything.
@@ -25,12 +25,13 @@ saved but stay off. Safe to rerun.
 Two more flows are called by the code app (Power Apps V2 trigger), each running the same steps as its card with Source
 App and the person the app sends, and answering result and message: "TA - App criteria decision" (lock_steps,
 request_changes_steps), "TA - App record outcome" (outcome_steps, which also stops a second outcome for the same
-candidate and kit, from the card or the app), "TA - App kit decision" (kit_decision_steps) and "TA - App brief
+application and kit, from the card or the app), "TA - App kit decision" (kit_decision_steps) and "TA - App brief
 acknowledge" (brief_acknowledge_steps). "TA - App JD decision" (jd_decision_steps) approves an optimized JD; it has
 no card, because JD approval is an app page.
 
-The candidate card's Open button goes to the screening queues screen of the TA OS code app (ADR 0004) when the
-environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the candidate form in the model-driven app.
+The candidate card's Open button goes to the screening screen of the TA OS code app (ADR 0004) with the application
+open when the environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the application form in the
+model-driven app.
 Likewise the criteria card's Edit button, the kit card's and the brief card's Open buttons open the code app's
 Criteria, Interview kit and Market screens, and the scorecard notice ("TA - Notify scorecard assigned", a card without a decision, posted when a
 pending scorecard is created) opens the interviewer's scorecard on My scorecards.
@@ -74,7 +75,7 @@ CARDS = REPO / "cards"
 TEAMS_API = "/providers/Microsoft.PowerApps/apis/shared_teams"
 TEAMS_CONN = "shared_teams"
 TEAMS_REFERENCE = "ta_teams"
-OUTCOME_AFTER = 2  # submitted scorecards per candidate on a kit before the outcome card goes out (POC: no panel table)
+OUTCOME_AFTER = 2  # submitted scorecards per application on a kit before the outcome card goes out (POC: no panel table)
 NL = "decodeUriComponent('%0A')"
 SCREENED = ["Strong evidence", "Mixed", "Unclear", "Needs review"]
 
@@ -212,7 +213,7 @@ def log_row(
     artifact_id: str,
     version: str,
     comment: str,
-    candidate: str | None = None,
+    application: str | None = None,
     with_actor: bool = True,
     source: str = "Card",
 ) -> dict:
@@ -232,8 +233,8 @@ def log_row(
     }
     if with_actor:
         row["ta_actor@odata.bind"] = bind_or_null("systemusers", ACTOR)
-    if candidate:
-        row["ta_candidate@odata.bind"] = f"/ta_candidates(@{{{candidate}}})"
+    if application:
+        row["ta_application@odata.bind"] = f"/ta_applications(@{{{application}}})"
     return create_row("ta_activitylogs", row)
 
 
@@ -303,8 +304,8 @@ def record_url(app_url: str, entity: str, id_expr: str) -> str:
     return f"concat('{app_url}&pagetype=entityrecord&etn={entity}&id=', {id_expr})"
 
 
-def code_app_url(base: str, req_id: str, cand_id: str) -> str:
-    return f"concat('{base}?reqId=', {req_id}, '&candidateId=', {cand_id})"
+def code_app_url(base: str, req_id: str, app_id: str) -> str:
+    return f"concat('{base}?page=queues&reqId=', {req_id}, '&applicationId=', {app_id})"
 
 
 def common(req_id: str, version: str, artifact_id: str) -> dict[str, str]:
@@ -632,7 +633,7 @@ def flow_app_criteria_decision() -> dict:
 
 
 OUTCOME_INPUTS = {
-    "candidateId": "The candidate the screen showed",
+    "applicationId": "The application the screen showed",
     "interviewKitId": "The interview kit the scorecards were built on",
     "decision": "Proceed, Hold or Close",
     "reason": "The person's reason; required for Close",
@@ -642,18 +643,18 @@ OUTCOME_INPUTS = {
 
 def flow_app_record_outcome() -> dict:
     """The code app's Record outcome: the outcome card's own steps, started from the Ratings screen. Refuses an unknown
-    decision, Close without a reason, and a second outcome for the same candidate and kit."""
-    cand_row = "first(outputs('Get_candidate')?['body/value'])"
+    decision, Close without a reason, and a second outcome for the same application and kit."""
+    app_row = "first(outputs('Get_application')?['body/value'])"
     kit_row = "first(outputs('Get_kit')?['body/value'])"
-    req_id, cand_id, kit_id, kit_version = (
-        f"{cand_row}?['_ta_requisition_value']",
-        f"{cand_row}?['ta_candidateid']",
+    req_id, app_id, kit_id, kit_version = (
+        f"{app_row}?['_ta_requisition_value']",
+        f"{app_row}?['ta_applicationid']",
         f"{kit_row}?['ta_interviewkitid']",
         f"{kit_row}?['ta_version']",
     )
     decision = f"trim(coalesce({TB('decision')}, ''))"
     reason = f"if(empty(trim(coalesce({TB('reason')}, ''))), '(no reason)', {TB('reason')})"
-    steps = outcome_steps(req_id, cand_id, kit_id, kit_version, decision, reason, "App")
+    steps = outcome_steps(req_id, app_id, kit_id, kit_version, decision, reason, "App")
     if_recorded = dict(steps[1][1])
     if_recorded["actions"] = {
         **if_recorded["actions"],
@@ -666,7 +667,7 @@ def flow_app_record_outcome() -> dict:
                 **set_var(
                     "message",
                     "@{if(greater(length(outputs('List_outcomes')?['body/value']), 0), "
-                    "'An outcome is already recorded for this candidate.', 'Choose Proceed, Hold or Close.')}",
+                    "'An outcome is already recorded for this application.', 'Choose Proceed, Hold or Close.')}",
                 ),
                 "runAfter": {"Log_not_recorded": ["Succeeded"]},
             },
@@ -674,19 +675,19 @@ def flow_app_record_outcome() -> dict:
     }
     needs_reason = {"and": [{"equals": [f"@{decision}", "Close"]}, {"equals": [f"@empty(trim(coalesce({TB('reason')}, '')))", True]}]}
     try_actions = [
-        ("Get_candidate", list_rows("ta_candidates", f"ta_candidateid eq @{{{TB('candidateId')}}}", None, 1)),
+        ("Get_application", list_rows("ta_applications", f"ta_applicationid eq @{{{TB('applicationId')}}}", None, 1)),
         ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{TB('interviewKitId')}}}", None, 1)),
         ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
         ("Get_actor", list_rows("systemusers", f"systemuserid eq @{{{TB('actorId')}}}", None, 1)),
         (
             "If_reason_missing",
             {
-                **condition(needs_reason, [("Set_need_reason", set_var("message", "A reason is required to close a candidate."))]),
+                **condition(needs_reason, [("Set_need_reason", set_var("message", "A reason is required to close an application."))]),
                 "else": {"actions": F.seq([steps[0], ("If_recorded", if_recorded)])},
             },
         ),
     ]
-    return app_flow(try_actions, req_id, "App record outcome", OUTCOME_INPUTS, ["candidateId", "interviewKitId", "decision", "actorId"])
+    return app_flow(try_actions, req_id, "App record outcome", OUTCOME_INPUTS, ["applicationId", "interviewKitId", "decision", "actorId"])
 
 
 KIT_INPUTS = {
@@ -1004,7 +1005,7 @@ def flow_market_brief(app_url: str, code_app: str | None = None) -> dict:
 
 
 def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
-    req_id, cand_id = T("_ta_requisition_value"), T("ta_candidateid")
+    req_id, app_id = T("_ta_requisition_value"), T("ta_applicationid")
     ev = "first(outputs('Get_evidence')?['body/value'])"
     ev_id, version = f"{ev}?['ta_evidenceversionid']", f"{ev}?['ta_version']"
     item = (
@@ -1014,22 +1015,22 @@ def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
     )
     values = {
         **common(req_id, version, ev_id),
-        "candidateId": cand_id,
-        "candidateCode": T("ta_name"),
+        "applicationId": app_id,
+        "candidateCode": fmt(TRIGGER_ROW, "_ta_candidate_value"),
         "queue": fmt(TRIGGER_ROW, "ta_queue"),
         "triageReason": f"coalesce({ev}?['ta_triagereason'], '')",
         "criteriaVersion": f"last(split(coalesce({fmt(ev, '_ta_criteriaversion_value')}, 'v?'), 'v'))",
         "evidenceText": f"join(body('Select_items'), {NL})",
-        "candidateUrl": code_app_url(code_app, req_id, cand_id) if code_app else record_url(app_url, "ta_candidate", cand_id),
+        "applicationUrl": code_app_url(code_app, req_id, app_id) if code_app else record_url(app_url, "ta_application", app_id),
     }
 
     def move(action: str) -> list[tuple[str, dict]]:
         # The kernel moves the queue first; the decision is logged only if it accepted the move.
         return [
-            (f"Transition_{action}", transition("Candidate", cand_id, action, None, comment_of("reason"))),
+            (f"Transition_{action}", transition("Application", app_id, action, None, comment_of("reason"))),
             (
                 f"Log_{action}",
-                log_row(req_id, "Decision", f"'{action}'", "Evidence version", ev_id, version, comment_of("reason"), cand_id),
+                log_row(req_id, "Decision", f"'{action}'", "Evidence version", ev_id, version, comment_of("reason"), app_id),
             ),
         ]
 
@@ -1045,21 +1046,21 @@ def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
         ("Select_items", select("@outputs('List_items')?['body/value']", f"@{item}")),
         ("Compose_card", compose(card("candidate-evidence", values))),
         *after_click(),
-        ("Get_candidate_now", list_rows("ta_candidates", f"ta_candidateid eq @{{{cand_id}}}", None, 1)),
+        ("Get_application_now", list_rows("ta_applications", f"ta_applicationid eq @{{{app_id}}}", None, 1)),
         (
             "If_same_evidence",
             condition(
                 {
                     "and": [
-                        {"equals": [f"@{first('Get_candidate_now', '_ta_currentevidenceversion_value')}", f"@{ev_id}"]},
-                        {"equals": [f"@{first('Get_candidate_now', 'ta_queue')}", f"@{T('ta_queue')}"]},
+                        {"equals": [f"@{first('Get_application_now', '_ta_currentevidenceversion_value')}", f"@{ev_id}"]},
+                        {"equals": [f"@{first('Get_application_now', 'ta_queue')}", f"@{T('ta_queue')}"]},
                     ]
                 },
                 [("If_interview", condition(is_action("MoveToInterview"), move("MoveToInterview"), move("PutOnHold")))],
             ),
         ),
     ]
-    trigger = row_trigger("ta_candidate", "ta_queue", when)
+    trigger = row_trigger("ta_application", "ta_queue", when)
     return definition(trigger, with_catch(try_actions, "Candidate evidence", req_id))
 
 
@@ -1078,7 +1079,7 @@ def flow_scorecard_assigned(app_url: str, code_app: str | None = None) -> dict:
     values = {
         "reqCode": f"{REQ_ROW}?['ta_requisitioncode']",
         "roleTitle": f"{REQ_ROW}?['ta_name']",
-        "candidateCode": f"coalesce({fmt(TRIGGER_ROW, '_ta_candidate_value')}, 'a candidate')",
+        "candidateCode": f"coalesce({fmt(TRIGGER_ROW, '_ta_application_value')}, 'a candidate')",
         "kitVersion": f"string(coalesce({kit}?['ta_version'], '?'))",
         "dueText": f"if(empty({T('ta_dueat')}), 'No due date', formatDateTime({T('ta_dueat')}, 'd MMM yyyy'))",
         "scorecardUrl": url,
@@ -1133,7 +1134,7 @@ def flow_kit_ready(app_url: str, code_app: str | None = None) -> dict:
         "questionCount": "length(body('Filter_questions'))",
         "criterionCount": "length(union(body('Select_question_criteria'), body('Select_question_criteria')))",
         "probeCount": "length(body('Filter_probes'))",
-        "candidateCount": "length(union(body('Select_probe_candidates'), body('Select_probe_candidates')))",
+        "candidateCount": "length(union(body('Select_probe_applications'), body('Select_probe_applications')))",
         "questionsText": f"join(body('Select_questions'), {NL})",
         "kitUrl": f"concat('{code_app}?page=kit&reqId=', {req_id})" if code_app else record_url(app_url, "ta_interviewkit", kit_id),
     }
@@ -1145,7 +1146,7 @@ def flow_kit_ready(app_url: str, code_app: str | None = None) -> dict:
         ("Filter_probes", filter_array("@outputs('List_questions')?['body/value']", f"@not({is_question})")),
         ("Select_questions", select("@body('Filter_questions')", "@concat(string(item()?['ta_ordinal']), '. ', item()?['ta_name'])")),
         ("Select_question_criteria", select("@body('Filter_questions')", "@coalesce(item()?['_ta_criterion_value'], '')")),
-        ("Select_probe_candidates", select("@body('Filter_probes')", "@coalesce(item()?['_ta_candidate_value'], '')")),
+        ("Select_probe_applications", select("@body('Filter_probes')", "@coalesce(item()?['_ta_application_value'], '')")),
         ("Compose_card", compose(card("kit-ready", values))),
         *after_click(),
         ("Get_kit_now", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{kit_id}}}", None, 1)),
@@ -1165,14 +1166,14 @@ OUTCOMES = ["Proceed", "Hold", "Close"]
 
 
 def outcome_steps(
-    req_id: str, cand_id: str, kit_id: str, kit_version: str, decision: str, reason: str, source: str
+    req_id: str, app_id: str, kit_id: str, kit_version: str, decision: str, reason: str, source: str
 ) -> list[tuple[str, dict]]:
-    """Record a candidate's outcome for a kit: shared by the Teams outcome card and the code app.
+    """Record an application's outcome for a kit: shared by the Teams outcome card and the code app.
 
-    Writes one Activity log row of kind Outcome (Proceed, Hold or Close) unless one already exists for the candidate
+    Writes one Activity log row of kind Outcome (Proceed, Hold or Close) unless one already exists for the application
     and kit, and refuses an empty decision; each refusal is an Error row. Ends with If_recorded, whose actions ran only
     when the outcome was written."""
-    existing = f"_ta_candidate_value eq @{{{cand_id}}} and ta_artifactid eq '@{{{kit_id}}}' and ta_kind eq {v('Log kind', 'Outcome')}"
+    existing = f"_ta_application_value eq @{{{app_id}}} and ta_artifactid eq '@{{{kit_id}}}' and ta_kind eq {v('Log kind', 'Outcome')}"
     valid = {"or": [{"equals": [f"@{decision}", o]} for o in OUTCOMES]}
     return [
         ("List_outcomes", list_rows("ta_activitylogs", existing, None, 1)),
@@ -1180,7 +1181,7 @@ def outcome_steps(
             "If_recorded",
             condition(
                 {"and": [valid, {"equals": ["@length(outputs('List_outcomes')?['body/value'])", 0]}]},
-                [("Log_outcome", log_row(req_id, "Outcome", decision, "Outcome", kit_id, kit_version, reason, cand_id, source=source))],
+                [("Log_outcome", log_row(req_id, "Outcome", decision, "Outcome", kit_id, kit_version, reason, app_id, source=source))],
                 [
                     (
                         "Log_not_recorded",
@@ -1188,7 +1189,7 @@ def outcome_steps(
                             req_id,
                             f"Record outcome {source.lower()}",
                             f"if(greater(length(outputs('List_outcomes')?['body/value']), 0), "
-                            f"'An outcome was already recorded for this candidate and kit; nothing changed', "
+                            f"'An outcome was already recorded for this application and kit; nothing changed', "
                             f"concat('Not a decision: \"', {decision}, '\"; nothing recorded'))",
                         ),
                     )
@@ -1199,24 +1200,24 @@ def outcome_steps(
 
 
 def flow_record_outcome(app_url: str) -> dict:
-    req_id, cand_id, kit_id = T("_ta_requisition_value"), T("_ta_candidate_value"), T("_ta_interviewkit_value")
+    req_id, app_id, kit_id = T("_ta_requisition_value"), T("_ta_application_value"), T("_ta_interviewkit_value")
     kit = "first(outputs('Get_kit')?['body/value'])"
     kit_version = f"{kit}?['ta_version']"
     values = {
         **common(req_id, kit_version, kit_id),
-        "candidateId": cand_id,
-        "candidateCode": fmt(TRIGGER_ROW, "_ta_candidate_value"),
-        "candidateUrl": record_url(app_url, "ta_candidate", cand_id),
+        "applicationId": app_id,
+        "candidateCode": fmt(TRIGGER_ROW, "_ta_application_value"),
+        "applicationUrl": record_url(app_url, "ta_application", app_id),
     }
     decision = f"trim(coalesce({CLICK}?['decision'], ''))"
     marker = "OutcomeCardPosted"
-    markers = f"_ta_candidate_value eq @{{{cand_id}}} and ta_artifactid eq '@{{{kit_id}}}' and ta_action eq '{marker}'"
+    markers = f"_ta_application_value eq @{{{app_id}}} and ta_artifactid eq '@{{{kit_id}}}' and ta_action eq '{marker}'"
     post = [
         ("Compose_card", compose(card("record-outcome", values))),
         *after_click(),
-        *outcome_steps(req_id, cand_id, kit_id, kit_version, decision, comment_of("reason"), "Card"),
+        *outcome_steps(req_id, app_id, kit_id, kit_version, decision, comment_of("reason"), "Card"),
     ]
-    # One outcome card per candidate and kit, without queueing runs (each waits for days on its card): a run writes a
+    # One outcome card per application and kit, without queueing runs (each waits for days on its card): a run writes a
     # marker row, then posts only if its marker is the earliest. Two scorecards submitted together, or a re-submitted
     # one, never post a second card.
     complete = [
@@ -1224,7 +1225,7 @@ def flow_record_outcome(app_url: str) -> dict:
         ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{kit_id}}}", None, 1)),
         (
             "Log_posted",
-            log_row(req_id, "Reminder", f"'{marker}'", "Outcome", kit_id, kit_version, "'Outcome card sent'", cand_id, with_actor=False),
+            log_row(req_id, "Reminder", f"'{marker}'", "Outcome", kit_id, kit_version, "'Outcome card sent'", app_id, with_actor=False),
         ),
         ("List_markers", list_rows("ta_activitylogs", markers, "createdon asc,ta_activitylogid asc")),
         (
@@ -1244,7 +1245,7 @@ def flow_record_outcome(app_url: str) -> dict:
             "List_submitted",
             list_rows(
                 "ta_scorecards",
-                f"_ta_candidate_value eq @{{{cand_id}}} and _ta_interviewkit_value eq @{{{kit_id}}} and ta_scorecardstatus eq 'Submitted'",
+                f"_ta_application_value eq @{{{app_id}}} and _ta_interviewkit_value eq @{{{kit_id}}} and ta_scorecardstatus eq 'Submitted'",
             ),
         ),
         ("List_posted", list_rows("ta_activitylogs", markers)),
@@ -1261,7 +1262,7 @@ def flow_record_outcome(app_url: str) -> dict:
             ),
         ),
     ]
-    when = f"@and(equals({T('ta_scorecardstatus')}, 'Submitted'), not(empty({cand_id})), not(empty({kit_id})))"
+    when = f"@and(equals({T('ta_scorecardstatus')}, 'Submitted'), not(empty({app_id})), not(empty({kit_id})))"
     trigger = row_trigger("ta_scorecard", "ta_scorecardstatus", when, message=4)
     return definition(trigger, with_catch(try_actions, "Record outcome", req_id))
 
@@ -1344,7 +1345,7 @@ def code_app_setting(dv: Dataverse, new_url: str | None) -> str | None:
         return url
     url = (value or {}).get("value") or definition.get("defaultvalue")
     if not url:
-        print(f"env variable    {CODE_APP_VARIABLE} is empty: the candidate card opens the model-driven form")
+        print(f"env variable    {CODE_APP_VARIABLE} is empty: the candidate card opens the model-driven application form")
     return url or None
 
 
@@ -1358,7 +1359,7 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
         ("TA - Card market brief", "Market brief Proposed -> card to the recruiter: acknowledge", flow_market_brief(app_url, code_app)),
         (
             "TA - Card candidate evidence",
-            "Candidate triaged by ta_Screen -> card to the recruiter: move to interview or hold",
+            "Application triaged by ta_Screen -> card to the recruiter: move to interview or hold",
             flow_candidate_evidence(app_url, code_app),
         ),
         (
@@ -1387,7 +1388,7 @@ APP_FLOWS = [
     ),
     (
         "TA - App record outcome",
-        "Called by the TA OS code app: record Proceed, Hold or Close for a candidate (the same steps as the outcome card)",
+        "Called by the TA OS code app: record Proceed, Hold or Close for an application (the same steps as the outcome card)",
         flow_app_record_outcome,
     ),
     (

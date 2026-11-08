@@ -36,10 +36,16 @@ holds only synthetic data plus REQ-1001 (real JD, synthetic candidates), and eve
 - **Kernel:** `ta_Transition` scope `Candidate` becomes `Application` and writes `ta_application.ta_queue`;
   `ta_Screen` reads and updates the application. Allowed transitions are unchanged.
 - **Screens show the candidate code** (C-0042): within a requisition it is unique by the alternate key. The
-  application code appears on the candidate's record on that requisition. Card payloads carry `applicationId`.
-- **Two new app actions**, each a Power Apps V2 flow so the app writes no rows itself: `TA - App add candidate`
-  (resume file → new candidate, application, resume; the existing parse flow takes over) and
-  `TA - App add existing candidate` (candidate → new application with a copy of their newest resume).
+  application code appears on the candidate's record on that requisition. Card payloads and app links carry
+  `applicationId`. An application's Name is `<candidate code> on <requisition code>`, so lookups read well in the
+  back office and on cards. Demo candidates carry External ref `synthetic:<manifest code>` so step 8 finds them again;
+  their codes are Dataverse's own autonumber.
+- **Two new app actions, written by the app** with its generated Dataverse services, as it already writes scorecards
+  (adding a candidate is not a status or queue decision, so it needs no Custom API). **Add candidate**: a new
+  candidate, an application and a resume with the uploaded file. **Add existing candidate**: a new application for a
+  candidate on another requisition and a copy of their newest original resume. Either way the file upload starts the
+  existing `TA - Auto parse resume`, then `ta_Redact`; matching runs from Overview as before. No new flow, so no file
+  passes through a flow input. The alternate key refuses a second application for the same candidate.
 - **Existing environments** (TA-Dev only) are moved by a one-off script, `provision/migrations/0005_candidate.py`,
   that removes what depends on the old table, deletes it and its dependent rows, then the normal steps rebuild and
   reseed. Staging and production are built fresh and never see the old table.

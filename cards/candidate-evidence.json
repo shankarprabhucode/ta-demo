@@ -25,13 +25,13 @@
       "type": "Action.Submit",
       "title": "Move to interview",
       "style": "positive",
-      "data": { "cardId": "candidate-evidence", "reqId": "${reqId}", "candidateId": "${candidateId}", "artifact": "Evidence version", "artifactId": "${artifactId}", "version": "${version}", "action": "MoveToInterview", "correlationId": "${correlationId}" }
+      "data": { "cardId": "candidate-evidence", "reqId": "${reqId}", "applicationId": "${applicationId}", "artifact": "Evidence version", "artifactId": "${artifactId}", "version": "${version}", "action": "MoveToInterview", "correlationId": "${correlationId}" }
     },
     {
       "type": "Action.Submit",
       "title": "Put on hold",
-      "data": { "cardId": "candidate-evidence", "reqId": "${reqId}", "candidateId": "${candidateId}", "artifact": "Evidence version", "artifactId": "${artifactId}", "version": "${version}", "action": "PutOnHold", "correlationId": "${correlationId}" }
+      "data": { "cardId": "candidate-evidence", "reqId": "${reqId}", "applicationId": "${applicationId}", "artifact": "Evidence version", "artifactId": "${artifactId}", "version": "${version}", "action": "PutOnHold", "correlationId": "${correlationId}" }
     },
-    { "type": "Action.OpenUrl", "title": "Open candidate", "url": "${candidateUrl}" }
+    { "type": "Action.OpenUrl", "title": "Open candidate", "url": "${applicationUrl}" }
   ]
 }

@@ -136,10 +136,10 @@ VIEWS: dict[str, View] = {
             ("Version", True),
         ),
         View(
-            "req_candidates",
-            "Candidate",
-            "TA OS: candidates by queue",
-            ["Queue", "Current evidence version.Triage reason", "Current evidence version.Version"],
+            "req_applications",
+            "Application",
+            "TA OS: applications by queue",
+            ["Candidate", "Queue", "Current evidence version.Triage reason", "Current evidence version.Version"],
             ("Queue", False),
         ),
         View(
@@ -153,7 +153,7 @@ VIEWS: dict[str, View] = {
             "req_scorecards",
             "Scorecard",
             "TA OS: scorecards, newest first",
-            ["Candidate", "Interviewer", "Scorecard status", "Submitted at"],
+            ["Application", "Interviewer", "Scorecard status", "Submitted at"],
             ("Submitted at", True),
         ),
         View(
@@ -170,30 +170,38 @@ VIEWS: dict[str, View] = {
             ["Version", "Kind", "Version status", "Change summary", "createdby", "createdon"],
             ("Version", True),
         ),
-        # Candidate screen
+        # Candidate screen: the person's applications
         View(
-            "cand_evidence",
+            "cand_applications",
+            "Application",
+            "TA OS: applications, newest first",
+            ["Application code", "Requisition", "Queue"],
+            ("createdon", True),
+        ),
+        # Application screen
+        View(
+            "app_evidence",
             "Evidence version",
             "TA OS: evidence versions, newest first",
             ["Version", "Triage queue", "Triage reason", "Criteria version", "Verifier version"],
             ("Version", True),
         ),
         View(
-            "cand_resumes",
+            "app_resumes",
             "Resume",
             "TA OS: resumes, newest first",
             ["Parse status", "Redaction version", "Requested action", "Last run"],
             ("createdon", True),
         ),
         View(
-            "cand_probes",
+            "app_probes",
             "Kit question",
             "TA OS: probes and questions",
             ["Kind", "Criterion", "Gap reason", "Interview kit"],
             ("Ordinal", False),
         ),
         View(
-            "cand_scorecards",
+            "app_scorecards",
             "Scorecard",
             "TA OS: scorecards by interviewer",
             ["Interviewer", "Interview kit", "Scorecard status", "Submitted at"],
@@ -209,10 +217,10 @@ VIEWS: dict[str, View] = {
         ),
         # Work lists in the app menu: questions that cut across requisitions, one per role
         View(
-            "work_candidates",
-            "Candidate",
-            "TA OS: candidates to review",
-            ["Requisition", "Queue", "Current evidence version.Triage reason"],
+            "work_applications",
+            "Application",
+            "TA OS: applications to review",
+            ["Candidate", "Requisition", "Queue", "Current evidence version.Triage reason"],
             ("Queue", False),
             conditions=[in_choices("Queue", "Queue", ["Strong evidence", "Mixed", "Unclear", "Needs review"])],
         ),
@@ -220,7 +228,7 @@ VIEWS: dict[str, View] = {
             "work_scorecards",
             "Scorecard",
             "TA OS: my scorecards to submit",
-            ["Candidate", "Requisition", "Interview kit", "Scorecard status", "Due at"],
+            ["Application", "Requisition", "Interview kit", "Scorecard status", "Due at"],
             ("Due at", False),
             conditions=[mine("Interviewer"), not_text("Scorecard status", "Submitted")],
         ),
@@ -236,17 +244,17 @@ VIEWS: dict[str, View] = {
         View(
             "kit_probes",
             "Kit question",
-            "TA OS: kit probes by candidate",
-            ["Candidate", "Criterion", "Gap reason"],
-            ("Candidate", False),
+            "TA OS: kit probes by application",
+            ["Application", "Criterion", "Gap reason"],
+            ("Application", False),
             [("Kind", "Question kind", "Probe")],
         ),
         View(
             "kit_scorecards",
             "Scorecard",
-            "TA OS: scorecards by candidate",
-            ["Candidate", "Interviewer", "Scorecard status", "Submitted at"],
-            ("Candidate", False),
+            "TA OS: scorecards by application",
+            ["Application", "Interviewer", "Scorecard status", "Submitted at"],
+            ("Application", False),
         ),
         View(
             "card_ratings", "Scorecard item", "TA OS: ratings by criterion", ["Criterion", "Rating", "Evidence heard"], ("createdon", False)
@@ -278,7 +286,7 @@ VIEWS: dict[str, View] = {
             "cv_evidence",
             "Evidence version",
             "TA OS: evidence built on these criteria",
-            ["Candidate", "Version", "Triage queue", "Triage reason"],
+            ["Application", "Version", "Triage queue", "Triage reason"],
             ("Triage queue", False),
         ),
     ]
@@ -312,12 +320,13 @@ QUICK_VIEW = "{5C5600E0-1D6E-4205-A272-BEC85CA58F18}"
 # Each table's main list (its default view): what someone scans to pick a row.
 LISTS: dict[str, tuple[list[str], tuple[str, bool]]] = {
     "Requisition": (["Requisition code", "Status", "Hiring manager", "Recruiter", "Level", "Location", "Opened at"], ("Opened at", True)),
-    "Candidate": (["Requisition", "Queue", "Current evidence version.Triage reason"], ("Queue", False)),
+    "Candidate": (["Candidate code", "External ref", "createdon"], ("createdon", True)),
+    "Application": (["Candidate", "Requisition", "Queue", "Current evidence version.Triage reason"], ("Queue", False)),
     "Criteria version": (["Requisition", "Version", "Version status", "Locked by", "Locked at"], ("createdon", True)),
     "Interview kit": (["Requisition", "Version", "Version status", "Published by", "Published at"], ("createdon", True)),
-    "Scorecard": (["Candidate", "Interviewer", "Scorecard status", "Submitted at", "Interview kit"], ("createdon", True)),
+    "Scorecard": (["Application", "Interviewer", "Scorecard status", "Submitted at", "Interview kit"], ("createdon", True)),
     "Market brief": (["Requisition", "Version", "Version status", "Acknowledged by", "Query summary"], ("createdon", True)),
-    "Evidence version": (["Candidate", "Version", "Triage queue", "Triage reason", "Criteria version"], ("createdon", True)),
+    "Evidence version": (["Application", "Version", "Triage queue", "Triage reason", "Criteria version"], ("createdon", True)),
 }
 
 DESIGNS: dict[str, Design] = {
@@ -370,9 +379,9 @@ DESIGNS: dict[str, Design] = {
             ),
             Tab("market", "Market", [Section("Market briefs", grids=[Grid("Market briefs", "Market brief", "Requisition", "req_market")])]),
             Tab(
-                "candidates",
-                "Candidates",
-                [Section("Candidates", grids=[Grid("Candidates", "Candidate", "Requisition", "req_candidates")])],
+                "applications",
+                "Applications",
+                [Section("Applications", grids=[Grid("Applications", "Application", "Requisition", "req_applications")])],
             ),
             Tab(
                 "interviews",
@@ -399,22 +408,37 @@ DESIGNS: dict[str, Design] = {
             # each of these has its own tab, so the Related menu would only repeat them
             ("JD version", "Requisition"),
             ("Criteria version", "Requisition"),
-            ("Candidate", "Requisition"),
+            ("Application", "Requisition"),
             ("Interview kit", "Requisition"),
             ("Scorecard", "Requisition"),
             ("Market brief", "Requisition"),
             ("Activity log", "Requisition"),
         ],
     ),
+    # The person: a code and the requisitions they applied to (ADR 0005).
     "Candidate": Design(
-        header=["Requisition", "Queue", "Current evidence version"],
-        labels={"Name": "Candidate", "Current evidence version": "Current evidence"},
+        header=["Candidate code", "External ref"],
+        labels={"Name": "Candidate"},
         tabs=[
             Tab(
                 "overview",
                 "Overview",
                 [
-                    Section("Screening", [["Name", "Queue"], ["Requisition", None]]),
+                    Section("Candidate", [["Name", "External ref"]]),
+                    Section("Applications", grids=[Grid("Applications", "Application", "Candidate", "cand_applications")]),
+                ],
+            ),
+        ],
+    ),
+    "Application": Design(
+        header=["Candidate", "Requisition", "Queue", "Current evidence version"],
+        labels={"Name": "Application", "Current evidence version": "Current evidence"},
+        tabs=[
+            Tab(
+                "overview",
+                "Overview",
+                [
+                    Section("Screening", [["Name", "Queue"], ["Candidate", "Requisition"]]),
                     Section(
                         "Latest resume (redacted: what the AI reads)", [["Current resume"]], quick_view=("Current resume", "resume_latest")
                     ),
@@ -424,20 +448,22 @@ DESIGNS: dict[str, Design] = {
                         [["Current evidence version"]],
                         quick_view=("Current evidence version", "evidence_latest"),
                     ),
-                    Section("Evidence versions", grids=[Grid("Evidence versions", "Evidence version", "Candidate", "cand_evidence")]),
+                    Section("Evidence versions", grids=[Grid("Evidence versions", "Evidence version", "Application", "app_evidence")]),
                 ],
             ),
-            Tab("resume", "Resume", [Section("Resumes", grids=[Grid("Resumes", "Resume", "Candidate", "cand_resumes")])]),
+            Tab("resume", "Resume", [Section("Resumes", grids=[Grid("Resumes", "Resume", "Application", "app_resumes")])]),
             Tab(
                 "interviews",
                 "Interviews",
                 [
-                    Section("Probes for this candidate", grids=[Grid("Probes", "Kit question", "Candidate", "cand_probes")]),
-                    Section("Scorecards", grids=[Grid("Scorecards", "Scorecard", "Candidate", "cand_scorecards")]),
+                    Section("Probes for this application", grids=[Grid("Probes", "Kit question", "Application", "app_probes")]),
+                    Section("Scorecards", grids=[Grid("Scorecards", "Scorecard", "Application", "app_scorecards")]),
                 ],
             ),
             Tab(
-                "activity", "Activity", [Section("Activity log", grids=[Grid("Activity log", "Activity log", "Candidate", "req_activity")])]
+                "activity",
+                "Activity",
+                [Section("Activity log", grids=[Grid("Activity log", "Activity log", "Application", "req_activity")])],
             ),
         ],
     ),
@@ -510,7 +536,7 @@ DESIGNS: dict[str, Design] = {
         ],
     ),
     "Scorecard": Design(
-        header=["Candidate", "Interviewer", "Scorecard status", "Submitted at"],
+        header=["Application", "Interviewer", "Scorecard status", "Submitted at"],
         labels={"Name": "Scorecard"},
         tabs=[
             Tab(
@@ -542,7 +568,7 @@ DESIGNS: dict[str, Design] = {
         ],
     ),
     "Evidence version": Design(
-        header=["Candidate", "Version", "Triage queue", "Verifier version"],
+        header=["Application", "Version", "Triage queue", "Verifier version"],
         labels={"Name": "Evidence version"},
         tabs=[
             Tab(

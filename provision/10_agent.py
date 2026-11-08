@@ -3,7 +3,7 @@
 Two read-only flows, each started by the agent ("When an agent calls the flow", kind Skills) with one text input, the
 requisition code or role title, and answering with one text output ("Respond to the agent", synchronous):
 
-  TA - Agent requisition summary    status, latest criteria / brief / kit versions, candidates by code and queue
+  TA - Agent requisition summary    status, latest criteria / brief / kit versions, applications by candidate code and queue
   TA - Agent pending decisions      what is waiting for a person, and for whom
   TA - Agent create requisition     the New requisition form (cards/new-requisition.json): requisition + JD v1
 
@@ -109,13 +109,17 @@ def version_line(label: str, list_action: str) -> str:
     )
 
 
+# An application named by its candidate's code (C-0042): unique within a requisition.
+CODE = "coalesce(item()?['_ta_candidate_value@OData.Community.Display.V1.FormattedValue'], item()?['ta_name'])"
+
+
 def lookup_steps() -> list[tuple[str, dict]]:
     return [
         latest("List_criteria_versions", "ta_criteriaversions"),
         latest("List_briefs", "ta_marketbriefs"),
         latest("List_kits", "ta_interviewkits"),
         latest("List_jds", "ta_jdversions"),
-        ("List_candidates", list_rows("ta_candidates", f"_ta_requisition_value eq @{{{REQ_ID}}}", "ta_name asc")),
+        ("List_applications", list_rows("ta_applications", f"_ta_requisition_value eq @{{{REQ_ID}}}", "ta_name asc")),
     ]
 
 
@@ -144,8 +148,8 @@ def find_and_branch(found_actions: list[tuple[str, dict]], answer_compose: str) 
 
 def flow_summary(req_link: str) -> dict:
     lines = select(
-        "@outputs('List_candidates')?['body/value']",
-        f"@concat('- ', item()?['ta_name'], ': ', coalesce({fmt('item()', 'ta_queue')}, 'no queue'))",
+        "@outputs('List_applications')?['body/value']",
+        f"@concat('- ', {CODE}, ': ', coalesce({fmt('item()', 'ta_queue')}, 'no queue'))",
     )
     answer = (
         "@{concat("
@@ -183,21 +187,21 @@ def flow_pending(req_link: str) -> dict:
             "List_outcomes",
             list_rows(
                 "ta_activitylogs",
-                f"_ta_requisition_value eq @{{{REQ_ID}}} and ta_kind eq {v('Log kind', 'Outcome')} and _ta_candidate_value ne null",
+                f"_ta_requisition_value eq @{{{REQ_ID}}} and ta_kind eq {v('Log kind', 'Outcome')} and _ta_application_value ne null",
             ),
         ),
-        ("Select_outcome_candidates", select("@outputs('List_outcomes')?['body/value']", "@item()?['_ta_candidate_value']")),
-        ("Filter_screened", filter_array("@outputs('List_candidates')?['body/value']", f"@{screened}")),
+        ("Select_outcome_applications", select("@outputs('List_outcomes')?['body/value']", "@item()?['_ta_application_value']")),
+        ("Filter_screened", filter_array("@outputs('List_applications')?['body/value']", f"@{screened}")),
         (
             "Filter_awaiting_outcome",
             filter_array(
-                "@outputs('List_candidates')?['body/value']",
+                "@outputs('List_applications')?['body/value']",
                 f"@and(equals(item()?['ta_queue'], {v('Queue', 'Interview')}), "
-                "not(contains(body('Select_outcome_candidates'), item()?['ta_candidateid'])))",
+                "not(contains(body('Select_outcome_applications'), item()?['ta_applicationid'])))",
             ),
         ),
-        ("Select_screened", select("@body('Filter_screened')", f"@concat(item()?['ta_name'], ' (', {fmt('item()', 'ta_queue')}, ')')")),
-        ("Select_awaiting", select("@body('Filter_awaiting_outcome')", "@item()?['ta_name']")),
+        ("Select_screened", select("@body('Filter_screened')", f"@concat({CODE}, ' (', {fmt('item()', 'ta_queue')}, ')')")),
+        ("Select_awaiting", select("@body('Filter_awaiting_outcome')", f"@{CODE}")),
         (
             "Compose_items",
             compose(

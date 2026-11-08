@@ -1,4 +1,8 @@
-"""Step 8: one demo requisition with its JD as version 1, and its synthetic candidates with resumes.
+"""Step 8: one demo requisition with its JD as version 1, and its synthetic candidates' applications with resumes.
+
+Each synthetic resume is one candidate (the person, ADR 0005), found again by External ref `synthetic:<manifest code>`;
+its code is Dataverse's own autonumber. The candidate applies to the requisition: one application, named
+"<candidate code> on <requisition code>", holding the resume.
 
 Source: evals/synthetic/output (manifest.json, jds/, resumes/). All synthetic. The resume PDF goes into Original file,
 the text into Parsed text, and Redacted text is produced from the manifest's planted personal data (the kernel's
@@ -12,7 +16,8 @@ present": it clicks the AI buttons (Extract criteria, Build market brief, Run ma
 the human decisions in between as seeded demo decisions, each logged with "Demo data" in its comment: the criteria are
 locked with the flagged ones left out, the brief is acknowledged, two candidates go to Interview, the kit is published,
 and the scorecards are seeded. Without it, every decision stays a person's click.
-Safe to rerun: the requisition is matched by name, candidates by code, scorecards by candidate, interviewer and kit;
+Safe to rerun: the requisition is matched by name, candidates by External ref, applications by requisition and
+candidate, scorecards by application, interviewer and kit;
 each demo-state stage is skipped when it is already done.
 Usage: python provision/08_demo_data.py --env-url https://<org>.crm.dynamics.com [--jd REQ-0001]
 """
@@ -31,7 +36,10 @@ from dv import REPO, Dataverse, StepSkipped, choice_value, connect, parser
 
 OUTPUT = REPO / "evals/synthetic/output"
 DEFAULT_JD = "REQ-0001"
-DEMO_INTERVIEW = ["C-0001", "C-0003"]  # demo candidates moved to Interview so the kit has probes and scorecards exist
+DEMO_INTERVIEW = [
+    "C-0001",
+    "C-0003",
+]  # manifest codes of the demo candidates moved to Interview, so the kit has probes and scorecards exist
 DEMO_INTERVIEWERS = ["Panel 1", "HR Manager 1"]  # demo accounts; falls back to the signed-in user
 DEMO_RECRUITER = "Recruiter 1"
 DEMO_MANAGER = "HR Manager 1"  # locks criteria and publishes the kit in --demo-state; falls back to the signed-in user
@@ -116,22 +124,51 @@ def ensure_jd_version(dv: Dataverse, req_id: str, code: str, jd: dict) -> None:
     print("jd version created   v1 (text and source file)")
 
 
-def ensure_candidate(dv: Dataverse, req_id: str, resume: dict) -> None:
-    code = resume["candidate_code"]
-    row = dv.first(f"ta_candidates?$select=ta_candidateid&$filter=_ta_requisition_value eq {req_id} and ta_name eq '{code}'")
+def external_ref(manifest_code: str) -> str:
+    return f"synthetic:{manifest_code}"
+
+
+def ensure_person(dv: Dataverse, manifest_code: str) -> tuple[str, str]:
+    """The candidate for one synthetic resume: (id, candidate code). Its code is the autonumber, copied into Name."""
+    ref = external_ref(manifest_code)
+    row = dv.first(f"ta_candidates?$select=ta_candidateid,ta_candidatecode&$filter=ta_externalref eq '{ref}'")
     if row:
-        cand_id = row["ta_candidateid"]
+        return row["ta_candidateid"], row["ta_candidatecode"]
+    cand_id = dv.create("ta_candidates", {"ta_name": ref, "ta_externalref": ref, "ta_correlationid": str(uuid.uuid4())})
+    code = dv.get(f"ta_candidates({cand_id})?$select=ta_candidatecode")["ta_candidatecode"]
+    dv.update("ta_candidates", cand_id, {"ta_name": code})
+    return cand_id, code
+
+
+def find_application(dv: Dataverse, req_id: str, manifest_code: str, columns: str = "ta_applicationid") -> dict | None:
+    """A demo candidate's application on this requisition, by the candidate's manifest code."""
+    person = dv.first(f"ta_candidates?$select=ta_candidateid&$filter=ta_externalref eq '{external_ref(manifest_code)}'")
+    if not person:
+        return None
+    return dv.first(
+        f"ta_applications?$select={columns}&$filter=_ta_requisition_value eq {req_id} and _ta_candidate_value eq {person['ta_candidateid']}"
+    )
+
+
+def ensure_application(dv: Dataverse, req_id: str, req_code: str, resume: dict) -> None:
+    cand_id, code = ensure_person(dv, resume["candidate_code"])
+    row = dv.first(
+        f"ta_applications?$select=ta_applicationid&$filter=_ta_requisition_value eq {req_id} and _ta_candidate_value eq {cand_id}"
+    )
+    if row:
+        app_id = row["ta_applicationid"]
     else:
-        cand_id = dv.create(
-            "ta_candidates",
+        app_id = dv.create(
+            "ta_applications",
             {
-                "ta_name": code,
+                "ta_name": f"{code} on {req_code}",
                 "ta_requisition@odata.bind": f"/ta_requisitions({req_id})",
+                "ta_candidate@odata.bind": f"/ta_candidates({cand_id})",
                 "ta_correlationid": str(uuid.uuid4()),
             },
         )
-    if dv.first(f"ta_resumes?$select=ta_resumeid&$filter=_ta_candidate_value eq {cand_id}"):
-        print(f"candidate exists     {code}")
+    if dv.first(f"ta_resumes?$select=ta_resumeid&$filter=_ta_application_value eq {app_id}"):
+        print(f"application exists   {code} on {req_code}")
         return
     text_path = REPO / resume["text_file"]
     pdf_path = REPO / resume["pdf_file"]
@@ -142,7 +179,7 @@ def ensure_candidate(dv: Dataverse, req_id: str, resume: dict) -> None:
         {
             "ta_name": f"{code} resume",
             "ta_requisition@odata.bind": f"/ta_requisitions({req_id})",
-            "ta_candidate@odata.bind": f"/ta_candidates({cand_id})",
+            "ta_application@odata.bind": f"/ta_applications({app_id})",
             "ta_parsedtext": parsed,
             "ta_redactedtext": redacted,
             "ta_redactionmap": json.dumps(mapping),
@@ -154,7 +191,7 @@ def ensure_candidate(dv: Dataverse, req_id: str, resume: dict) -> None:
     if pdf_path.exists():
         dv.upload_file("ta_resumes", resume_id, "ta_originalfile", pdf_path.name, pdf_path.read_bytes())
     profile = ", ".join(f"{k}={v}" for k, v in resume["designed_profile"].items())
-    print(f"candidate created    {code} ({len(mapping)} placeholders; designed: {profile})")
+    print(f"application created  {code} on {req_code} ({len(mapping)} placeholders; designed: {profile})")
 
 
 def user_ids(dv: Dataverse, names: list[str]) -> list[tuple[str, str]]:
@@ -171,18 +208,18 @@ def ensure_interview_queue(dv: Dataverse, req_id: str) -> None:
     unscreened = choice_value("Queue", "Unscreened")
     actor = user_ids(dv, [DEMO_RECRUITER])[0][1]
     for code in DEMO_INTERVIEW:
-        cand = dv.first(f"ta_candidates?$select=ta_candidateid,ta_queue&$filter=_ta_requisition_value eq {req_id} and ta_name eq '{code}'")
-        if not cand or cand.get("ta_queue") == interview:
+        app = find_application(dv, req_id, code, "ta_applicationid,ta_queue")
+        if not app or app.get("ta_queue") == interview:
             continue
-        if cand.get("ta_queue") in (None, unscreened):
+        if app.get("ta_queue") in (None, unscreened):
             print(f"queue                {code} is Unscreened: click Run matching, then rerun step 8")
             continue
         _, out = dv.call(
             "POST",
             "ta_Transition",
             {
-                "Scope": "Candidate",
-                "TargetId": cand["ta_candidateid"],
+                "Scope": "Application",
+                "TargetId": app["ta_applicationid"],
                 "Action": "MoveToInterview",
                 "ActorId": actor,
                 "Source": "App",
@@ -209,20 +246,18 @@ def ensure_scorecards(dv: Dataverse, req_id: str) -> None:
     verdict_label = {choice_value("Verdict", v): v for v in LIKELY}
     interviewers = user_ids(dv, DEMO_INTERVIEWERS)
     for code in DEMO_INTERVIEW:
-        cand = dv.first(
-            f"ta_candidates?$select=ta_candidateid,_ta_currentevidenceversion_value&$filter=_ta_requisition_value eq {req_id} and ta_name eq '{code}'"
-        )
-        if not cand:
+        app = find_application(dv, req_id, code, "ta_applicationid,ta_name,_ta_currentevidenceversion_value")
+        if not app:
             continue
         verdicts: dict[str, str] = {}
-        if cand.get("_ta_currentevidenceversion_value"):
+        if app.get("_ta_currentevidenceversion_value"):
             for item in dv.get_all(
-                f"ta_evidenceitems?$select=_ta_criterion_value,ta_verdict&$filter=_ta_evidenceversion_value eq {cand['_ta_currentevidenceversion_value']}"
+                f"ta_evidenceitems?$select=_ta_criterion_value,ta_verdict&$filter=_ta_evidenceversion_value eq {app['_ta_currentevidenceversion_value']}"
             ):
                 verdicts[item["_ta_criterion_value"]] = verdict_label.get(item.get("ta_verdict"), "Unclear")
         for name, user_id in interviewers:
             if dv.first(
-                f"ta_scorecards?$select=ta_scorecardid&$filter=_ta_candidate_value eq {cand['ta_candidateid']}"
+                f"ta_scorecards?$select=ta_scorecardid&$filter=_ta_application_value eq {app['ta_applicationid']}"
                 f" and _ta_interviewer_value eq {user_id} and _ta_interviewkit_value eq {kit['ta_interviewkitid']}"
             ):
                 print(f"scorecard exists     {code} by {name}")
@@ -231,9 +266,9 @@ def ensure_scorecards(dv: Dataverse, req_id: str) -> None:
             card_id = dv.create(
                 "ta_scorecards",
                 {
-                    "ta_name": f"{code} by {name}",
+                    "ta_name": f"{app['ta_name']} by {name}",
                     "ta_requisition@odata.bind": f"/ta_requisitions({req_id})",
-                    "ta_candidate@odata.bind": f"/ta_candidates({cand['ta_candidateid']})",
+                    "ta_application@odata.bind": f"/ta_applications({app['ta_applicationid']})",
                     "ta_interviewkit@odata.bind": f"/ta_interviewkits({kit['ta_interviewkitid']})",
                     "ta_interviewer@odata.bind": f"/systemusers({user_id})",
                     "ta_scorecardstatus": "Submitted",
@@ -386,16 +421,18 @@ def ensure_demo_state(dv: Dataverse, req_id: str) -> None:
         demo_decision(dv, req_id, "Acknowledge", "Market brief", brief["ta_marketbriefid"], brief["ta_version"], recruiter)
         print(f"demo state           market brief v{brief['ta_version']} acknowledged")
 
-    # Every candidate with a redacted resume needs evidence on these criteria; a run that stopped partway runs again.
+    # Every application with a redacted resume needs evidence on these criteria; a run that stopped partway runs again.
     matched = {
-        e["_ta_candidate_value"]
+        e["_ta_application_value"]
         for e in dv.get_all(
-            f"ta_evidenceversions?$select=_ta_candidate_value&$filter=_ta_criteriaversion_value eq {cv['ta_criteriaversionid']}"
+            f"ta_evidenceversions?$select=_ta_application_value&$filter=_ta_criteriaversion_value eq {cv['ta_criteriaversionid']}"
         )
     }
     readable = {
-        r["_ta_candidate_value"]
-        for r in dv.get_all(f"ta_resumes?$select=_ta_candidate_value&$filter=_ta_requisition_value eq {req_id} and ta_redactedtext ne null")
+        r["_ta_application_value"]
+        for r in dv.get_all(
+            f"ta_resumes?$select=_ta_application_value&$filter=_ta_requisition_value eq {req_id} and ta_redactedtext ne null"
+        )
     }
     if readable - matched:
         click(dv, req_id, "Run matching", minutes=40)
@@ -431,7 +468,7 @@ def run(dv: Dataverse, jd_codes: list[str] | None = None, demo_state: bool | Non
         ensure_jd_version(dv, req_id, code, jd)
         for resume in data["resumes"]:
             if resume["jd_code"] == jd_code:
-                ensure_candidate(dv, req_id, resume)
+                ensure_application(dv, req_id, code, resume)
         if demo_state:
             ensure_demo_state(dv, req_id)
         ensure_interview_queue(dv, req_id)

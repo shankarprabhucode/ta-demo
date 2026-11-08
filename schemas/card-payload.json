@@ -65,7 +65,7 @@
       "type": "string",
       "maxLength": 64
     },
-    "candidateId": {
+    "applicationId": {
       "type": "string",
       "maxLength": 36
     },

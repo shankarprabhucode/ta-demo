@@ -14,6 +14,7 @@ class Col:
     arg: object = None
     parental: bool = False
     required: bool = False  # the form will not save without it (ApplicationRequired; flows and the API are not held to it)
+    restrict: bool = False  # lookup only: the target cannot be deleted while a row points at it
 
 
 def text(d: str, n: int, required: bool = False) -> Col:
@@ -28,8 +29,8 @@ def choice(d: str, name: str) -> Col:
     return Col(d, "choice", name)
 
 
-def lookup(d: str, table: str, parental: bool = False) -> Col:
-    return Col(d, "lookup", table, parental)
+def lookup(d: str, table: str, parental: bool = False, required: bool = False, restrict: bool = False) -> Col:
+    return Col(d, "lookup", table, parental, required=required, restrict=restrict)
 
 
 def user(d: str) -> Col:
@@ -74,7 +75,7 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
         200,
         [
             REQ,
-            lookup("Candidate", "Candidate"),
+            lookup("Application", "Application"),
             choice("Kind", "Log kind"),
             text("Action", 100),
             text("Artifact", 50),
@@ -135,11 +136,22 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             Col("Included in lock", "bool"),
         ],
     ),
+    # The person (ADR 0005): a code and nothing else. No Requisition lookup, because it holds no requisition data.
     "Candidate": (
         50,
         [
             Col("Candidate code", "autonumber", "C-{SEQNUM:4}"),
+            text("External ref", 100),  # the ATS candidate id, phase 2
+            *COMMON,
+        ],
+    ),
+    # One candidate on one requisition: everything screened, interviewed or decided belongs here.
+    "Application": (
+        50,
+        [
+            Col("Application code", "autonumber", "APP-{SEQNUM:4}"),
             REQ,
+            lookup("Candidate", "Candidate", required=True, restrict=True),
             choice("Queue", "Queue"),
             lookup("Current evidence version", "Evidence version"),
             lookup("Current resume", "Resume"),  # the newest parsed resume, set by Parse resume
@@ -150,7 +162,7 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
         100,
         [
             REQ,
-            lookup("Candidate", "Candidate"),
+            lookup("Application", "Application"),
             Col("Original file", "file", 32768),
             memo("Parsed text", 1048576),
             memo("Redacted text", 1048576),
@@ -166,7 +178,7 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
         200,
         [
             REQ,
-            lookup("Candidate", "Candidate"),
+            lookup("Application", "Application"),
             lookup("Criteria version", "Criteria version"),
             lookup("Resume", "Resume"),  # the resume matching read
             whole("Version"),
@@ -210,7 +222,7 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             lookup("Interview kit", "Interview kit"),
             lookup("Criterion", "Criterion"),
             choice("Kind", "Question kind"),
-            lookup("Candidate", "Candidate"),
+            lookup("Application", "Application"),
             lookup("Evidence item", "Evidence item"),
             text("Gap reason", 500),
             whole("Ordinal"),
@@ -224,7 +236,7 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
         200,
         [
             REQ,
-            lookup("Candidate", "Candidate"),
+            lookup("Application", "Application"),
             lookup("Interview kit", "Interview kit"),
             user("Interviewer"),
             text("Scorecard status", 20),
@@ -283,6 +295,13 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             text("Citation", 300),
         ],
     ),
+}
+
+
+# Alternate keys: table -> [(key display name, column display names)].
+KEYS: dict[str, list[tuple[str, list[str]]]] = {
+    # One application per candidate per requisition.
+    "Application": [("Requisition candidate", ["Requisition", "Candidate"])],
 }
 
 
