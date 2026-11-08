@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeData } from '../data/types';
-import { filterRows, listRows } from './requisitions';
+import { deleteBlocker, filterRows, listRows, requisitionProblems } from './requisitions';
 
 const home = (code: string, status: HomeData['requisition']['status'], over: Partial<HomeData> = {}): HomeData => ({
   requisition: {
@@ -62,5 +62,22 @@ describe('filterRows', () => {
     expect(filterRows(rows, 'All', '').map((r) => r.code)).toEqual(['REQ-1001', 'REQ-1000', 'REQ-999']);
     expect(filterRows(rows, 'All', 'data eng').map((r) => r.code)).toEqual(['REQ-1000']);
     expect(filterRows(rows, 'Open', '1001').map((r) => r.code)).toEqual(['REQ-1001']);
+  });
+});
+
+describe('requisition details', () => {
+  const ok = { name: 'Data engineer', level: 'Senior', location: 'Toronto', hiringManagerId: 'hm', recruiterId: 'rec' };
+
+  it('needs a role title, level, location and both people, and a JD when opening', () => {
+    expect(requisitionProblems(ok)).toEqual([]);
+    expect(requisitionProblems(ok, 'Synthetic JD')).toEqual([]);
+    expect(requisitionProblems({ ...ok, name: ' ', level: '', location: '' })).toEqual(['Role title is required.', 'Level is required.', 'Location is required.']);
+    expect(requisitionProblems(ok, '  ')).toEqual(['Paste the job description.']);
+    expect(requisitionProblems({ ...ok, hiringManagerId: null, recruiterId: null })).toEqual(['Choose the hiring manager.', 'Choose the recruiter.']);
+  });
+
+  it('deletes only a Draft requisition', () => {
+    expect(deleteBlocker('Draft')).toBeNull();
+    expect(deleteBlocker('Screening')).toMatch(/Only a Draft requisition can be deleted/);
   });
 });

@@ -1,7 +1,7 @@
 import { Body1, Button, Caption1, Field, MessageBar, MessageBarBody, Select, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { Dismiss16Regular, PersonAdd20Regular, PersonArrowRight20Regular } from '@fluentui/react-icons';
+import { ArrowUpload16Regular, Delete16Regular, Dismiss16Regular, PersonAdd20Regular, PersonArrowRight20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { AddCandidateDialog, AddExistingDialog } from '../components/candidates/AddCandidateDialog';
+import { AddCandidateDialog, AddExistingDialog, NewResumeDialog, RemoveApplicationDialog } from '../components/candidates/AddCandidateDialog';
 import { SectionCard } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import { ActivityList } from '../components/ui/ActivityList';
@@ -16,6 +16,7 @@ import {
   applicationLines,
   listedApplications,
   otherApplications,
+  removeBlocker,
   scorecardStatus,
   sortApplications,
   timeInQueue,
@@ -79,7 +80,7 @@ const useStyles = makeStyles({
   footer: { color: C.muted, fontSize: '13px' },
 });
 
-type Adding = 'new' | 'existing' | null;
+type Adding = 'new' | 'existing' | 'resume' | 'remove' | null;
 type Message = { intent: 'success' | 'error'; text: string };
 
 /**
@@ -142,6 +143,22 @@ export function Candidates({
   const chosen = lines.find((l) => l.id === open) ?? null;
   const addable = useMemo(() => addableCandidates(all, requisitionId), [all, requisitionId]);
   const reqLabel = home?.requisition.code ?? 'this requisition';
+
+  const act = async (run: () => Promise<void>, done: string, close = false) => {
+    setBusy(true);
+    setAddError(null);
+    try {
+      await run();
+      setAdding(null);
+      if (close) setOpen(null);
+      setMessage({ intent: 'success', text: done });
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setAddError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const add = async (run: () => Promise<string>, what: string) => {
     setBusy(true);
@@ -250,6 +267,8 @@ export function Candidates({
                   home={home}
                   board={board}
                   others={otherApplications(all, chosen.candidateId, requisitionId)}
+                  onUploadResume={() => (setAddError(null), setAdding('resume'))}
+                  onRemove={() => (setAddError(null), setAdding('remove'))}
                   onOpenApplication={onOpenApplication}
                   onClose={() => setOpen(null)}
                   onOpenScreening={() => onOpenScreening(chosen.id)}
@@ -269,6 +288,27 @@ export function Candidates({
             error={addError}
             onCancel={() => setAdding(null)}
             onAdd={(file) => void add(() => data.addCandidate(requisitionId, file), `added to ${reqLabel}`)}
+          />
+        )}
+        {adding === 'resume' && chosen && (
+          <NewResumeDialog
+            code={chosen.code}
+            busy={busy}
+            error={addError}
+            onCancel={() => setAdding(null)}
+            onUpload={(file) =>
+              void act(() => data.uploadResume(requisitionId, chosen.id, file), `New resume uploaded for ${chosen.code}. It is being read and redacted; run matching from Overview to screen it again.`)
+            }
+          />
+        )}
+        {adding === 'remove' && chosen && (
+          <RemoveApplicationDialog
+            code={chosen.code}
+            requisition={reqLabel}
+            busy={busy}
+            error={addError}
+            onCancel={() => setAdding(null)}
+            onRemove={() => void act(() => data.removeApplication(chosen.id), `${chosen.code} was removed from ${reqLabel}.`, true)}
           />
         )}
         {adding === 'existing' && (
@@ -292,6 +332,8 @@ function CandidateRecord({
   board,
   others,
   onOpenApplication,
+  onUploadResume,
+  onRemove,
   onClose,
   onOpenScreening,
   onOpenRatings,
@@ -301,6 +343,8 @@ function CandidateRecord({
   board: Board | null;
   others: ListedApplication[];
   onOpenApplication: (requisitionId: string, applicationId: string) => void;
+  onUploadResume: () => void;
+  onRemove: () => void;
   onClose: () => void;
   onOpenScreening: () => void;
   onOpenRatings: () => void;
@@ -310,6 +354,7 @@ function CandidateRecord({
   const published = publishedKitVersion(home);
   const log = useMemo(() => home.log.filter((l) => l.applicationId === line.id), [home, line.id]);
   const codes = { [line.id]: line.code };
+  const blocker = removeBlocker(line);
 
   return (
     <div className={styles.detail} role="region" aria-label={`Candidate ${line.code}`}>
@@ -332,7 +377,16 @@ function CandidateRecord({
               Open Ratings
             </Button>
           )}
+          <Button appearance="secondary" icon={<ArrowUpload16Regular />} onClick={onUploadResume}>
+            Upload new resume
+          </Button>
+          {!blocker && (
+            <Button appearance="secondary" icon={<Delete16Regular />} onClick={onRemove}>
+              Remove application
+            </Button>
+          )}
         </div>
+        {blocker && <Caption1 className={styles.muted}>Not removable: {blocker}</Caption1>}
       </SectionCard>
 
       <SectionCard title="Screening evidence">

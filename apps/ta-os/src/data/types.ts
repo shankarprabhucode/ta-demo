@@ -96,9 +96,32 @@ export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDat
   addCandidate(requisitionId: string, file: File): Promise<string>;
   /** An existing candidate applies to this requisition too, with a copy of their newest resume. Returns their code. */
   addExistingCandidate(requisitionId: string, candidateId: string): Promise<string>;
+  /** A newer resume for an application: read and redacted again; matching re-screens it. */
+  uploadResume(requisitionId: string, applicationId: string, file: File): Promise<void>;
+  /** Undoes a mistaken add: only an Unscreened application with no scorecard and no outcome; refuses otherwise. */
+  removeApplication(applicationId: string): Promise<void>;
+  /**
+   * Opens a requisition as the Teams New requisition form does: the row, Open through ta_Transition (Draft), and the JD,
+   * whose save starts Extract criteria. Returns the requisition id.
+   */
+  createRequisition(input: RequisitionInput, jdText: string, actorId: string | null): Promise<string>;
+  /** Role title, level, location, hiring manager and recruiter. Never the status. */
+  updateRequisition(requisitionId: string, input: RequisitionInput): Promise<void>;
+  /** Only a Draft requisition; deletes its whole case file. Refuses otherwise. */
+  deleteRequisition(requisitionId: string): Promise<void>;
+  /** A revised original JD: the next version, Kind Original; its save starts Extract criteria. */
+  addJdVersion(requisitionId: string, text: string): Promise<void>;
 }
 
 // Requisition home
+
+export interface RequisitionInput {
+  name: string;
+  level: string;
+  location: string;
+  hiringManagerId: string | null;
+  recruiterId: string | null;
+}
 
 export const STATUSES = ['Draft', 'Criteria review', 'Criteria locked', 'Screening', 'Interviewing', 'Decision pending', 'Closed'] as const;
 export type RequisitionStatus = (typeof STATUSES)[number];

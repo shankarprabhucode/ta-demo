@@ -24,6 +24,14 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   All or Closed, filters by queue and requisition, search by code, sort by ID or longest in queue. Opening an
   application opens its record on that requisition's Candidates tab. Uses the same query as the Dashboard.
 - **Interviews** (`?page=interviews`): the viewer's scorecards across requisitions; opening one opens the scorecard.
+- **Adding and editing** (what people create in the back office, `docs/build/06`): **New requisition** on Dashboard and
+  Requisitions (role title, level, location, hiring manager, recruiter, JD text; created, opened to Draft through
+  `ta_Transition`, and the JD saved, which starts `TA - Auto extract criteria`). **Edit details** on the requisition
+  header (never the stage). **Delete** only while Draft, after typing the code; it removes the case file (parental
+  lookups). **New JD version** on Job description (text only; the auto-extract flow numbers and names it). **Upload new
+  resume** and **Remove application** on a candidate's record; removal only while Unscreened with no scorecard and no
+  outcome (`removeBlocker`), otherwise Hold or a Close outcome with a reason. Criteria, briefs, evidence, kits and
+  activity stay flow-written.
 - **Requisition header**: back link, code and name, stage chip, level · location · opened · hiring manager · recruiter
   (you), Refresh, and the tabs Overview · Job description · Criteria · Market · Screening · Candidates · Interview kit ·
   Ratings · Activity. Six stages everywhere (Draft, Criteria, Screening, Interviewing, Decision, Closed), mapped from the seven

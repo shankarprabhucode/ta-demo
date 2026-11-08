@@ -8,6 +8,7 @@ import {
   listedApplications,
   otherApplications,
   people,
+  removeBlocker,
   scorecardStatus,
   sortApplications,
   timeInQueue,
@@ -131,5 +132,15 @@ describe('scorecardStatus and timeInQueue', () => {
     expect(timeInQueue(ago(0), now)).toBe('Today');
     expect(timeInQueue(ago(1), now)).toBe('1 day');
     expect(timeInQueue(ago(4), now)).toBe('4 days');
+  });
+});
+
+describe('removeBlocker', () => {
+  it('removes only an application nobody has acted on', () => {
+    const [a2, a1, a3] = applicationLines(home());
+    expect(removeBlocker(a3!)).toBeNull();
+    expect(removeBlocker(a1!)).toMatch(/screened \(Unclear\)/);
+    expect(removeBlocker(a2!)).toMatch(/outcome is recorded/);
+    expect(removeBlocker({ ...a3!, cards: home().cards })).toMatch(/Interviewers are assigned/);
   });
 });

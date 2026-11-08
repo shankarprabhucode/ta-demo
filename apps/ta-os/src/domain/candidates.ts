@@ -155,3 +155,14 @@ export function timeInQueue(since: string | null, now: Date): string | null {
   const days = daysSince(since, now);
   return days === null ? null : days === 0 ? 'Today' : plural(days, 'day');
 }
+
+/**
+ * Removing an application undoes a mistaken add, so only before anyone acted on it: Unscreened, no scorecard, no
+ * outcome. After that the decision is Hold or a Close outcome, recorded with a reason. Returns why not, or null.
+ */
+export function removeBlocker(line: { queue: Queue | null; cards: readonly unknown[]; outcome: unknown }): string | null {
+  if (line.outcome) return 'An outcome is recorded for this application, so it stays on the record.';
+  if (line.cards.length > 0) return 'Interviewers are assigned. Remove their pending scorecards first, or put the application on hold.';
+  if (line.queue && line.queue !== 'Unscreened') return `It has been screened (${line.queue}). Put it on hold or record a Close outcome instead, with a reason.`;
+  return null;
+}

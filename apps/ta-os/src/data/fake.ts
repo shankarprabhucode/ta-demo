@@ -33,6 +33,8 @@ export function createFakeData(): TaOsData {
     { id: 'r2', code: 'REQ-0002', name: 'Data analyst (synthetic)', status: 'Draft' },
   ];
   let status: RequisitionStatus = 'Interviewing';
+  // REQ-0001's details, editable from the requisition header.
+  const detail = { name: 'Platform Engineer (synthetic)', level: 'Senior', location: 'Toronto', hiringManagerId: 'u1', recruiterId: 'u2' };
   const board: BoardData = {
     applications: [
       { id: 'c1', candidateId: 'p1', code: 'C-0001', queue: 'Strong evidence', currentEvidenceVersionId: 'e1', rowVersion: '1' },
@@ -74,12 +76,12 @@ export function createFakeData(): TaOsData {
     requisition: {
       id: 'r1',
       code: 'REQ-0001',
-      name: 'Platform Engineer (synthetic)',
+      name: detail.name,
       status,
-      level: 'Senior',
-      location: 'Toronto',
-      hiringManagerId: 'u1',
-      recruiterId: 'u2',
+      level: detail.level,
+      location: detail.location,
+      hiringManagerId: detail.hiringManagerId,
+      recruiterId: detail.recruiterId,
       ownerId: 'u1',
       openedAt: '2026-11-01T09:00:00Z',
       ...run,
@@ -379,7 +381,17 @@ export function createFakeData(): TaOsData {
       log.push({ ...entry(`l${log.length + 1}`, 'Decision', req.decision, null, null, req.actorId, 'App', new Date().toISOString()), artifact: 'Criteria version', artifactVersion: v.version, comment: req.comment });
       return { result: 'ok', message: 'Done.' };
     },
-    loadHome: async () => home(),
+    // REQ-0001 is the full case file; the others are the dashboard's lighter ones.
+    loadHome: async (id) => {
+      if (id === 'r1') return home();
+      const known = (await allRequisitions()).find((h) => h.requisition.id === id);
+      if (known) return known;
+      // One opened in this session: a new Draft with nothing in its case file yet.
+      const r = requisitions.find((x) => x.id === id);
+      const h = home();
+      if (!r) return h;
+      return { ...h, requisition: { ...h.requisition, id: r.id, code: r.code, name: r.name, status: 'Draft' }, jd: null, criteria: null, brief: null, kit: null, applications: [], log: [], cards: [], scorecards: { submitted: 0, pending: 0 } };
+    },
     loadAllRequisitions: allRequisitions,
     requisitionTransition: async (_id, action, actorId, comment) => {
       const from = status;
@@ -403,7 +415,37 @@ export function createFakeData(): TaOsData {
     },
     currentUserId: async () => 'u1',
     userName: async (id) => (people as Record<string, string>)[id] ?? null,
-    listRequisitions: async () => requisitions,
+    listRequisitions: async () => structuredClone(requisitions),
+    createRequisition: async (input, jdText) => {
+      const n = requisitions.length + 1;
+      const id = `r${n}x`;
+      requisitions.push({ id, code: `REQ-${String(n).padStart(4, '0')}`, name: input.name, status: 'Draft' });
+      if (!jdText.trim()) throw new Error('Paste the job description.');
+      return id;
+    },
+    updateRequisition: async (id, input) => {
+      if (id === 'r1') Object.assign(detail, input);
+      const r = requisitions.find((x) => x.id === id);
+      if (r) r.name = input.name;
+    },
+    deleteRequisition: async (id) => {
+      const r = requisitions.find((x) => x.id === id);
+      const s = id === 'r1' ? status : (r?.status ?? null);
+      if (s !== 'Draft') throw new Error(`This requisition is in ${s}. Only a Draft requisition can be deleted; close it instead, which keeps its history.`);
+      requisitions.splice(requisitions.indexOf(r!), 1);
+    },
+    addJdVersion: async (_id, text) => {
+      const version = Math.max(...jds.map((j) => j.version)) + 1;
+      jds.unshift({ id: `jd${version}x`, version, kind: 'Original', status: 'Draft', basedOnId: null, text, changeSummary: null, approvedBy: null, approvedAt: null, promptVersion: null, model: null, rowVersion: '1' });
+    },
+    uploadResume: async () => undefined,
+    removeApplication: async (id) => {
+      const a = board.applications.find((x) => x.id === id);
+      if (!a) throw new Error('That application was not found.');
+      if (scorecards.some((c) => c.applicationId === id)) throw new Error('Interviewers are assigned. Remove their pending scorecards first, or put the application on hold.');
+      if (a.queue && a.queue !== 'Unscreened') throw new Error(`It has been screened (${a.queue}). Put it on hold or record a Close outcome instead, with a reason.`);
+      board.applications.splice(board.applications.indexOf(a), 1);
+    },
     loadBoard: async () => structuredClone(board),
     readQueue: async (id): Promise<QueueState> => {
       const c = board.applications.find((x) => x.id === id);

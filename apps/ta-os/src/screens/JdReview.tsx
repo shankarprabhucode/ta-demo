@@ -17,9 +17,10 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import { DocumentText24Regular, Edit16Regular } from '@fluentui/react-icons';
+import { Add16Regular, DocumentText24Regular, Edit16Regular } from '@fluentui/react-icons';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
+import { NewJdDialog } from '../components/requisition/RequisitionDialogs';
 import { usePage } from '../components/page/styles';
 import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
@@ -65,6 +66,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,12 +89,47 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
   const [view, setView] = useState<'Clean' | 'Compare'>('Clean');
   const summary = useMemo(() => parseChangeSummary(jd?.changeSummary ?? null), [jd]);
 
+  const addVersion = async (text: string) => {
+    setBusy(true);
+    setDialogError(null);
+    try {
+      await data.addJdVersion(requisitionId, text);
+      setAdding(false);
+      setMessage({ intent: 'success', text: 'New JD version added. Extract criteria numbers it and proposes criteria from it; refresh in a minute to see both.' });
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setDialogError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const newJd = adding && <NewJdDialog busy={busy} error={dialogError} onSave={(t) => void addVersion(t)} onCancel={() => setAdding(false)} />;
+  const addButton = (
+    <Button
+      appearance="secondary"
+      icon={<Add16Regular />}
+      onClick={() => {
+        setDialogError(null);
+        setAdding(true);
+      }}
+    >
+      New JD version
+    </Button>
+  );
+
   if (!jds) return <Spinner className={page.root} label="Loading job descriptions" />;
   if (!jd) {
     return (
       <div className={page.root}>
         <div className={page.page}>
-          <Body1>No job description yet. Add one to the requisition from Teams (New requisition) or the back office.</Body1>
+          {message && (
+            <MessageBar intent={message.intent}>
+              <MessageBarBody>{message.text}</MessageBarBody>
+            </MessageBar>
+          )}
+          <Body1>No job description yet. Add one; Extract criteria then proposes criteria from it.</Body1>
+          <div>{addButton}</div>
+          {newJd}
         </div>
       </div>
     );
@@ -151,6 +188,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
             <MessageBarBody>{message.text}</MessageBarBody>
           </MessageBar>
         )}
+        {newJd}
         <VersionHeader
           icon={<DocumentText24Regular />}
           title="Job description"
@@ -170,6 +208,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
           actions={
             <>
               {base && <Segmented label="View" options={['Clean', 'Compare'] as const} value={view} onChange={setView} />}
+              {addButton}
               {canEditJd(jd) && (
                 <Button
                   appearance="secondary"

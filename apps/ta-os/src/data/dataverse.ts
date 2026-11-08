@@ -28,6 +28,8 @@ import { Ta_marketfindingsService } from '../generated/services/Ta_marketfinding
 import { Ta_applicationsService } from '../generated/services/Ta_applicationsService';
 import { Ta_candidatesService } from '../generated/services/Ta_candidatesService';
 import { Ta_resumesService } from '../generated/services/Ta_resumesService';
+import { removeBlocker } from '../domain/candidates';
+import { deleteBlocker } from '../domain/requisitions';
 import { Ta_criterionsService } from '../generated/services/Ta_criterionsService';
 import { Ta_evidenceitemsService } from '../generated/services/Ta_evidenceitemsService';
 import { Ta_evidenceversionsService } from '../generated/services/Ta_evidenceversionsService';
@@ -60,6 +62,7 @@ import type {
   RunState,
   TaOsData,
   Verdict,
+  RequisitionInput,
 } from './types';
 
 /** Every artifact table shares the Version status choice; the criteria table's map serves for all four. */
@@ -1098,6 +1101,79 @@ export function createDataverseData(): TaOsData {
       return { from: String(out.From ?? ''), to: String(out.To ?? '') };
     },
 
+    async uploadResume(requisitionId, applicationId, file) {
+      const app = unwrap(await Ta_applicationsService.get(guid(applicationId), { select: ['ta_name'] }), 'the application');
+      await attachResume(requisitionId, applicationId, app.ta_name ?? 'Application', file);
+    },
+
+    async removeApplication(applicationId) {
+      const id = guid(applicationId);
+      const app = unwrap(await Ta_applicationsService.get(id, { select: ['ta_queue', 'ta_name'] }), 'the application');
+      const outcomeKind = Number(Object.entries(Ta_activitylogsta_kind).find(([, k]) => k === 'Outcome')?.[0]);
+      const [cards, outcomes] = await Promise.all([
+        Ta_scorecardsService.getAll({ select: ['ta_scorecardid'], filter: `_ta_application_value eq ${id} and statecode eq 0`, top: 1 }),
+        Ta_activitylogsService.getAll({ select: ['ta_activitylogid'], filter: `_ta_application_value eq ${id} and ta_kind eq ${outcomeKind}`, top: 1 }),
+      ]);
+      const blocker = removeBlocker({ queue: queueOf(app), cards: unwrap(cards, 'scorecards'), outcome: unwrap(outcomes, 'outcomes')[0] ?? null });
+      if (blocker) throw new Error(blocker);
+      // Resume and evidence point at the application without cascading; they go first, then the application.
+      const versions = unwrap(await Ta_evidenceversionsService.getAll({ select: ['ta_evidenceversionid'], filter: `_ta_application_value eq ${id}` }), 'evidence versions');
+      for (const v of versions) {
+        const items = unwrap(await Ta_evidenceitemsService.getAll({ select: ['ta_evidenceitemid'], filter: `_ta_evidenceversion_value eq ${guid(v.ta_evidenceversionid)}` }), 'evidence items');
+        for (const i of items) unwrap(await Ta_evidenceitemsService.delete(i.ta_evidenceitemid), 'an evidence item');
+        unwrap(await Ta_evidenceversionsService.delete(v.ta_evidenceversionid), 'an evidence version');
+      }
+      const resumes = unwrap(await Ta_resumesService.getAll({ select: ['ta_resumeid'], filter: `_ta_application_value eq ${id}` }), 'resumes');
+      for (const r of resumes) unwrap(await Ta_resumesService.delete(r.ta_resumeid), 'a resume');
+      unwrap(await Ta_applicationsService.delete(id), 'the application');
+    },
+
+    async createRequisition(input, jdText, actorId) {
+      const id = unwrap(
+        await Ta_requisitionsService.create({
+          statecode: 0,
+          ta_name: input.name.trim(),
+          ta_level: input.level.trim(),
+          ta_location: input.location.trim(),
+          ta_openedat: new Date().toISOString(),
+          ...people(input),
+          ta_correlationid: crypto.randomUUID(),
+        }),
+        'the requisition',
+      ).ta_requisitionid;
+      // Its first status comes from the kernel like every other: Open (no status -> Draft), logged.
+      unwrap(
+        await Ta_TransitionService.ta_Transition('Requisition', id, 'Open', undefined, actorId ?? undefined, 'App', 'Opened in TA OS', crypto.randomUUID()),
+        'ta_Transition',
+      );
+      await createJd(id, jdText);
+      return id;
+    },
+
+    async updateRequisition(requisitionId, input) {
+      unwrap(
+        await Ta_requisitionsService.update(guid(requisitionId), {
+          ta_name: input.name.trim(),
+          ta_level: input.level.trim(),
+          ta_location: input.location.trim(),
+          ...people(input),
+        }),
+        'the requisition',
+      );
+    },
+
+    async deleteRequisition(requisitionId) {
+      const r = unwrap(await Ta_requisitionsService.get(guid(requisitionId), { select: ['ta_status'] }), 'the requisition');
+      const blocker = deleteBlocker(r.ta_status !== undefined ? Ta_requisitionsta_status[r.ta_status] : null);
+      if (blocker) throw new Error(blocker);
+      // Every case-file table has a parental Requisition lookup, so the whole case file goes with it (rule 6).
+      unwrap(await Ta_requisitionsService.delete(guid(requisitionId)), 'the requisition');
+    },
+
+    async addJdVersion(requisitionId, text) {
+      await createJd(guid(requisitionId), text);
+    },
+
     // Adding a candidate is not a queue or status decision, so the app writes the rows itself (ADR 0005), as it writes
     // scorecards. The resume upload starts TA - Auto parse resume, which reads the file and has ta_Redact redact it.
     async addCandidate(requisitionId, file) {
@@ -1149,6 +1225,30 @@ export function createDataverseData(): TaOsData {
       return label;
     },
   };
+}
+
+/** The hiring manager and recruiter lookups; a person not chosen is left as it is. */
+function people(input: RequisitionInput): Record<string, string> {
+  return {
+    ...(input.hiringManagerId ? { 'ta_hiringmanager@odata.bind': `/systemusers(${guid(input.hiringManagerId)})` } : {}),
+    ...(input.recruiterId ? { 'ta_recruiter@odata.bind': `/systemusers(${guid(input.recruiterId)})` } : {}),
+  };
+}
+
+/**
+ * A JD with its text and requisition only, as the back office adds one: TA - Auto extract criteria gives it the next
+ * version, Kind Original and its name, then runs Extract criteria on the newest version.
+ */
+async function createJd(requisitionId: string, text: string): Promise<void> {
+  unwrap(
+    await Ta_jdversionsService.create({
+      statecode: 0,
+      ta_text: text,
+      'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
+      ta_correlationid: crypto.randomUUID(),
+    }),
+    'the job description',
+  );
 }
 
 async function requisitionCode(requisitionId: string): Promise<string> {

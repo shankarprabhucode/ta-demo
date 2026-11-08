@@ -134,3 +134,94 @@ export function AddExistingDialog({
     </Dialog>
   );
 }
+
+/** A newer resume for an application: read and redacted again; matching re-screens it. */
+export function NewResumeDialog({
+  code,
+  busy,
+  error,
+  onUpload,
+  onCancel,
+}: {
+  code: string;
+  busy: boolean;
+  error: string | null;
+  onUpload: (file: File) => void;
+  onCancel: () => void;
+}) {
+  const styles = useStyles();
+  const [file, setFile] = useState<File | null>(null);
+  return (
+    <Dialog open onOpenChange={(_, d) => !d.open && onCancel()}>
+      <DialogSurface>
+        <DialogBody>
+          <DialogTitle>Upload a new resume for {code}</DialogTitle>
+          <DialogContent className={styles.form}>
+            <Body1>
+              The new file is read and redacted, and becomes this application's current resume. Run matching from Overview to screen it again; the earlier
+              evidence stays in the history.
+            </Body1>
+            <Field label="Resume" required hint="PDF, Word or an image of the resume.">
+              <input type="file" accept={RESUME_TYPES} aria-label="Resume file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            </Field>
+            <Caption1 className={styles.muted}>Synthetic resumes only in this proof of concept: never a real person's resume.</Caption1>
+            {error && <Body1 role="alert">{error}</Body1>}
+          </DialogContent>
+          <DialogActions>
+            <Button appearance="secondary" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button appearance="primary" disabled={busy || !file} onClick={() => file && onUpload(file)}>
+              Upload resume
+            </Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+/** Undo a mistaken add. The candidate stays, with any other applications. */
+export function RemoveApplicationDialog({
+  code,
+  requisition,
+  busy,
+  error,
+  onRemove,
+  onCancel,
+}: {
+  code: string;
+  requisition: string;
+  busy: boolean;
+  error: string | null;
+  onRemove: () => void;
+  onCancel: () => void;
+}) {
+  const styles = useStyles();
+  return (
+    <Dialog open onOpenChange={(_, d) => !d.open && onCancel()}>
+      <DialogSurface>
+        <DialogBody>
+          <DialogTitle>
+            Remove {code} from {requisition}?
+          </DialogTitle>
+          <DialogContent className={styles.form}>
+            <Body1>
+              This removes the application and its resume from this requisition. It cannot be undone. The candidate stays, with any applications on other
+              requisitions.
+            </Body1>
+            {error && <Body1 role="alert">{error}</Body1>}
+          </DialogContent>
+          <DialogActions>
+            <Button appearance="secondary" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button appearance="primary" disabled={busy} onClick={onRemove}>
+              Remove application
+            </Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
+  );
+}

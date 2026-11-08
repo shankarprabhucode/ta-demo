@@ -1,9 +1,10 @@
 import { Button, MessageBar, MessageBarBody, Spinner, Tab, TabList, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { ArrowClockwise16Regular, ArrowLeft16Regular } from '@fluentui/react-icons';
+import { ArrowClockwise16Regular, ArrowLeft16Regular, Delete16Regular, Edit16Regular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useState } from 'react';
+import { DeleteRequisitionDialog, RequisitionDialog } from './components/requisition/RequisitionDialogs';
 import { Chip } from './components/ui/Chip';
 import { C } from './components/ui/colors';
-import type { Requisition, TaOsData } from './data/types';
+import type { Requisition, RequisitionInput, TaOsData } from './data/types';
 import { daysSince, formatDay, plural } from './domain/format';
 import type { PendingTarget } from './domain/home';
 import { stageOf } from './domain/stages';
@@ -171,9 +172,65 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   // Home tells the header what it loaded, so the header shows the requisition's people and stage at once.
   const [loaded, setLoaded] = useState<RequisitionHeading | null>(null);
   const onLoaded = useCallback((r: RequisitionHeading) => setLoaded(r), []);
-  const shownReq: Partial<RequisitionHeading> | undefined = loaded?.id === reqId ? loaded : current;
+  // Details saved from the header show at once, on any tab; Overview's next load agrees with them.
+  const [edited, setEdited] = useState<(Partial<RequisitionHeading> & { id: string }) | null>(null);
+  const base: Partial<RequisitionHeading> | undefined = loaded?.id === reqId ? loaded : current;
+  const shownReq: Partial<RequisitionHeading> | undefined = base && edited?.id === reqId ? { ...base, ...edited } : base;
   const opened = shownReq?.openedAt ? `Opened ${formatDay(shownReq.openedAt)} (${plural(daysSince(shownReq.openedAt, new Date()) ?? 0, 'day')})` : null;
   const you = (id: string | null | undefined) => (id && id === actorId ? ' (you)' : '');
+
+  // New requisition, Edit details and Delete: dialogs over any page.
+  const [dialog, setDialog] = useState<{ kind: 'new' | 'edit' | 'delete'; initial?: RequisitionInput } | null>(null);
+  const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const openDialog = async (kind: 'new' | 'edit' | 'delete') => {
+    setDialogError(null);
+    setNotice(null);
+    if (kind !== 'delete' && people.length === 0) setPeople(await data.listPeople().catch(() => []));
+    if (kind === 'edit' && reqId) {
+      const r = (await data.loadHome(reqId)).requisition;
+      setDialog({ kind, initial: { name: r.name, level: r.level ?? '', location: r.location ?? '', hiringManagerId: r.hiringManagerId, recruiterId: r.recruiterId } });
+      return;
+    }
+    setDialog({ kind, initial: { name: '', level: '', location: '', hiringManagerId: actorId, recruiterId: null } });
+  };
+  const runDialog = async (work: () => Promise<void>) => {
+    setDialogBusy(true);
+    setDialogError(null);
+    try {
+      await work();
+      setDialog(null);
+      setRequisitions(await data.listRequisitions());
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      setDialogError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDialogBusy(false);
+    }
+  };
+  const saveRequisition = (input: RequisitionInput, jdText: string) =>
+    runDialog(async () => {
+      if (dialog?.kind === 'edit' && reqId) {
+        await data.updateRequisition(reqId, input);
+        const name = (id: string | null) => people.find((p) => p.id === id)?.name ?? null;
+        setEdited({ id: reqId, ...input, hiringManager: name(input.hiringManagerId), recruiter: name(input.recruiterId) });
+        setNotice('Details saved.');
+        return;
+      }
+      const id = await data.createRequisition(input, jdText, actorId);
+      setNotice('Requisition opened as Draft. Extract criteria is reading the job description; the proposed criteria appear on Criteria for review.');
+      open(id);
+    });
+  const deleteRequisition = () =>
+    runDialog(async () => {
+      if (!reqId) return;
+      const code = shownReq?.code ?? 'The requisition';
+      await data.deleteRequisition(reqId);
+      setReqId(null);
+      setNotice(`${code} and its case file were deleted.`);
+    });
 
   return (
     <div className={styles.root}>
@@ -210,6 +267,14 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
               <h1 className={styles.h1}>{shownReq ? `${shownReq.code} ${shownReq.name}` : ''}</h1>
               {shownReq && <Chip kind="stage">{stageOf(shownReq.status ?? null)}</Chip>}
               <span className={styles.spacer} />
+              <Button appearance="subtle" size="small" icon={<Edit16Regular />} onClick={() => void openDialog('edit')}>
+                Edit details
+              </Button>
+              {(shownReq?.status ?? null) === 'Draft' && (
+                <Button appearance="subtle" size="small" icon={<Delete16Regular />} onClick={() => void openDialog('delete')}>
+                  Delete
+                </Button>
+              )}
               <Button appearance="subtle" size="small" icon={<ArrowClockwise16Regular />} onClick={() => setReloadKey((k) => k + 1)}>
                 Refresh
               </Button>
@@ -237,6 +302,32 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           </div>
         </div>
       )}
+      {notice && (
+        <MessageBar intent="success" className={styles.center}>
+          <MessageBarBody>{notice}</MessageBarBody>
+        </MessageBar>
+      )}
+      {dialog && dialog.kind !== 'delete' && (
+        <RequisitionDialog
+          key={dialog.kind}
+          mode={dialog.kind}
+          initial={dialog.initial!}
+          people={people}
+          busy={dialogBusy}
+          error={dialogError}
+          onSave={(input, jd) => void saveRequisition(input, jd)}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'delete' && (
+        <DeleteRequisitionDialog
+          code={shownReq?.code ?? ''}
+          busy={dialogBusy}
+          error={dialogError}
+          onDelete={() => void deleteRequisition()}
+          onCancel={() => setDialog(null)}
+        />
+      )}
       {error && (
         <MessageBar intent="error" className={styles.center}>
           <MessageBarBody>{error}</MessageBarBody>
@@ -244,9 +335,9 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       )}
       {!requisitions && !error && <Spinner className={styles.center} label="Loading requisitions" />}
       {!reqId && requisitions && section === 'dashboard' && (
-        <Dashboard data={data} reloadKey={reloadKey} actorId={actorId} onOpen={open} onShowAll={() => setSection('requisitions')} />
+        <Dashboard data={data} reloadKey={reloadKey} actorId={actorId} onOpen={open} onShowAll={() => setSection('requisitions')} onNew={() => void openDialog('new')} />
       )}
-      {!reqId && requisitions && section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} />}
+      {!reqId && requisitions && section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} onNew={() => void openDialog('new')} />}
       {!reqId && requisitions && section === 'candidates' && <AllCandidates data={data} reloadKey={reloadKey} onOpen={(r, c) => openCandidate(r, c)} />}
       {!reqId && requisitions && section === 'interviews' && <Interviews data={data} actorId={actorId} reloadKey={reloadKey} onOpen={openScorecard} />}
       {reqId && page === 'home' && (

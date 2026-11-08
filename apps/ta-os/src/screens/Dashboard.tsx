@@ -1,4 +1,5 @@
 import { Body1, Button, Caption1, MessageBar, MessageBarBody, Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Add20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { SectionCard } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
@@ -14,6 +15,7 @@ import { decisions, splitWork, type Decision } from '../domain/work';
 
 const useStyles = makeStyles({
   header: { display: 'flex', alignItems: 'flex-end', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
+  headActions: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
   h1: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0 },
   headText: { flex: '1 1 400px', display: 'flex', flexDirection: 'column', gap: '4px' },
   cols: { display: 'flex', gap: '20px', flexWrap: 'wrap', alignItems: 'flex-start' },
@@ -82,12 +84,14 @@ export function Dashboard({
   actorId,
   onOpen,
   onShowAll,
+  onNew,
 }: {
   data: TaOsData;
   reloadKey: number;
   actorId: string | null;
   onOpen: (id: string, target?: PendingTarget) => void;
   onShowAll: () => void;
+  onNew: () => void;
 }) {
   const styles = useStyles();
   const page = usePage();
@@ -152,9 +156,14 @@ export function Dashboard({
               other people · {plural(alerts.length, 'governance alert')}
             </Body1>
           </div>
-          <Button appearance="secondary" onClick={onShowAll}>
-            All {open.length} open requisitions
-          </Button>
+          <div className={styles.headActions}>
+            <Button appearance="secondary" onClick={onShowAll}>
+              All {open.length} open requisitions
+            </Button>
+            <Button appearance="primary" icon={<Add20Regular />} onClick={onNew}>
+              New requisition
+            </Button>
+          </div>
         </div>
         {!view.scoped && (
           <StatusBanner tone="info" lead="You are not the recruiter or hiring manager on any open requisition.">

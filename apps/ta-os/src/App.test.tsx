@@ -160,6 +160,28 @@ describe('Requisition candidates', () => {
     await waitFor(() => expect(within(list).getByRole('row', { name: 'C-0007' })).toBeTruthy());
   });
 
+  it('removes an application nobody has acted on, and says why the others stay', async () => {
+    const list = await openCandidates();
+    fireEvent.click(within(list).getByRole('button', { name: 'C-0003' }));
+    expect(await screen.findByText(/Not removable: Interviewers are assigned/)).toBeTruthy();
+    fireEvent.click(within(list).getByRole('button', { name: 'C-0004' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove application' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove application' }));
+    expect(await screen.findByText('C-0004 was removed from REQ-0001.')).toBeTruthy();
+    await waitFor(() => expect(within(list).queryByRole('row', { name: 'C-0004' })).toBeNull());
+  });
+
+  it('uploads a newer resume for an application', async () => {
+    const list = await openCandidates();
+    fireEvent.click(within(list).getByRole('button', { name: 'C-0002' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload new resume' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Resume file'), { target: { files: [new File(['synthetic'], 'synthetic.pdf')] } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Upload resume' }));
+    expect(await screen.findByText(/New resume uploaded for C-0002/)).toBeTruthy();
+  });
+
   it('adds a candidate who applied to another requisition', async () => {
     const list = await openCandidates();
     fireEvent.click(screen.getByRole('button', { name: 'Add existing candidate' }));
@@ -311,7 +333,7 @@ describe('Interview kit', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish kit' }));
     expect(await screen.findByText('Interview kit v2 published.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Publish kit' })).toBeNull());
-    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit (?!details)/ })).toBeNull();
   });
 
   it('edits a rubric level before publishing', async () => {
@@ -568,6 +590,70 @@ describe('All candidates', () => {
     expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'All candidates' }));
     expect(await screen.findByRole('textbox', { name: 'Search candidates' })).toBeTruthy();
+  });
+});
+
+describe('Adding and editing requisitions', () => {
+  async function fill(dialog: HTMLElement) {
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Role title/ }), { target: { value: 'Site reliability engineer (synthetic)' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Level/ }), { target: { value: 'Senior' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Location/ }), { target: { value: 'Toronto' } });
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Recruiter' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Recruiter 1 (synthetic)' }));
+  }
+
+  it('opens a new requisition with its JD, and refuses one without the required details', async () => {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Requisitions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New requisition' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open requisition' }));
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/Role title is required\..*Paste the job description\./);
+    await fill(dialog);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Job description/ }), { target: { value: 'A synthetic job description.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open requisition' }));
+    expect(await screen.findByText(/Requisition opened as Draft/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0003 Site reliability engineer (synthetic)' })).toBeTruthy();
+  });
+
+  it('edits the details from the header, never the stage', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
+    const dialog = await screen.findByRole('dialog');
+    const level = within(dialog).getByRole('textbox', { name: /Level/ }) as HTMLInputElement;
+    expect(level.value).toBe('Senior');
+    fireEvent.change(level, { target: { value: 'Staff' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save details' }));
+    expect(await screen.findByText('Details saved.')).toBeTruthy();
+    expect(await screen.findByText(/^Staff · Toronto/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('deletes a Draft requisition only after its code is typed', async () => {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Requisitions' }));
+    const table = await screen.findByRole('table', { name: 'Requisitions' });
+    fireEvent.click(within(table).getByText('REQ-0002 Data analyst (synthetic)'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0002 Data analyst (synthetic)' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog');
+    const del = within(dialog).getByRole('button', { name: 'Delete requisition' }) as HTMLButtonElement;
+    expect(del.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'REQ-0002' } });
+    fireEvent.click(del);
+    expect(await screen.findByText('REQ-0002 and its case file were deleted.')).toBeTruthy();
+  });
+});
+
+describe('New JD version', () => {
+  it('adds a revised original JD', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Job description' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New JD version' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Job description/ }), { target: { value: 'A revised synthetic job description.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add version' }));
+    expect(await screen.findByText(/New JD version added/)).toBeTruthy();
   });
 });
 

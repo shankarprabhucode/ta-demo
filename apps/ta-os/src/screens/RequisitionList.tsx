@@ -1,5 +1,5 @@
-import { Body1, Caption1, Input, MessageBar, MessageBarBody, Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
-import { Search20Regular } from '@fluentui/react-icons';
+import { Body1, Button, Caption1, Input, MessageBar, MessageBarBody, Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Add20Regular, Search20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { FilterBar } from '../components/dashboard/FilterBar';
 import { usePage } from '../components/page/styles';
@@ -14,6 +14,7 @@ import { filterRows, listRows, type ListFilter } from '../domain/requisitions';
 import { stageOf } from '../domain/stages';
 
 const useStyles = makeStyles({
+  headRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
   h1: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0 },
   bar: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL, flexWrap: 'wrap' },
   search: { minWidth: '280px' },
@@ -48,7 +49,7 @@ const useStyles = makeStyles({
 });
 
 /** Every requisition, with the filters that used to sit on the dashboard. */
-export function RequisitionList({ data, reloadKey, onOpen }: { data: TaOsData; reloadKey: number; onOpen: (id: string) => void }) {
+export function RequisitionList({ data, reloadKey, onOpen, onNew }: { data: TaOsData; reloadKey: number; onOpen: (id: string) => void; onNew: () => void }) {
   const styles = useStyles();
   const page = usePage();
   const [homes, setHomes] = useState<HomeData[] | null>(null);
@@ -76,7 +77,12 @@ export function RequisitionList({ data, reloadKey, onOpen }: { data: TaOsData; r
   return (
     <div className={page.root}>
       <div className={page.page}>
-        <h1 className={styles.h1}>Requisitions</h1>
+        <div className={styles.headRow}>
+          <h1 className={styles.h1}>Requisitions</h1>
+          <Button appearance="primary" icon={<Add20Regular />} onClick={onNew}>
+            New requisition
+          </Button>
+        </div>
         {error && (
           <MessageBar intent="error">
             <MessageBarBody>{error}</MessageBarBody>
