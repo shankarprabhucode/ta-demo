@@ -69,20 +69,28 @@ def delete_rows(dv: Dataverse, entity_set: str, key: str, filter_: str, dry: boo
         dv.call("DELETE", f"{entity_set}({r[key]})", in_solution=False)
 
 
+def has_old_lookup(dv: Dataverse, table: str) -> bool:
+    return bool(dv.get(f"EntityDefinitions(LogicalName='{table}')/Attributes(LogicalName='{OLD}')?$select=MetadataId"))
+
+
 def rows(dv: Dataverse, dry: bool) -> None:
+    """Safe to rerun: a table whose old lookup is already gone has no candidate rows left to find."""
     has = "_ta_candidate_value ne null"
-    delete_rows(dv, "ta_activitylogs", "ta_activitylogid", has, dry)
-    cards = dv.get_all(f"ta_scorecards?$select=ta_scorecardid&$filter={has}")
-    for c in cards:
-        delete_rows(dv, "ta_scorecarditems", "ta_scorecarditemid", f"_ta_scorecard_value eq {c['ta_scorecardid']}", dry)
-    delete_rows(dv, "ta_scorecards", "ta_scorecardid", has, dry)
-    delete_rows(dv, "ta_kitquestions", "ta_kitquestionid", has, dry)
-    versions = dv.get_all(f"ta_evidenceversions?$select=ta_evidenceversionid&$filter={has}")
-    for v in versions:
-        delete_rows(dv, "ta_evidenceitems", "ta_evidenceitemid", f"_ta_evidenceversion_value eq {v['ta_evidenceversionid']}", dry)
-    # A candidate's Current resume and Current evidence are cleared as these go (remove link); the candidates go last.
-    delete_rows(dv, "ta_evidenceversions", "ta_evidenceversionid", has, dry)
-    delete_rows(dv, "ta_resumes", "ta_resumeid", has, dry)
+    if has_old_lookup(dv, "ta_activitylog"):
+        delete_rows(dv, "ta_activitylogs", "ta_activitylogid", has, dry)
+    if has_old_lookup(dv, "ta_scorecard"):
+        for c in dv.get_all(f"ta_scorecards?$select=ta_scorecardid&$filter={has}"):
+            delete_rows(dv, "ta_scorecarditems", "ta_scorecarditemid", f"_ta_scorecard_value eq {c['ta_scorecardid']}", dry)
+        delete_rows(dv, "ta_scorecards", "ta_scorecardid", has, dry)
+    if has_old_lookup(dv, "ta_kitquestion"):
+        delete_rows(dv, "ta_kitquestions", "ta_kitquestionid", has, dry)
+    if has_old_lookup(dv, "ta_evidenceversion"):
+        for v in dv.get_all(f"ta_evidenceversions?$select=ta_evidenceversionid&$filter={has}"):
+            delete_rows(dv, "ta_evidenceitems", "ta_evidenceitemid", f"_ta_evidenceversion_value eq {v['ta_evidenceversionid']}", dry)
+        # A candidate's Current evidence and Current resume are cleared as these go (remove link); the candidates go last.
+        delete_rows(dv, "ta_evidenceversions", "ta_evidenceversionid", has, dry)
+    if has_old_lookup(dv, "ta_resume"):
+        delete_rows(dv, "ta_resumes", "ta_resumeid", has, dry)
     delete_rows(dv, "ta_candidates", "ta_candidateid", "ta_candidateid ne null", dry)
 
 
@@ -104,6 +112,10 @@ def strip_form(xml: str, attrs: set[str]) -> str:
     for a in attrs:
         xml = re.sub(rf'<control\b[^>]*datafieldname="{a}"[^>]*/>', "", xml)
     return xml
+
+
+def strip_subgrids(xml: str) -> str:
+    return re.sub(r"<cell\b.*?</cell>", lambda m: "" if "<TargetEntityType>" in m.group(0) else m.group(0), xml, flags=re.S)
 
 
 def strip_view(fetch: str, layout: str, attrs: set[str]) -> tuple[str, str]:
@@ -136,11 +148,13 @@ def clear_dependents(dv: Dataverse, deps: list[dict], dry: bool, old_entity_id: 
         seen.add((kind, oid))
         if kind == FORM:
             form = dv.get(f"systemforms({oid})?$select=name,objecttypecode,formxml")
-            if not form or form["objecttypecode"] == OLD:
+            if not form:
                 continue
             print(f"form        strip {form['objecttypecode']} {form['name']!r}")
             if not dry:
-                dv.update("systemforms", oid, {"formxml": strip_form(form["formxml"], attrs)})
+                # The old table's own form goes with it, but its subgrids hold the lookups on other tables until then.
+                xml = strip_subgrids(form["formxml"]) if form["objecttypecode"] == OLD else strip_form(form["formxml"], attrs)
+                dv.update("systemforms", oid, {"formxml": xml})
         elif kind == VIEW:
             view = dv.get(f"savedqueries({oid})?$select=name,returnedtypecode,fetchxml,layoutxml,isdefault,iscustomizable")
             if not view or view["returnedtypecode"] == OLD:
@@ -157,13 +171,25 @@ def clear_dependents(dv: Dataverse, deps: list[dict], dry: bool, old_entity_id: 
             if not dry:
                 dv.update("sitemaps", oid, {"sitemapxml": strip_sitemap(sm["sitemapxml"])})
         elif kind == APP_MODULE:
-            app = dv.get(f"appmodules({oid})?$select=name")
+            app = dv.get(f"appmodules({oid})?$select=name,uniquename")
             print(f"app         drop  {OLD} from {app['name'] if app else oid}")
             if not dry:
+                # The app's own menu first (step 4 writes it again), then the component, then publish the app: the
+                # removal only counts once the app is published.
+                for sm in dv.get_all(
+                    f"sitemaps?$select=sitemapid,sitemapxml&$filter=sitemapnameunique eq '{app['uniquename'] if app else ''}'"
+                ):
+                    dv.update("sitemaps", sm["sitemapid"], {"sitemapxml": strip_sitemap(sm["sitemapxml"])})
                 dv.call(
                     "POST",
                     "RemoveAppComponents",
                     {"AppId": oid, "Components": [{"@odata.type": "Microsoft.Dynamics.CRM.entity", "entityid": old_entity_id}]},
+                    in_solution=False,
+                )
+                dv.call(
+                    "POST",
+                    "PublishXml",
+                    {"ParameterXml": f"<importexportxml><appmodules><appmodule>{oid}</appmodule></appmodules></importexportxml>"},
                     in_solution=False,
                 )
         elif kind == WORKFLOW:
@@ -222,7 +248,15 @@ def run(dv: Dataverse, dry: bool) -> None:
         for item in left:
             print(f"  {item}")
         sys.exit(1)
-    dv.call("DELETE", f"EntityDefinitions(LogicalName='{OLD}')", in_solution=False)
+    try:
+        dv.call("DELETE", f"EntityDefinitions(LogicalName='{OLD}')", in_solution=False)
+    except RuntimeError:
+        # RemoveAppComponents answers 204 but on TA-Dev left the table in the model-driven app; the designer removes it.
+        print(
+            "\nSTOPPED: the TA OS model-driven app still lists the old Candidate table. In make.powerapps.com open the app "
+            "TA OS in the app designer, remove the Candidate table (Data, or its Candidates page), Save and Publish, then run this again."
+        )
+        sys.exit(1)
     print(f"table       deleted {OLD} (old Candidate)")
     dv.publish_all()
     print("\nNext: make build-env ENV_URL=... ACCOUNT=... FROM=2 (add DEMO=1 for the ready-to-present state)")
