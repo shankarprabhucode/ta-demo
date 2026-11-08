@@ -53,10 +53,10 @@ For each command below: select it, set **Visibility** to **Hide**, then **Save a
 | Evidence version, Evidence item | New, Add existing |
 | Interview kit, Kit question | New, Add existing |
 | Activity log | New, Add existing |
-| JD version, Candidate, Resume, Scorecard | Add existing (keep New) |
+| JD version, Application, Resume, Scorecard | Add existing (keep New) |
 
 Then **Publish** the app. In the app, the Criteria, Market, Interviews and Activity tabs of a requisition show their
-lists without the two buttons; the JD and Candidates tabs keep "New".
+lists without the two buttons; the JD and Applications tabs keep "New".
 
 (The command designer is the supported way to change these buttons. It stores them in the app's command component
 library, which the provision scripts do not generate.)

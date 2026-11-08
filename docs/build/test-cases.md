@@ -8,9 +8,9 @@ Tick each one. Where a test fails, note what you saw next to it.
 - [ ] New requisition: name `Senior data engineer`, status Draft, yourself as hiring manager and recruiter. Save. The code reads `REQ-0001`.
 - [ ] Open it: Case file tab shows six subgrids (JD versions, Criteria versions, Candidates, Interview kits, Market briefs, Activity log).
 - [ ] In JD versions, New: Name `REQ-0001 JD v1 original`, Version 1, Kind `Original`, Version status Draft, paste the JD text. Save. It appears in the subgrid.
-- [ ] In Candidates, New, Save. The code reads `C-0001`, Queue empty.
-- [ ] On that candidate, Resumes, New, upload `C-0001.pdf` to Original file. Save and reopen: the file is there.
-- [ ] Delete the test candidate: its resume disappears with it (parental delete).
+- [ ] In TA OS, a requisition's Candidates tab, Add candidate with a synthetic PDF. A candidate code appears (`C-1000` or next), queue Unscreened; the Resume row reaches Parse status Parsed.
+- [ ] Add existing candidate on a second requisition: the same code appears there, with its own application and resume; adding them again is refused.
+- [ ] Delete the test application in the back office: its resume goes with it (parental delete); the candidate stays. Deleting a candidate who still has an application is refused.
 
 ## T2. Prompt (step 3, part A)
 

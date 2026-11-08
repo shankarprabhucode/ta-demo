@@ -1,6 +1,6 @@
 # Data model (POC)
 
-One Dataverse solution, `TA OS`, prefix `ta`. Sixteen tables. No security roles, business units, teams or column security: every demo user is a system administrator on the environment. Access control is phase 2.
+One Dataverse solution, `TA OS`, prefix `ta`. Seventeen tables. No security roles, business units, teams or column security: every demo user is a system administrator on the environment. Access control is phase 2.
 
 Read in this order: `naming.md`, `tables.md`, `transitions.md`, `erd.md`.
 

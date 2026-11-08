@@ -24,7 +24,7 @@ make.powerapps.com under the gear icon > Session details > Instance url.
 | | `model.py` | every table and column | `data-model/tables.md` | |
 | 0 | `00_preflight.py` | nothing: reads the environment (type, group, connector policy hint), connections, AI Builder, .NET SDK | | prints ACTION lines for what an admin must do |
 | 1 | `01_choices.py` | publisher, solution, 15 global choices | `dv.CHOICES` | |
-| 2 | `02_tables.py` | 16 tables, columns, relationships | `model.TABLES` | |
+| 2 | `02_tables.py` | 17 tables, columns, relationships, the Application alternate key | `model.TABLES`, `model.KEYS` | |
 | 3 | `03_views_forms.py` | default view and main form per table, Case file subgrids | `FORMS`, `VIEWS`, `SUBGRIDS` | file columns on two forms |
 | 4 | `04_app.py` | navigation and tables of the model-driven app | `NAV` | the empty app, if the API refuses to create it |
 | 5 | `05_market_data.py` | 56 market data points | `evals/synthetic/output/market/datapoints.csv` | |
@@ -33,7 +33,7 @@ make.powerapps.com under the gear icon > Session details > Instance url.
 | 7 | `07_flows.py` | 5 button flows and the Dataverse connection reference (assigned automatically) | `flows/README.md` | a Microsoft Dataverse connection; the connector policy allowing "Perform an unbound action" |
 | 10 | `10_agent.py` | 3 agent tools as Copilot Studio flows: requisition summary, pending decisions, create requisition | `cards/new-requisition.json` | the agent itself, by hand (`docs/build/05-teams-agent-cards.md`) |
 | 11 | `11_cards.py` | 5 decision card flows, the Teams connection reference (assigned automatically) and the `ta_CodeAppUrl` environment variable | `cards/*.json` | a Microsoft Teams connection; the code app pushed (`docs/build/07-code-app.md`) for the candidate card to open it |
-| 8 | `08_demo_data.py` | demo requisition (opened by `ta_Transition`), JD v1, candidates with resumes; after matching and a kit, two candidates in Interview and synthetic scorecards. `--demo-state` also runs the AI buttons and seeds the decisions in between (logged as demo data) | `evals/synthetic/output` | without `--demo-state`: the clicks, then rerun step 8 for scorecards |
+| 8 | `08_demo_data.py` | demo requisition (opened by `ta_Transition`), JD v1, candidates and their applications with resumes; after matching and a kit, two candidates in Interview and synthetic scorecards. `--demo-state` also runs the AI buttons and seeds the decisions in between (logged as demo data) | `evals/synthetic/output` | without `--demo-state`: the clicks, then rerun step 8 for scorecards |
 | | `build_env.py` | runs 0-6, 9, 7, 10, 11, 8 in order, skips what needs a hand first, prints what is left | | |
 
 ## What a person does once per environment
@@ -57,6 +57,12 @@ prints what is in the environment when something needs adjusting.
 
 Step 9 makes the strong-name key `kernel/TA.Kernel.Plugins/TA.Kernel.Plugins.snk` on its first run. It is git-ignored;
 keep it, because Dataverse updates the assembly in place only while the key stays the same.
+
+## Migrations for an environment built earlier
+
+`provision/migrations/` holds one-off scripts for an environment built before a data model change. New environments
+never need them. `0005_candidate.py` (ADR 0005) removes the old one-requisition Candidate table, which the person table
+reuses the name of, and its candidate-side rows; then `make build-env ... FROM=2` rebuilds. It has `--dry-run`.
 
 ## Moving to another tenant
 

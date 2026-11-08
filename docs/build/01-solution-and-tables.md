@@ -64,17 +64,21 @@ The **Requisition** lookup on every child table must be made parental: open the 
 ### Create in this order
 
 1. **Requisition** (no lookups to our tables yet; add `Current criteria version` and `Current JD version` after step 4).
-2. **Activity log** (Requisition lookup → parental; Candidate lookup is added after step 6).
+2. **Activity log** (Requisition lookup → parental; Application lookup is added after step 6).
 3. **JD version** (Requisition parental; `Based on JD version` is a lookup to itself; `Criteria version` lookup added after step 4).
 4. **Criteria version** (Requisition parental; JD version lookup). Now go back and add `Current criteria version`, `Current JD version` to Requisition and `Criteria version` to JD version.
 5. **Criterion** (Requisition parental; Criteria version lookup).
-6. **Candidate** (Requisition parental; `Current evidence version` added after step 8). Add `Candidate` lookup to Activity log now.
-7. **Resume** (Requisition parental; Candidate lookup; Original file as File).
-8. **Evidence version** (Requisition parental; Candidate; Criteria version). Add `Current evidence version` to Candidate.
+6. **Candidate**, the person (no Requisition lookup: it holds no requisition data, ADR 0005; Candidate code
+   autonumber `C-{SEQNUM:4}`, External ref), then **Application**, one candidate on one requisition (Requisition
+   parental; Candidate lookup, required, behaviour **Referential, Restrict Delete**; Application code autonumber
+   `APP-{SEQNUM:4}`; Queue; `Current evidence version` and `Current resume` added after steps 7 and 8; alternate key
+   Requisition + Candidate). Add the `Application` lookup to Activity log now.
+7. **Resume** (Requisition parental; Application lookup; Original file as File).
+8. **Evidence version** (Requisition parental; Application; Criteria version). Add `Current evidence version` to Application.
 9. **Evidence item** (Requisition parental; Evidence version; Criterion).
 10. **Interview kit** (Requisition parental; Criteria version).
-11. **Kit question** (Requisition parental; Interview kit; Criterion; Candidate; Evidence item).
-12. **Scorecard** (Requisition parental; Candidate; Interview kit; Interviewer → User).
+11. **Kit question** (Requisition parental; Interview kit; Criterion; Application; Evidence item).
+12. **Scorecard** (Requisition parental; Application; Interview kit; Interviewer → User).
 13. **Scorecard item** (Requisition parental; Scorecard; Criterion).
 
 Market data point, Market brief and Market finding come later, with the market flow.

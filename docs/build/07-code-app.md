@@ -19,10 +19,10 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   where the viewer is recruiter or hiring manager; everyone else sees all open ones, with a note.
 - **Requisitions** (`?page=requisitions`): every requisition with stage, people, queue counts, what waits and when it
   opened; Open, All or Closed, search, and the filters that used to be on the dashboard.
-- **Candidates** (`?page=candidates`): every candidate on every requisition by ID, with requisition, stage, queue, time
-  in queue, scorecard status (received of assigned, never ratings) and outcome; Open, All or Closed, filters by queue
-  and requisition, search by code, sort by ID or longest in queue. Opening one opens its record on the requisition's
-  Candidates tab. Uses the same query as the Dashboard.
+- **Candidates** (`?page=candidates`): every candidate (the person, ADR 0005) once by code, with each application:
+  requisition, stage, queue, time in queue, scorecard status (received of assigned, never ratings) and outcome; Open,
+  All or Closed, filters by queue and requisition, search by code, sort by ID or longest in queue. Opening an
+  application opens its record on that requisition's Candidates tab. Uses the same query as the Dashboard.
 - **Interviews** (`?page=interviews`): the viewer's scorecards across requisitions; opening one opens the scorecard.
 - **Requisition header**: back link, code and name, stage chip, level · location · opened · hiring manager · recruiter
   (you), Refresh, and the tabs Overview · Job description · Criteria · Market · Screening · Candidates · Interview kit ·
@@ -41,14 +41,18 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
 - **Market** (`?page=market&reqId=`): inputs behind View inputs; figures as tiles from the source data points; findings
   by category with one source line; a sentence whose number disagrees with its source is flagged; confidence shown only
   when it varies. Acknowledge runs `TA - App brief acknowledge`.
-- **Screening** (`?page=queues&reqId=&candidateId=`): a matrix, one column per must-have with Met, Partly or Unclear,
+- **Screening** (`?page=queues&reqId=&applicationId=`): a matrix, one column per must-have with Met, Partly or Unclear,
   grouped by queue with the recruiter's decisions first; Why opens the evidence rule, what was found and the verified
   quote. Select candidates, give a reason, then Move to Interview or Hold: one `ta_Transition` call per candidate, each
   logged with the reason. Sort by decision or ID only. The board stays as a second view.
-- **Candidates tab** (`?page=candidates&reqId=&candidateId=`): one row per candidate (queue, time in queue, scorecard
+- **Candidates tab** (`?page=candidates&reqId=&applicationId=`): one row per candidate's application (queue, time in queue, scorecard
   status, outcome, latest activity). Opening one shows its record: the evidence version and each criterion with the
-  verified quote, its interviewers with kit version and due date, the outcome and reason, and its own activity. Read
-  only: Open in Screening and Open Ratings take you to where those decisions are made.
+  verified quote, its interviewers with kit version and due date, the outcome and reason, its own activity, and the
+  candidate's applications on other requisitions. Open in Screening and Open Ratings take you to where decisions are
+  made. **Add candidate** uploads a resume: a new candidate, an application and a resume, written by the app; the upload
+  starts `TA - Auto parse resume`. **Add existing candidate** picks someone who applied elsewhere: a new application
+  here with a copy of their newest resume, read and screened again against this requisition's criteria. A second
+  application for the same candidate is refused (alternate key).
 - **Interview kit** (`?page=kit&reqId=`): questions by criterion with the rubric behind a toggle, probes per candidate, a
   warning when pending scorecards are on an older kit; Publish and Request changes run `TA - App kit decision`.
 - **Ratings** (`?page=ratings&reqId=`): candidates by readiness (ready, waiting on scorecards, decided); submitted
