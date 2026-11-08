@@ -7,9 +7,9 @@ using Microsoft.Xrm.Sdk.Query;
 namespace TA.Kernel.Plugins;
 
 /// <summary>
-/// Custom API ta_Screen. Input: EvidenceVersionId. Verifies every evidence item's quote against the candidate's
+/// Custom API ta_Screen. Input: EvidenceVersionId. Verifies every evidence item's quote against the application's
 /// redacted resume (the newest one with redacted text, as matching reads it), writes final verdicts, triages against
-/// the must-haves of the criteria version the evidence was built from, moves the candidate queue through the
+/// the must-haves of the criteria version the evidence was built from, moves the application queue through the
 /// transition rules and logs it. Outputs: Queue, Reason.
 /// </summary>
 public sealed class ScreenPlugin : IPlugin
@@ -22,12 +22,12 @@ public sealed class ScreenPlugin : IPlugin
 
         var versionId = Guid.Parse((string)context.InputParameters["EvidenceVersionId"]);
         var version = service.Retrieve(
-            "ta_evidenceversion", versionId, new ColumnSet("ta_candidate", "ta_requisition", "ta_version", "ta_correlationid", "ta_criteriaversion"));
-        var candidateRef = version.GetAttributeValue<EntityReference>("ta_candidate");
+            "ta_evidenceversion", versionId, new ColumnSet("ta_application", "ta_requisition", "ta_version", "ta_correlationid", "ta_criteriaversion"));
+        var applicationRef = version.GetAttributeValue<EntityReference>("ta_application");
         var requisitionRef = version.GetAttributeValue<EntityReference>("ta_requisition");
         var correlationId = version.GetAttributeValue<string>("ta_correlationid");
 
-        var resume = QueryResume(service, candidateRef.Id);
+        var resume = QueryResume(service, applicationRef.Id);
         var parseSucceeded = resume is not null
             && resume.GetAttributeValue<OptionSetValue>("ta_parsestatus") is { } ps
             && Choices.Label(Choices.ParseStatus, ps.Value) == "Parsed";
@@ -61,18 +61,18 @@ public sealed class ScreenPlugin : IPlugin
         versionUpdate["ta_verifierversion"] = KernelVersion.Value;
         service.Update(versionUpdate);
 
-        var candidate = service.Retrieve("ta_candidate", candidateRef.Id, new ColumnSet("ta_queue"));
-        var currentQueue = candidate.GetAttributeValue<OptionSetValue>("ta_queue") is { } q ? Choices.Label(Choices.Queue, q.Value) : string.Empty;
+        var application = service.Retrieve("ta_application", applicationRef.Id, new ColumnSet("ta_queue"));
+        var currentQueue = application.GetAttributeValue<OptionSetValue>("ta_queue") is { } q ? Choices.Label(Choices.Queue, q.Value) : string.Empty;
 
-        var candidateUpdate = new Entity("ta_candidate", candidateRef.Id);
-        candidateUpdate["ta_currentevidenceversion"] = new EntityReference("ta_evidenceversion", versionId);
-        service.Update(candidateUpdate);
+        var applicationUpdate = new Entity("ta_application", applicationRef.Id);
+        applicationUpdate["ta_currentevidenceversion"] = new EntityReference("ta_evidenceversion", versionId);
+        service.Update(applicationUpdate);
 
         var actions = Transitions.TriageActions(currentQueue);
         foreach (var action in actions)
         {
             var to = action == "Triage" ? result.Queue : null;
-            TransitionPlugin.Apply(service, Scope.Candidate, candidateRef.Id, action, to, null, "Kernel", result.Reason, correlationId);
+            TransitionPlugin.Apply(service, Scope.Application, applicationRef.Id, action, to, null, "Kernel", result.Reason, correlationId);
         }
 
         var queue = actions.Count == 0 ? currentQueue : result.Queue;
@@ -81,11 +81,11 @@ public sealed class ScreenPlugin : IPlugin
         context.OutputParameters["Reason"] = reason;
     }
 
-    /// <summary>The resume matching read: the candidate's newest one with redacted text.</summary>
-    private static Entity? QueryResume(IOrganizationService service, Guid candidateId)
+    /// <summary>The resume matching read: the application's newest one with redacted text.</summary>
+    private static Entity? QueryResume(IOrganizationService service, Guid applicationId)
     {
         var query = new QueryExpression("ta_resume") { ColumnSet = new ColumnSet("ta_parsestatus", "ta_redactedtext"), TopCount = 1 };
-        query.Criteria.AddCondition("ta_candidate", ConditionOperator.Equal, candidateId);
+        query.Criteria.AddCondition("ta_application", ConditionOperator.Equal, applicationId);
         query.Criteria.AddCondition("ta_redactedtext", ConditionOperator.NotNull);
         query.AddOrder("createdon", OrderType.Descending);
         return service.RetrieveMultiple(query).Entities.FirstOrDefault();

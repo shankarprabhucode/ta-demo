@@ -9,7 +9,7 @@ internal static class Log
     public static Guid Write(
         IOrganizationService service,
         Guid requisitionId,
-        Guid? candidateId,
+        Guid? applicationId,
         string kind,
         string action,
         string? fromValue,
@@ -25,9 +25,9 @@ internal static class Log
         var row = new Entity("ta_activitylog");
         row["ta_name"] = $"{action} at {DateTime.UtcNow:u}";
         row["ta_requisition"] = new EntityReference("ta_requisition", requisitionId);
-        if (candidateId.HasValue)
+        if (applicationId.HasValue)
         {
-            row["ta_candidate"] = new EntityReference("ta_candidate", candidateId.Value);
+            row["ta_application"] = new EntityReference("ta_application", applicationId.Value);
         }
 
         row["ta_kind"] = new OptionSetValue(Choices.Value(Choices.LogKind, kind));

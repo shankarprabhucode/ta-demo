@@ -20,6 +20,14 @@ public class TransitionsTests
         Assert.Equal(expected, Transitions.Apply(Scope.Requisition, from, action));
     }
 
+    [Fact]
+    public void Scopes_are_requisition_and_application()
+    {
+        // ta_Transition parses the Scope input by name; the old "Candidate" scope is gone (ADR 0005).
+        Assert.True(System.Enum.TryParse<Scope>("Application", true, out var scope) && scope == Scope.Application);
+        Assert.False(System.Enum.TryParse<Scope>("Candidate", true, out _));
+    }
+
     [Theory]
     [InlineData("Draft", "LockCriteria")]
     [InlineData("Closed", "Reopen")]
@@ -38,9 +46,9 @@ public class TransitionsTests
     [InlineData("Needs review", "PutOnHold", "Hold")]
     [InlineData("Hold", "ReturnToReview", "Needs review")]
     [InlineData("Interview", "Retriage", "Unscreened")]
-    public void Candidate_allowed_transitions(string from, string action, string expected)
+    public void Application_allowed_transitions(string from, string action, string expected)
     {
-        Assert.Equal(expected, Transitions.Apply(Scope.Candidate, from, action));
+        Assert.Equal(expected, Transitions.Apply(Scope.Application, from, action));
     }
 
     [Theory]
@@ -50,13 +58,13 @@ public class TransitionsTests
     [InlineData("Needs review")]
     public void Triage_moves_an_unscreened_candidate_to_the_requested_queue(string target)
     {
-        Assert.Equal(target, Transitions.Apply(Scope.Candidate, "Unscreened", "Triage", target));
+        Assert.Equal(target, Transitions.Apply(Scope.Application, "Unscreened", "Triage", target));
     }
 
     [Fact]
     public void Triage_refuses_interview_as_a_target()
     {
-        Assert.Throws<TransitionNotAllowedException>(() => Transitions.Apply(Scope.Candidate, "Unscreened", "Triage", "Interview"));
+        Assert.Throws<TransitionNotAllowedException>(() => Transitions.Apply(Scope.Application, "Unscreened", "Triage", "Interview"));
     }
 
     [Theory]
@@ -64,9 +72,9 @@ public class TransitionsTests
     [InlineData("Unscreened", "Retriage")]
     [InlineData("Interview", "ReturnToReview")]
     [InlineData("Mixed", "Reject")]
-    public void Candidate_refused_transitions(string from, string action)
+    public void Application_refused_transitions(string from, string action)
     {
-        Assert.Throws<TransitionNotAllowedException>(() => Transitions.Apply(Scope.Candidate, from, action));
+        Assert.Throws<TransitionNotAllowedException>(() => Transitions.Apply(Scope.Application, from, action));
     }
 
     [Fact]

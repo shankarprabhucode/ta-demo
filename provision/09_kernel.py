@@ -43,13 +43,13 @@ CUSTOM_APIS: dict[str, tuple[str, str, list[tuple[str, bool]], list[tuple[str, i
     ),
     "ta_Screen": (
         "ScreenPlugin",
-        "Verifies every quote of an evidence version, sets final verdicts and triages the candidate.",
+        "Verifies every quote of an evidence version, sets final verdicts and triages the application.",
         [("EvidenceVersionId", False)],
         [("Queue", STRING), ("Reason", STRING)],
     ),
     "ta_Transition": (
         "TransitionPlugin",
-        "The only writer of Requisition status and Candidate queue; checks the allowed transitions and logs each one.",
+        "The only writer of Requisition status and Application queue; checks the allowed transitions and logs each one.",
         [
             ("Scope", False),
             ("TargetId", False),

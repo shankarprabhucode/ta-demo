@@ -34,7 +34,7 @@ public class TriageActionsTests
     [Fact]
     public void A_candidate_with_no_queue_counts_as_unscreened()
     {
-        Assert.Equal("Mixed", Transitions.Apply(Scope.Candidate, string.Empty, "Triage", "Mixed"));
+        Assert.Equal("Mixed", Transitions.Apply(Scope.Application, string.Empty, "Triage", "Mixed"));
     }
 
     [Fact]

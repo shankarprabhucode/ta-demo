@@ -7,7 +7,7 @@ using Microsoft.Xrm.Sdk.Query;
 namespace TA.Kernel.Plugins;
 
 /// <summary>
-/// Custom API ta_Transition. Inputs: Scope ("Requisition" | "Candidate"), TargetId, Action, To (Triage and Advance),
+/// Custom API ta_Transition. Inputs: Scope ("Requisition" | "Application"), TargetId, Action, To (Triage and Advance),
 /// ActorId (empty for flows), Source ("App" | "Card" | "Flow" | "Kernel"), Comment, CorrelationId.
 /// Action "Advance" walks a requisition forward to To through the allowed rules, one log row per step.
 /// Outputs: From, To, LogId (the last log row; empty when nothing changed).
@@ -132,11 +132,11 @@ public sealed class TransitionPlugin : IPlugin
         string? comment,
         string? correlationId)
     {
-        var table = scope == Scope.Requisition ? "ta_requisition" : "ta_candidate";
+        var table = scope == Scope.Requisition ? "ta_requisition" : "ta_application";
         var column = scope == Scope.Requisition ? "ta_status" : "ta_queue";
         var choice = scope == Scope.Requisition ? Choices.RequisitionStatus : Choices.Queue;
 
-        // A requisition has no Requisition lookup; only a candidate row carries one.
+        // A requisition has no Requisition lookup; only an application row carries one.
         var columns = scope == Scope.Requisition ? new ColumnSet(column, "ta_correlationid") : new ColumnSet(column, "ta_requisition", "ta_correlationid");
         var row = service.Retrieve(table, targetId, columns);
         var current = row.GetAttributeValue<OptionSetValue>(column);
@@ -165,7 +165,7 @@ public sealed class TransitionPlugin : IPlugin
         var logId = Log.Write(
             service,
             requisitionId,
-            scope == Scope.Candidate ? targetId : (Guid?)null,
+            scope == Scope.Application ? targetId : (Guid?)null,
             "Transition",
             action,
             from,

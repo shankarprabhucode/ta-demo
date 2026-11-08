@@ -7,7 +7,9 @@ namespace TA.Kernel;
 public enum Scope
 {
     Requisition,
-    Candidate,
+
+    /// <summary>One candidate on one requisition (ADR 0005); its label is the queue.</summary>
+    Application,
 }
 
 public sealed class TransitionRule
@@ -93,11 +95,11 @@ public static class Transitions
         new TransitionRule(Scope.Requisition, new[] { Status.Interviewing }, "AllScorecardsIn", new[] { Status.DecisionPending }),
         new TransitionRule(Scope.Requisition, new[] { Status.DecisionPending }, "CloseRequisition", new[] { Status.Closed }),
 
-        new TransitionRule(Scope.Candidate, new[] { Queue.Unscreened }, "Triage", ScreenedQueues),
-        new TransitionRule(Scope.Candidate, ScreenedQueues.Concat(new[] { Queue.Hold }).ToArray(), "MoveToInterview", new[] { Queue.Interview }),
-        new TransitionRule(Scope.Candidate, ScreenedQueues.Concat(new[] { Queue.Interview }).ToArray(), "PutOnHold", new[] { Queue.Hold }),
-        new TransitionRule(Scope.Candidate, new[] { Queue.Hold }, "ReturnToReview", new[] { Queue.NeedsReview }),
-        new TransitionRule(Scope.Candidate, ScreenedQueues.Concat(new[] { Queue.Interview, Queue.Hold }).ToArray(), "Retriage", new[] { Queue.Unscreened }),
+        new TransitionRule(Scope.Application, new[] { Queue.Unscreened }, "Triage", ScreenedQueues),
+        new TransitionRule(Scope.Application, ScreenedQueues.Concat(new[] { Queue.Hold }).ToArray(), "MoveToInterview", new[] { Queue.Interview }),
+        new TransitionRule(Scope.Application, ScreenedQueues.Concat(new[] { Queue.Interview }).ToArray(), "PutOnHold", new[] { Queue.Hold }),
+        new TransitionRule(Scope.Application, new[] { Queue.Hold }, "ReturnToReview", new[] { Queue.NeedsReview }),
+        new TransitionRule(Scope.Application, ScreenedQueues.Concat(new[] { Queue.Interview, Queue.Hold }).ToArray(), "Retriage", new[] { Queue.Unscreened }),
     };
 
     /// <summary>
@@ -108,8 +110,8 @@ public static class Transitions
     {
         if (string.IsNullOrWhiteSpace(from))
         {
-            // A candidate with no queue is unscreened; a requisition with no status can only be opened.
-            from = scope == Scope.Candidate ? Queue.Unscreened : NoValue;
+            // An application with no queue is unscreened; a requisition with no status can only be opened.
+            from = scope == Scope.Application ? Queue.Unscreened : NoValue;
         }
 
         var rule = Rules.FirstOrDefault(r =>
@@ -201,7 +203,7 @@ public static class Transitions
     }
 
     /// <summary>
-    /// The queue actions ta_Screen applies after a new evidence version: an unscreened candidate is triaged, one in an
+    /// The queue actions ta_Screen applies after a new evidence version: an unscreened application is triaged, one in an
     /// automatic queue is retriaged then triaged, and one a person put in Interview or Hold stays there.
     /// </summary>
     public static IReadOnlyList<string> TriageActions(string currentQueue)
