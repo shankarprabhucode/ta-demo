@@ -30,12 +30,12 @@ export interface Ta_applicationsBase {
   statuscode?: Ta_applicationsstatuscode;
   ta_applicationcode?: string;
   ta_applicationid: string;
+  "ta_candidate@odata.bind": string;
   ta_correlationid?: string;
   "ta_currentevidenceversion@odata.bind"?: string;
   "ta_currentresume@odata.bind"?: string;
   ta_name?: string;
   ta_queue?: Ta_applicationsta_queue;
-  "ta_candidate@odata.bind"?: string;
   "ta_requisition@odata.bind"?: string;
   timezoneruleversionnumber?: number;
   utcconversiontimezonecode?: number;
@@ -63,12 +63,12 @@ export interface Ta_applications extends Ta_applicationsBase {
   _owningteam_value?: string;
   owninguser?: object;
   _owninguser_value?: string;
+  ta_candidate?: object;
+  _ta_candidate_value?: string;
   ta_currentevidenceversion?: object;
   _ta_currentevidenceversion_value?: string;
   ta_currentresume?: object;
   _ta_currentresume_value?: string;
-  ta_candidate?: object;
-  _ta_candidate_value?: string;
   ta_requisition?: object;
   _ta_requisition_value?: string;
 }

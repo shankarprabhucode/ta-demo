@@ -23,18 +23,6 @@
         "workflowName": "36232e0b-48e7-bb98-01db-de10a5ae6066"
       }
     },
-    "f7939e64-11d1-4a5b-83aa-210dfea2b761": {
-      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
-      "displayName": "Logic flows",
-      "dataSources": [
-        "ta_apprecordoutcome"
-      ],
-      "workflowDetails": {
-        "workflowEntityId": "8fed57f4-16da-f111-b1ea-70a8a510fe8d",
-        "workflowDisplayName": "TA - App record outcome",
-        "workflowName": "57dc9fb4-f2b1-d233-fa95-b57839c47d52"
-      }
-    },
     "65bb4d40-c131-44cf-81f7-943fcb301bbd": {
       "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
       "displayName": "Logic flows",
@@ -70,6 +58,18 @@
         "workflowDisplayName": "TA - App JD decision",
         "workflowName": "7bdcfe7c-2a5a-2483-21f7-da7aa5b7bc85"
       }
+    },
+    "03d939c6-cb6d-492d-ab44-436e90f5f50d": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_apprecordoutcome"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "6667c55f-41db-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App record outcome",
+        "workflowName": "e6e3b944-9b2a-4ce3-2871-54170eba62b1"
+      }
     }
   },
   "databaseReferences": {
@@ -78,11 +78,6 @@
         "requisitions": {
           "entitySetName": "ta_requisitions",
           "logicalName": "ta_requisition",
-          "isHidden": false
-        },
-        "candidates": {
-          "entitySetName": "ta_candidates",
-          "logicalName": "ta_candidate",
           "isHidden": false
         },
         "evidenceversions": {
@@ -158,6 +153,21 @@
         "marketdatapoints": {
           "entitySetName": "ta_marketdatapoints",
           "logicalName": "ta_marketdatapoint",
+          "isHidden": false
+        },
+        "candidates": {
+          "entitySetName": "ta_candidates",
+          "logicalName": "ta_candidate",
+          "isHidden": false
+        },
+        "applications": {
+          "entitySetName": "ta_applications",
+          "logicalName": "ta_application",
+          "isHidden": false
+        },
+        "resumes": {
+          "entitySetName": "ta_resumes",
+          "logicalName": "ta_resume",
           "isHidden": false
         }
       },

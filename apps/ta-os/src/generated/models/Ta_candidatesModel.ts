@@ -12,6 +12,7 @@ export const Ta_candidatesstatuscode = {
   2: 'Inactive'
 } as const;
 export type Ta_candidatesstatuscode = keyof typeof Ta_candidatesstatuscode;
+
 export interface Ta_candidatesBase {
   importsequencenumber?: number;
   overriddencreatedon?: string;

@@ -74,11 +74,11 @@
         "ManualTriggerInput": {
           "type": "object",
           "properties": {
-            "candidateId": {
-              "title": "candidateId",
+            "applicationId": {
+              "title": "applicationId",
               "type": "string",
               "x-ms-dynamically-added": true,
-              "description": "The candidate the screen showed",
+              "description": "The application the screen showed",
               "x-ms-content-hint": "TEXT"
             },
             "interviewKitId": {
@@ -111,7 +111,7 @@
             }
           },
           "required": [
-            "candidateId",
+            "applicationId",
             "interviewKitId",
             "decision",
             "actorId"

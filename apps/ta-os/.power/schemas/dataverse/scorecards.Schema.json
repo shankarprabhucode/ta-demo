@@ -316,23 +316,23 @@
           "x-ms-dataverse-attribute-of": "statuscode",
           "x-ms-read-only": true
         },
-        "ta_candidate": {
+        "ta_application": {
           "type": "string",
-          "title": "Candidate",
-          "x-ms-dataverse-attribute": "ta_candidate",
+          "title": "Application",
+          "x-ms-dataverse-attribute": "ta_application",
           "x-ms-dataverse-type": "LookupType",
-          "x-ms-schema-name": "ta_candidate",
+          "x-ms-schema-name": "ta_application",
           "x-ms-dataverse-navigation-properties": [
-            "ta_candidate"
+            "ta_application"
           ]
         },
-        "ta_candidatename": {
+        "ta_applicationname": {
           "type": "string",
-          "title": "ta_candidatename",
-          "x-ms-dataverse-attribute": "ta_candidatename",
+          "title": "ta_applicationname",
+          "x-ms-dataverse-attribute": "ta_applicationname",
           "x-ms-dataverse-type": "StringType",
-          "x-ms-schema-name": "ta_candidateName",
-          "x-ms-dataverse-attribute-of": "ta_candidate",
+          "x-ms-schema-name": "ta_applicationName",
+          "x-ms-dataverse-attribute-of": "ta_application",
           "x-ms-read-only": true,
           "maxLength": 850
         },

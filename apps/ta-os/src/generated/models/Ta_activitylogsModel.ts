@@ -36,10 +36,10 @@ export interface Ta_activitylogsBase {
   ta_action?: string;
   ta_activitylogid: string;
   "ta_actor@odata.bind"?: string;
+  "ta_application@odata.bind"?: string;
   ta_artifact?: string;
   ta_artifactid?: string;
   ta_artifactversion?: number;
-  "ta_application@odata.bind"?: string;
   ta_comment?: string;
   ta_correlationid?: string;
   ta_fromvalue?: string;

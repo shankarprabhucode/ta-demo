@@ -364,6 +364,26 @@
           "x-ms-read-only": true,
           "maxLength": 200
         },
+        "ta_application": {
+          "type": "string",
+          "title": "Application",
+          "x-ms-dataverse-attribute": "ta_application",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_application",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_application"
+          ]
+        },
+        "ta_applicationname": {
+          "type": "string",
+          "title": "ta_applicationname",
+          "x-ms-dataverse-attribute": "ta_applicationname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_applicationName",
+          "x-ms-dataverse-attribute-of": "ta_application",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
         "ta_artifact": {
           "type": "string",
           "title": "Artifact",
@@ -386,26 +406,6 @@
           "x-ms-dataverse-attribute": "ta_artifactversion",
           "x-ms-dataverse-type": "IntegerType",
           "x-ms-schema-name": "ta_artifactversion"
-        },
-        "ta_candidate": {
-          "type": "string",
-          "title": "Candidate",
-          "x-ms-dataverse-attribute": "ta_candidate",
-          "x-ms-dataverse-type": "LookupType",
-          "x-ms-schema-name": "ta_candidate",
-          "x-ms-dataverse-navigation-properties": [
-            "ta_candidate"
-          ]
-        },
-        "ta_candidatename": {
-          "type": "string",
-          "title": "ta_candidatename",
-          "x-ms-dataverse-attribute": "ta_candidatename",
-          "x-ms-dataverse-type": "StringType",
-          "x-ms-schema-name": "ta_candidateName",
-          "x-ms-dataverse-attribute-of": "ta_candidate",
-          "x-ms-read-only": true,
-          "maxLength": 850
         },
         "ta_comment": {
           "type": "string",

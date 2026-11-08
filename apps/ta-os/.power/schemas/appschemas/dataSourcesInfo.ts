@@ -179,6 +179,13 @@ export const dataSourcesInfo = {
       }
     }
   },
+  "ta_applications": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_applicationid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "ta_apprecordoutcome": {
     "tableId": "",
     "version": "",
@@ -300,6 +307,13 @@ export const dataSourcesInfo = {
     "tableId": "",
     "version": "",
     "primaryKey": "ta_requisitionid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "ta_resumes": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_resumeid",
     "dataSourceType": "Dataverse",
     "apis": {}
   },

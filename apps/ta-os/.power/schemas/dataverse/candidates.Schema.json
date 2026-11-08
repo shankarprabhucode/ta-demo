@@ -270,7 +270,7 @@
             null,
             null
           ],
-          "x-ms-optionsetmetadataid": "2d0e32d8-fd49-44d8-be55-4230f5eb4532",
+          "x-ms-optionsetmetadataid": "ea55d46a-d329-4baa-acbb-606052970d3f",
           "x-ms-isGlobal": false,
           "x-ms-optionsetdisplayname": "Status",
           "x-ms-optionSetType": "State"
@@ -302,7 +302,7 @@
             null,
             null
           ],
-          "x-ms-optionsetmetadataid": "5efd6e6b-5481-4210-8ea8-c0a0f6930cf2",
+          "x-ms-optionsetmetadataid": "8a2fb173-49fc-4636-aee9-d316c29e4c08",
           "x-ms-isGlobal": false,
           "x-ms-optionsetdisplayname": "Status Reason",
           "x-ms-optionSetType": "Status"
@@ -342,45 +342,13 @@
           "x-ms-schema-name": "ta_correlationid",
           "maxLength": 64
         },
-        "ta_currentevidenceversion": {
+        "ta_externalref": {
           "type": "string",
-          "title": "Current evidence version",
-          "x-ms-dataverse-attribute": "ta_currentevidenceversion",
-          "x-ms-dataverse-type": "LookupType",
-          "x-ms-schema-name": "ta_currentevidenceversion",
-          "x-ms-dataverse-navigation-properties": [
-            "ta_currentevidenceversion"
-          ]
-        },
-        "ta_currentevidenceversionname": {
-          "type": "string",
-          "title": "ta_currentevidenceversionname",
-          "x-ms-dataverse-attribute": "ta_currentevidenceversionname",
+          "title": "External ref",
+          "x-ms-dataverse-attribute": "ta_externalref",
           "x-ms-dataverse-type": "StringType",
-          "x-ms-schema-name": "ta_currentevidenceversionName",
-          "x-ms-dataverse-attribute-of": "ta_currentevidenceversion",
-          "x-ms-read-only": true,
-          "maxLength": 850
-        },
-        "ta_currentresume": {
-          "type": "string",
-          "title": "Current resume",
-          "x-ms-dataverse-attribute": "ta_currentresume",
-          "x-ms-dataverse-type": "LookupType",
-          "x-ms-schema-name": "ta_currentresume",
-          "x-ms-dataverse-navigation-properties": [
-            "ta_currentresume"
-          ]
-        },
-        "ta_currentresumename": {
-          "type": "string",
-          "title": "ta_currentresumename",
-          "x-ms-dataverse-attribute": "ta_currentresumename",
-          "x-ms-dataverse-type": "StringType",
-          "x-ms-schema-name": "ta_currentresumeName",
-          "x-ms-dataverse-attribute-of": "ta_currentresume",
-          "x-ms-read-only": true,
-          "maxLength": 850
+          "x-ms-schema-name": "ta_externalref",
+          "maxLength": 100
         },
         "ta_name": {
           "type": "string",
@@ -389,73 +357,6 @@
           "x-ms-dataverse-type": "StringType",
           "x-ms-schema-name": "ta_name",
           "x-ms-dataverse-primary-name": true,
-          "maxLength": 850
-        },
-        "ta_queue": {
-          "type": "string",
-          "title": "Queue",
-          "x-ms-dataverse-attribute": "ta_queue",
-          "x-ms-dataverse-type": "PicklistType",
-          "x-ms-schema-name": "ta_queue",
-          "enum": [
-            "Unscreened",
-            "Strong evidence",
-            "Mixed",
-            "Unclear",
-            "Needs review",
-            "Interview",
-            "Hold"
-          ],
-          "x-ms-enum-values": [
-            710000000,
-            710000001,
-            710000002,
-            710000003,
-            710000004,
-            710000005,
-            710000006
-          ],
-          "Color": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null
-          ],
-          "x-ms-optionsetmetadataid": "bd8e7c02-3ed7-f111-b1ea-70a8a510fe8d",
-          "x-ms-isGlobal": true,
-          "x-ms-optionsetdisplayname": "Queue",
-          "x-ms-optionSetType": "Picklist"
-        },
-        "ta_queuename": {
-          "type": "string",
-          "title": "ta_queuename",
-          "x-ms-dataverse-attribute": "ta_queuename",
-          "x-ms-dataverse-type": "VirtualType",
-          "x-ms-schema-name": "ta_queueName",
-          "x-ms-dataverse-attribute-of": "ta_queue",
-          "x-ms-read-only": true
-        },
-        "ta_requisition": {
-          "type": "string",
-          "title": "Requisition",
-          "x-ms-dataverse-attribute": "ta_requisition",
-          "x-ms-dataverse-type": "LookupType",
-          "x-ms-schema-name": "ta_requisition",
-          "x-ms-dataverse-navigation-properties": [
-            "ta_requisition"
-          ]
-        },
-        "ta_requisitionname": {
-          "type": "string",
-          "title": "ta_requisitionname",
-          "x-ms-dataverse-attribute": "ta_requisitionname",
-          "x-ms-dataverse-type": "StringType",
-          "x-ms-schema-name": "ta_requisitionName",
-          "x-ms-dataverse-attribute-of": "ta_requisition",
-          "x-ms-read-only": true,
           "maxLength": 850
         },
         "timezoneruleversionnumber": {
