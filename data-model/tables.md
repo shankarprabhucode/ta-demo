@@ -1,6 +1,6 @@
 # Tables
 
-Sixteen tables in creation order. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. No column security. `provision/02_tables.py` creates all of this from the same definitions.
+Seventeen tables in creation order. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. The one exception is Application's Candidate lookup, Referential with **restrict delete**: a candidate with applications cannot be deleted. Candidate is the only table without a Requisition lookup, because it holds no requisition data (ADR 0005). No column security. `provision/02_tables.py` creates all of this from the same definitions.
 
 ---
 
@@ -33,7 +33,7 @@ Append-only. One row for every transition, human decision, outcome, reminder and
 |---|---|---|
 | Name | Text 200 | `<action> by <user> at <time>` |
 | Requisition | Lookup Requisition | Parental |
-| Candidate | Lookup Candidate | Optional |
+| Application | Lookup Application | Optional: rows about one candidate on this requisition |
 | Kind | Choice: Log kind | |
 | Action | Text 100 | `LockCriteria`, `Approve`, `MoveToInterview`, `Proceed`, `Close`… |
 | Artifact | Text 50 | `Criteria version`, `JD version`, `Evidence version`, `Interview kit`, `Market brief`, `Scorecard` |
@@ -104,25 +104,42 @@ Append-only. One row for every transition, human decision, outcome, reminder and
 
 ### 6. Candidate (`ta_candidate`)
 
-No personal data. The code is the only label shown anywhere.
+The person. No personal data: the code is the only label shown anywhere. Not part of any requisition's case file, so
+it stays when a requisition is deleted; it cannot be deleted while it has applications.
 
 | Column | Type | Notes |
 |---|---|---|
 | Name | Text 50 | Same as code |
 | Candidate code | Autonumber `C-{SEQNUM:4}` | |
+| External ref | Text 100 | The ATS candidate id when an ATS adapter exists (phase 2); empty in phase 1 |
+| Correlation id | Text 64 | |
+
+### 7. Application (`ta_application`)
+
+One candidate on one requisition: the queue, evidence, resume, probes, scorecards and outcome all belong here.
+Alternate key `ta_requisition_candidate` (Requisition + Candidate): one application per candidate per requisition.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 50 | Same as code |
+| Application code | Autonumber `APP-{SEQNUM:4}` | |
 | Requisition | Lookup Requisition | Parental |
+| Candidate | Lookup Candidate | Required; restrict delete |
 | Queue | Choice: Queue | Written only by `ta_Transition` |
 | Current evidence version | Lookup Evidence version | |
 | Current resume | Lookup Resume | Newest resume that parsed and redacted cleanly; set by `TA - Parse resume` |
 | Correlation id | Text 64 | |
 
-### 7. Resume (`ta_resume`)
+### 8. Resume (`ta_resume`)
+
+One application's resume. Adding an existing candidate to another requisition copies their newest original file into
+a new resume there, parsed and redacted again.
 
 | Column | Type | Notes |
 |---|---|---|
 | Name | Text 100 | `C-0317 resume` |
 | Requisition | Lookup Requisition | Parental |
-| Candidate | Lookup Candidate | |
+| Application | Lookup Application | |
 | Original file | File 32 MB | |
 | Parsed text | Multiline text 1048576 | Output of AI Builder text recognition |
 | Redacted text | Multiline text 1048576 | What every prompt reads |
@@ -134,15 +151,15 @@ No personal data. The code is the only label shown anywhere.
 | Last run | Multiline text 4000 | Result or error of the last requested action |
 | Correlation id | Text 64 | |
 
-### 8. Evidence version (`ta_evidenceversion`)
+### 9. Evidence version (`ta_evidenceversion`)
 
 | Column | Type | Notes |
 |---|---|---|
 | Name | Text 200 | `C-0317 evidence v1 (criteria v2)` |
 | Requisition | Lookup Requisition | Parental |
-| Candidate | Lookup Candidate | |
+| Application | Lookup Application | |
 | Criteria version | Lookup Criteria version | |
-| Resume | Lookup Resume | The resume matching read; differs from the candidate's Current resume when a newer one was uploaded |
+| Resume | Lookup Resume | The resume matching read; differs from the application's Current resume when a newer one was uploaded |
 | Version | Whole number | |
 | Triage queue | Choice: Queue | Result of `ta_Screen` |
 | Triage reason | Text 1000 | Rule that fired |
@@ -151,7 +168,7 @@ No personal data. The code is the only label shown anywhere.
 | Verifier version | Text 64 | |
 | Correlation id | Text 64 | |
 
-### 9. Evidence item (`ta_evidenceitem`)
+### 10. Evidence item (`ta_evidenceitem`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -167,7 +184,7 @@ No personal data. The code is the only label shown anywhere.
 
 ## Interview
 
-### 10. Interview kit (`ta_interviewkit`)
+### 11. Interview kit (`ta_interviewkit`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -182,9 +199,9 @@ No personal data. The code is the only label shown anywhere.
 | Model | Text 64 | |
 | Correlation id | Text 64 | |
 
-### 11. Kit question (`ta_kitquestion`)
+### 12. Kit question (`ta_kitquestion`)
 
-Questions and probes in one table. A probe has `Kind = Probe` and a Candidate.
+Questions and probes in one table. A probe has `Kind = Probe` and an Application.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -193,7 +210,7 @@ Questions and probes in one table. A probe has `Kind = Probe` and a Candidate.
 | Interview kit | Lookup Interview kit | |
 | Criterion | Lookup Criterion | |
 | Kind | Choice: Question kind | |
-| Candidate | Lookup Candidate | Probes only |
+| Application | Lookup Application | Probes only |
 | Evidence item | Lookup Evidence item | Probes only, the gap it targets |
 | Gap reason | Text 500 | Probes only |
 | Ordinal | Whole number | |
@@ -202,15 +219,15 @@ Questions and probes in one table. A probe has `Kind = Probe` and a Candidate.
 | Rubric meets | Text 1000 | |
 | Rubric exceeds | Text 1000 | |
 
-### 12. Scorecard (`ta_scorecard`)
+### 13. Scorecard (`ta_scorecard`)
 
-Created by the recruiter in the app, one per interviewer per candidate. No total, by design.
+Created by the recruiter in the app, one per interviewer per application. No total, by design.
 
 | Column | Type | Notes |
 |---|---|---|
 | Name | Text 200 | `C-0317 scorecard, <interviewer>` |
 | Requisition | Lookup Requisition | Parental |
-| Candidate | Lookup Candidate | |
+| Application | Lookup Application | |
 | Interview kit | Lookup Interview kit | |
 | Interviewer | Lookup User | |
 | Scorecard status | Text 20 | `Pending` or `Submitted` |
@@ -219,7 +236,7 @@ Created by the recruiter in the app, one per interviewer per candidate. No total
 | Overall notes | Multiline text 4000 | |
 | Correlation id | Text 64 | |
 
-### 13. Scorecard item (`ta_scorecarditem`)
+### 14. Scorecard item (`ta_scorecarditem`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -230,11 +247,11 @@ Created by the recruiter in the app, one per interviewer per candidate. No total
 | Rating | Choice: Rating | Entered by the interviewer only |
 | Evidence heard | Multiline text 2000 | |
 
-Outcomes (Proceed, Hold, Close per candidate) are rows in Activity log with `Kind = Outcome`; there is no separate table.
+Outcomes (Proceed, Hold, Close per application) are rows in Activity log with `Kind = Outcome`; there is no separate table.
 
 ## Market
 
-### 14. Market data point (`ta_marketdatapoint`)
+### 15. Market data point (`ta_marketdatapoint`)
 
 Synthetic dataset loaded from `evals/synthetic/market/`.
 
@@ -251,7 +268,7 @@ Synthetic dataset loaded from `evals/synthetic/market/`.
 | Source name | Text 200 | Synthetic label |
 | As of | Date only | |
 
-### 15. Market brief (`ta_marketbrief`)
+### 16. Market brief (`ta_marketbrief`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -267,7 +284,7 @@ Synthetic dataset loaded from `evals/synthetic/market/`.
 | Model | Text 64 | |
 | Correlation id | Text 64 | |
 
-### 16. Market finding (`ta_marketfinding`)
+### 17. Market finding (`ta_marketfinding`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -284,6 +301,6 @@ Synthetic dataset loaded from `evals/synthetic/market/`.
 ## Checklist
 
 - [ ] Global choices created
-- [ ] Tables 1 to 16, each with a parental Requisition lookup
+- [ ] Tables 1 to 17, each but Candidate with a parental Requisition lookup
 - [ ] Market data points loaded
 - [ ] Auditing turned on for the environment (one switch, optional for the demo)

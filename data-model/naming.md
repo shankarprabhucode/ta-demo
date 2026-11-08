@@ -15,6 +15,7 @@
 - Display names in sentence case, singular: `Criteria version`. Logical name is the prefix plus the name without spaces: `ta_criteriaversion`.
 - Primary column is `Name` and holds a readable label such as `REQ-0042 criteria v2`.
 - Lookups are named after the target table. Timestamps end in `at`. Actor columns end in `by` and point at User. Version numbers are Whole number named `Version`.
+- **Candidate and Application** (ADR 0005): `ta_candidate` is the person, `ta_application` is one candidate on one requisition. Codes `C-0042` and `APP-0317`. Screens show the candidate code; within a requisition it is unique. Ids in card payloads, flow inputs and Custom API calls are application ids (`applicationId`).
 - Every row written by a flow or the kernel has `Correlation id` (Text 64). Rows produced by a prompt also have `Prompt version` and `Model` (Text 64).
 
 ## Global choices

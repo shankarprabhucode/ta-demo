@@ -1,6 +1,6 @@
 # Transitions
 
-`ta_Transition` is the only writer of Requisition status and Candidate queue. The allowed transitions are a table in the kernel code, unit-tested. Every call writes an Activity log row with `Kind = Transition`. No role check in the POC: any signed-in user may raise any human action.
+`ta_Transition` is the only writer of Requisition status and Application queue. The allowed transitions are a table in the kernel code, unit-tested. Every call writes an Activity log row with `Kind = Transition`. No role check in the POC: any signed-in user may raise any human action.
 
 ## Requisition status
 
@@ -30,7 +30,9 @@ so nobody screens or interviews against criteria being revised; the LockCriteria
 it. A requisition with no status is opened first (Open). Only criteria with Included in lock = Yes are matched, used in
 the kit, or counted by triage. Extract criteria marks older Proposed and Draft versions Superseded.
 
-## Candidate queue
+## Application queue
+
+`ta_Transition` with Scope `Application` and the application id as Target id.
 
 | From | Action | To | Raised by |
 |---|---|---|---|
@@ -42,13 +44,13 @@ the kit, or counted by triage. Extract criteria marks older Proposed and Draft v
 
 Triage counts the must-haves of the locked criteria version the evidence was built from (Included in lock = Yes), not
 only the ones the matching prompt returned: a locked must-have with no evidence item is "not assessed" and makes the
-candidate Unclear. A version with no locked must-haves sends the candidate to Needs review.
+application Unclear. A version with no locked must-haves sends the application to Needs review.
 
-After a new evidence version, `ta_Screen` applies `Transitions.TriageActions`: an Unscreened candidate (or one with
+After a new evidence version, `ta_Screen` applies `Transitions.TriageActions`: an Unscreened application (or one with
 no queue) is triaged; one in Strong evidence, Mixed, Unclear or Needs review is retriaged then triaged; one in Interview
 or Hold stays where a person put it, and only the evidence version records the triage result.
 
-There is no Reject action and no Rejected queue. A candidate leaves the process only through an Activity log row with `Kind = Outcome` and action `Close`, written from the outcome card by a person.
+There is no Reject action and no Rejected queue. An application leaves the process only through an Activity log row with `Kind = Outcome` and action `Close`, written from the outcome card by a person.
 
 ## Triage rules (in `ta_Screen`, after quote verification)
 
