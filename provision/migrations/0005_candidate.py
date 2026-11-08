@@ -5,13 +5,16 @@ takes its place. The schema name is reused, so the old table must be gone before
 otherwise step 2 would find "Candidate" already there and add columns to the old table.
 
 What it does, in order:
-  1. turns off every cloud flow that mentions ta_candidate (steps 7, 10 and 11 update them in place and turn them on);
+  1. turns off every cloud flow that mentions ta_candidate, and deletes those Dataverse records as depending on it (steps
+     7, 10 and 11 create or update them by name and turn them on);
   2. deletes the candidate-side rows: activity log rows about a candidate, scorecard items and scorecards, probes, evidence
      items and evidence versions, resumes, then the candidates (all synthetic; step 8 reseeds the demo requisition);
   3. removes what still points at the old table: lookup columns on forms, subgrids, view columns, the app menu entry;
   4. deletes the five Candidate lookup columns (Activity log, Resume, Evidence version, Kit question, Scorecard) and the
      old Candidate table, then publishes.
-Requisitions, JDs, criteria, market briefs and kits stay. Anything it cannot remove is listed and it stops.
+Requisitions, JDs, criteria, market briefs and kits stay. Anything it cannot remove is listed and it stops: the TA OS
+code app, for one, until its old Candidate data source and the "TA - App record outcome" flow are removed and it is
+pushed again (`pa app remove data-source --connector dataverse --name ta_candidate`, `pa app remove flow --flow-id ...`).
 
 Then rebuild:  make build-env ENV_URL=... ACCOUNT=... FROM=2   (steps 2 to 8; add DEMO=1 for the ready-to-present state)
 
@@ -38,7 +41,7 @@ LOOKUPS = [
     ("ta_kitquestions", "ta_kitquestion"),
     ("ta_scorecards", "ta_scorecard"),
 ]
-FORM, VIEW, SITEMAP, APP_MODULE, ENTITY, ATTRIBUTE, RELATIONSHIP = 60, 26, 62, 80, 1, 2, 10
+FORM, VIEW, SITEMAP, APP_MODULE, ENTITY, ATTRIBUTE, RELATIONSHIP, WORKFLOW = 60, 26, 62, 80, 1, 2, 10, 29
 
 
 def old_table_exists(dv: Dataverse) -> bool:
@@ -163,6 +166,17 @@ def clear_dependents(dv: Dataverse, deps: list[dict], dry: bool, old_entity_id: 
                     {"AppId": oid, "Components": [{"@odata.type": "Microsoft.Dynamics.CRM.entity", "entityid": old_entity_id}]},
                     in_solution=False,
                 )
+        elif kind == WORKFLOW:
+            flow = dv.get(f"workflows({oid})?$select=name,category,statecode")
+            if not flow or flow.get("category") != 5:
+                left.append(f"process {flow['name'] if flow else oid} (not a cloud flow)")
+                continue
+            # Steps 7, 10 and 11 create it again by name with the new tables.
+            print(f"flow        delete {flow['name']}")
+            if not dry:
+                if flow["statecode"] == 1:
+                    dv.update("workflows", oid, {"statecode": 0})
+                dv.call("DELETE", f"workflows({oid})", in_solution=False)
         elif kind in (ENTITY, ATTRIBUTE, RELATIONSHIP):
             continue  # parts of the tables themselves; deleted below
         else:
