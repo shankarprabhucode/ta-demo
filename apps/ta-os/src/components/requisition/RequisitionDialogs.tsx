@@ -17,9 +17,10 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { useState } from 'react';
-import type { RequisitionInput } from '../../data/types';
-import { requisitionProblems } from '../../domain/requisitions';
+import type { JdSource, RequisitionInput } from '../../data/types';
+import { JD_FILE_TYPES, jdProblems, requisitionProblems, type JdDraft } from '../../domain/requisitions';
 import { C } from '../ui/colors';
+import { Segmented } from '../ui/Parts';
 
 const useStyles = makeStyles({
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
@@ -29,6 +30,62 @@ const useStyles = makeStyles({
 });
 
 type Person = { id: string; name: string };
+
+const SOURCES = ['Paste', 'Upload file'] as const;
+
+/** Once validated, a file draft has its file. */
+const toSource = (d: JdDraft): JdSource => (d.kind === 'text' ? d : { kind: 'file', file: d.file! });
+
+/**
+ * The job description pasted or uploaded. A PDF or image is read by TA - Auto read JD file after saving; a .txt file
+ * is read here into the pasted text, so the person sees it before saving.
+ */
+function JdSourceField({ value, rows, onChange }: { value: JdDraft; rows: number; onChange: (d: JdDraft) => void }) {
+  const styles = useStyles();
+  const [reading, setReading] = useState<string | null>(null);
+  const pick = (file: File | null) => {
+    setReading(null);
+    if (file && /\.txt$/i.test(file.name)) {
+      void file
+        .text()
+        .then((text) => onChange({ kind: 'text', text }))
+        .catch(() => setReading('That text file could not be read. Paste its text instead.'));
+      return;
+    }
+    onChange({ kind: 'file', file });
+  };
+  return (
+    <div className={styles.form}>
+      <Segmented
+        label="Job description from"
+        options={SOURCES}
+        value={value.kind === 'text' ? 'Paste' : 'Upload file'}
+        onChange={(o) => onChange(o === 'Paste' ? { kind: 'text', text: '' } : { kind: 'file', file: null })}
+      />
+      {value.kind === 'text' ? (
+        <Field label="Job description" required hint="Paste the full text. Synthetic or approved JD text only, never personal data.">
+          <Textarea value={value.text} resize="vertical" rows={rows} maxLength={100000} onChange={(_, d) => onChange({ kind: 'text', text: d.value })} />
+        </Field>
+      ) : (
+        <Field
+          label="Job description file"
+          required
+          hint="PDF or an image (PNG, JPG or BMP), up to 20 MB. A .txt file is pasted in for you; save a Word file as PDF first."
+          validationMessage={reading}
+          validationState={reading ? 'error' : 'none'}
+        >
+          <input type="file" accept={JD_FILE_TYPES} aria-label="Job description file" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+        </Field>
+      )}
+      {value.kind === 'file' && value.file && (
+        <Caption1 className={styles.muted}>
+          Text recognition reads {value.file.name} after you save. Its text shows on the Job description tab within a few minutes, then Extract criteria
+          starts.
+        </Caption1>
+      )}
+    </div>
+  );
+}
 
 function PersonField({ label, people, value, onChange }: { label: string; people: Person[]; value: string | null; onChange: (id: string | null) => void }) {
   return (
@@ -68,18 +125,18 @@ export function RequisitionDialog({
   people: Person[];
   busy: boolean;
   error: string | null;
-  onSave: (input: RequisitionInput, jdText: string) => void;
+  onSave: (input: RequisitionInput, jd: JdSource) => void;
   onCancel: () => void;
 }) {
   const styles = useStyles();
   const [input, setInput] = useState<RequisitionInput>(initial);
-  const [jd, setJd] = useState('');
+  const [jd, setJd] = useState<JdDraft>({ kind: 'text', text: '' });
   const [tried, setTried] = useState(false);
   const problems = requisitionProblems(input, mode === 'new' ? jd : undefined);
   const set = (over: Partial<RequisitionInput>) => setInput((i) => ({ ...i, ...over }));
   const save = () => {
     setTried(true);
-    if (problems.length === 0) onSave(input, jd);
+    if (problems.length === 0) onSave(input, toSource(jd));
   };
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && onCancel()}>
@@ -107,13 +164,7 @@ export function RequisitionDialog({
               <PersonField label="Hiring manager" people={people} value={input.hiringManagerId} onChange={(hiringManagerId) => set({ hiringManagerId })} />
               <PersonField label="Recruiter" people={people} value={input.recruiterId} onChange={(recruiterId) => set({ recruiterId })} />
             </div>
-            {mode === 'new' && (
-              <>
-                <Field label="Job description" required hint="Paste the full text. Synthetic or approved JD text only, never personal data.">
-                  <Textarea value={jd} resize="vertical" rows={10} onChange={(_, d) => setJd(d.value)} />
-                </Field>
-              </>
-            )}
+            {mode === 'new' && <JdSourceField value={jd} rows={10} onChange={setJd} />}
             {tried && problems.length > 0 && (
               <Body1 role="alert">{problems.join(' ')}</Body1>
             )}
@@ -179,10 +230,12 @@ export function DeleteRequisitionDialog({
   );
 }
 
-/** A revised original JD. Saving it starts Extract criteria, which proposes criteria from it for review. */
-export function NewJdDialog({ busy, error, onSave, onCancel }: { busy: boolean; error: string | null; onSave: (text: string) => void; onCancel: () => void }) {
+/** A revised original JD, pasted or uploaded. Its text starts Extract criteria, which proposes criteria from it for review. */
+export function NewJdDialog({ busy, error, onSave, onCancel }: { busy: boolean; error: string | null; onSave: (jd: JdSource) => void; onCancel: () => void }) {
   const styles = useStyles();
-  const [text, setText] = useState('');
+  const [jd, setJd] = useState<JdDraft>({ kind: 'text', text: '' });
+  const ready = jdProblems(jd).length === 0;
+  const problem = jd.kind === 'file' && jd.file ? jdProblems(jd)[0] : undefined;
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && onCancel()}>
       <DialogSurface className={styles.surface}>
@@ -190,19 +243,18 @@ export function NewJdDialog({ busy, error, onSave, onCancel }: { busy: boolean; 
           <DialogTitle>New job description version</DialogTitle>
           <DialogContent className={styles.form}>
             <Body1>
-              Paste the revised job description. It becomes the next version and Extract criteria proposes criteria from it. Criteria already locked stay
-              in use until someone locks the new ones.
+              Paste or upload the revised job description. It becomes the next version and Extract criteria proposes criteria from it. Criteria already
+              locked stay in use until someone locks the new ones.
             </Body1>
-            <Field label="Job description" required hint="Synthetic or approved JD text only, never personal data.">
-              <Textarea value={text} resize="vertical" rows={14} maxLength={100000} onChange={(_, d) => setText(d.value)} />
-            </Field>
+            <JdSourceField value={jd} rows={14} onChange={setJd} />
+            {problem && <Body1 role="alert">{problem}</Body1>}
             {error && <Body1 role="alert">{error}</Body1>}
           </DialogContent>
           <DialogActions>
             <Button appearance="secondary" disabled={busy} onClick={onCancel}>
               Cancel
             </Button>
-            <Button appearance="primary" disabled={busy || !text.trim()} onClick={() => onSave(text)}>
+            <Button appearance="primary" disabled={busy || !ready} onClick={() => onSave(toSource(jd))}>
               Add version
             </Button>
           </DialogActions>

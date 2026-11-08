@@ -50,7 +50,7 @@ export function filterRows(rows: RequisitionListRow[], filter: ListFilter, searc
 /** Role title, level and location are required: the market brief looks data up by them. Returns what is missing. */
 export type { RequisitionInput };
 
-export function requisitionProblems(input: RequisitionInput, jdText?: string): string[] {
+export function requisitionProblems(input: RequisitionInput, jd?: JdDraft): string[] {
   const problems: string[] = [];
   if (!input.name.trim()) problems.push('Role title is required.');
   if (!input.level.trim()) problems.push('Level is required.');
@@ -60,9 +60,31 @@ export function requisitionProblems(input: RequisitionInput, jdText?: string): s
   if (input.name.length > 200) problems.push('Role title is at most 200 characters.');
   if (input.level.length > 50) problems.push('Level is at most 50 characters.');
   if (input.location.length > 100) problems.push('Location is at most 100 characters.');
-  if (jdText !== undefined && !jdText.trim()) problems.push('Paste the job description.');
-  if (jdText !== undefined && jdText.length > 100000) problems.push('The job description is at most 100,000 characters.');
+  if (jd) problems.push(...jdProblems(jd));
   return problems;
+}
+
+/**
+ * Files TA - Auto read JD file can read: the formats AI Builder text recognition takes. A .txt file is read in the
+ * browser into the pasted text instead. Word is not one of them: save it as PDF.
+ */
+export const JD_FILE_TYPES = '.pdf,.png,.jpg,.jpeg,.bmp,.txt';
+/** Text recognition's limit (the Source file column holds 32 MB). */
+export const JD_FILE_MAX_BYTES = 20 * 1024 * 1024;
+
+/** The job description as the person gives it: pasted text, or a file to upload. */
+export type JdDraft = { kind: 'text'; text: string } | { kind: 'file'; file: File | null };
+
+export function jdProblems(jd: JdDraft): string[] {
+  if (jd.kind === 'text') {
+    if (!jd.text.trim()) return ['Paste the job description.'];
+    return jd.text.length > 100000 ? ['The job description is at most 100,000 characters.'] : [];
+  }
+  if (!jd.file) return ['Choose the job description file.'];
+  if (!/\.(pdf|png|jpe?g|bmp)$/i.test(jd.file.name)) return ['The file must be a PDF or an image (PNG, JPG or BMP). Save a Word file as PDF first.'];
+  if (jd.file.size > JD_FILE_MAX_BYTES) return ['The file is over 20 MB. Save a smaller PDF, or paste the text.'];
+  if (jd.file.size === 0) return ['The file is empty.'];
+  return [];
 }
 
 /** Only a Draft requisition can be deleted: it removes the whole case file. After Draft, close it instead. */

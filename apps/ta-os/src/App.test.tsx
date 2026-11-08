@@ -616,6 +616,20 @@ describe('Adding and editing requisitions', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0003 Site reliability engineer (synthetic)' })).toBeTruthy();
   });
 
+  it('opens a new requisition from a JD file', async () => {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Requisitions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New requisition' }));
+    const dialog = await screen.findByRole('dialog');
+    await fill(dialog);
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Upload file' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open requisition' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Choose the job description file.');
+    fireEvent.change(within(dialog).getByLabelText('Job description file'), { target: { files: [new File(['%PDF synthetic'], 'synthetic-jd.pdf')] } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open requisition' }));
+    expect(await screen.findByText(/synthetic-jd.pdf is being read/)).toBeTruthy();
+  });
+
   it('edits the details from the header, never the stage', async () => {
     renderApp();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
@@ -654,6 +668,35 @@ describe('New JD version', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Job description/ }), { target: { value: 'A revised synthetic job description.' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add version' }));
     expect(await screen.findByText(/New JD version added/)).toBeTruthy();
+  });
+
+  it('adds one from an uploaded file, which shows as being read', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Job description' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New JD version' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Upload file' }));
+    const add = within(dialog).getByRole('button', { name: 'Add version' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    const input = within(dialog).getByLabelText('Job description file');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'jd.docx')] } });
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/Save a Word file as PDF/);
+    fireEvent.change(input, { target: { files: [new File(['%PDF synthetic'], 'synthetic-jd.pdf')] } });
+    expect(within(dialog).getByText(/Text recognition reads synthetic-jd.pdf/)).toBeTruthy();
+    fireEvent.click(add);
+    expect(await screen.findByText(/New JD version added from synthetic-jd.pdf/)).toBeTruthy();
+    expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringMatching(/^Reading synthetic-jd.pdf/));
+  });
+
+  it('pastes a .txt file in for review', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Job description' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New JD version' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Upload file' }));
+    fireEvent.change(within(dialog).getByLabelText('Job description file'), { target: { files: [new File(['A synthetic JD from a text file.'], 'jd.txt')] } });
+    const text = (await within(dialog).findByRole('textbox', { name: /Job description/ })) as HTMLTextAreaElement;
+    await waitFor(() => expect(text.value).toBe('A synthetic JD from a text file.'));
   });
 });
 

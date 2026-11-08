@@ -7,6 +7,7 @@ text starts Extract criteria, and uploading a resume file starts Parse resume. E
 | Requested action | On | Flow | Reads | Writes |
 |---|---|---|---|---|
 | (saving a JD version with text) | JD version | `TA - Auto extract criteria` | the saved JD version, never one of Kind Optimized (it would reopen locked criteria) | Requested action = Extract criteria on its requisition, so extraction starts by itself |
+| (uploading a file to a JD version with no text) | JD version | `TA - Auto read JD file` | Source file (PDF or image), via AI Builder text recognition; never a JD of Kind Optimized or one that already has text (step 8's seed) | Text (up to 100,000 characters), which starts `TA - Auto extract criteria`; no text found, or a failure, goes to the requisition's Last run |
 | Extract criteria | Requisition | `TA - Extract criteria` | latest JD version, skipping an optimized one that is not Approved | Criteria version (Proposed) and Criteria |
 | Optimize JD | Requisition | `TA - Optimize JD` | the newest original JD, every criterion of the latest version (which must be Locked) with its type, flag and Included in lock | JD version (Kind Optimized, Proposed) based on the original, with the change summary and compliance notes; older open rewrites Superseded. Status does not move |
 | Build market brief | Requisition | `TA - Build market brief` | must-have criteria of the latest version, Market data points for the role and level | Market brief (Draft) and Findings, each citing one data point |

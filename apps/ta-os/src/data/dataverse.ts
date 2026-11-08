@@ -63,6 +63,7 @@ import type {
   TaOsData,
   Verdict,
   RequisitionInput,
+  JdSource,
 } from './types';
 
 /** Every artifact table shares the Version status choice; the criteria table's map serves for all four. */
@@ -897,7 +898,7 @@ export function createDataverseData(): TaOsData {
         await Ta_jdversionsService.getAll({
           select: [
             'ta_jdversionid', 'ta_version', 'ta_kind', 'ta_versionstatus', 'ta_text', '_ta_basedonjdversion_value', 'ta_changesummary',
-            '_ta_approvedby_value', 'ta_approvedat', 'ta_promptversion', 'ta_model', 'versionnumber',
+            '_ta_approvedby_value', 'ta_approvedat', 'ta_promptversion', 'ta_model', 'versionnumber', 'ta_sourcefile_name',
           ],
           filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`,
           orderBy: ['ta_version desc'],
@@ -905,7 +906,7 @@ export function createDataverseData(): TaOsData {
         'job descriptions',
       );
       const names = await userNames(rows.map((j) => j._ta_approvedby_value ?? null));
-      return rows.map((j) => ({
+      const out: JdVersionRow[] = rows.map((j) => ({
         id: j.ta_jdversionid,
         version: j.ta_version ?? 0,
         kind: j.ta_kind === 'Optimized' ? 'Optimized' : 'Original',
@@ -918,7 +919,10 @@ export function createDataverseData(): TaOsData {
         promptVersion: j.ta_promptversion ?? null,
         model: j.ta_model ?? null,
         rowVersion: j.versionnumber !== undefined ? String(j.versionnumber) : null,
+        fileName: j.ta_sourcefile_name ?? null,
       }));
+      // A version not yet numbered (just added, or its file still being read) is the newest: first, not last.
+      return [...out.filter((j) => !j.version), ...out.filter((j) => j.version)];
     },
 
     async readJdVersion(jdVersionId) {
@@ -1128,7 +1132,7 @@ export function createDataverseData(): TaOsData {
       unwrap(await Ta_applicationsService.delete(id), 'the application');
     },
 
-    async createRequisition(input, jdText, actorId) {
+    async createRequisition(input, jd, actorId) {
       const id = unwrap(
         await Ta_requisitionsService.create({
           statecode: 0,
@@ -1146,7 +1150,7 @@ export function createDataverseData(): TaOsData {
         await Ta_TransitionService.ta_Transition('Requisition', id, 'Open', undefined, actorId ?? undefined, 'App', 'Opened in TA OS', crypto.randomUUID()),
         'ta_Transition',
       );
-      await createJd(id, jdText);
+      await createJd(id, jd);
       return id;
     },
 
@@ -1170,8 +1174,8 @@ export function createDataverseData(): TaOsData {
       unwrap(await Ta_requisitionsService.delete(guid(requisitionId)), 'the requisition');
     },
 
-    async addJdVersion(requisitionId, text) {
-      await createJd(guid(requisitionId), text);
+    async addJdVersion(requisitionId, jd) {
+      await createJd(guid(requisitionId), jd);
     },
 
     // Adding a candidate is not a queue or status decision, so the app writes the rows itself (ADR 0005), as it writes
@@ -1237,18 +1241,25 @@ function people(input: RequisitionInput): Record<string, string> {
 
 /**
  * A JD with its text and requisition only, as the back office adds one: TA - Auto extract criteria gives it the next
- * version, Kind Original and its name, then runs Extract criteria on the newest version.
+ * version, Kind Original and its name, then runs Extract criteria on the newest version. A file goes in Source file
+ * with no text: TA - Auto read JD file reads it into the text, which starts the same flow.
  */
-async function createJd(requisitionId: string, text: string): Promise<void> {
-  unwrap(
+async function createJd(requisitionId: string, jd: JdSource): Promise<void> {
+  const id = unwrap(
     await Ta_jdversionsService.create({
       statecode: 0,
-      ta_text: text,
+      ...(jd.kind === 'text' ? { ta_text: jd.text } : {}),
       'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
       ta_correlationid: crypto.randomUUID(),
     }),
     'the job description',
-  );
+  ).ta_jdversionid;
+  if (jd.kind === 'text') return;
+  const uploaded = await Ta_jdversionsService.upload(id, 'ta_sourcefile', jd.file);
+  if (!uploaded.success) {
+    await Ta_jdversionsService.delete(id); // a JD with neither text nor file would sit empty
+    throw new Error(`The job description file did not upload: ${uploaded.error?.message ?? 'unknown error'}. Try again, or paste the text.`);
+  }
 }
 
 async function requisitionCode(requisitionId: string): Promise<string> {

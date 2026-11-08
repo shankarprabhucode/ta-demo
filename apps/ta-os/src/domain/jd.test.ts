@@ -15,6 +15,7 @@ const jd = (over: Partial<JdVersionRow>): JdVersionRow => ({
   promptVersion: 'TA Optimize JD v1',
   model: 'AI Builder GPT',
   rowVersion: '3',
+  fileName: null,
   ...over,
 });
 

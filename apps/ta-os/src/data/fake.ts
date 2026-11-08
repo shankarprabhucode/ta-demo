@@ -174,9 +174,9 @@ export function createFakeData(): TaOsData {
       id: 'jd2', version: 2, kind: 'Optimized', status: 'Proposed', basedOnId: 'jd1',
       text: [jdText.split('\n')[0], '', 'You will run production Kubernetes clusters for our customer-facing services.', 'You manage infrastructure as code with Terraform across all environments.', 'Experience writing services in Go is a plus.', 'We welcome applicants of every background and age.'].join('\n'),
       changeSummary: 'Changes:\n- Kept the three locked criteria in order\n- Added an inclusion statement\n\nCompliance:\n- Removed "young, energetic digital native" (age-related, flagged discriminatory)',
-      approvedBy: null, approvedAt: null, promptVersion: 'TA Optimize JD v1', model: 'AI Builder GPT', rowVersion: '1',
+      approvedBy: null, approvedAt: null, promptVersion: 'TA Optimize JD v1', model: 'AI Builder GPT', rowVersion: '1', fileName: null,
     },
-    { id: 'jd1', version: 1, kind: 'Original', status: 'Approved', basedOnId: null, text: jdText, changeSummary: null, approvedBy: users.u1, approvedAt: '2026-11-01T09:30:00Z', promptVersion: null, model: null, rowVersion: '1' },
+    { id: 'jd1', version: 1, kind: 'Original', status: 'Approved', basedOnId: null, text: jdText, changeSummary: null, approvedBy: users.u1, approvedAt: '2026-11-01T09:30:00Z', promptVersion: null, model: null, rowVersion: '1', fileName: null },
   ];
 
   const allRequisitions = async (): Promise<HomeData[]> => {
@@ -416,11 +416,11 @@ export function createFakeData(): TaOsData {
     currentUserId: async () => 'u1',
     userName: async (id) => (people as Record<string, string>)[id] ?? null,
     listRequisitions: async () => structuredClone(requisitions),
-    createRequisition: async (input, jdText) => {
+    createRequisition: async (input, jd) => {
       const n = requisitions.length + 1;
       const id = `r${n}x`;
       requisitions.push({ id, code: `REQ-${String(n).padStart(4, '0')}`, name: input.name, status: 'Draft' });
-      if (!jdText.trim()) throw new Error('Paste the job description.');
+      if (jd.kind === 'text' && !jd.text.trim()) throw new Error('Paste the job description.');
       return id;
     },
     updateRequisition: async (id, input) => {
@@ -434,9 +434,11 @@ export function createFakeData(): TaOsData {
       if (s !== 'Draft') throw new Error(`This requisition is in ${s}. Only a Draft requisition can be deleted; close it instead, which keeps its history.`);
       requisitions.splice(requisitions.indexOf(r!), 1);
     },
-    addJdVersion: async (_id, text) => {
+    addJdVersion: async (_id, jd) => {
       const version = Math.max(...jds.map((j) => j.version)) + 1;
-      jds.unshift({ id: `jd${version}x`, version, kind: 'Original', status: 'Draft', basedOnId: null, text, changeSummary: null, approvedBy: null, approvedAt: null, promptVersion: null, model: null, rowVersion: '1' });
+      // A file stays unread here: the real app's TA - Auto read JD file fills the text.
+      const [text, fileName] = jd.kind === 'text' ? [jd.text, null] : ['', jd.file.name];
+      jds.unshift({ id: `jd${version}x`, version, kind: 'Original', status: 'Draft', basedOnId: null, text, changeSummary: null, approvedBy: null, approvedAt: null, promptVersion: null, model: null, rowVersion: '1', fileName });
     },
     uploadResume: async () => undefined,
     removeApplication: async (id) => {

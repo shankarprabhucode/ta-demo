@@ -25,7 +25,7 @@ import { usePage } from '../components/page/styles';
 import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { Segmented } from '../components/ui/Parts';
-import type { JdDecision, JdVersionRow, TaOsData } from '../data/types';
+import type { JdDecision, JdSource, JdVersionRow, TaOsData } from '../data/types';
 import { formatDay, formatWhen } from '../domain/format';
 import { canDecideJd, canEditJd, decideJd, inlineBold, inlineCompare, jdBlocks, parseChangeSummary, saveJdText } from '../domain/jd';
 
@@ -89,13 +89,20 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
   const [view, setView] = useState<'Clean' | 'Compare'>('Clean');
   const summary = useMemo(() => parseChangeSummary(jd?.changeSummary ?? null), [jd]);
 
-  const addVersion = async (text: string) => {
+  const addVersion = async (source: JdSource) => {
     setBusy(true);
     setDialogError(null);
     try {
-      await data.addJdVersion(requisitionId, text);
+      await data.addJdVersion(requisitionId, source);
       setAdding(false);
-      setMessage({ intent: 'success', text: 'New JD version added. Extract criteria numbers it and proposes criteria from it; refresh in a minute to see both.' });
+      setJdId(null); // show the new version, which lists first
+      setMessage({
+        intent: 'success',
+        text:
+          source.kind === 'file'
+            ? `New JD version added from ${source.file.name}. Text recognition reads it, then Extract criteria numbers it and proposes criteria; refresh in a few minutes.`
+            : 'New JD version added. Extract criteria numbers it and proposes criteria from it; refresh in a minute to see both.',
+      });
       setLoads((n) => n + 1);
     } catch (e) {
       setDialogError(errorText(e));
@@ -262,6 +269,11 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
                     ),
                   )}
                 </>
+              ) : unread(jd) ? (
+                <Body1 role="status">
+                  Reading {jd.fileName}. Its text appears here when text recognition has read it, and Extract criteria then proposes criteria. If nothing
+                  shows after a few minutes, see the last run on Overview.
+                </Body1>
               ) : (
                 <>
                   {jdBlocks(jd.text).map((b, i) => (
@@ -304,7 +316,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
                 {jds.map((j) => (
                   <li key={j.id} className={styles.historyRow}>
                     {j.kind === 'Optimized' ? <Chip kind="aiDraft" size="small">AI draft</Chip> : <Chip kind="neutral" size="small">Intake</Chip>}
-                    <Text weight={j.id === jd.id ? 'semibold' : 'regular'}>v{j.version}</Text>
+                    <Text weight={j.id === jd.id ? 'semibold' : 'regular'}>{j.version ? `v${j.version}` : 'New'}</Text>
                     {j.status === 'Approved' ? <Chip kind="human" size="small">Approved</Chip> : <Caption1 className={styles.muted}>{j.status ?? 'No status'}</Caption1>}
                     {j.approvedAt && <Caption1 className={styles.muted}>{formatDay(j.approvedAt)}</Caption1>}
                   </li>
@@ -403,7 +415,12 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
   );
 }
 
+/** An uploaded JD whose file text recognition has not read yet. */
+const unread = (j: JdVersionRow) => !!j.fileName && !j.text.trim();
+
 function versionText(j: JdVersionRow): string {
+  // Until TA - Auto extract criteria numbers it, a new version has no number.
+  if (!j.version) return unread(j) ? 'New — reading file' : 'New — being numbered';
   return j.kind === 'Original' ? `v${j.version} — original intake` : `v${j.version} — optimized`;
 }
 

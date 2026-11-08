@@ -104,14 +104,20 @@ export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDat
    * Opens a requisition as the Teams New requisition form does: the row, Open through ta_Transition (Draft), and the JD,
    * whose save starts Extract criteria. Returns the requisition id.
    */
-  createRequisition(input: RequisitionInput, jdText: string, actorId: string | null): Promise<string>;
+  createRequisition(input: RequisitionInput, jd: JdSource, actorId: string | null): Promise<string>;
   /** Role title, level, location, hiring manager and recruiter. Never the status. */
   updateRequisition(requisitionId: string, input: RequisitionInput): Promise<void>;
   /** Only a Draft requisition; deletes its whole case file. Refuses otherwise. */
   deleteRequisition(requisitionId: string): Promise<void>;
   /** A revised original JD: the next version, Kind Original; its save starts Extract criteria. */
-  addJdVersion(requisitionId: string, text: string): Promise<void>;
+  addJdVersion(requisitionId: string, jd: JdSource): Promise<void>;
 }
+
+/**
+ * The job description for a new JD version: its text, or a file that TA - Auto read JD file reads into the text
+ * (which then starts Extract criteria).
+ */
+export type JdSource = { kind: 'text'; text: string } | { kind: 'file'; file: File };
 
 // Requisition home
 
@@ -568,6 +574,8 @@ export interface JdVersionRow {
   promptVersion: string | null;
   model: string | null;
   rowVersion: string | null;
+  /** The uploaded file, when the JD came as one; until TA - Auto read JD file has read it, the text is empty. */
+  fileName: string | null;
 }
 
 export type JdDecision = 'Approve' | 'RequestChanges';

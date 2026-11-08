@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeData } from '../data/types';
-import { deleteBlocker, filterRows, listRows, requisitionProblems } from './requisitions';
+import { deleteBlocker, filterRows, jdProblems, listRows, requisitionProblems } from './requisitions';
 
 const home = (code: string, status: HomeData['requisition']['status'], over: Partial<HomeData> = {}): HomeData => ({
   requisition: {
@@ -70,10 +70,21 @@ describe('requisition details', () => {
 
   it('needs a role title, level, location and both people, and a JD when opening', () => {
     expect(requisitionProblems(ok)).toEqual([]);
-    expect(requisitionProblems(ok, 'Synthetic JD')).toEqual([]);
+    expect(requisitionProblems(ok, { kind: 'text', text: 'Synthetic JD' })).toEqual([]);
     expect(requisitionProblems({ ...ok, name: ' ', level: '', location: '' })).toEqual(['Role title is required.', 'Level is required.', 'Location is required.']);
-    expect(requisitionProblems(ok, '  ')).toEqual(['Paste the job description.']);
+    expect(requisitionProblems(ok, { kind: 'text', text: '  ' })).toEqual(['Paste the job description.']);
     expect(requisitionProblems({ ...ok, hiringManagerId: null, recruiterId: null })).toEqual(['Choose the hiring manager.', 'Choose the recruiter.']);
+  });
+
+  it('takes the JD pasted, or as a PDF or image file text recognition can read', () => {
+    const file = (name: string, size = 10) => new File(['x'.repeat(size)], name);
+    expect(jdProblems({ kind: 'text', text: 'x'.repeat(100001) })).toEqual(['The job description is at most 100,000 characters.']);
+    expect(jdProblems({ kind: 'file', file: null })).toEqual(['Choose the job description file.']);
+    expect(jdProblems({ kind: 'file', file: file('jd.pdf') })).toEqual([]);
+    expect(jdProblems({ kind: 'file', file: file('JD.JPEG') })).toEqual([]);
+    expect(jdProblems({ kind: 'file', file: file('jd.docx') })[0]).toMatch(/Save a Word file as PDF/);
+    expect(jdProblems({ kind: 'file', file: file('jd.pdf', 0) })).toEqual(['The file is empty.']);
+    expect(jdProblems({ kind: 'file', file: { name: 'big.pdf', size: 21 * 1024 * 1024 } as File })[0]).toMatch(/over 20 MB/);
   });
 
   it('deletes only a Draft requisition', () => {

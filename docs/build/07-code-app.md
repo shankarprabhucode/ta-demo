@@ -25,10 +25,13 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   application opens its record on that requisition's Candidates tab. Uses the same query as the Dashboard.
 - **Interviews** (`?page=interviews`): the viewer's scorecards across requisitions; opening one opens the scorecard.
 - **Adding and editing** (what people create in the back office, `docs/build/06`): **New requisition** on Dashboard and
-  Requisitions (role title, level, location, hiring manager, recruiter, JD text; created, opened to Draft through
-  `ta_Transition`, and the JD saved, which starts `TA - Auto extract criteria`). **Edit details** on the requisition
+  Requisitions (role title, level, location, hiring manager, recruiter, JD pasted or uploaded; created, opened to Draft
+  through `ta_Transition`, and the JD saved, which starts `TA - Auto extract criteria`). An uploaded JD (PDF, PNG, JPG
+  or BMP up to 20 MB, the formats AI Builder text recognition reads; Word saved as PDF first) goes in Source file with
+  no text, and `TA - Auto read JD file` reads it into the text; a `.txt` file is read in the browser into the pasted
+  text instead. Until the file is read the Job description tab shows "Reading <file>". **Edit details** on the requisition
   header (never the stage). **Delete** only while Draft, after typing the code; it removes the case file (parental
-  lookups). **New JD version** on Job description (text only; the auto-extract flow numbers and names it). **Upload new
+  lookups). **New JD version** on Job description (pasted or uploaded, as above; the auto-extract flow numbers and names it). **Upload new
   resume** and **Remove application** on a candidate's record; removal only while Unscreened with no scorecard and no
   outcome (`removeBlocker`), otherwise Hold or a Close outcome with a reason. Criteria, briefs, evidence, kits and
   activity stay flow-written.

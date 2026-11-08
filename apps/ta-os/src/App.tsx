@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { DeleteRequisitionDialog, RequisitionDialog } from './components/requisition/RequisitionDialogs';
 import { Chip } from './components/ui/Chip';
 import { C } from './components/ui/colors';
-import type { Requisition, RequisitionInput, TaOsData } from './data/types';
+import type { JdSource, Requisition, RequisitionInput, TaOsData } from './data/types';
 import { daysSince, formatDay, plural } from './domain/format';
 import type { PendingTarget } from './domain/home';
 import { stageOf } from './domain/stages';
@@ -210,7 +210,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       setDialogBusy(false);
     }
   };
-  const saveRequisition = (input: RequisitionInput, jdText: string) =>
+  const saveRequisition = (input: RequisitionInput, jd: JdSource) =>
     runDialog(async () => {
       if (dialog?.kind === 'edit' && reqId) {
         await data.updateRequisition(reqId, input);
@@ -219,8 +219,12 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         setNotice('Details saved.');
         return;
       }
-      const id = await data.createRequisition(input, jdText, actorId);
-      setNotice('Requisition opened as Draft. Extract criteria is reading the job description; the proposed criteria appear on Criteria for review.');
+      const id = await data.createRequisition(input, jd, actorId);
+      setNotice(
+        jd.kind === 'file'
+          ? `Requisition opened as Draft. ${jd.file.name} is being read; then Extract criteria proposes criteria, which appear on Criteria for review.`
+          : 'Requisition opened as Draft. Extract criteria is reading the job description; the proposed criteria appear on Criteria for review.',
+      );
       open(id);
     });
   const deleteRequisition = () =>

@@ -5,6 +5,7 @@ does its work, writes the result or the error into "Last run", and clears "Reque
 
   Requested action        Flow                        Reads                        Writes
   Extract criteria        TA - Extract criteria       latest JD version            Criteria version + Criteria
+  (JD file uploaded)      TA - Auto read JD file      Source file (text recog.)    JD text, which starts Extract criteria
   Build market brief      TA - Build market brief     must-have criteria, data     Market brief + Findings
   Parse resume (Resume)   TA - Parse resume           Original file                Parsed text, then ta_Redact
   Run matching            TA - Run matching           criteria, redacted resumes   Evidence version + items per application
@@ -548,6 +549,60 @@ def flow_auto_extract() -> dict:
     # On failure, say so in the requisition's Last run (no Finish step: Ask_extract already sets it on success).
     actions = {"Try": scope(steps)}
     actions.update(dict(finish("ta_requisitions", f"@{{{req}}}", "Extract criteria (automatic)", "")[1:]))
+    return definition(trigger, actions)
+
+
+def flow_auto_read_jd(ocr_model_id: str) -> dict:
+    """A JD version saved with a file and no text (uploaded in the app): text recognition reads the file into Text.
+    Saving the text starts TA - Auto extract criteria, so this flow ends there. A JD with text and a file (step 8's
+    seed) is left alone."""
+    trigger = {
+        "type": "OpenApiConnectionWebhook",
+        "inputs": {
+            "host": {"apiId": DV_API, "connectionName": DV_CONN, "operationId": "SubscribeWebhookTrigger"},
+            "parameters": {
+                "subscriptionRequest/message": 4,  # added or modified: the upload is a separate write after the row exists
+                "subscriptionRequest/entityname": "ta_jdversion",
+                "subscriptionRequest/scope": 4,
+                "subscriptionRequest/filteringattributes": "ta_sourcefile",
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        "conditions": [
+            {
+                "expression": "@and(not(empty(triggerOutputs()?['body/ta_sourcefile'])), empty(trim(coalesce(triggerOutputs()?['body/ta_text'], ''))), "
+                "not(empty(triggerOutputs()?['body/_ta_requisition_value'])), not(equals(coalesce(triggerOutputs()?['body/ta_kind'], ''), 'Optimized')))"
+            }
+        ],
+    }
+    req = "@{triggerOutputs()?['body/_ta_requisition_value']}"
+    jd = "@{triggerOutputs()?['body/ta_jdversionid']}"
+    steps = [
+        ("Download_JD", download_file("ta_jdversions", jd, "ta_sourcefile")),
+        # The file content object, not base64(), as in Parse resume.
+        ("Recognize_text", recognize_text(ocr_model_id, "@body('Download_JD')")),
+        ("Compose_text", compose(OCR_TEXT)),
+        (
+            "If_no_text",
+            condition(
+                {"and": [{"equals": ["@empty(trim(coalesce(outputs('Compose_text'), '')))", True]}]},
+                [
+                    (
+                        "Explain_no_text",
+                        update_row(
+                            "ta_requisitions",
+                            req,
+                            {"ta_lastrun": f"Read JD file: no text found in the uploaded file; paste the job description instead at {NOW}"},
+                        ),
+                    ),
+                    ("Stop_no_text", {"type": "Terminate", "inputs": {"runStatus": "Cancelled"}}),
+                ],
+            ),
+        ),
+        ("Save_text", update_row("ta_jdversions", jd, {"ta_text": "@{" + truncate("outputs('Compose_text')", 100000) + "}"})),
+    ]
+    actions = {"Try": scope(steps)}
+    actions.update(dict(finish("ta_requisitions", req, "Read JD file", "")[1:]))
     return definition(trigger, actions)
 
 
@@ -1286,6 +1341,11 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
             flow_auto_extract(),
         ),
         (
+            "TA - Auto read JD file",
+            "JD version saved with a file and no text -> text recognition -> Text (which starts Auto extract criteria)",
+            flow_auto_read_jd(ocr),
+        ),
+        (
             "TA - Optimize JD",
             "Requested action = Optimize JD: original JD + locked criteria -> optimized JD version (Proposed) for approval",
             flow_optimize_jd(prompts),
@@ -1367,7 +1427,7 @@ def main() -> None:
     p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
     args = p.parse_args()
     print(
-        "8 flows: Extract criteria (and its auto start), Optimize JD, Build market brief, Parse resume (and its auto start), Run matching, Build interview kit"
+        "9 flows: Extract criteria (and its auto starts from text or a file), Optimize JD, Build market brief, Parse resume (and its auto start), Run matching, Build interview kit"
     )
     if args.write_only:
         write_only()
