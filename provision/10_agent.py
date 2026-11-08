@@ -123,6 +123,24 @@ def lookup_steps() -> list[tuple[str, dict]]:
     ]
 
 
+def team_steps() -> list[tuple[str, dict]]:
+    """The hiring team besides the primary people (ADR 0006), as "Name (role)"."""
+    member = f"@concat(coalesce({fmt('item()', '_ta_user_value')}, 'Someone'), ' (', toLower(coalesce({fmt('item()', 'ta_teamrole')}, 'member')), ')')"
+    return [
+        ("List_team", list_rows("ta_hiringteammembers", f"_ta_requisition_value eq @{{{REQ_ID}}}", "ta_teamrole asc")),
+        ("Select_team", select("@outputs('List_team')?['body/value']", member)),
+    ]
+
+
+# "People: A (primary hiring manager), B (primary recruiter), C (recruiter)": cards go to the primary people; the
+# team sees the same work in the app.
+PEOPLE_LINE = (
+    f"concat('People: ', coalesce({fmt(FOUND, '_ta_hiringmanager_value')}, 'no hiring manager'), ' (primary hiring manager), ', "
+    f"coalesce({fmt(FOUND, '_ta_recruiter_value')}, 'no recruiter'), ' (primary recruiter)', "
+    "if(empty(body('Select_team')), '', concat(', ', join(body('Select_team'), ', '))))"
+)
+
+
 def find_and_branch(found_actions: list[tuple[str, dict]], answer_compose: str) -> dict:
     """Find the requisition by code or title; answer 'not found' or run found_actions and answer with their Compose."""
     not_found = "@{concat('No requisition matches \"', trim(coalesce(triggerBody()?['text'], '')), '\". Give a code such as REQ-1000.')}"
@@ -155,6 +173,7 @@ def flow_summary(req_link: str) -> dict:
         "@{concat("
         f"'**', {FOUND}?['ta_requisitioncode'], ' · ', {FOUND}?['ta_name'], '**', decodeUriComponent('%0A'), "
         f"'Status: ', coalesce({fmt(FOUND, 'ta_status')}, 'none'), decodeUriComponent('%0A'), "
+        f"{PEOPLE_LINE}, decodeUriComponent('%0A'), "
         f"{version_line('Criteria', 'List_criteria_versions')}, decodeUriComponent('%0A'), "
         f"{version_line('Market brief', 'List_briefs')}, decodeUriComponent('%0A'), "
         f"{version_line('Interview kit', 'List_kits')}, decodeUriComponent('%0A'), "
@@ -164,7 +183,7 @@ def flow_summary(req_link: str) -> dict:
         f"'Open in TA OS: {req_link}', {REQ_ID}"
         ")}"
     )
-    found = [*lookup_steps(), ("Select_candidates", lines), ("Compose_answer", compose(answer))]
+    found = [*lookup_steps(), *team_steps(), ("Select_candidates", lines), ("Compose_answer", compose(answer))]
     return definition(find_and_branch(found, "Compose_answer"))
 
 
@@ -183,6 +202,7 @@ def flow_pending(req_link: str) -> dict:
     recruiter = f"coalesce({fmt(FOUND, '_ta_recruiter_value')}, 'The recruiter')"
     found = [
         *lookup_steps(),
+        *team_steps(),
         (
             "List_outcomes",
             list_rows(
@@ -223,6 +243,7 @@ def flow_pending(req_link: str) -> dict:
                 "@{concat("
                 f"'**', {FOUND}?['ta_requisitioncode'], '** pending decisions', decodeUriComponent('%0A'), "
                 "if(empty(outputs('Compose_items')), 'Nothing is waiting for a person.', outputs('Compose_items')), "
+                f"decodeUriComponent('%0A'), {PEOPLE_LINE}, '. Anyone on the team in that role can act in TA OS; cards go to the primary.', "
                 f"decodeUriComponent('%0A'), 'Open in TA OS: {req_link}', {REQ_ID}"
                 ")}"
             ),

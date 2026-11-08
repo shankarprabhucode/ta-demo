@@ -24,7 +24,7 @@ make.powerapps.com under the gear icon > Session details > Instance url.
 | | `model.py` | every table and column | `data-model/tables.md` | |
 | 0 | `00_preflight.py` | nothing: reads the environment (type, group, connector policy hint), connections, AI Builder, .NET SDK | | prints ACTION lines for what an admin must do |
 | 1 | `01_choices.py` | publisher, solution, 15 global choices | `dv.CHOICES` | |
-| 2 | `02_tables.py` | 17 tables, columns, relationships, the Application alternate key | `model.TABLES`, `model.KEYS` | |
+| 2 | `02_tables.py` | 18 tables, columns, relationships, the Application and Hiring team alternate keys | `model.TABLES`, `model.KEYS` | |
 | 3 | `03_views_forms.py` | default view and main form per table, Case file subgrids | `FORMS`, `VIEWS`, `SUBGRIDS` | file columns on two forms |
 | 4 | `04_app.py` | navigation and tables of the model-driven app | `NAV` | the empty app, if the API refuses to create it |
 | 5 | `05_market_data.py` | 56 market data points | `evals/synthetic/output/market/datapoints.csv` | |

@@ -158,6 +158,17 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             *COMMON,
         ],
     ),
+    # People on a requisition besides its primary hiring manager and recruiter (ADR 0006). Cards and reminders still go
+    # to the primary; team members see the same work in the app. Roles are labels, not permissions.
+    "Hiring team member": (
+        200,
+        [
+            REQ,
+            Col("User", "user", required=True),
+            choice("Team role", "Team role"),
+            *COMMON,
+        ],
+    ),
     "Resume": (
         100,
         [
@@ -302,6 +313,8 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
 KEYS: dict[str, list[tuple[str, list[str]]]] = {
     # One application per candidate per requisition.
     "Application": [("Requisition candidate", ["Requisition", "Candidate"])],
+    # A person is on a requisition's team once per role.
+    "Hiring team member": [("Requisition user role", ["Requisition", "User", "Team role"])],
 }
 
 

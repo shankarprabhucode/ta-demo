@@ -28,6 +28,8 @@ import { Ta_marketfindingsService } from '../generated/services/Ta_marketfinding
 import { Ta_applicationsService } from '../generated/services/Ta_applicationsService';
 import { Ta_candidatesService } from '../generated/services/Ta_candidatesService';
 import { Ta_resumesService } from '../generated/services/Ta_resumesService';
+import { Ta_hiringteammembersService } from '../generated/services/Ta_hiringteammembersService';
+import { Ta_hiringteammembersta_teamrole } from '../generated/models/Ta_hiringteammembersModel';
 import { removeBlocker } from '../domain/candidates';
 import { deleteBlocker } from '../domain/requisitions';
 import { Ta_criterionsService } from '../generated/services/Ta_criterionsService';
@@ -64,6 +66,8 @@ import type {
   Verdict,
   RequisitionInput,
   JdSource,
+  TeamMember,
+  TeamRole,
 } from './types';
 
 /** Every artifact table shares the Version status choice; the criteria table's map serves for all four. */
@@ -158,7 +162,7 @@ export function createDataverseData(): TaOsData {
       const id = guid(requisitionId);
       const filter = `_ta_requisition_value eq ${id} and statecode eq 0`;
       const latest = { filter, orderBy: ['ta_version desc'], top: 1 };
-      const [req, jd, criteria, brief, kit, candidates, log, cards, kitVersions] = await Promise.all([
+      const [req, jd, criteria, brief, kit, candidates, log, cards, kitVersions, team] = await Promise.all([
         Ta_requisitionsService.get(id, {
           select: [
             'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', '_ta_hiringmanager_value',
@@ -184,6 +188,7 @@ export function createDataverseData(): TaOsData {
           filter,
         }),
         Ta_interviewkitsService.getAll({ select: ['ta_interviewkitid', 'ta_version'], filter }),
+        loadTeam(filter),
       ]);
       const kitVersion = new Map(unwrap(kitVersions, 'interview kits').map((k) => [k.ta_interviewkitid, k.ta_version ?? null]));
       const summaries = unwrap(cards, 'scorecards').map((c) => scorecardSummary(c, kitVersion));
@@ -253,6 +258,7 @@ export function createDataverseData(): TaOsData {
         },
         cards: summaries,
         users: {},
+        team: team.map((t) => t.member),
       };
       // When each application entered its queue: the newest Transition row in the loaded log, else when it was created.
       for (const cand of home.applications) {
@@ -266,6 +272,7 @@ export function createDataverseData(): TaOsData {
         ...[home.jd, home.criteria, home.brief, home.kit].map((a) => a?.decidedById ?? null),
         ...home.log.map((l) => l.actorId),
         ...home.cards.map((c) => c.interviewerId),
+        ...team.map((t) => t.member.userId),
       ]);
       return home;
     },
@@ -275,7 +282,7 @@ export function createDataverseData(): TaOsData {
       const kindOf = (name: string) => Number(Object.entries(Ta_activitylogsta_kind).find(([, k]) => k === name)?.[0]);
       const outcomeKind = kindOf('Outcome');
       const versionCols = ['_ta_requisition_value', 'ta_version', 'ta_versionstatus', 'createdon'];
-      const [reqs, jds, criteria, briefs, kits, candidates, outcomes, scorecards, transitions] = await Promise.all([
+      const [reqs, jds, criteria, briefs, kits, candidates, outcomes, scorecards, transitions, team] = await Promise.all([
         Ta_requisitionsService.getAll({
           select: [
             'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', '_ta_hiringmanager_value',
@@ -303,6 +310,7 @@ export function createDataverseData(): TaOsData {
           select: ['_ta_requisition_value', '_ta_application_value', 'ta_occurredat', 'createdon'],
           filter: `${active} and ta_kind eq ${kindOf('Transition')}`,
         }),
+        loadTeam(active),
       ]);
       /** The newest version per requisition, as an ArtifactVersion. */
       const latest = <T extends { _ta_requisition_value?: string; ta_version?: number; ta_versionstatus?: number; createdon?: string }>(
@@ -348,6 +356,7 @@ export function createDataverseData(): TaOsData {
       const users = await userNames([
         ...rows.flatMap((r) => [r._ta_hiringmanager_value ?? null, r._ta_recruiter_value ?? null, r._owninguser_value ?? null]),
         ...allScorecards.map((c) => c._ta_interviewer_value ?? null),
+        ...team.map((t) => t.member.userId),
       ]);
       return rows.map((r) => ({
         requisition: {
@@ -406,6 +415,7 @@ export function createDataverseData(): TaOsData {
         },
         cards: allScorecards.filter((c) => c._ta_requisition_value === r.ta_requisitionid).map((c) => scorecardSummary(c, kitVersion)),
         users,
+        team: team.filter((t) => t.requisitionId === r.ta_requisitionid).map((t) => t.member),
       }));
     },
 
@@ -1228,7 +1238,71 @@ export function createDataverseData(): TaOsData {
       await attachResume(requisitionId, applicationId, `${label} on ${reqCode}`, new File([bytes as BlobPart], name));
       return label;
     },
+
+    // The hiring team (ADR 0006) is not a status or queue decision, so the app writes it directly, as it writes
+    // applications. The alternate key refuses a person twice in one role.
+    async addTeamMember(requisitionId, userId, role) {
+      const r = unwrap(await Ta_requisitionsService.get(guid(requisitionId), { select: ['ta_requisitioncode', '_ta_hiringmanager_value', '_ta_recruiter_value'] }), 'the requisition');
+      const name = (await userNames([userId]))[userId] ?? 'Someone';
+      if ((role === 'Hiring manager' && r._ta_hiringmanager_value === guid(userId)) || (role === 'Recruiter' && r._ta_recruiter_value === guid(userId)))
+        throw new Error(`${name} is already the primary ${role.toLowerCase()}.`);
+      const res = await Ta_hiringteammembersService.create({
+        statecode: 0,
+        ta_name: `${name} as ${role.toLowerCase()} on ${r.ta_requisitioncode ?? 'the requisition'}`.slice(0, 200),
+        'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
+        'ta_user@odata.bind': `/systemusers(${guid(userId)})`,
+        ta_teamrole: teamRoleValue(role),
+        ta_correlationid: crypto.randomUUID(),
+      });
+      if (!res.success && /duplicate|already exists|matching key/i.test(res.error?.message ?? '')) throw new Error(`${name} is already on the team as ${role.toLowerCase()}.`);
+      unwrap(res, 'the team member');
+    },
+
+    async removeTeamMember(memberId) {
+      unwrap(await Ta_hiringteammembersService.delete(guid(memberId)), 'the team member');
+    },
+
+    async makePrimary(requisitionId, memberId) {
+      const m = unwrap(await Ta_hiringteammembersService.get(guid(memberId), { select: ['_ta_user_value', 'ta_teamrole'] }), 'the team member');
+      const role = m.ta_teamrole !== undefined ? Ta_hiringteammembersta_teamrole[m.ta_teamrole] : null;
+      if (role !== 'Hiring manager' && role !== 'Recruiter') throw new Error('Only a hiring manager or recruiter can be made primary.');
+      const column = role === 'Hiring manager' ? 'ta_hiringmanager' : 'ta_recruiter';
+      const r = unwrap(await Ta_requisitionsService.get(guid(requisitionId), { select: [`_${column}_value`, 'ta_requisitioncode'] }), 'the requisition') as Record<string, string | undefined>;
+      const previous = r[`_${column}_value`];
+      unwrap(await Ta_requisitionsService.update(guid(requisitionId), { [`${column}@odata.bind`]: `/systemusers(${m._ta_user_value})` }), 'the requisition');
+      // The previous primary stays on the team in the same role, in the row the new primary leaves.
+      if (previous) {
+        const name = (await userNames([previous]))[previous] ?? 'Someone';
+        unwrap(
+          await Ta_hiringteammembersService.update(guid(memberId), {
+            'ta_user@odata.bind': `/systemusers(${previous})`,
+            ta_name: `${name} as ${role.toLowerCase()} on ${r.ta_requisitioncode ?? 'the requisition'}`.slice(0, 200),
+          }),
+          'the team member',
+        );
+      } else {
+        unwrap(await Ta_hiringteammembersService.delete(guid(memberId)), 'the team member');
+      }
+    },
   };
+}
+
+function teamRoleValue(role: TeamRole): Ta_hiringteammembersta_teamrole {
+  return Number(Object.entries(Ta_hiringteammembersta_teamrole).find(([, label]) => label === role)![0]) as Ta_hiringteammembersta_teamrole;
+}
+
+/** Hiring team rows with their requisition. */
+async function loadTeam(filter: string): Promise<{ requisitionId: string | null; member: TeamMember }[]> {
+  const rows = unwrap(
+    await Ta_hiringteammembersService.getAll({ select: ['ta_hiringteammemberid', '_ta_requisition_value', '_ta_user_value', 'ta_teamrole'], filter }),
+    'the hiring team',
+  );
+  return rows
+    .filter((t) => t._ta_user_value && t.ta_teamrole !== undefined)
+    .map((t) => ({
+      requisitionId: t._ta_requisition_value ?? null,
+      member: { id: t.ta_hiringteammemberid, userId: t._ta_user_value!, role: Ta_hiringteammembersta_teamrole[t.ta_teamrole!] as TeamRole },
+    }));
 }
 
 /** The hiring manager and recruiter lookups; a person not chosen is left as it is. */

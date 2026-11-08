@@ -2,6 +2,7 @@ import type {
   AiAction,
   BriefVersionRow,
   JdVersionRow,
+  TeamMember,
   BoardData,
   CriteriaVersionRow,
   CriterionDetail,
@@ -65,6 +66,11 @@ export function createFakeData(): TaOsData {
   };
 
   const users = { u1: 'HR Manager 1 (synthetic)', u2: 'Recruiter 1 (synthetic)', u3: 'HR Manager 2 (synthetic)', u4: 'Recruiter 2 (synthetic)' };
+  // REQ-0001's hiring team besides its primary people (ADR 0006): a second recruiter and a co-hiring manager.
+  const team: TeamMember[] = [
+    { id: 't1', userId: 'u4', role: 'Recruiter' },
+    { id: 't2', userId: 'u3', role: 'Hiring manager' },
+  ];
   const run: RunState = { requestedAction: null, lastRun: 'Extract criteria: criteria v1 with 3 criteria', rowVersion: '1' };
   const log: LogRow[] = [
     entry('l1', 'Transition', 'Open', '', 'Draft', 'u1', 'App', '2026-11-01T09:00:00Z'),
@@ -98,6 +104,7 @@ export function createFakeData(): TaOsData {
     },
     cards: scorecards.map((c) => ({ id: c.id, applicationId: c.applicationId, interviewerId: c.interviewerId, submitted: c.submitted, dueAt: c.dueAt, kitVersion: 1 })),
     users: people,
+    team: structuredClone(team),
   });
 
   const jdText = [
@@ -441,6 +448,23 @@ export function createFakeData(): TaOsData {
       jds.unshift({ id: `jd${version}x`, version, kind: 'Original', status: 'Draft', basedOnId: null, text, changeSummary: null, approvedBy: null, approvedAt: null, promptVersion: null, model: null, rowVersion: '1', fileName });
     },
     uploadResume: async () => undefined,
+    addTeamMember: async (id, userId, role) => {
+      const name = (people as Record<string, string>)[userId] ?? 'Someone';
+      if (id === 'r1' && ((role === 'Hiring manager' && detail.hiringManagerId === userId) || (role === 'Recruiter' && detail.recruiterId === userId)))
+        throw new Error(`${name} is already the primary ${role.toLowerCase()}.`);
+      if (team.some((m) => m.userId === userId && m.role === role)) throw new Error(`${name} is already on the team as ${role.toLowerCase()}.`);
+      if (id === 'r1') team.push({ id: `t${team.length + 10}`, userId, role });
+    },
+    removeTeamMember: async (memberId) => {
+      const i = team.findIndex((m) => m.id === memberId);
+      if (i >= 0) team.splice(i, 1);
+    },
+    makePrimary: async (_id, memberId) => {
+      const m = team.find((x) => x.id === memberId);
+      if (!m || m.role === 'Coordinator') throw new Error('Only a hiring manager or recruiter can be made primary.');
+      const key = m.role === 'Hiring manager' ? 'hiringManagerId' : 'recruiterId';
+      [detail[key], m.userId] = [m.userId, detail[key]];
+    },
     removeApplication: async (id) => {
       const a = board.applications.find((x) => x.id === id);
       if (!a) throw new Error('That application was not found.');
@@ -515,6 +539,7 @@ function fakeRequisition(
     log: [],
     scorecards: { submitted: 0, pending: 0 },
     cards: [],
+    team: [],
     ...rest,
   };
 }

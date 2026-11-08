@@ -76,6 +76,7 @@ FORMS: dict[str, list[str]] = {
     ],
     "Candidate": ["Candidate code", "External ref"],
     "Application": ["Application code", "Requisition", "Candidate", "Queue", "Current evidence version", "Current resume"],
+    "Hiring team member": ["Requisition", "User", "Team role"],
     "Resume": [
         "Requisition",
         "Application",
@@ -153,6 +154,7 @@ FORMS: dict[str, list[str]] = {
 # Subgrids on a "Case file" tab: (label, child table, lookup column on the child that points back here)
 SUBGRIDS: dict[str, list[tuple[str, str, str]]] = {
     "Requisition": [
+        ("Hiring team", "Hiring team member", "Requisition"),
         ("JD versions", "JD version", "Requisition"),
         ("Criteria versions", "Criteria version", "Requisition"),
         ("Applications", "Application", "Requisition"),
@@ -182,6 +184,7 @@ VIEWS: dict[str, list[str]] = {
     "Criterion": ["Ordinal", "Criterion type", "Flag", "Included in lock", "Criteria version"],
     "Candidate": ["Candidate code", "External ref"],
     "Application": ["Application code", "Candidate", "Requisition", "Queue"],
+    "Hiring team member": ["User", "Team role", "Requisition"],
     "Resume": ["Application", "Parse status", "Requested action", "Redaction version"],
     "Evidence version": ["Application", "Version", "Triage queue", "Triage reason"],
     "Evidence item": ["Criterion", "Verdict", "Model verdict", "Quote verified"],

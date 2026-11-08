@@ -10,7 +10,7 @@ import { ActivityList } from '../components/ui/ActivityList';
 import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { StatusBanner } from '../components/ui/Parts';
-import type { AiAction, HomeData, Requisition, RunState, TaOsData } from '../data/types';
+import type { AiAction, HomeData, Requisition, RunState, TaOsData, TeamRole } from '../data/types';
 import { daysSince, plural, readableTimes } from '../domain/format';
 import { aiActionStates, runFinished, runStatusAction, startAction, statusAction } from '../domain/home';
 import { awaitingOutcome, decisions, rolesOn, type Decision } from '../domain/work';
@@ -24,6 +24,8 @@ export interface RequisitionHeading extends Requisition {
   hiringManagerId: string | null;
   recruiter: string | null;
   recruiterId: string | null;
+  /** The hiring team besides the primary people (ADR 0006). */
+  team?: { userId: string; name: string; role: TeamRole }[];
 }
 
 type Tab = 'jd' | 'criteria' | 'market' | 'queues' | 'kit' | 'ratings' | 'activity';
@@ -103,6 +105,7 @@ export function RequisitionHome({
           hiringManagerId: q.hiringManagerId,
           recruiter: name(q.recruiterId),
           recruiterId: q.recruiterId,
+          team: (h.team ?? []).map((m) => ({ userId: m.userId, name: name(m.userId) ?? 'Unknown user', role: m.role })),
         });
         // A run started elsewhere (back office, another tab) is followed here too.
         const pressed = h.requisition.requestedAction;

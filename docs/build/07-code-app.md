@@ -30,7 +30,9 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   or BMP up to 20 MB, the formats AI Builder text recognition reads; Word saved as PDF first) goes in Source file with
   no text, and `TA - Auto read JD file` reads it into the text; a `.txt` file is read in the browser into the pasted
   text instead. Until the file is read the Job description tab shows "Reading <file>". **Edit details** on the requisition
-  header (never the stage). **Delete** only while Draft, after typing the code; it removes the case file (parental
+  header (never the stage). **Hiring team** on the header (ADR 0006): add a hiring manager, recruiter or coordinator,
+  remove one, or make one primary; the primary people get the cards, the team sees the same work in Mine, the filters
+  and "Waiting on you". **Delete** only while Draft, after typing the code; it removes the case file (parental
   lookups). **New JD version** on Job description (pasted or uploaded, as above; the auto-extract flow numbers and names it). **Upload new
   resume** and **Remove application** on a candidate's record; removal only while Unscreened with no scorecard and no
   outcome (`removeBlocker`), otherwise Hold or a Close outcome with a reason. Criteria, briefs, evidence, kits and

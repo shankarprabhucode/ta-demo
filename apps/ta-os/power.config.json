@@ -169,6 +169,11 @@
           "entitySetName": "ta_resumes",
           "logicalName": "ta_resume",
           "isHidden": false
+        },
+        "hiringteammembers": {
+          "entitySetName": "ta_hiringteammembers",
+          "logicalName": "ta_hiringteammember",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

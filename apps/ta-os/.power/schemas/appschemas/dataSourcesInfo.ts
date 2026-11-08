@@ -261,6 +261,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "ta_hiringteammembers": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_hiringteammemberid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "ta_interviewkits": {
     "tableId": "",
     "version": "",

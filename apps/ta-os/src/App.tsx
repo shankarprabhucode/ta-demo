@@ -1,10 +1,11 @@
 import { Button, MessageBar, MessageBarBody, Spinner, Tab, TabList, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { ArrowClockwise16Regular, ArrowLeft16Regular, Delete16Regular, Edit16Regular } from '@fluentui/react-icons';
+import { ArrowClockwise16Regular, ArrowLeft16Regular, Delete16Regular, Edit16Regular, People16Regular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useState } from 'react';
+import { HiringTeamDialog } from './components/requisition/HiringTeamDialog';
 import { DeleteRequisitionDialog, RequisitionDialog } from './components/requisition/RequisitionDialogs';
 import { Chip } from './components/ui/Chip';
 import { C } from './components/ui/colors';
-import type { JdSource, Requisition, RequisitionInput, TaOsData } from './data/types';
+import type { JdSource, Requisition, RequisitionInput, TaOsData, TeamRole } from './data/types';
 import { daysSince, formatDay, plural } from './domain/format';
 import type { PendingTarget } from './domain/home';
 import { stageOf } from './domain/stages';
@@ -178,6 +179,14 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const shownReq: Partial<RequisitionHeading> | undefined = base && edited?.id === reqId ? { ...base, ...edited } : base;
   const opened = shownReq?.openedAt ? `Opened ${formatDay(shownReq.openedAt)} (${plural(daysSince(shownReq.openedAt, new Date()) ?? 0, 'day')})` : null;
   const you = (id: string | null | undefined) => (id && id === actorId ? ' (you)' : '');
+  // "Hiring manager A (you), B": the primary first, then the rest of the team in that role (ADR 0006).
+  const roleText = (label: string, primary: string | null | undefined, primaryId: string | null | undefined, role: TeamRole) => {
+    const others = (shownReq?.team ?? []).filter((m) => m.role === role).map((m) => `${m.name}${you(m.userId)}`);
+    const first = primary ? `${primary}${you(primaryId)}` : null;
+    if (!first && others.length === 0) return role === 'Coordinator' ? null : `${label} not set`;
+    return `${others.length && first ? `${label}s` : label} ${[first, ...others].filter(Boolean).join(', ')}`;
+  };
+  const [teamOpen, setTeamOpen] = useState(false);
 
   // New requisition, Edit details and Delete: dialogs over any page.
   const [dialog, setDialog] = useState<{ kind: 'new' | 'edit' | 'delete'; initial?: RequisitionInput } | null>(null);
@@ -274,6 +283,18 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
               <Button appearance="subtle" size="small" icon={<Edit16Regular />} onClick={() => void openDialog('edit')}>
                 Edit details
               </Button>
+              <Button
+                appearance="subtle"
+                size="small"
+                icon={<People16Regular />}
+                onClick={() => {
+                  setNotice(null);
+                  setTeamOpen(true);
+                  if (people.length === 0) void data.listPeople().then(setPeople).catch(() => undefined);
+                }}
+              >
+                Hiring team
+              </Button>
               {(shownReq?.status ?? null) === 'Draft' && (
                 <Button appearance="subtle" size="small" icon={<Delete16Regular />} onClick={() => void openDialog('delete')}>
                   Delete
@@ -289,8 +310,9 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
                   shownReq.level,
                   shownReq.location,
                   opened,
-                  `Hiring manager ${shownReq.hiringManager ?? 'not set'}${you(shownReq.hiringManagerId)}`,
-                  `Recruiter ${shownReq.recruiter ?? 'not set'}${you(shownReq.recruiterId)}`,
+                  roleText('Hiring manager', shownReq.hiringManager, shownReq.hiringManagerId, 'Hiring manager'),
+                  roleText('Recruiter', shownReq.recruiter, shownReq.recruiterId, 'Recruiter'),
+                  roleText('Coordinator', null, null, 'Coordinator'),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -322,6 +344,9 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           onSave={(input, jd) => void saveRequisition(input, jd)}
           onCancel={() => setDialog(null)}
         />
+      )}
+      {teamOpen && reqId && (
+        <HiringTeamDialog data={data} requisitionId={reqId} people={people} onChanged={() => setReloadKey((k) => k + 1)} onClose={() => setTeamOpen(false)} />
       )}
       {dialog?.kind === 'delete' && (
         <DeleteRequisitionDialog

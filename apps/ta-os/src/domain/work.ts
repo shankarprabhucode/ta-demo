@@ -2,6 +2,7 @@ import type { HomeData, Queue } from '../data/types';
 import { codeList, daysSince, formatDay, formatDue, plural } from './format';
 import type { PendingTarget } from './home';
 import { stageOf, type Stage } from './stages';
+import { hasRole, teamIds } from './team';
 
 /** Every decision a person owes, by type. Keep in step with flow_pending in provision/10_agent.py. */
 export type DecisionType = 'ApproveJD' | 'LockCriteria' | 'AcknowledgeBrief' | 'MoveScreened' | 'PublishKit' | 'RecordOutcome';
@@ -48,8 +49,11 @@ export interface Decision {
   /** The verb on the button when the viewer can act. */
   verb: string;
   role: Role;
+  /** The primary person in the role: their card, their reminder. */
   assigneeId: string | null;
   assignee: string;
+  /** Others on the hiring team in the role (ADR 0006): it is theirs to act on in the app too. */
+  teamIds: string[];
   ageDays: number | null;
   sla: Sla;
 }
@@ -78,8 +82,13 @@ export function publishedKitVersion(home: HomeData): number | null {
 export function decisions(home: HomeData, now: Date): Decision[] {
   const r = home.requisition;
   const name = (id: string | null) => (id && home.users[id]) || null;
-  const hm = { id: r.hiringManagerId ?? r.ownerId, name: name(r.hiringManagerId) ?? name(r.ownerId) ?? 'The hiring manager', role: 'Hiring manager' as const };
-  const rec = { id: r.recruiterId ?? r.ownerId, name: name(r.recruiterId) ?? name(r.ownerId) ?? 'The recruiter', role: 'Recruiter' as const };
+  const hm = {
+    id: r.hiringManagerId ?? r.ownerId,
+    name: name(r.hiringManagerId) ?? name(r.ownerId) ?? 'The hiring manager',
+    role: 'Hiring manager' as const,
+    teamIds: teamIds(home, 'Hiring manager'),
+  };
+  const rec = { id: r.recruiterId ?? r.ownerId, name: name(r.recruiterId) ?? name(r.ownerId) ?? 'The recruiter', role: 'Recruiter' as const, teamIds: teamIds(home, 'Recruiter') };
   const base = { reqId: r.id, reqLabel: `${r.code} ${r.name}`, stage: stageOf(r.status) };
   const out: Decision[] = [];
   const push = (
@@ -100,6 +109,7 @@ export function decisions(home: HomeData, now: Date): Decision[] {
       role: who.role,
       assigneeId: who.id,
       assignee: who.name,
+      teamIds: who.teamIds,
       ageDays,
       sla: sla(ageDays, SLA_DAYS[type]),
     });
@@ -220,7 +230,7 @@ export interface Work {
 
 /** Splits decisions into what the viewer can act on now and what waits on someone else or on something else. */
 export function splitWork(all: Decision[], viewerId: string | null): Work {
-  const actNow = all.filter((d) => d.assigneeId === viewerId && !d.blocker).sort((a, b) => (b.ageDays ?? -1) - (a.ageDays ?? -1));
+  const actNow = all.filter((d) => !d.blocker && !!viewerId && (d.assigneeId === viewerId || d.teamIds.includes(viewerId))).sort((a, b) => (b.ageDays ?? -1) - (a.ageDays ?? -1));
   const groups = new Map<string, WaitingGroup>();
   for (const d of all.filter((x) => !actNow.includes(x))) {
     const g = groups.get(d.reqId) ?? { reqId: d.reqId, reqLabel: d.reqLabel, stage: d.stage, decisions: [], sla: d.sla, ageDays: d.ageDays };
@@ -233,10 +243,9 @@ export function splitWork(all: Decision[], viewerId: string | null): Work {
 
 /** The viewer's roles on one requisition. Labels for the screen, not permissions (CLAUDE.md: access control is phase 2). */
 export function rolesOn(home: HomeData, viewerId: string | null): { hiringManager: boolean; recruiter: boolean; interviewer: boolean } {
-  const r = home.requisition;
   return {
-    hiringManager: !!viewerId && (r.hiringManagerId ?? r.ownerId) === viewerId,
-    recruiter: !!viewerId && (r.recruiterId ?? r.ownerId) === viewerId,
+    hiringManager: hasRole(home, viewerId, 'Hiring manager'),
+    recruiter: hasRole(home, viewerId, 'Recruiter'),
     interviewer: !!viewerId && home.cards.some((c) => c.interviewerId === viewerId),
   };
 }

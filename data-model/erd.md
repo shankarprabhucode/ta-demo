@@ -3,6 +3,7 @@
 ```mermaid
 erDiagram
     Requisition ||--o{ ActivityLog : logs
+    Requisition ||--o{ HiringTeamMember : "team (besides the primary people)"
     Requisition ||--o{ JDVersion : has
     Requisition ||--o{ CriteriaVersion : has
     CriteriaVersion ||--o{ Criterion : contains

@@ -10,6 +10,7 @@ Tick each one. Where a test fails, note what you saw next to it.
 - [ ] In JD versions, New: Name `REQ-0001 JD v1 original`, Version 1, Kind `Original`, Version status Draft, paste the JD text. Save. It appears in the subgrid.
 - [ ] In TA OS, a requisition's Candidates tab, Add candidate with a synthetic PDF. A candidate code appears (`C-1000` or next), queue Unscreened; the Resume row reaches Parse status Parsed.
 - [ ] Add existing candidate on a second requisition: the same code appears there, with its own application and resume; adding them again is refused.
+- [ ] In TA OS, Hiring team on REQ-0001: add a second recruiter. The header reads "Recruiters A, B"; signed in as B, the requisition is under Mine and its screening decisions are in "Waiting on you"; the screening card still goes to A. Adding A again is refused.
 - [ ] In TA OS, New requisition with the JD uploaded as a synthetic PDF. The Job description tab shows "Reading <file>", then the text; within a few minutes Criteria shows a proposed version. A `.docx` is refused with "save as PDF"; a `.txt` file fills the pasted text.
 - [ ] Delete the test application in the back office: its resume goes with it (parental delete); the candidate stays. Deleting a candidate who still has an application is refused.
 

@@ -111,6 +111,11 @@ export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDat
   deleteRequisition(requisitionId: string): Promise<void>;
   /** A revised original JD: the next version, Kind Original; its save starts Extract criteria. */
   addJdVersion(requisitionId: string, jd: JdSource): Promise<void>;
+  /** Adds a person to the hiring team in one role (ADR 0006); refuses someone already in that role or primary in it. */
+  addTeamMember(requisitionId: string, userId: string, role: TeamRole): Promise<void>;
+  removeTeamMember(memberId: string): Promise<void>;
+  /** Makes a hiring team member the primary hiring manager or recruiter; the previous primary joins the team in their place. */
+  makePrimary(requisitionId: string, memberId: string): Promise<void>;
 }
 
 /**
@@ -202,6 +207,19 @@ export interface HomeData {
   cards: ScorecardSummary[];
   /** Display names of the users the page mentions, by system user id. */
   users: Record<string, string>;
+  /** People on the requisition besides its primary hiring manager and recruiter (ADR 0006). */
+  team?: TeamMember[];
+}
+
+export const TEAM_ROLES = ['Hiring manager', 'Recruiter', 'Coordinator'] as const;
+/** A label, not a permission (access control is phase 2). */
+export type TeamRole = (typeof TEAM_ROLES)[number];
+
+/** One `ta_hiringteammember` row: a person on the requisition's hiring team in one role. */
+export interface TeamMember {
+  id: string;
+  userId: string;
+  role: TeamRole;
 }
 
 export interface ScorecardSummary {

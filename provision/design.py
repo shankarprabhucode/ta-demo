@@ -157,6 +157,13 @@ VIEWS: dict[str, View] = {
             ("Submitted at", True),
         ),
         View(
+            "req_team",
+            "Hiring team member",
+            "TA OS: hiring team",
+            ["User", "Team role"],
+            ("Team role", False),
+        ),
+        View(
             "req_activity",
             "Activity log",
             "TA OS: activity, newest first",
@@ -347,6 +354,8 @@ DESIGNS: dict[str, Design] = {
                     # What someone opens a requisition to read comes first; the AI-step control sits at the bottom
                     # (the command-bar buttons in docs/build/06 replace the dropdown).
                     Section("Role", [["Name", "Level"], ["Location", "Opened at"], [None, "Closed at"]]),
+                    # The primary hiring manager and recruiter are in the header; everyone else on the team is here.
+                    Section("Hiring team", grids=[Grid("Hiring team", "Hiring team member", "Requisition", "req_team")]),
                     Section("Job description", [["Current JD version"]], quick_view=("Current JD version", "jd_text")),
                     Section(
                         "Criteria in use (locked)",
@@ -405,6 +414,7 @@ DESIGNS: dict[str, Design] = {
             ("Kit question", "Requisition"),
             ("Scorecard item", "Requisition"),
             ("Market finding", "Requisition"),
+            ("Hiring team member", "Requisition"),
             # each of these has its own tab, so the Related menu would only repeat them
             ("JD version", "Requisition"),
             ("Criteria version", "Requisition"),

@@ -28,7 +28,7 @@ describe('App shell', () => {
   it('shows the requisition with its stage, people and the nine tabs, and who is viewing', async () => {
     renderApp();
     expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0001 Platform Engineer (synthetic)' })).toBeTruthy();
-    expect(await screen.findByText(/Hiring manager HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
+    expect(await screen.findByText(/Hiring managers HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
     const tabs = within(screen.getByRole('tablist', { name: 'Requisition pages' }));
     expect(tabs.getAllByRole('tab')).toHaveLength(9);
     for (const name of ['Overview', 'Job description', 'Criteria', 'Market', 'Screening', 'Candidates', 'Interview kit', 'Ratings', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
@@ -656,6 +656,46 @@ describe('Adding and editing requisitions', () => {
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'REQ-0002' } });
     fireEvent.click(del);
     expect(await screen.findByText('REQ-0002 and its case file were deleted.')).toBeTruthy();
+  });
+});
+
+describe('Hiring team', () => {
+  it('shows the team in the header, and adds, removes and makes a primary from the team dialog', async () => {
+    renderApp();
+    expect(await screen.findByText(/Hiring managers HR Manager 1 \(synthetic\) \(you\), HR Manager 2 \(synthetic\)/)).toBeTruthy();
+    expect(screen.getByText(/Recruiters Recruiter 1 \(synthetic\), Recruiter 2 \(synthetic\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hiring team' }));
+    const dialog = await screen.findByRole('dialog');
+    const list = await within(dialog).findByRole('table', { name: 'Team members' });
+    expect(within(list).getAllByRole('row').slice(1).map((li) => li.getAttribute('aria-label'))).toEqual([
+      'HR Manager 1 (synthetic), Hiring manager, primary',
+      'HR Manager 2 (synthetic), Hiring manager',
+      'Recruiter 1 (synthetic), Recruiter, primary',
+      'Recruiter 2 (synthetic), Recruiter',
+    ]);
+
+    // The primary recruiter again is refused before anything is written.
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Person' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Recruiter 1 (synthetic)' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add to team' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Recruiter 1 (synthetic) is already the primary recruiter.');
+
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Person' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Panel 1 (synthetic)' }));
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Role' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Coordinator' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add to team' }));
+    expect(await within(dialog).findByRole('row', { name: 'Panel 1 (synthetic), Coordinator' })).toBeTruthy();
+
+    const second = within(dialog).getByRole('row', { name: 'Recruiter 2 (synthetic), Recruiter' });
+    fireEvent.click(within(second).getByRole('button', { name: 'Make primary' }));
+    expect(await within(dialog).findByRole('row', { name: 'Recruiter 2 (synthetic), Recruiter, primary' })).toBeTruthy();
+    expect(within(dialog).getByRole('row', { name: 'Recruiter 1 (synthetic), Recruiter' })).toBeTruthy();
+
+    const coordinator = within(dialog).getByRole('row', { name: 'Panel 1 (synthetic), Coordinator' });
+    expect(within(coordinator).queryByRole('button', { name: 'Make primary' })).toBeNull();
+    fireEvent.click(within(coordinator).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(within(dialog).queryByRole('row', { name: 'Panel 1 (synthetic), Coordinator' })).toBeNull());
   });
 });
 

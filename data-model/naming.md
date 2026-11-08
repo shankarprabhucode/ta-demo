@@ -37,6 +37,7 @@
 | Action source | App, Card, Flow, Kernel |
 | Question kind | Question, Probe |
 | Requested action | Extract criteria, Build market brief, Parse resume, Run matching, Build interview kit, Optimize JD |
+| Team role | Hiring manager, Recruiter, Coordinator |
 
 ## Flows, prompts, cards, kernel
 

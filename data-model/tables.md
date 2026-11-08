@@ -1,6 +1,6 @@
 # Tables
 
-Seventeen tables in creation order. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. The one exception is Application's Candidate lookup, Referential with **restrict delete**: a candidate with applications cannot be deleted. Candidate is the only table without a Requisition lookup, because it holds no requisition data (ADR 0005). No column security. `provision/02_tables.py` creates all of this from the same definitions.
+Eighteen tables in creation order. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. The one exception is Application's Candidate lookup, Referential with **restrict delete**: a candidate with applications cannot be deleted. Candidate is the only table without a Requisition lookup, because it holds no requisition data (ADR 0005). No column security. `provision/02_tables.py` creates all of this from the same definitions.
 
 ---
 
@@ -13,8 +13,8 @@ Seventeen tables in creation order. Column types are Dataverse designer types. E
 | Name | Text 200 | Role title |
 | Requisition code | Autonumber `REQ-{SEQNUM:4}` | |
 | Status | Choice: Requisition status | Written only by `ta_Transition` |
-| Hiring manager | Lookup User | |
-| Recruiter | Lookup User | |
+| Hiring manager | Lookup User | The primary hiring manager: cards and reminders go here. Others are on the hiring team (ADR 0006) |
+| Recruiter | Lookup User | The primary recruiter |
 | Level | Text 50 | Required on the form: the market brief looks up data by role title and level |
 | Location | Text 100 | Required on the form |
 | Current criteria version | Lookup Criteria version | Set at lock |
@@ -298,9 +298,27 @@ Synthetic dataset loaded from `evals/synthetic/market/`.
 
 ---
 
+## Team
+
+### 18. Hiring team member (`ta_hiringteammember`)
+
+People on a requisition besides its primary hiring manager and recruiter (ADR 0006). Written by the code app. Roles are labels, not permissions.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 200 | `<user> as <role> on REQ-0042` |
+| Requisition | Lookup Requisition | Parental |
+| User | Lookup User | Required |
+| Team role | Choice: Team role | Hiring manager, Recruiter or Coordinator |
+| Correlation id | Text 64 | |
+
+Alternate key `ta_requisitionuserrole`: Requisition + User + Team role.
+
+---
+
 ## Checklist
 
 - [ ] Global choices created
-- [ ] Tables 1 to 17, each but Candidate with a parental Requisition lookup
+- [ ] Tables 1 to 18, each but Candidate with a parental Requisition lookup
 - [ ] Market data points loaded
 - [ ] Auditing turned on for the environment (one switch, optional for the demo)

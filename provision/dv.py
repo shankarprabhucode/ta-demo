@@ -52,6 +52,8 @@ CHOICES: dict[str, list[str]] = {
     "Question kind": ["Question", "Probe"],
     # The conscious call to action: a person picks one of these on the row and saves; one flow per value.
     "Requested action": ["Extract criteria", "Build market brief", "Parse resume", "Run matching", "Build interview kit", "Optimize JD"],
+    # A hiring team member's role (ADR 0006): a label, not a permission.
+    "Team role": ["Hiring manager", "Recruiter", "Coordinator"],
 }
 
 

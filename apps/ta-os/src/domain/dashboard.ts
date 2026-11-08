@@ -1,6 +1,7 @@
 import type { HomeData, Outcome, Queue } from '../data/types';
 import { OUTCOMES, STATUSES } from '../data/types';
 import { pendingDecisions, queueCounts, type PendingTarget } from './home';
+import { onTeam, teamIds } from './team';
 
 /** A decision waiting longer than this is highlighted. */
 export const ATTENTION_DAYS = 3;
@@ -122,19 +123,19 @@ export interface Dashboard {
 
 /** The people, locations and levels on the requisitions, for the filter dropdowns. */
 export function filterOptions(homes: HomeData[]): FilterOptions {
-  const people = (pick: (h: HomeData) => string | null) => {
+  // The primary person and the team in the role (ADR 0006).
+  const people = (pick: (h: HomeData) => (string | null)[]) => {
     const out = new Map<string, string>();
     for (const h of homes) {
-      const id = pick(h);
-      if (id && !out.has(id)) out.set(id, h.users[id] ?? 'Unknown user');
+      for (const id of pick(h)) if (id && !out.has(id)) out.set(id, h.users[id] ?? 'Unknown user');
     }
     return [...out].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   };
   const values = (pick: (h: HomeData) => string | null) =>
     [...new Set(homes.map(pick).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
   return {
-    recruiters: people((h) => h.requisition.recruiterId),
-    hiringManagers: people((h) => h.requisition.hiringManagerId),
+    recruiters: people((h) => [h.requisition.recruiterId, ...teamIds(h, 'Recruiter')]),
+    hiringManagers: people((h) => [h.requisition.hiringManagerId, ...teamIds(h, 'Hiring manager')]),
     locations: values((h) => h.requisition.location),
     levels: values((h) => h.requisition.level),
   };
@@ -145,9 +146,10 @@ export function applyFilter(homes: HomeData[], f: DashboardFilter, actorId: stri
     f.opened === '30' ? now.getTime() - 30 * DAY : f.opened === '90' ? now.getTime() - 90 * DAY : f.opened === 'year' ? Date.UTC(now.getUTCFullYear(), 0, 1) : null;
   return homes.filter((h) => {
     const r = h.requisition;
-    if (f.mine && (!actorId || (r.recruiterId !== actorId && r.hiringManagerId !== actorId))) return false;
-    if (f.recruiterId && r.recruiterId !== f.recruiterId) return false;
-    if (f.hiringManagerId && r.hiringManagerId !== f.hiringManagerId) return false;
+    // Primary or on the hiring team (ADR 0006).
+    if (f.mine && !onTeam(h, actorId)) return false;
+    if (f.recruiterId && r.recruiterId !== f.recruiterId && !teamIds(h, 'Recruiter').includes(f.recruiterId)) return false;
+    if (f.hiringManagerId && r.hiringManagerId !== f.hiringManagerId && !teamIds(h, 'Hiring manager').includes(f.hiringManagerId)) return false;
     if (f.location && r.location !== f.location) return false;
     if (f.level && r.level !== f.level) return false;
     if (from !== null && !(r.openedAt && Date.parse(r.openedAt) >= from)) return false;
