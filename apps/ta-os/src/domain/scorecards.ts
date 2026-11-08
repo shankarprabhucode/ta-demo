@@ -10,7 +10,7 @@ export interface ScorecardSection {
 }
 
 /** One section per criterion of the kit, must-haves first, with the kit's questions and this candidate's probes. */
-export function scorecardSections(content: ScorecardContent, candidateId: string): ScorecardSection[] {
+export function scorecardSections(content: ScorecardContent, applicationId: string): ScorecardSection[] {
   return [...content.criteria]
     .sort((a, b) => Number(b.mustHave) - Number(a.mustHave) || a.ordinal - b.ordinal)
     .map((c) => {
@@ -20,7 +20,7 @@ export function scorecardSections(content: ScorecardContent, candidateId: string
         criterion: c.text,
         mustHave: c.mustHave,
         questions: forCriterion.filter((q) => q.kind === 'Question'),
-        probes: forCriterion.filter((q) => q.kind === 'Probe' && q.candidateId === candidateId),
+        probes: forCriterion.filter((q) => q.kind === 'Probe' && q.applicationId === applicationId),
       };
     });
 }
@@ -77,10 +77,10 @@ export async function saveScorecard(
 export class AssignRefusedError extends Error {}
 
 /** One scorecard per interviewer, candidate and kit. */
-export function checkAssign(existing: ScorecardRow[], candidateId: string, kitId: string | null, interviewerId: string | null): void {
+export function checkAssign(existing: ScorecardRow[], applicationId: string, kitId: string | null, interviewerId: string | null): void {
   if (!kitId) throw new AssignRefusedError('Publish the interview kit before assigning interviewers.');
   if (!interviewerId) throw new AssignRefusedError('Choose an interviewer.');
-  if (existing.some((s) => s.candidateId === candidateId && s.kitId === kitId && s.interviewerId === interviewerId)) {
+  if (existing.some((s) => s.applicationId === applicationId && s.kitId === kitId && s.interviewerId === interviewerId)) {
     throw new AssignRefusedError('This interviewer already has a scorecard for this candidate.');
   }
 }

@@ -4,7 +4,7 @@ import { activity, activityLine } from './activity';
 
 const row = (over: Partial<LogRow>): LogRow => ({
   id: crypto.randomUUID(), kind: 'Transition', action: null, from: null, to: null, actorId: null, source: null, comment: null,
-  artifact: null, artifactVersion: null, candidateId: null, occurredAt: null, ...over,
+  artifact: null, artifactVersion: null, applicationId: null, occurredAt: null, ...over,
 });
 const users = { hm: 'Hiring Manager 1', rec: 'Recruiter 1' };
 const codes = { c1: 'C-1001' };
@@ -14,20 +14,20 @@ describe('activity sentences', () => {
     const line = (r: Partial<LogRow>) => activityLine(row(r), users, codes).sentence;
     expect(line({ kind: 'Decision', action: 'LockCriteria', actorId: 'hm', artifact: 'Criteria version', artifactVersion: 11 })).toBe('Hiring Manager 1 locked criteria v11');
     expect(line({ kind: 'Decision', action: 'Approve', actorId: 'hm', artifact: 'JD version', artifactVersion: 2 })).toBe('Hiring Manager 1 approved JD v2');
-    expect(line({ kind: 'Transition', action: 'MoveToInterview', actorId: 'rec', candidateId: 'c1' })).toBe('Recruiter 1 moved C-1001 to Interview');
+    expect(line({ kind: 'Transition', action: 'MoveToInterview', actorId: 'rec', applicationId: 'c1' })).toBe('Recruiter 1 moved C-1001 to Interview');
     expect(line({ kind: 'Transition', action: 'StartScreening', from: 'Criteria locked', to: 'Screening' })).toBe('Stage moved from Criteria to Screening');
-    expect(line({ kind: 'Outcome', action: 'Proceed', actorId: 'hm', candidateId: 'c1', comment: 'Strong panel' })).toBe('Hiring Manager 1 recorded Proceed for C-1001');
+    expect(line({ kind: 'Outcome', action: 'Proceed', actorId: 'hm', applicationId: 'c1', comment: 'Strong panel' })).toBe('Hiring Manager 1 recorded Proceed for C-1001');
   });
 
   it('flags an outcome without a reason', () => {
-    expect(activityLine(row({ kind: 'Outcome', action: 'Proceed', actorId: 'hm', candidateId: 'c1' }), users, codes).missingReason).toBe(true);
+    expect(activityLine(row({ kind: 'Outcome', action: 'Proceed', actorId: 'hm', applicationId: 'c1' }), users, codes).missingReason).toBe(true);
   });
 
   it('filters by decisions, stage changes and reminders, newest first', () => {
     const log = [
       row({ id: 'a', kind: 'Decision', action: 'Publish', occurredAt: '2026-11-01' }),
       row({ id: 'b', kind: 'Transition', from: 'Draft', to: 'Criteria review', occurredAt: '2026-11-02' }),
-      row({ id: 'c', kind: 'Transition', candidateId: 'c1', action: 'PutOnHold', occurredAt: '2026-11-03' }),
+      row({ id: 'c', kind: 'Transition', applicationId: 'c1', action: 'PutOnHold', occurredAt: '2026-11-03' }),
       row({ id: 'd', kind: 'Reminder', occurredAt: '2026-11-04' }),
     ];
     expect(activity(log, 'All', users, codes).map((l) => l.id)).toEqual(['d', 'c', 'b', 'a']);

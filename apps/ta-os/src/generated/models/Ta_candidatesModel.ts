@@ -12,17 +12,6 @@ export const Ta_candidatesstatuscode = {
   2: 'Inactive'
 } as const;
 export type Ta_candidatesstatuscode = keyof typeof Ta_candidatesstatuscode;
-export const Ta_candidatesta_queue = {
-  710000000: 'Unscreened',
-  710000001: 'Strong evidence',
-  710000002: 'Mixed',
-  710000003: 'Unclear',
-  710000004: 'Needs review',
-  710000005: 'Interview',
-  710000006: 'Hold'
-} as const;
-export type Ta_candidatesta_queue = keyof typeof Ta_candidatesta_queue;
-
 export interface Ta_candidatesBase {
   importsequencenumber?: number;
   overriddencreatedon?: string;
@@ -31,11 +20,8 @@ export interface Ta_candidatesBase {
   ta_candidatecode?: string;
   ta_candidateid: string;
   ta_correlationid?: string;
-  "ta_currentevidenceversion@odata.bind"?: string;
-  "ta_currentresume@odata.bind"?: string;
+  ta_externalref?: string;
   ta_name?: string;
-  ta_queue?: Ta_candidatesta_queue;
-  "ta_requisition@odata.bind"?: string;
   timezoneruleversionnumber?: number;
   utcconversiontimezonecode?: number;
 }
@@ -46,7 +32,6 @@ export interface Ta_candidates extends Ta_candidatesBase {
   ownerid: string;
   statecodename?: string;
   statuscodename?: string;
-  ta_queuename?: string;
   versionnumber?: number;
   createdby?: object;
   _createdby_value?: string;
@@ -62,10 +47,4 @@ export interface Ta_candidates extends Ta_candidatesBase {
   _owningteam_value?: string;
   owninguser?: object;
   _owninguser_value?: string;
-  ta_currentevidenceversion?: object;
-  _ta_currentevidenceversion_value?: string;
-  ta_currentresume?: object;
-  _ta_currentresume_value?: string;
-  ta_requisition?: object;
-  _ta_requisition_value?: string;
 }

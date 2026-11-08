@@ -18,7 +18,7 @@ export interface Ta_scorecardsBase {
   overriddencreatedon?: string;
   statecode: Ta_scorecardsstatecode;
   statuscode?: Ta_scorecardsstatuscode;
-  "ta_candidate@odata.bind"?: string;
+  "ta_application@odata.bind"?: string;
   ta_correlationid?: string;
   ta_dueat?: string;
   "ta_interviewer@odata.bind"?: string;
@@ -54,8 +54,8 @@ export interface Ta_scorecards extends Ta_scorecardsBase {
   _owningteam_value?: string;
   owninguser?: object;
   _owninguser_value?: string;
-  ta_candidate?: object;
-  _ta_candidate_value?: string;
+  ta_application?: object;
+  _ta_application_value?: string;
   ta_interviewer?: object;
   _ta_interviewer_value?: string;
   ta_interviewkit?: object;

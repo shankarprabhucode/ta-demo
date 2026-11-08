@@ -22,7 +22,7 @@ const home = (code: string, status: HomeData['requisition']['status'], over: Par
   criteria: null,
   brief: null,
   kit: null,
-  candidates: [],
+  applications: [],
   log: [],
   scorecards: { submitted: 0, pending: 0 },
   cards: [],
@@ -37,14 +37,14 @@ describe('dashboard', () => {
     const d = dashboard(
       [
         home('REQ-1', 'Screening', {
-          candidates: [
-            { id: 'c1', code: 'C-1', queue: 'Mixed' },
-            { id: 'c2', code: 'C-2', queue: 'Interview' },
-            { id: 'c3', code: 'C-3', queue: null },
+          applications: [
+            { id: 'c1', candidateId: null, code: 'C-1', queue: 'Mixed' },
+            { id: 'c2', candidateId: null, code: 'C-2', queue: 'Interview' },
+            { id: 'c3', candidateId: null, code: 'C-3', queue: null },
           ],
           scorecards: { submitted: 1, pending: 2 },
         }),
-        home('REQ-2', 'Closed', { candidates: [{ id: 'c4', code: 'C-4', queue: 'Interview' }], scorecards: { submitted: 0, pending: 5 } }),
+        home('REQ-2', 'Closed', { applications: [{ id: 'c4', candidateId: null, code: 'C-4', queue: 'Interview' }], scorecards: { submitted: 0, pending: 5 } }),
       ],
       NOW,
     );
@@ -64,9 +64,9 @@ describe('dashboard', () => {
   it('gives each watched requisition its stage, candidates waiting, next decision and recruiter', () => {
     const base = home('REQ-1', 'Screening', {
       criteria: { id: 'a', table: 'ta_criteriaversion', version: 1, status: 'Proposed', decidedAt: null, decidedById: null, createdAt: '2026-11-03T12:00:00Z' },
-      candidates: [
-        { id: 'c', code: 'C-1', queue: 'Mixed', since: '2026-11-05T12:00:00Z' },
-        { id: 'd', code: 'C-2', queue: 'Interview' },
+      applications: [
+        { id: 'c', candidateId: null, code: 'C-1', queue: 'Mixed', since: '2026-11-05T12:00:00Z' },
+        { id: 'd', candidateId: null, code: 'C-2', queue: 'Interview' },
       ],
       users: { hm: 'HR Manager 1', rc: 'Recruiter 1' },
     });
@@ -112,9 +112,9 @@ describe('dashboard ages', () => {
       [
         home('REQ-1', 'Criteria review', { criteria: proposed('ta_criteriaversion', '2026-11-04T12:00:00Z') }),
         home('REQ-2', 'Screening', {
-          candidates: [
-            { id: 'a', code: 'C-1', queue: 'Mixed', since: '2026-10-27T12:00:00Z' },
-            { id: 'b', code: 'C-2', queue: 'Unclear', since: '2026-11-05T12:00:00Z' },
+          applications: [
+            { id: 'a', candidateId: null, code: 'C-1', queue: 'Mixed', since: '2026-10-27T12:00:00Z' },
+            { id: 'b', candidateId: null, code: 'C-2', queue: 'Unclear', since: '2026-11-05T12:00:00Z' },
           ],
           requisition: { ...home('REQ-2', 'Screening').requisition, recruiterId: 'rc' },
           users: { hm: 'HR Manager 1', rc: 'Recruiter 1' },
@@ -151,7 +151,7 @@ describe('dashboard ages', () => {
 
   it('shows the 5 most recently opened requisitions and the busiest by candidates waiting for review', () => {
     const homes = Array.from({ length: 7 }, (_, i) =>
-      home(`REQ-${i + 1}`, 'Screening', { candidates: Array.from({ length: i }, (_, j) => ({ id: `c${i}${j}`, code: `C-${i}${j}`, queue: 'Mixed' as const })) }, `2026-10-0${i + 1}T09:00:00Z`),
+      home(`REQ-${i + 1}`, 'Screening', { applications: Array.from({ length: i }, (_, j) => ({ id: `c${i}${j}`, candidateId: null, code: `C-${i}${j}`, queue: 'Mixed' as const })) }, `2026-10-0${i + 1}T09:00:00Z`),
     );
     const d = dashboard(homes, NOW);
     expect(d.recent.map((r) => r.id)).toEqual(['REQ-7', 'REQ-6', 'REQ-5', 'REQ-4', 'REQ-3']);
@@ -172,11 +172,11 @@ describe('dashboard ages', () => {
           ...base,
           requisition: { ...base.requisition, recruiterId: 'rc' },
           users: { hm: 'HR Manager 1', rc: 'Recruiter 1' },
-          candidates: [
-            { id: 'a', code: 'C-1', queue: 'Mixed' },
-            { id: 'b', code: 'C-2', queue: 'Interview' },
+          applications: [
+            { id: 'a', candidateId: null, code: 'C-1', queue: 'Mixed' },
+            { id: 'b', candidateId: null, code: 'C-2', queue: 'Interview' },
           ],
-          log: [{ id: 'l', kind: 'Outcome', action: 'Proceed', from: null, to: null, actorId: null, source: null, comment: null, artifact: null, artifactVersion: null, candidateId: 'b', occurredAt: null }],
+          log: [{ id: 'l', kind: 'Outcome', action: 'Proceed', from: null, to: null, actorId: null, source: null, comment: null, artifact: null, artifactVersion: null, applicationId: 'b', occurredAt: null }],
         },
       ],
       NOW,

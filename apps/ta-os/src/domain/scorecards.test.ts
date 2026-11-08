@@ -17,7 +17,7 @@ const question = (over: Partial<KitQuestionRow>): KitQuestionRow => ({
   kind: 'Question',
   text: 'Q',
   criterionId: null,
-  candidateId: null,
+  applicationId: null,
   gapReason: null,
   ordinal: 1,
   rubric,
@@ -32,8 +32,8 @@ const content: ScorecardContent = {
   ],
   questions: [
     question({ id: 'q1', criterionId: 'k8s' }),
-    question({ id: 'p1', kind: 'Probe', criterionId: 'k8s', candidateId: 'c1' }),
-    question({ id: 'p2', kind: 'Probe', criterionId: 'k8s', candidateId: 'c2' }),
+    question({ id: 'p1', kind: 'Probe', criterionId: 'k8s', applicationId: 'c1' }),
+    question({ id: 'p2', kind: 'Probe', criterionId: 'k8s', applicationId: 'c2' }),
     question({ id: 'q2', criterionId: 'go' }),
   ],
   entries: [{ criterionId: 'go', itemId: 'i1', rating: '3 Meets', evidenceHeard: 'Wrote Go services' }],
@@ -41,7 +41,7 @@ const content: ScorecardContent = {
 
 const card: ScorecardDetail = {
   id: 's1',
-  candidateId: 'c1',
+  applicationId: 'c1',
   candidateCode: 'C-0001',
   kitId: 'kit1',
   kitVersion: 1,
@@ -126,8 +126,8 @@ describe('saveScorecard', () => {
 
 describe('assigning interviewers', () => {
   const existing: ScorecardRow[] = [
-    { id: 's1', candidateId: 'c1', kitId: 'kit1', interviewerId: 'p1', submitted: true, dueAt: null, submittedAt: null, overallNotes: null },
-    { id: 's2', candidateId: 'c1', kitId: 'kit1', interviewerId: 'p2', submitted: false, dueAt: null, submittedAt: null, overallNotes: null },
+    { id: 's1', applicationId: 'c1', kitId: 'kit1', interviewerId: 'p1', submitted: true, dueAt: null, submittedAt: null, overallNotes: null },
+    { id: 's2', applicationId: 'c1', kitId: 'kit1', interviewerId: 'p2', submitted: false, dueAt: null, submittedAt: null, overallNotes: null },
   ];
 
   it('refuses a second scorecard for the same interviewer, candidate and kit', () => {

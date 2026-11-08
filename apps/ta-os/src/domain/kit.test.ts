@@ -8,7 +8,7 @@ const q = (over: Partial<KitQuestionRow>): KitQuestionRow => ({
   kind: 'Question',
   text: 'Question',
   criterionId: null,
-  candidateId: null,
+  applicationId: null,
   gapReason: null,
   ordinal: 1,
   rubric,
@@ -22,7 +22,7 @@ const kit: KitContent = {
     { id: 'tf', text: 'Terraform', mustHave: true, ordinal: 3 },
     { id: 'k8s', text: 'Kubernetes', mustHave: true, ordinal: 2 },
   ],
-  candidates: [
+  applications: [
     { id: 'c3', code: 'C-0003' },
     { id: 'c1', code: 'C-0001' },
   ],
@@ -32,8 +32,8 @@ const kit: KitContent = {
     q({ id: 'q3', criterionId: 'k8s', ordinal: 4 }),
     q({ id: 'q4', criterionId: 'k8s', ordinal: 3 }),
     q({ id: 'q5', criterionId: 'gone', ordinal: 5 }),
-    q({ id: 'p1', kind: 'Probe', criterionId: 'tf', candidateId: 'c3', gapReason: 'Partly met: staging only', ordinal: 6 }),
-    q({ id: 'p2', kind: 'Probe', criterionId: 'k8s', candidateId: 'c1', gapReason: 'Unclear', ordinal: 7 }),
+    q({ id: 'p1', kind: 'Probe', criterionId: 'tf', applicationId: 'c3', gapReason: 'Partly met: staging only', ordinal: 6 }),
+    q({ id: 'p2', kind: 'Probe', criterionId: 'k8s', applicationId: 'c1', gapReason: 'Unclear', ordinal: 7 }),
   ],
 };
 

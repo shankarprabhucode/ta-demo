@@ -58,14 +58,14 @@ export interface Decision {
 export const SCREENED: readonly Queue[] = ['Strong evidence', 'Mixed', 'Unclear', 'Needs review'];
 
 /** Interview candidates with no outcome yet. */
-export function awaitingOutcome(home: HomeData): HomeData['candidates'] {
-  const decided = new Set(home.log.filter((l) => l.kind === 'Outcome' && l.candidateId).map((l) => l.candidateId));
-  return home.candidates.filter((c) => c.queue === 'Interview' && !decided.has(c.id));
+export function awaitingOutcome(home: HomeData): HomeData['applications'] {
+  const decided = new Set(home.log.filter((l) => l.kind === 'Outcome' && l.applicationId).map((l) => l.applicationId));
+  return home.applications.filter((c) => c.queue === 'Interview' && !decided.has(c.id));
 }
 
 /** Scorecards for a candidate, and whether every one is in. */
-export function scorecardsFor(home: HomeData, candidateId: string) {
-  const cards = home.cards.filter((c) => c.candidateId === candidateId);
+export function scorecardsFor(home: HomeData, applicationId: string) {
+  const cards = home.cards.filter((c) => c.applicationId === applicationId);
   return { cards, ready: cards.length > 0 && cards.every((c) => c.submitted) };
 }
 
@@ -133,7 +133,7 @@ export function decisions(home: HomeData, now: Date): Decision[] {
       since: [home.brief.createdAt],
     });
   }
-  const screened = home.candidates.filter((c) => c.queue && SCREENED.includes(c.queue));
+  const screened = home.applications.filter((c) => c.queue && SCREENED.includes(c.queue));
   if (screened.length > 0) {
     const byQueue = SCREENED.map((q) => ({ q, n: screened.filter((c) => c.queue === q).length }))
       .filter((x) => x.n > 0)
@@ -184,9 +184,9 @@ export function decisions(home: HomeData, now: Date): Decision[] {
 
 /** "5 scorecards still pending from Panel 1 · earliest due Mon, Nov 10 · 1 interviewer still on kit v4". */
 export function outcomeBlocker(home: HomeData, candidateIds: string[]): string {
-  const cards = home.cards.filter((c) => c.candidateId && candidateIds.includes(c.candidateId));
+  const cards = home.cards.filter((c) => c.applicationId && candidateIds.includes(c.applicationId));
   const pending = cards.filter((c) => !c.submitted);
-  const without = candidateIds.filter((id) => !cards.some((c) => c.candidateId === id));
+  const without = candidateIds.filter((id) => !cards.some((c) => c.applicationId === id));
   const parts: string[] = [];
   if (pending.length > 0) {
     const who = [...new Set(pending.map((c) => (c.interviewerId && home.users[c.interviewerId]) || 'an interviewer'))];

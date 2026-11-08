@@ -134,7 +134,7 @@ export function MyScorecards({
       .then((c) => {
         if (cancelled) return;
         setContent(c);
-        setEntries(initialEntries(scorecardSections(c, card.candidateId), c.entries));
+        setEntries(initialEntries(scorecardSections(c, card.applicationId), c.entries));
         setNotes(card.overallNotes ?? '');
       })
       .catch((e: unknown) => !cancelled && setMessage({ intent: 'error', text: errorText(e) }));
@@ -143,7 +143,7 @@ export function MyScorecards({
     };
   }, [data, requisitionId, card]);
 
-  const sections = useMemo(() => (content && card ? scorecardSections(content, card.candidateId) : []), [content, card]);
+  const sections = useMemo(() => (content && card ? scorecardSections(content, card.applicationId) : []), [content, card]);
 
   if (!actorId || !cards) {
     return (

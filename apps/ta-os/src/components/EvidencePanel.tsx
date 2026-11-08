@@ -14,8 +14,8 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { CheckmarkCircle16Regular, Dismiss24Regular, Warning16Regular } from '@fluentui/react-icons';
-import type { CandidateAction } from '../data/types';
-import { ACTION_LABELS, offeredActions, type BoardCandidate, type CriterionEvidence } from '../domain/board';
+import type { QueueAction } from '../data/types';
+import { ACTION_LABELS, offeredActions, type BoardApplication, type CriterionEvidence } from '../domain/board';
 import { VerdictBadge } from './VerdictBadge';
 
 const useStyles = makeStyles({
@@ -57,9 +57,9 @@ export function EvidencePanel({
   onAction,
   onClose,
 }: {
-  candidate: BoardCandidate;
+  candidate: BoardApplication;
   busy: boolean;
-  onAction: (action: CandidateAction) => void;
+  onAction: (action: QueueAction) => void;
   onClose: () => void;
 }) {
   const styles = useStyles();

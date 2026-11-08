@@ -4,10 +4,10 @@ import { buildBoard } from './board';
 import { assessment, bulkTargets, matrix, shortLabel } from './screening';
 
 const data: BoardData = {
-  candidates: [
-    { id: 'c2', code: 'C-2', queue: 'Unclear', currentEvidenceVersionId: 'e2', rowVersion: '1' },
-    { id: 'c1', code: 'C-1', queue: 'Interview', currentEvidenceVersionId: 'e1', rowVersion: '1' },
-    { id: 'c3', code: 'C-3', queue: 'Mixed', currentEvidenceVersionId: 'e3', rowVersion: '1' },
+  applications: [
+    { id: 'c2', candidateId: null, code: 'C-2', queue: 'Unclear', currentEvidenceVersionId: 'e2', rowVersion: '1' },
+    { id: 'c1', candidateId: null, code: 'C-1', queue: 'Interview', currentEvidenceVersionId: 'e1', rowVersion: '1' },
+    { id: 'c3', candidateId: null, code: 'C-3', queue: 'Mixed', currentEvidenceVersionId: 'e3', rowVersion: '1' },
   ],
   evidenceVersions: [
     { id: 'e1', name: 'v1', triageReason: null },

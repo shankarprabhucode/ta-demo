@@ -23,7 +23,7 @@ export interface Ta_kitquestionsBase {
   overriddencreatedon?: string;
   statecode: Ta_kitquestionsstatecode;
   statuscode?: Ta_kitquestionsstatuscode;
-  "ta_candidate@odata.bind"?: string;
+  "ta_application@odata.bind"?: string;
   "ta_criterion@odata.bind"?: string;
   "ta_evidenceitem@odata.bind"?: string;
   ta_gapreason?: string;
@@ -63,8 +63,8 @@ export interface Ta_kitquestions extends Ta_kitquestionsBase {
   _owningteam_value?: string;
   owninguser?: object;
   _owninguser_value?: string;
-  ta_candidate?: object;
-  _ta_candidate_value?: string;
+  ta_application?: object;
+  _ta_application_value?: string;
   ta_criterion?: object;
   _ta_criterion_value?: string;
   ta_evidenceitem?: object;

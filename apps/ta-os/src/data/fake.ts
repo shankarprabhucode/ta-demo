@@ -34,13 +34,13 @@ export function createFakeData(): TaOsData {
   ];
   let status: RequisitionStatus = 'Interviewing';
   const board: BoardData = {
-    candidates: [
-      { id: 'c1', code: 'C-0001', queue: 'Strong evidence', currentEvidenceVersionId: 'e1', rowVersion: '1' },
-      { id: 'c2', code: 'C-0002', queue: 'Mixed', currentEvidenceVersionId: 'e2', rowVersion: '1' },
-      { id: 'c3', code: 'C-0003', queue: 'Unclear', currentEvidenceVersionId: 'e3', rowVersion: '1' },
-      { id: 'c4', code: 'C-0004', queue: 'Unscreened', currentEvidenceVersionId: null, rowVersion: '1' },
-      { id: 'c5', code: 'C-0005', queue: 'Interview', currentEvidenceVersionId: null, rowVersion: '1' },
-      { id: 'c6', code: 'C-0006', queue: 'Interview', currentEvidenceVersionId: null, rowVersion: '1' },
+    applications: [
+      { id: 'c1', candidateId: 'p1', code: 'C-0001', queue: 'Strong evidence', currentEvidenceVersionId: 'e1', rowVersion: '1' },
+      { id: 'c2', candidateId: 'p2', code: 'C-0002', queue: 'Mixed', currentEvidenceVersionId: 'e2', rowVersion: '1' },
+      { id: 'c3', candidateId: 'p3', code: 'C-0003', queue: 'Unclear', currentEvidenceVersionId: 'e3', rowVersion: '1' },
+      { id: 'c4', candidateId: 'p4', code: 'C-0004', queue: 'Unscreened', currentEvidenceVersionId: null, rowVersion: '1' },
+      { id: 'c5', candidateId: 'p5', code: 'C-0005', queue: 'Interview', currentEvidenceVersionId: null, rowVersion: '1' },
+      { id: 'c6', candidateId: 'p6', code: 'C-0006', queue: 'Interview', currentEvidenceVersionId: null, rowVersion: '1' },
     ],
     evidenceVersions: [
       { id: 'e1', name: 'C-0001 evidence v1 (criteria v1)', triageReason: 'Every must-have is Met' },
@@ -88,13 +88,13 @@ export function createFakeData(): TaOsData {
     criteria: { id: 'cv1', table: 'ta_criteriaversion', version: 1, status: 'Locked', decidedAt: '2026-11-02T10:00:00Z', decidedById: 'u1' },
     brief: { id: 'mb1', table: 'ta_marketbrief', version: 1, status: 'Proposed', decidedAt: null, decidedById: null },
     kit: null,
-    candidates: board.candidates.map((c) => ({ id: c.id, code: c.code, queue: c.queue, since: '2026-11-03T11:00:00Z' })),
+    applications: board.applications.map((c) => ({ id: c.id, candidateId: c.candidateId, code: c.code, queue: c.queue, since: '2026-11-03T11:00:00Z' })),
     log: structuredClone(log),
     scorecards: {
       submitted: scorecards.filter((c) => c.submitted).length,
       pending: scorecards.filter((c) => !c.submitted).length,
     },
-    cards: scorecards.map((c) => ({ id: c.id, candidateId: c.candidateId, interviewerId: c.interviewerId, submitted: c.submitted, dueAt: c.dueAt, kitVersion: 1 })),
+    cards: scorecards.map((c) => ({ id: c.id, applicationId: c.applicationId, interviewerId: c.interviewerId, submitted: c.submitted, dueAt: c.dueAt, kitVersion: 1 })),
     users: people,
   });
 
@@ -119,12 +119,12 @@ export function createFakeData(): TaOsData {
 
   const outcomes: OutcomeRow[] = [];
   const scorecards: ScorecardRow[] = [
-      { id: 's1', candidateId: 'c5', kitId: 'kit1', interviewerId: 'p1', submitted: true, dueAt: null, submittedAt: '2026-11-05T15:00:00Z', overallNotes: 'Strong on operations.' },
-      { id: 's2', candidateId: 'c5', kitId: 'kit1', interviewerId: 'p2', submitted: true, dueAt: null, submittedAt: '2026-11-05T16:00:00Z', overallNotes: 'Less depth on Terraform.' },
-      { id: 's3', candidateId: 'c5', kitId: 'kit1', interviewerId: 'u1', submitted: false, dueAt: '2026-11-08T17:00:00Z', submittedAt: null, overallNotes: null },
-      { id: 's4', candidateId: 'c6', kitId: 'kit1', interviewerId: 'p1', submitted: false, dueAt: '2026-11-09T17:00:00Z', submittedAt: null, overallNotes: null },
+      { id: 's1', applicationId: 'c5', kitId: 'kit1', interviewerId: 'p1', submitted: true, dueAt: null, submittedAt: '2026-11-05T15:00:00Z', overallNotes: 'Strong on operations.' },
+      { id: 's2', applicationId: 'c5', kitId: 'kit1', interviewerId: 'p2', submitted: true, dueAt: null, submittedAt: '2026-11-05T16:00:00Z', overallNotes: 'Less depth on Terraform.' },
+      { id: 's3', applicationId: 'c5', kitId: 'kit1', interviewerId: 'u1', submitted: false, dueAt: '2026-11-08T17:00:00Z', submittedAt: null, overallNotes: null },
+      { id: 's4', applicationId: 'c6', kitId: 'kit1', interviewerId: 'p1', submitted: false, dueAt: '2026-11-09T17:00:00Z', submittedAt: null, overallNotes: null },
       // An interviewer assigned while the candidate is still in Unclear: shown as a governance alert.
-      { id: 's5', candidateId: 'c3', kitId: 'kit1', interviewerId: 'p2', submitted: false, dueAt: '2026-11-10T17:00:00Z', submittedAt: null, overallNotes: null },
+      { id: 's5', applicationId: 'c3', kitId: 'kit1', interviewerId: 'p2', submitted: false, dueAt: '2026-11-10T17:00:00Z', submittedAt: null, overallNotes: null },
   ];
   const items: (ScorecardItemRow & { id: string })[] = [
       { id: 'i1', scorecardId: 's1', criterionId: 'k1', rating: '4 Exceeds', evidenceHeard: 'Described running 12 production clusters.' },
@@ -134,7 +134,7 @@ export function createFakeData(): TaOsData {
   ];
   const people = { ...users, p1: 'Panel 1 (synthetic)', p2: 'Panel 2 (synthetic)', p3: 'TA Lead 1 (synthetic)' };
   const ratings = (): RatingsData => ({
-    candidates: board.candidates.map((c) => ({ id: c.id, code: c.code, queue: c.queue })),
+    applications: board.applications.map((c) => ({ id: c.id, candidateId: c.candidateId, code: c.code, queue: c.queue })),
     kits: [{ id: 'kit1', version: 1, status: 'Published', criteriaVersionId: 'cv1' }],
     scorecards: structuredClone(scorecards),
     items: structuredClone(items.filter((i) => scorecards.find((c) => c.id === i.scorecardId)?.submitted)),
@@ -145,7 +145,7 @@ export function createFakeData(): TaOsData {
   const versions_ = new Map<string, number>();
   const rowVersion = (id: string) => String(versions_.get(id) ?? 1);
   const bump = (id: string) => versions_.set(id, (versions_.get(id) ?? 1) + 1);
-  const code = (id: string) => board.candidates.find((c) => c.id === id)?.code ?? 'Candidate';
+  const code = (id: string) => board.applications.find((c) => c.id === id)?.code ?? 'Candidate';
 
   const kits: KitVersionRow[] = [
     { id: 'kit2', version: 2, status: 'Proposed', criteriaVersionId: 'cv1', publishedBy: null, publishedAt: null, promptVersion: 'TA Interview kit v1', model: 'gpt-4.1', rowVersion: '1' },
@@ -158,9 +158,9 @@ export function createFakeData(): TaOsData {
     exceeds: `Explains trade-offs and what they would change in ${topic}.`,
   });
   const kitQuestions: KitQuestionRow[] = [
-    { id: 'kq1', kind: 'Question', text: 'Tell me about a production Kubernetes incident you handled.', criterionId: 'k1', candidateId: null, gapReason: null, ordinal: 1, rubric: rubric('Kubernetes'), rowVersion: '1' },
-    { id: 'kq2', kind: 'Question', text: 'How do you structure Terraform for several environments?', criterionId: 'k2', candidateId: null, gapReason: null, ordinal: 2, rubric: rubric('Terraform'), rowVersion: '1' },
-    { id: 'kp1', kind: 'Probe', text: 'Which Terraform modules did you write yourself?', criterionId: 'k2', candidateId: 'c5', gapReason: 'Partly met: mentions Terraform without scope', ordinal: 3, rubric: rubric('Terraform'), rowVersion: '1' },
+    { id: 'kq1', kind: 'Question', text: 'Tell me about a production Kubernetes incident you handled.', criterionId: 'k1', applicationId: null, gapReason: null, ordinal: 1, rubric: rubric('Kubernetes'), rowVersion: '1' },
+    { id: 'kq2', kind: 'Question', text: 'How do you structure Terraform for several environments?', criterionId: 'k2', applicationId: null, gapReason: null, ordinal: 2, rubric: rubric('Terraform'), rowVersion: '1' },
+    { id: 'kp1', kind: 'Probe', text: 'Which Terraform modules did you write yourself?', criterionId: 'k2', applicationId: 'c5', gapReason: 'Partly met: mentions Terraform without scope', ordinal: 3, rubric: rubric('Terraform'), rowVersion: '1' },
   ];
 
   const briefs: BriefVersionRow[] = [
@@ -176,6 +176,58 @@ export function createFakeData(): TaOsData {
     },
     { id: 'jd1', version: 1, kind: 'Original', status: 'Approved', basedOnId: null, text: jdText, changeSummary: null, approvedBy: users.u1, approvedAt: '2026-11-01T09:30:00Z', promptVersion: null, model: null, rowVersion: '1' },
   ];
+
+  const allRequisitions = async (): Promise<HomeData[]> => {
+    // Dates relative to today so the dashboard's ages and periods look the same whenever it is opened.
+    const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    const draft = home();
+    const first: HomeData = {
+      ...draft,
+      requisition: { ...draft.requisition, stageSince: ago(3) },
+      brief: draft.brief && { ...draft.brief, createdAt: ago(2) },
+      applications: draft.applications.map((c, i) => ({ ...c, since: ago(1 + i) })),
+      scorecards: { ...draft.scorecards, oldestPendingAt: draft.scorecards.pending ? ago(4) : null },
+    };
+    const second = { recruiterId: 'u4', hiringManagerId: 'u3' };
+    return [
+      first,
+      fakeRequisition(draft, 'r2', 'REQ-0002', 'Data analyst (synthetic)', 'Draft', ago(1), {
+        requisition: { ...second, stageSince: ago(1), location: 'Montreal', level: 'Junior' },
+      }),
+      fakeRequisition(draft, 'r3', 'REQ-0003', 'QA lead (synthetic)', 'Criteria review', ago(16), {
+        requisition: { stageSince: ago(6) },
+        criteria: { id: 'cv3', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null, createdAt: ago(6) },
+      }),
+      fakeRequisition(draft, 'r4', 'REQ-0004', 'Cloud architect (synthetic)', 'Screening', ago(23), {
+        requisition: { ...second, stageSince: ago(18), location: 'Montreal' },
+        // C-0001 has applied here too: one candidate, two applications (ADR 0005).
+        applications: fakeApplications('r4', ['Unscreened', 'Unscreened', 'Strong evidence', 'Mixed', 'Mixed', 'Unclear', 'Needs review', 'Hold']).map((c, i) => ({
+          ...c,
+          ...(i === 2 ? { candidateId: 'p1', code: 'C-0001' } : {}),
+          since: ago(5 + i),
+        })),
+      }),
+      fakeRequisition(draft, 'r5', 'REQ-0005', 'Scrum master (synthetic)', 'Decision pending', ago(44), {
+        requisition: { stageSince: ago(2), level: 'Lead' },
+        kit: { id: 'k5', table: 'ta_interviewkit', version: 2, status: 'Published', decidedAt: null, decidedById: null, createdAt: ago(20) },
+        applications: fakeApplications('r5', ['Interview', 'Interview', 'Hold']).map((c, i) => ({ ...c, since: ago(12 + i) })),
+        scorecards: { submitted: 3, pending: 1, oldestPendingAt: ago(7) },
+        cards: [
+          { id: 'r5-s1', applicationId: 'r5-c1', interviewerId: 'p1', submitted: true, dueAt: null, kitVersion: 2 },
+          { id: 'r5-s2', applicationId: 'r5-c1', interviewerId: 'p2', submitted: true, dueAt: null, kitVersion: 2 },
+          { id: 'r5-s3', applicationId: 'r5-c2', interviewerId: 'p1', submitted: true, dueAt: null, kitVersion: 2 },
+          { id: 'r5-s4', applicationId: 'r5-c1', interviewerId: 'u1', submitted: false, dueAt: ago(-2), kitVersion: 1 },
+        ],
+        log: [outcomeRow('r5-o1', 'r5-c2', 'Proceed', ago(2))],
+      }),
+      fakeRequisition(draft, 'r6', 'REQ-0006', 'Business analyst (synthetic)', 'Closed', ago(51), {
+        requisition: { ...second, stageSince: ago(9) },
+        applications: fakeApplications('r6', ['Interview', 'Hold', 'Hold']),
+        log: [outcomeRow('r6-o1', 'r6-c1', 'Close', ago(10)), outcomeRow('r6-o2', 'r6-c2', 'Hold', ago(10))],
+      }),
+    ];
+  
+  };
 
   return {
     listJds: async () => structuredClone(jds),
@@ -215,14 +267,14 @@ export function createFakeData(): TaOsData {
     },
     listAllMyScorecards: async (userId) =>
       scorecards
-        .filter((c) => c.interviewerId === userId && c.candidateId && c.kitId)
+        .filter((c) => c.interviewerId === userId && c.applicationId && c.kitId)
         .map((c) => ({
           id: c.id,
           requisitionId: 'r1',
           requisitionCode: 'REQ-0001',
           requisitionName: 'Platform Engineer (synthetic)',
-          candidateId: c.candidateId!,
-          candidateCode: code(c.candidateId!),
+          applicationId: c.applicationId!,
+          candidateCode: code(c.applicationId!),
           kitId: c.kitId!,
           kitVersion: 1,
           criteriaVersionId: 'cv1',
@@ -235,11 +287,11 @@ export function createFakeData(): TaOsData {
         })),
     listMyScorecards: async (_req, userId) =>
       scorecards
-        .filter((c) => c.interviewerId === userId && c.candidateId && c.kitId)
+        .filter((c) => c.interviewerId === userId && c.applicationId && c.kitId)
         .map((c) => ({
           id: c.id,
-          candidateId: c.candidateId!,
-          candidateCode: code(c.candidateId!),
+          applicationId: c.applicationId!,
+          candidateCode: code(c.applicationId!),
           kitId: c.kitId!,
           kitVersion: 1,
           criteriaVersionId: 'cv1',
@@ -271,7 +323,7 @@ export function createFakeData(): TaOsData {
     },
     listPeople: async () => Object.entries(people).map(([id, name]) => ({ id, name })),
     createScorecard: async (card) => {
-      scorecards.push({ id: `s${scorecards.length + 1}`, candidateId: card.candidateId, kitId: card.kitId, interviewerId: card.interviewerId, submitted: false, dueAt: card.dueAt, submittedAt: null, overallNotes: null });
+      scorecards.push({ id: `s${scorecards.length + 1}`, applicationId: card.applicationId, kitId: card.kitId, interviewerId: card.interviewerId, submitted: false, dueAt: card.dueAt, submittedAt: null, overallNotes: null });
     },
     removeScorecard: async (id) => {
       if (items.some((i) => i.scorecardId === id)) throw new Error('This interviewer has already saved ratings; the scorecard cannot be removed.');
@@ -281,7 +333,7 @@ export function createFakeData(): TaOsData {
     loadKit: async (_req, kit) => ({
       questions: structuredClone(kit.id === 'kit2' ? kitQuestions : kitQuestions.slice(0, 1)),
       criteria: criteriaRows.slice(0, 2).map((k) => ({ id: k.id, text: k.text, mustHave: k.mustHave, ordinal: k.ordinal })),
-      candidates: board.candidates.map((c) => ({ id: c.id, code: c.code })),
+      applications: board.applications.map((c) => ({ id: c.id, code: c.code })),
     }),
     readKitQuestionVersion: async (id) => kitQuestions.find((q) => q.id === id)?.rowVersion ?? null,
     updateKitQuestion: async (id, edit) => {
@@ -299,11 +351,11 @@ export function createFakeData(): TaOsData {
     },
     loadRatings: async () => ratings(),
     recordOutcome: async (req) => {
-      if (outcomes.some((o) => o.candidateId === req.candidateId && o.kitId === req.interviewKitId)) {
+      if (outcomes.some((o) => o.applicationId === req.applicationId && o.kitId === req.interviewKitId)) {
         return { result: 'refused', message: 'An outcome is already recorded for this candidate.' };
       }
-      outcomes.push({ candidateId: req.candidateId, kitId: req.interviewKitId, decision: req.decision, reason: req.reason, actorId: req.actorId, at: new Date().toISOString() });
-      log.push({ ...entry(`l${log.length + 1}`, 'Outcome', req.decision, null, null, req.actorId, 'App', new Date().toISOString()), candidateId: req.candidateId, comment: req.reason });
+      outcomes.push({ applicationId: req.applicationId, kitId: req.interviewKitId, decision: req.decision, reason: req.reason, actorId: req.actorId, at: new Date().toISOString() });
+      log.push({ ...entry(`l${log.length + 1}`, 'Outcome', req.decision, null, null, req.actorId, 'App', new Date().toISOString()), applicationId: req.applicationId, comment: req.reason });
       return { result: 'ok', message: 'Done.' };
     },
     listCriteriaVersions: async () => structuredClone(versions),
@@ -328,51 +380,7 @@ export function createFakeData(): TaOsData {
       return { result: 'ok', message: 'Done.' };
     },
     loadHome: async () => home(),
-    loadAllRequisitions: async () => {
-      // Dates relative to today so the dashboard's ages and periods look the same whenever it is opened.
-      const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-      const draft = home();
-      const first: HomeData = {
-        ...draft,
-        requisition: { ...draft.requisition, stageSince: ago(3) },
-        brief: draft.brief && { ...draft.brief, createdAt: ago(2) },
-        candidates: draft.candidates.map((c, i) => ({ ...c, since: ago(1 + i) })),
-        scorecards: { ...draft.scorecards, oldestPendingAt: draft.scorecards.pending ? ago(4) : null },
-      };
-      const second = { recruiterId: 'u4', hiringManagerId: 'u3' };
-      return [
-        first,
-        fakeRequisition(draft, 'r2', 'REQ-0002', 'Data analyst (synthetic)', 'Draft', ago(1), {
-          requisition: { ...second, stageSince: ago(1), location: 'Montreal', level: 'Junior' },
-        }),
-        fakeRequisition(draft, 'r3', 'REQ-0003', 'QA lead (synthetic)', 'Criteria review', ago(16), {
-          requisition: { stageSince: ago(6) },
-          criteria: { id: 'cv3', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null, createdAt: ago(6) },
-        }),
-        fakeRequisition(draft, 'r4', 'REQ-0004', 'Cloud architect (synthetic)', 'Screening', ago(23), {
-          requisition: { ...second, stageSince: ago(18), location: 'Montreal' },
-          candidates: fakeCandidates('r4', ['Unscreened', 'Unscreened', 'Strong evidence', 'Mixed', 'Mixed', 'Unclear', 'Needs review', 'Hold']).map((c, i) => ({ ...c, since: ago(5 + i) })),
-        }),
-        fakeRequisition(draft, 'r5', 'REQ-0005', 'Scrum master (synthetic)', 'Decision pending', ago(44), {
-          requisition: { stageSince: ago(2), level: 'Lead' },
-          kit: { id: 'k5', table: 'ta_interviewkit', version: 2, status: 'Published', decidedAt: null, decidedById: null, createdAt: ago(20) },
-          candidates: fakeCandidates('r5', ['Interview', 'Interview', 'Hold']).map((c, i) => ({ ...c, since: ago(12 + i) })),
-          scorecards: { submitted: 3, pending: 1, oldestPendingAt: ago(7) },
-          cards: [
-            { id: 'r5-s1', candidateId: 'r5-c1', interviewerId: 'p1', submitted: true, dueAt: null, kitVersion: 2 },
-            { id: 'r5-s2', candidateId: 'r5-c1', interviewerId: 'p2', submitted: true, dueAt: null, kitVersion: 2 },
-            { id: 'r5-s3', candidateId: 'r5-c2', interviewerId: 'p1', submitted: true, dueAt: null, kitVersion: 2 },
-            { id: 'r5-s4', candidateId: 'r5-c1', interviewerId: 'u1', submitted: false, dueAt: ago(-2), kitVersion: 1 },
-          ],
-          log: [outcomeRow('r5-o1', 'r5-c2', 'Proceed', ago(2))],
-        }),
-        fakeRequisition(draft, 'r6', 'REQ-0006', 'Business analyst (synthetic)', 'Closed', ago(51), {
-          requisition: { ...second, stageSince: ago(9) },
-          candidates: fakeCandidates('r6', ['Interview', 'Hold', 'Hold']),
-          log: [outcomeRow('r6-o1', 'r6-c1', 'Close', ago(10)), outcomeRow('r6-o2', 'r6-c2', 'Hold', ago(10))],
-        }),
-      ];
-    },
+    loadAllRequisitions: allRequisitions,
     requisitionTransition: async (_id, action, actorId, comment) => {
       const from = status;
       if (action === 'AllScorecardsIn' && status !== 'Interviewing') throw new Error('ta_Transition: not allowed');
@@ -398,16 +406,31 @@ export function createFakeData(): TaOsData {
     listRequisitions: async () => requisitions,
     loadBoard: async () => structuredClone(board),
     readQueue: async (id): Promise<QueueState> => {
-      const c = board.candidates.find((x) => x.id === id);
+      const c = board.applications.find((x) => x.id === id);
       return { queue: c?.queue ?? null, rowVersion: c?.rowVersion ?? null };
     },
+    addCandidate: async (_requisitionId, file) => {
+      if (!file.name) throw new Error('Choose a resume file.');
+      const n = board.applications.length + 1;
+      const code = `C-${String(n).padStart(4, '0')}`;
+      board.applications.push({ id: `c${n}`, candidateId: `p${n}`, code, queue: 'Unscreened', currentEvidenceVersionId: null, rowVersion: '1' });
+      return code;
+    },
+    addExistingCandidate: async (_requisitionId, candidateId) => {
+      const person = (await allRequisitions()).flatMap((h) => h.applications).find((a) => a.candidateId === candidateId);
+      if (!person) throw new Error('That candidate was not found.');
+      if (board.applications.some((a) => a.candidateId === candidateId)) throw new Error(`${person.code} has already applied to this requisition.`);
+      const n = board.applications.length + 1;
+      board.applications.push({ id: `c${n}`, candidateId, code: person.code, queue: 'Unscreened', currentEvidenceVersionId: null, rowVersion: '1' });
+      return person.code;
+    },
     transition: async (req: TransitionRequest): Promise<TransitionResult> => {
-      const c = board.candidates.find((x) => x.id === req.candidateId);
+      const c = board.applications.find((x) => x.id === req.applicationId);
       if (!c) throw new Error('Candidate not found');
       const from = c.queue ?? 'Unscreened';
       c.queue = req.action === 'MoveToInterview' ? 'Interview' : req.action === 'PutOnHold' ? 'Hold' : 'Needs review';
       c.rowVersion = String(Number(c.rowVersion ?? '0') + 1);
-      log.push({ ...entry(`l${log.length + 1}`, 'Transition', req.action, from, c.queue, 'u2', 'App', new Date().toISOString()), candidateId: c.id, comment: req.comment });
+      log.push({ ...entry(`l${log.length + 1}`, 'Transition', req.action, from, c.queue, 'u2', 'App', new Date().toISOString()), applicationId: c.id, comment: req.comment });
       return { from, to: c.queue };
     },
   };
@@ -423,7 +446,7 @@ function entry(
   source: string,
   occurredAt: string,
 ): LogRow {
-  return { id, kind, action, from, to, actorId, source, comment: null, artifact: null, artifactVersion: null, candidateId: null, occurredAt };
+  return { id, kind, action, from, to, actorId, source, comment: null, artifact: null, artifactVersion: null, applicationId: null, occurredAt };
 }
 
 /** Another requisition for the list and dashboard, from a template home. Synthetic only. */
@@ -444,7 +467,7 @@ function fakeRequisition(
     criteria: null,
     brief: null,
     kit: null,
-    candidates: [],
+    applications: [],
     log: [],
     scorecards: { submitted: 0, pending: 0 },
     cards: [],
@@ -452,11 +475,11 @@ function fakeRequisition(
   };
 }
 
-function fakeCandidates(reqId: string, queues: Queue[]): HomeData['candidates'] {
-  return queues.map((queue, i): HomeData['candidates'][number] => ({ id: `${reqId}-c${i + 1}`, code: `C-${reqId.slice(1).padStart(2, '0')}${String(i + 1).padStart(2, '0')}`, queue }));
+function fakeApplications(reqId: string, queues: Queue[]): HomeData['applications'] {
+  return queues.map((queue, i): HomeData['applications'][number] => ({ id: `${reqId}-c${i + 1}`, candidateId: `${reqId}-p${i + 1}`, code: `C-${reqId.slice(1).padStart(2, '0')}${String(i + 1).padStart(2, '0')}`, queue }));
 }
 
-function outcomeRow(id: string, candidateId: string, action: string, occurredAt: string): LogRow {
+function outcomeRow(id: string, applicationId: string, action: string, occurredAt: string): LogRow {
   return {
     id,
     kind: 'Outcome',
@@ -468,7 +491,7 @@ function outcomeRow(id: string, candidateId: string, action: string, occurredAt:
     comment: null,
     artifact: null,
     artifactVersion: null,
-    candidateId,
+    applicationId,
     occurredAt,
   };
 }

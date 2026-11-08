@@ -1,7 +1,7 @@
 import type {
   BoardData,
-  CandidateAction,
-  CandidateRow,
+  QueueAction,
+  ApplicationRow,
   Queue,
   TaOsData,
   TransitionResult,
@@ -30,22 +30,22 @@ export interface CriterionEvidence {
   rationale: string | null;
 }
 
-export interface BoardCandidate extends CandidateRow {
+export interface BoardApplication extends ApplicationRow {
   evidenceVersionName: string | null;
   triageReason: string | null;
   evidence: CriterionEvidence[];
 }
 
-export type Board = Record<Queue, BoardCandidate[]>;
+export type Board = Record<Queue, BoardApplication[]>;
 
 /** Joins a candidate to its current evidence version. Candidates sort by code, never by how much evidence they have. */
 export function buildBoard(data: BoardData): Board {
   const versions = new Map(data.evidenceVersions.map((v) => [v.id, v]));
   const criteria = new Map(data.criteria.map((c) => [c.id, c]));
 
-  const board = Object.fromEntries(BOARD_COLUMNS.map((q) => [q, [] as BoardCandidate[]])) as Board;
+  const board = Object.fromEntries(BOARD_COLUMNS.map((q) => [q, [] as BoardApplication[]])) as Board;
 
-  const sorted = [...data.candidates].sort((a, b) => a.code.localeCompare(b.code));
+  const sorted = [...data.applications].sort((a, b) => a.code.localeCompare(b.code));
   for (const candidate of sorted) {
     const version = candidate.currentEvidenceVersionId ? versions.get(candidate.currentEvidenceVersionId) : undefined;
     const ordinal = (e: CriterionEvidence) => (e.criterionId ? criteria.get(e.criterionId)?.ordinal : undefined) ?? Number.MAX_SAFE_INTEGER;
@@ -83,7 +83,7 @@ export function buildBoard(data: BoardData): Board {
  * Buttons offered for a queue. This is a display hint only: ta_Transition holds the allowed transitions and refuses
  * anything else, and its refusal is shown to the person.
  */
-export function offeredActions(queue: Queue | null): CandidateAction[] {
+export function offeredActions(queue: Queue | null): QueueAction[] {
   switch (queue) {
     case 'Strong evidence':
     case 'Mixed':
@@ -99,7 +99,7 @@ export function offeredActions(queue: Queue | null): CandidateAction[] {
   }
 }
 
-export const ACTION_LABELS: Record<CandidateAction, string> = {
+export const ACTION_LABELS: Record<QueueAction, string> = {
   MoveToInterview: 'Move to interview',
   PutOnHold: 'Put on hold',
   ReturnToReview: 'Return to review',
@@ -125,8 +125,8 @@ export class MissingReasonError extends Error {
  */
 export async function moveCandidate(
   data: Pick<TaOsData, 'readQueue' | 'transition'>,
-  candidate: CandidateRow,
-  action: CandidateAction,
+  candidate: ApplicationRow,
+  action: QueueAction,
   options: { actorId: string | null; comment?: string | null; newId?: () => string },
 ): Promise<TransitionResult> {
   const comment = options.comment?.trim() || null;
@@ -141,7 +141,7 @@ export async function moveCandidate(
   }
 
   return data.transition({
-    candidateId: candidate.id,
+    applicationId: candidate.id,
     action,
     actorId: options.actorId,
     comment,

@@ -28,7 +28,7 @@ export interface Ta_evidenceversionsBase {
   overriddencreatedon?: string;
   statecode: Ta_evidenceversionsstatecode;
   statuscode?: Ta_evidenceversionsstatuscode;
-  "ta_candidate@odata.bind"?: string;
+  "ta_application@odata.bind"?: string;
   ta_correlationid?: string;
   "ta_criteriaversion@odata.bind"?: string;
   ta_evidenceversionid: string;
@@ -67,8 +67,8 @@ export interface Ta_evidenceversions extends Ta_evidenceversionsBase {
   _owningteam_value?: string;
   owninguser?: object;
   _owninguser_value?: string;
-  ta_candidate?: object;
-  _ta_candidate_value?: string;
+  ta_application?: object;
+  _ta_application_value?: string;
   ta_criteriaversion?: object;
   _ta_criteriaversion_value?: string;
   ta_requisition?: object;

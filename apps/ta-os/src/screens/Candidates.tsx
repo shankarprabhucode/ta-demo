@@ -1,6 +1,7 @@
 import { Body1, Button, Caption1, Field, MessageBar, MessageBarBody, Select, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { Dismiss16Regular } from '@fluentui/react-icons';
+import { Dismiss16Regular, PersonAdd20Regular, PersonArrowRight20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
+import { AddCandidateDialog, AddExistingDialog } from '../components/candidates/AddCandidateDialog';
 import { SectionCard } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import { ActivityList } from '../components/ui/ActivityList';
@@ -9,12 +10,25 @@ import { C } from '../components/ui/colors';
 import { EvidenceItem } from '../components/ui/EvidenceItem';
 import type { HomeData, TaOsData } from '../data/types';
 import { BOARD_COLUMNS, buildBoard, type Board } from '../domain/board';
-import { CANDIDATE_SORTS, candidateLines, scorecardStatus, sortCandidates, timeInQueue, type CandidateLine, type CandidateSort } from '../domain/candidates';
+import {
+  CANDIDATE_SORTS,
+  addableCandidates,
+  applicationLines,
+  listedApplications,
+  otherApplications,
+  scorecardStatus,
+  sortApplications,
+  timeInQueue,
+  type ApplicationLine,
+  type CandidateSort,
+  type ListedApplication,
+} from '../domain/candidates';
 import { formatDue, formatWhen } from '../domain/format';
 import { publishedKitVersion } from '../domain/work';
 
 const useStyles = makeStyles({
   toolbar: { display: 'flex', alignItems: 'flex-end', gap: tokens.spacingHorizontalL, flexWrap: 'wrap' },
+  add: { marginLeft: 'auto', display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
   split: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', alignItems: 'start' },
   splitOpen: { gridTemplateColumns: 'minmax(0, 1fr) minmax(360px, 460px)', '@media (max-width: 1100px)': { gridTemplateColumns: 'minmax(0, 1fr)' } },
   scroll: { overflowX: 'auto' },
@@ -65,32 +79,44 @@ const useStyles = makeStyles({
   footer: { color: C.muted, fontSize: '13px' },
 });
 
+type Adding = 'new' | 'existing' | null;
+type Message = { intent: 'success' | 'error'; text: string };
+
 /**
- * Every candidate on one requisition, and one candidate's record: evidence, scorecards, outcome and activity.
- * Read only: queue moves happen in Screening and outcomes in Ratings.
+ * Every candidate on one requisition (their applications, ADR 0005), and one candidate's record here: evidence,
+ * scorecards, outcome, activity and their other applications. Adds a new candidate with a resume, or one who applied
+ * elsewhere. Queue moves happen in Screening and outcomes in Ratings.
  */
 export function Candidates({
   data,
   requisitionId,
   reloadKey,
-  initialCandidateId,
+  initialApplicationId,
   onOpenScreening,
   onOpenRatings,
+  onOpenApplication,
 }: {
   data: TaOsData;
   requisitionId: string;
   reloadKey: number;
-  initialCandidateId: string | null;
-  onOpenScreening: (candidateId: string) => void;
+  initialApplicationId: string | null;
+  onOpenScreening: (applicationId: string) => void;
   onOpenRatings: () => void;
+  onOpenApplication: (requisitionId: string, applicationId: string) => void;
 }) {
   const styles = useStyles();
   const page = usePage();
   const [home, setHome] = useState<HomeData | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
   const [sort, setSort] = useState<CandidateSort>('Candidate ID');
-  const [open, setOpen] = useState<string | null>(initialCandidateId);
+  const [open, setOpen] = useState<string | null>(initialApplicationId);
+  const [all, setAll] = useState<ListedApplication[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState<Adding>(null);
+  const [busy, setBusy] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
+  const [loads, setLoads] = useState(0);
   const [now] = useState(() => new Date());
 
   useEffect(() => {
@@ -102,13 +128,35 @@ export function Candidates({
         setBoard(buildBoard(b));
       })
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    // Every requisition's applications: for "also applied to" and Add existing candidate. Optional.
+    data
+      .loadAllRequisitions()
+      .then((homes) => !cancelled && setAll(listedApplications(homes)))
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [data, requisitionId, reloadKey]);
+  }, [data, requisitionId, reloadKey, loads]);
 
-  const lines = useMemo(() => (home ? sortCandidates(candidateLines(home), sort) : []), [home, sort]);
+  const lines = useMemo(() => (home ? sortApplications(applicationLines(home), sort) : []), [home, sort]);
   const chosen = lines.find((l) => l.id === open) ?? null;
+  const addable = useMemo(() => addableCandidates(all, requisitionId), [all, requisitionId]);
+  const reqLabel = home?.requisition.code ?? 'this requisition';
+
+  const add = async (run: () => Promise<string>, what: string) => {
+    setBusy(true);
+    setAddError(null);
+    try {
+      const code = await run();
+      setAdding(null);
+      setMessage({ intent: 'success', text: `${code} ${what}. Their resume is being read and redacted; run matching from Overview to screen them.` });
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setAddError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className={page.root}>
@@ -116,6 +164,11 @@ export function Candidates({
         {error && (
           <MessageBar intent="error">
             <MessageBarBody>{error}</MessageBarBody>
+          </MessageBar>
+        )}
+        {message && (
+          <MessageBar intent={message.intent}>
+            <MessageBarBody>{message.text}</MessageBarBody>
           </MessageBar>
         )}
         {!home && !error && <Spinner label="Loading candidates" />}
@@ -129,11 +182,19 @@ export function Candidates({
                   ))}
                 </Select>
               </Field>
+              <div className={styles.add}>
+                <Button icon={<PersonArrowRight20Regular />} onClick={() => (setAddError(null), setAdding('existing'))}>
+                  Add existing candidate
+                </Button>
+                <Button appearance="primary" icon={<PersonAdd20Regular />} onClick={() => (setAddError(null), setAdding('new'))}>
+                  Add candidate
+                </Button>
+              </div>
             </div>
             <div className={mergeClasses(styles.split, chosen ? styles.splitOpen : undefined)}>
               <section className={page.card} aria-label="Candidates">
                 {lines.length === 0 ? (
-                  <Body1 style={{ padding: '20px' }}>No candidates yet. Upload resumes in the back office, then run matching from Overview.</Body1>
+                  <Body1 style={{ padding: '20px' }}>No candidates yet. Add a candidate with their resume, or one who applied to another requisition.</Body1>
                 ) : (
                   <div className={styles.scroll}>
                     <table className={styles.table}>
@@ -188,6 +249,8 @@ export function Candidates({
                   line={chosen}
                   home={home}
                   board={board}
+                  others={otherApplications(all, chosen.candidateId, requisitionId)}
+                  onOpenApplication={onOpenApplication}
                   onClose={() => setOpen(null)}
                   onOpenScreening={() => onOpenScreening(chosen.id)}
                   onOpenRatings={onOpenRatings}
@@ -199,6 +262,25 @@ export function Candidates({
             </p>
           </>
         )}
+        {adding === 'new' && (
+          <AddCandidateDialog
+            requisition={reqLabel}
+            busy={busy}
+            error={addError}
+            onCancel={() => setAdding(null)}
+            onAdd={(file) => void add(() => data.addCandidate(requisitionId, file), `added to ${reqLabel}`)}
+          />
+        )}
+        {adding === 'existing' && (
+          <AddExistingDialog
+            requisition={reqLabel}
+            candidates={addable}
+            busy={busy}
+            error={addError}
+            onCancel={() => setAdding(null)}
+            onAdd={(candidateId) => void add(() => data.addExistingCandidate(requisitionId, candidateId), `now applies to ${reqLabel} as well`)}
+          />
+        )}
       </div>
     </div>
   );
@@ -208,13 +290,17 @@ function CandidateRecord({
   line,
   home,
   board,
+  others,
+  onOpenApplication,
   onClose,
   onOpenScreening,
   onOpenRatings,
 }: {
-  line: CandidateLine;
+  line: ApplicationLine;
   home: HomeData;
   board: Board | null;
+  others: ListedApplication[];
+  onOpenApplication: (requisitionId: string, applicationId: string) => void;
   onClose: () => void;
   onOpenScreening: () => void;
   onOpenRatings: () => void;
@@ -222,7 +308,7 @@ function CandidateRecord({
   const styles = useStyles();
   const screened = board ? BOARD_COLUMNS.flatMap((q) => board[q]).find((c) => c.id === line.id) : undefined;
   const published = publishedKitVersion(home);
-  const log = useMemo(() => home.log.filter((l) => l.candidateId === line.id), [home, line.id]);
+  const log = useMemo(() => home.log.filter((l) => l.applicationId === line.id), [home, line.id]);
   const codes = { [line.id]: line.code };
 
   return (
@@ -318,6 +404,36 @@ function CandidateRecord({
           </>
         ) : (
           <Body1 className={styles.muted}>No outcome yet. The hiring manager records it in Ratings once every scorecard is in.</Body1>
+        )}
+      </SectionCard>
+
+      <SectionCard title="Other applications">
+        <Caption1 className={styles.muted}>
+          The same candidate on other requisitions. Each is screened and decided on its own; nothing from it is used here.
+        </Caption1>
+        {others.length === 0 ? (
+          <Body1 className={styles.muted}>None. Only this requisition.</Body1>
+        ) : (
+          <ul className={styles.list} aria-label="Other applications">
+            {others.map((a) => (
+              <li key={a.id} className={styles.item}>
+                <button type="button" className={mergeClasses(styles.open, styles.grow)} onClick={() => onOpenApplication(a.requisition.id, a.id)}>
+                  {a.requisition.code} {a.requisition.name}
+                </button>
+                <QueueChip queue={a.queue} size="small" />
+                {a.outcome && (
+                  <Chip kind="human" size="small">
+                    {a.outcome.action}
+                  </Chip>
+                )}
+                {a.requisition.status === 'Closed' && (
+                  <Chip kind="neutral" size="small">
+                    Closed
+                  </Chip>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </SectionCard>
 

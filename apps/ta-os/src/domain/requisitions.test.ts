@@ -22,7 +22,7 @@ const home = (code: string, status: HomeData['requisition']['status'], over: Par
   criteria: null,
   brief: null,
   kit: null,
-  candidates: [],
+  applications: [],
   log: [],
   scorecards: { submitted: 0, pending: 0 },
   cards: [],
@@ -35,13 +35,13 @@ describe('listRows', () => {
     const [row] = listRows([
       home('REQ-1000', 'Interviewing', {
         criteria: { id: 'cv', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null },
-        candidates: [
-          { id: 'c1', code: 'C-0001', queue: 'Interview' },
-          { id: 'c2', code: 'C-0002', queue: 'Mixed' },
+        applications: [
+          { id: 'c1', candidateId: null, code: 'C-0001', queue: 'Interview' },
+          { id: 'c2', candidateId: null, code: 'C-0002', queue: 'Mixed' },
         ],
       }),
     ]);
-    expect(row).toMatchObject({ candidates: 2, inInterview: 1, levelLocation: 'Senior · Toronto', hiringManager: 'HR Manager 1', recruiter: null });
+    expect(row).toMatchObject({ applications: 2, inInterview: 1, levelLocation: 'Senior · Toronto', hiringManager: 'HR Manager 1', recruiter: null });
     expect(row.waiting.map((w) => w.text)).toEqual([
       'Review and lock criteria v2',
       'Move to interview or hold: C-0002',

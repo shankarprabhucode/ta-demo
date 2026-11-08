@@ -108,7 +108,7 @@ export function RatingsReview({ data, requisitionId, actorId, reloadKey }: { dat
   const radioName = useId();
   const [ratings, setRatings] = useState<RatingsData | null>(null);
   const [home, setHome] = useState<HomeData | null>(null);
-  const [candidateId, setCandidateId] = useState<string | null>(null);
+  const [applicationId, setCandidateId] = useState<string | null>(null);
   const [decision, setDecision] = useState<Outcome | null>(null);
   const [reason, setReason] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -142,7 +142,7 @@ export function RatingsReview({ data, requisitionId, actorId, reloadKey }: { dat
     [candidates],
   );
   const ordered = groups.flatMap((g) => g.items);
-  const current = ordered.find((c) => c.id === candidateId) ?? ordered[0] ?? null;
+  const current = ordered.find((c) => c.id === applicationId) ?? ordered[0] ?? null;
   const grid = useMemo(() => (ratings && current ? buildGrid(ratings, current.id) : null), [ratings, current]);
 
   if (!ratings) {
@@ -188,7 +188,7 @@ export function RatingsReview({ data, requisitionId, actorId, reloadKey }: { dat
       checkAssign(ratings.scorecards, current.id, publishedKit?.id ?? null, person?.id ?? null);
       await data.createScorecard({
         requisitionId,
-        candidateId: current.id,
+        applicationId: current.id,
         candidateCode: current.code,
         kitId: publishedKit!.id,
         interviewerId: person!.id,
@@ -226,7 +226,7 @@ export function RatingsReview({ data, requisitionId, actorId, reloadKey }: { dat
     setBusy(true);
     setFormError(null);
     try {
-      await recordOutcome(data, { candidateId: current.id, kitId: grid?.kit?.id ?? null, decision, reason, actorId });
+      await recordOutcome(data, { applicationId: current.id, kitId: grid?.kit?.id ?? null, decision, reason, actorId });
       setMessage({ intent: 'success', text: `${decision} recorded for ${current.code}.` });
       setLoads((n) => n + 1);
     } catch (e) {
@@ -240,7 +240,7 @@ export function RatingsReview({ data, requisitionId, actorId, reloadKey }: { dat
   const pendingCols = grid?.columns.filter((c) => !c.submitted) ?? [];
   const differ = grid?.rows.filter((r) => r.mustHave && agreement(r.cells) === 'differ') ?? [];
   const blocker = grid ? outcomeBlocker(grid) : null;
-  const queueOf = (id: string) => ratings.candidates.find((c) => c.id === id)?.queue ?? null;
+  const queueOf = (id: string) => ratings.applications.find((c) => c.id === id)?.queue ?? null;
 
   return (
     <div className={page.root}>
@@ -509,7 +509,7 @@ export function RatingsReview({ data, requisitionId, actorId, reloadKey }: { dat
 function RailItem({ c, ratings, queue, on, onSelect }: { c: RatingsCandidate; ratings: RatingsData; queue: string | null; on: boolean; onSelect: () => void }) {
   const styles = useStyles();
   const r = readiness(c);
-  const pending = ratings.scorecards.filter((s) => s.candidateId === c.id && !s.submitted);
+  const pending = ratings.scorecards.filter((s) => s.applicationId === c.id && !s.submitted);
   const due = pending.map((s) => s.dueAt).filter((d): d is string => !!d).sort()[0];
   const who = [...new Set(pending.map((s) => (s.interviewerId && ratings.users[s.interviewerId]) || 'Interviewer'))];
   const kits = new Map(ratings.kits.map((k) => [k.id, k.version]));

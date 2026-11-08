@@ -225,7 +225,7 @@ export function KitReview({
               ) : (
                 <Accordion multiple collapsible>
                   {probes.map((p) => (
-                    <AccordionItem key={p.candidateId} value={p.candidateId}>
+                    <AccordionItem key={p.applicationId} value={p.applicationId}>
                       <AccordionHeader>
                         {p.code} · {p.probes.length} {p.probes.length === 1 ? 'probe' : 'probes'}
                       </AccordionHeader>

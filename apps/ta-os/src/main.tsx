@@ -20,13 +20,13 @@ function id(value: string | undefined): string | null {
 }
 
 async function launchParams(): Promise<LaunchParams> {
-  if (fake) return { reqId: null, candidateId: null };
+  if (fake) return { reqId: null, applicationId: null };
   const { app } = await getContext();
   const q = app.queryParams;
   const reqId = id(q.reqId);
   return {
     reqId,
-    candidateId: reqId ? id(q.candidateId) : null,
+    applicationId: reqId ? id(q.applicationId) : null,
     scorecardId: reqId ? id(q.scorecardId) : null,
     page: q.page ?? null,
     orgUrl: app.dataverseOrgUrl ?? null,

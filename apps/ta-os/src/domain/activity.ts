@@ -43,7 +43,7 @@ function artifactName(row: LogRow): string {
 export function activityLine(row: LogRow, users: Record<string, string>, codes: Record<string, string>): ActivityLine {
   const actor = (row.actorId && users[row.actorId]) || null;
   const who = actor ?? 'The system';
-  const code = (row.candidateId && codes[row.candidateId]) || 'a candidate';
+  const code = (row.applicationId && codes[row.applicationId]) || 'a candidate';
   const action = row.action ?? '';
   const base = { id: row.id, at: row.occurredAt, provenance: (actor ? 'human' : 'automated') as Provenance, note: row.comment?.trim() || null, missingReason: false };
 
@@ -57,7 +57,7 @@ export function activityLine(row: LogRow, users: Record<string, string>, codes: 
     case 'Error':
       return { ...base, provenance: 'error', sentence: `${action || 'A flow'} failed` };
     default: {
-      if (row.candidateId) {
+      if (row.applicationId) {
         const move = MOVES[action];
         if (move) return { ...base, sentence: `${who} ${move(code)}` };
         return { ...base, sentence: `${code} moved from ${row.from || 'Unscreened'} to ${row.to || 'Unscreened'}` };
@@ -77,9 +77,9 @@ export function activityLine(row: LogRow, users: Record<string, string>, codes: 
 export function matchesFilter(row: LogRow, filter: ActivityFilter): boolean {
   switch (filter) {
     case 'Decisions':
-      return row.kind === 'Decision' || row.kind === 'Outcome' || (row.kind === 'Transition' && !!row.candidateId);
+      return row.kind === 'Decision' || row.kind === 'Outcome' || (row.kind === 'Transition' && !!row.applicationId);
     case 'Stage changes':
-      return row.kind === 'Transition' && !row.candidateId;
+      return row.kind === 'Transition' && !row.applicationId;
     case 'Reminders':
       return row.kind === 'Reminder';
     default:

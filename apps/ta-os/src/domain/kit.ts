@@ -30,7 +30,7 @@ export function questionGroups(kit: KitContent): QuestionGroup[] {
 }
 
 export interface ProbeGroup {
-  candidateId: string;
+  applicationId: string;
   code: string;
   probes: (KitQuestionRow & { criterion: string })[];
 }
@@ -38,11 +38,11 @@ export interface ProbeGroup {
 /** Probes by candidate code; each names the criterion whose evidence gap it targets. */
 export function probeGroups(kit: KitContent): ProbeGroup[] {
   const criteria = new Map(kit.criteria.map((c) => [c.id, c.text]));
-  const codes = new Map(kit.candidates.map((c) => [c.id, c.code]));
+  const codes = new Map(kit.applications.map((c) => [c.id, c.code]));
   const groups = new Map<string, ProbeGroup>();
-  for (const q of kit.questions.filter((x) => x.kind === 'Probe' && x.candidateId).sort((a, b) => a.ordinal - b.ordinal)) {
-    const id = q.candidateId!;
-    if (!groups.has(id)) groups.set(id, { candidateId: id, code: codes.get(id) ?? 'Candidate', probes: [] });
+  for (const q of kit.questions.filter((x) => x.kind === 'Probe' && x.applicationId).sort((a, b) => a.ordinal - b.ordinal)) {
+    const id = q.applicationId!;
+    if (!groups.has(id)) groups.set(id, { applicationId: id, code: codes.get(id) ?? 'Candidate', probes: [] });
     groups.get(id)!.probes.push({ ...q, criterion: (q.criterionId && criteria.get(q.criterionId)) || 'Criterion not found' });
   }
   return [...groups.values()].sort((a, b) => a.code.localeCompare(b.code));

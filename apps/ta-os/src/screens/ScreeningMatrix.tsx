@@ -21,7 +21,7 @@ import { Chip, QueueChip, VerdictChip } from '../components/ui/Chip';
 import { EvidenceItem } from '../components/ui/EvidenceItem';
 import { C } from '../components/ui/colors';
 import { Segmented, StatusBanner } from '../components/ui/Parts';
-import type { CandidateAction, HomeData, Queue, TaOsData } from '../data/types';
+import type { QueueAction, HomeData, Queue, TaOsData } from '../data/types';
 import { buildBoard, moveCandidate, type Board } from '../domain/board';
 import { codeList, plural } from '../domain/format';
 import { queueCounts } from '../domain/home';
@@ -130,7 +130,7 @@ export function ScreeningMatrix({
       return next;
     });
 
-  const bulk = async (action: CandidateAction) => {
+  const bulk = async (action: QueueAction) => {
     const targets = bulkTargets(allRows, selected, action);
     if (targets.length === 0 || !reason.trim()) return;
     setBusy(true);

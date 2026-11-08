@@ -147,7 +147,7 @@ export function RequisitionHome({
   }, [data, requisitionId, run]);
 
   const all = useMemo(() => (home ? decisions(home, now) : []), [home, now]);
-  const codes = useMemo(() => Object.fromEntries((home?.candidates ?? []).map((c) => [c.id, c.code])), [home]);
+  const codes = useMemo(() => Object.fromEntries((home?.applications ?? []).map((c) => [c.id, c.code])), [home]);
 
   const onRun = async (action: AiAction) => {
     if (!home) return;
@@ -197,7 +197,7 @@ export function RequisitionHome({
 
   const r = home.requisition;
   const stageStart = home.log
-    .filter((l) => l.kind === 'Transition' && !l.candidateId && l.to === r.status)
+    .filter((l) => l.kind === 'Transition' && !l.applicationId && l.to === r.status)
     .map((l) => l.occurredAt)
     .sort()
     .at(-1);
@@ -233,7 +233,7 @@ export function RequisitionHome({
           <StatusBanner
             tone="waiting"
             label="Status"
-            lead={`Waiting on ${plural(awaitingOutcome(home).reduce((n, c) => n + home.cards.filter((x) => x.candidateId === c.id && !x.submitted).length, 0), 'scorecard')} before an outcome can be recorded.`}
+            lead={`Waiting on ${plural(awaitingOutcome(home).reduce((n, c) => n + home.cards.filter((x) => x.applicationId === c.id && !x.submitted).length, 0), 'scorecard')} before an outcome can be recorded.`}
             actions={
               <Button appearance="transparent" onClick={() => onOpen('ratings')}>
                 See ratings

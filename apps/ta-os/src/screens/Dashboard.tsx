@@ -138,7 +138,7 @@ export function Dashboard({
   const byStage = STAGES.filter((s) => s !== 'Closed').map((stage) => ({ stage, count: scope.filter((h) => stageOf(h.requisition.status) === stage).length }));
   const shownStages = byStage.filter((s) => s.count > 0);
   const emptyStages = byStage.filter((s) => s.count === 0).map((s) => s.stage);
-  const queues = queueCounts(scope.flatMap((h) => h.candidates)).filter((q) => q.count > 0);
+  const queues = queueCounts(scope.flatMap((h) => h.applications)).filter((q) => q.count > 0);
   const name = (h: HomeData, id: string | null) => (id ? (id === actorId ? 'you' : (h.users[id] ?? 'Unknown user')) : 'not set');
 
   return (
@@ -252,12 +252,12 @@ export function Dashboard({
                           </td>
                           <td className={styles.td}>
                             <div className={styles.chips}>
-                              {queueCounts(h.candidates)
+                              {queueCounts(h.applications)
                                 .filter((q) => q.count > 0)
                                 .map((q) => (
                                   <QueueChip key={q.queue} queue={q.queue} count={q.count} size="small" />
                                 ))}
-                              {h.candidates.length === 0 && <Caption1 className={styles.muted}>None yet</Caption1>}
+                              {h.applications.length === 0 && <Caption1 className={styles.muted}>None yet</Caption1>}
                             </div>
                           </td>
                           <td className={styles.td}>
@@ -335,7 +335,7 @@ export function Dashboard({
               )}
             </SectionCard>
 
-            <SectionCard title="Candidates on open requisitions" aside={<Caption1 className={styles.muted}>{scope.reduce((n, h) => n + h.candidates.length, 0)} in total</Caption1>}>
+            <SectionCard title="Candidates on open requisitions" aside={<Caption1 className={styles.muted}>{scope.reduce((n, h) => n + h.applications.length, 0)} in total</Caption1>}>
               {queues.length === 0 ? (
                 <Body1 className={styles.muted}>No candidates yet.</Body1>
               ) : (

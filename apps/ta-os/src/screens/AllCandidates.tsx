@@ -1,6 +1,6 @@
-import { Body1, Caption1, Field, Input, MessageBar, MessageBarBody, Select, Spinner, makeStyles, tokens } from '@fluentui/react-components';
+import { Body1, Caption1, Field, Input, MessageBar, MessageBarBody, Select, Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { Search20Regular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { usePage } from '../components/page/styles';
 import { Chip, QueueChip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
@@ -10,22 +10,22 @@ import type { HomeData, Queue, TaOsData } from '../data/types';
 import {
   ALL_CANDIDATES,
   CANDIDATE_SORTS,
-  filterCandidates,
-  listedCandidates,
+  filterApplications,
+  listedApplications,
+  people,
   scorecardStatus,
-  sortCandidates,
   timeInQueue,
   type CandidateFilter,
   type CandidateSort,
 } from '../domain/candidates';
-import { formatDay } from '../domain/format';
+import { formatDay, plural } from '../domain/format';
 import type { ListFilter } from '../domain/requisitions';
 import { stageOf } from '../domain/stages';
 
 const useStyles = makeStyles({
   h1: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0 },
   bar: { display: 'flex', alignItems: 'flex-end', gap: tokens.spacingHorizontalL, flexWrap: 'wrap' },
-  search: { minWidth: '240px' },
+  search: { minWidth: '220px' },
   scroll: { overflowX: 'auto' },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: '14px' },
   th: {
@@ -39,7 +39,8 @@ const useStyles = makeStyles({
     borderBottom: `1px solid ${C.border}`,
     whiteSpace: 'nowrap',
   },
-  td: { padding: '12px', borderBottom: `1px solid ${C.divider}`, verticalAlign: 'top' },
+  td: { padding: '10px 12px', borderBottom: `1px solid ${C.divider}`, verticalAlign: 'top' },
+  person: { padding: '12px', borderTop: `1px solid ${C.border}`, backgroundColor: '#FAFAFA' },
   cell: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' },
   open: {
     background: 'none',
@@ -55,7 +56,10 @@ const useStyles = makeStyles({
   muted: { color: C.muted },
 });
 
-/** Every candidate on every requisition. Opening one shows its record on the requisition's Candidates tab. */
+/**
+ * Every candidate (the person), each with their applications across requisitions (ADR 0005). Opening an application
+ * shows its record on that requisition's Candidates tab.
+ */
 export function AllCandidates({
   data,
   reloadKey,
@@ -63,7 +67,7 @@ export function AllCandidates({
 }: {
   data: TaOsData;
   reloadKey: number;
-  onOpen: (requisitionId: string, candidateId: string) => void;
+  onOpen: (requisitionId: string, applicationId: string) => void;
 }) {
   const styles = useStyles();
   const page = usePage();
@@ -84,8 +88,9 @@ export function AllCandidates({
     };
   }, [data, reloadKey]);
 
-  const all = useMemo(() => (homes ? listedCandidates(homes) : []), [homes]);
-  const shown = useMemo(() => sortCandidates(filterCandidates(all, filter), sort), [all, filter, sort]);
+  const all = useMemo(() => (homes ? listedApplications(homes) : []), [homes]);
+  // A candidate shows when any of their applications matches, with just the applications that match.
+  const shown = useMemo(() => people(filterApplications(all, filter), sort), [all, filter, sort]);
   const requisitions = useMemo(
     () => (homes ?? []).map((h) => h.requisition).filter((r) => filter.show === 'All' || (filter.show === 'Closed') === (r.status === 'Closed')),
     [homes, filter.show],
@@ -97,7 +102,9 @@ export function AllCandidates({
       <div className={page.page}>
         <div>
           <h1 className={styles.h1}>Candidates</h1>
-          <Body1 className={styles.muted}>Every candidate on every requisition, by ID. Open one to see their evidence, scorecards, outcome and activity.</Body1>
+          <Body1 className={styles.muted}>
+            Every candidate by ID, with each requisition they applied to. Open an application to see its evidence, scorecards, outcome and activity.
+          </Body1>
         </div>
         {error && (
           <MessageBar intent="error">
@@ -143,7 +150,7 @@ export function AllCandidates({
         {!homes && !error ? (
           <Spinner label="Loading candidates" />
         ) : homes && all.length === 0 ? (
-          <Body1>No candidates yet. Upload resumes in the back office, then run matching from a requisition's Overview.</Body1>
+          <Body1>No candidates yet. Add one from a requisition's Candidates tab.</Body1>
         ) : shown.length === 0 ? (
           <Body1 className={styles.muted}>No candidates match.</Body1>
         ) : (
@@ -152,7 +159,7 @@ export function AllCandidates({
               <table className={styles.table}>
                 <thead>
                   <tr>
-                    {['Candidate', 'Requisition', 'Stage', 'Queue', 'In queue', 'Scorecards', 'Outcome'].map((h) => (
+                    {['Requisition', 'Stage', 'Queue', 'In queue', 'Scorecards', 'Outcome'].map((h) => (
                       <th key={h} className={styles.th}>
                         {h}
                       </th>
@@ -160,47 +167,52 @@ export function AllCandidates({
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((c) => (
-                    <tr key={c.id} aria-label={c.code}>
-                      <td className={styles.td}>
-                        <button type="button" className={styles.open} onClick={() => onOpen(c.requisition.id, c.id)}>
-                          {c.code}
-                        </button>
-                      </td>
-                      <td className={styles.td}>
-                        <Caption1>
-                          {c.requisition.code} {c.requisition.name}
-                        </Caption1>
-                      </td>
-                      <td className={styles.td}>
-                        <Chip kind={c.requisition.status === 'Closed' ? 'neutral' : 'stage'} size="small">
-                          {stageOf(c.requisition.status)}
-                        </Chip>
-                      </td>
-                      <td className={styles.td}>
-                        <QueueChip queue={c.queue} size="small" />
-                      </td>
-                      <td className={styles.td}>
-                        <Caption1>{timeInQueue(c.since, now) ?? '—'}</Caption1>
-                      </td>
-                      <td className={styles.td}>
-                        <Caption1>{scorecardStatus(c.cards)}</Caption1>
-                      </td>
-                      <td className={styles.td}>
-                        {c.outcome ? (
-                          <div className={styles.cell}>
-                            <Chip kind="human" size="small">
-                              {c.outcome.action}
+                  {shown.map((p) => (
+                    <Fragment key={p.candidateId}>
+                      <tr aria-label={p.code}>
+                        <td className={styles.person} colSpan={6}>
+                          <Text weight="semibold">{p.code}</Text>{' '}
+                          <Caption1 className={styles.muted}>· {plural(p.applications.length, 'application')}</Caption1>
+                        </td>
+                      </tr>
+                      {p.applications.map((a) => (
+                        <tr key={a.id} aria-label={`${p.code} on ${a.requisition.code}`}>
+                          <td className={styles.td}>
+                            <button type="button" className={styles.open} onClick={() => onOpen(a.requisition.id, a.id)}>
+                              {a.requisition.code} {a.requisition.name}
+                            </button>
+                          </td>
+                          <td className={styles.td}>
+                            <Chip kind={a.requisition.status === 'Closed' ? 'neutral' : 'stage'} size="small">
+                              {stageOf(a.requisition.status)}
                             </Chip>
-                            <Caption1 className={styles.muted}>
-                              {c.outcome.by ?? 'The system'} · {formatDay(c.outcome.at)}
-                            </Caption1>
-                          </div>
-                        ) : (
-                          <Caption1 className={styles.muted}>None yet</Caption1>
-                        )}
-                      </td>
-                    </tr>
+                          </td>
+                          <td className={styles.td}>
+                            <QueueChip queue={a.queue} size="small" />
+                          </td>
+                          <td className={styles.td}>
+                            <Caption1>{timeInQueue(a.since, now) ?? '—'}</Caption1>
+                          </td>
+                          <td className={styles.td}>
+                            <Caption1>{scorecardStatus(a.cards)}</Caption1>
+                          </td>
+                          <td className={styles.td}>
+                            {a.outcome ? (
+                              <div className={styles.cell}>
+                                <Chip kind="human" size="small">
+                                  {a.outcome.action}
+                                </Chip>
+                                <Caption1 className={styles.muted}>
+                                  {a.outcome.by ?? 'The system'} · {formatDay(a.outcome.at)}
+                                </Caption1>
+                              </div>
+                            ) : (
+                              <Caption1 className={styles.muted}>None yet</Caption1>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

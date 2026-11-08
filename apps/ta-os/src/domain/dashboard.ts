@@ -168,7 +168,7 @@ export function dashboard(homes: HomeData[], now: Date): Dashboard {
   const label = (h: HomeData) => `${h.requisition.code} ${h.requisition.name}`;
 
   const open = homes.filter((h) => h.requisition.status !== 'Closed');
-  const candidates = open.flatMap((h) => h.candidates);
+  const candidates = open.flatMap((h) => h.applications);
   const screening = candidates.filter((c) => SCREENING.includes(c.queue));
 
   const attention: AttentionRow[] = [];
@@ -189,7 +189,7 @@ export function dashboard(homes: HomeData[], now: Date): Dashboard {
       name: r.name,
       status: r.status,
       daysInStage: daysSince(r.stageSince),
-      waiting: h.candidates.filter((c) => FOR_REVIEW.includes(c.queue)).length,
+      waiting: h.applications.filter((c) => FOR_REVIEW.includes(c.queue)).length,
       next: next ? { kind: next.kind, target: next.target, days: next.days } : null,
       recruiter: r.recruiterId ? (h.users[r.recruiterId] ?? 'Unknown user') : null,
       openedAt: r.openedAt,
@@ -207,7 +207,7 @@ export function dashboard(homes: HomeData[], now: Date): Dashboard {
     if (r.recruiterId) {
       const row = recruiters.get(r.recruiterId) ?? { id: r.recruiterId, name: h.users[r.recruiterId] ?? 'Unknown user', openRequisitions: 0, candidatesWaiting: 0 };
       row.openRequisitions += 1;
-      row.candidatesWaiting += h.candidates.filter((c) => FOR_REVIEW.includes(c.queue)).length;
+      row.candidatesWaiting += h.applications.filter((c) => FOR_REVIEW.includes(c.queue)).length;
       recruiters.set(r.recruiterId, row);
     }
     if (r.hiringManagerId) {
@@ -298,10 +298,10 @@ function decisionAge(h: HomeData, target: PendingTarget, oldest: (ats: (string |
     case 'kit':
       return oldest([h.kit?.createdAt]);
     case 'queues':
-      return oldest(h.candidates.filter((c) => FOR_REVIEW.includes(c.queue)).map((c) => c.since));
+      return oldest(h.applications.filter((c) => FOR_REVIEW.includes(c.queue)).map((c) => c.since));
     case 'ratings': {
-      const decided = new Set(h.log.filter((l) => l.kind === 'Outcome').map((l) => l.candidateId));
-      return oldest(h.candidates.filter((c) => c.queue === 'Interview' && !decided.has(c.id)).map((c) => c.since));
+      const decided = new Set(h.log.filter((l) => l.kind === 'Outcome').map((l) => l.applicationId));
+      return oldest(h.applications.filter((c) => c.queue === 'Interview' && !decided.has(c.id)).map((c) => c.since));
     }
     default:
       return null;

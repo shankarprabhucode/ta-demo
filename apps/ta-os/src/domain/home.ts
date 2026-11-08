@@ -53,7 +53,7 @@ export function pendingDecisions(home: HomeData): PendingDecision[] {
       target: { kind: 'market' },
     });
   }
-  const screened = home.candidates.filter((c) => c.queue && SCREENED.includes(c.queue));
+  const screened = home.applications.filter((c) => c.queue && SCREENED.includes(c.queue));
   if (screened.length > 0) {
     out.push({
       role: 'Recruiter',
@@ -70,8 +70,8 @@ export function pendingDecisions(home: HomeData): PendingDecision[] {
       target: { kind: 'kit' },
     });
   }
-  const decided = new Set(home.log.filter((l) => l.kind === 'Outcome' && l.candidateId).map((l) => l.candidateId));
-  const awaiting = home.candidates.filter((c) => c.queue === 'Interview' && !decided.has(c.id));
+  const decided = new Set(home.log.filter((l) => l.kind === 'Outcome' && l.applicationId).map((l) => l.applicationId));
+  const awaiting = home.applications.filter((c) => c.queue === 'Interview' && !decided.has(c.id));
   if (awaiting.length > 0) {
     out.push({
       role: 'Hiring manager',
@@ -83,8 +83,8 @@ export function pendingDecisions(home: HomeData): PendingDecision[] {
   return out;
 }
 
-function codes(candidates: { code: string }[]): string {
-  return [...candidates]
+function codes(applications: { code: string }[]): string {
+  return [...applications]
     .map((c) => c.code)
     .sort()
     .join(', ');
@@ -94,8 +94,8 @@ function codes(candidates: { code: string }[]): string {
  * Queue counts in board order. The one count every screen uses (dashboard, Home, screening), so they never disagree.
  * A count is how many wait in a queue, never a score.
  */
-export function queueCounts(candidates: { queue: Queue | null }[]): { queue: Queue; count: number }[] {
-  return QUEUES.map((queue) => ({ queue, count: candidates.filter((c) => (c.queue ?? 'Unscreened') === queue).length }));
+export function queueCounts(applications: { queue: Queue | null }[]): { queue: Queue; count: number }[] {
+  return QUEUES.map((queue) => ({ queue, count: applications.filter((c) => (c.queue ?? 'Unscreened') === queue).length }));
 }
 
 /** Newest first, optionally only some kinds. Rows without a time sort last. */
@@ -195,8 +195,8 @@ export function statusAction(home: HomeData): StatusAction | null {
     };
   }
   if (home.requisition.status === 'Decision pending') {
-    const decided = new Set(home.log.filter((l) => l.kind === 'Outcome' && l.candidateId).map((l) => l.candidateId));
-    const open = home.candidates.filter((c) => c.queue === 'Interview' && !decided.has(c.id));
+    const decided = new Set(home.log.filter((l) => l.kind === 'Outcome' && l.applicationId).map((l) => l.applicationId));
+    const open = home.applications.filter((c) => c.queue === 'Interview' && !decided.has(c.id));
     return {
       action: 'CloseRequisition',
       label: 'Close requisition',
@@ -236,13 +236,13 @@ export interface AiActionState {
  * whether a run may start.
  */
 export function aiActionStates(home: HomeData): AiActionState[] {
-  const { requisition: r, criteria, jd, brief, kit, candidates } = home;
+  const { requisition: r, criteria, jd, brief, kit, applications } = home;
   const stopped = r.status === 'Decision pending' || r.status === 'Closed';
   const locked = criteria?.status === 'Locked';
   const notLocked = 'Not available · needs locked criteria.';
-  const unscreened = candidates.filter((c) => !c.queue || c.queue === 'Unscreened').length;
-  const unclear = candidates.filter((c) => c.queue === 'Unclear').length;
-  const interviewing = candidates.filter((c) => c.queue === 'Interview').length;
+  const unscreened = applications.filter((c) => !c.queue || c.queue === 'Unscreened').length;
+  const unclear = applications.filter((c) => c.queue === 'Unclear').length;
+  const interviewing = applications.filter((c) => c.queue === 'Interview').length;
   const optimized = !!jd && jd.version > 1;
   const date = (at: string | null | undefined) => (at ? ` ${formatDayShort(at)}` : '');
 
@@ -268,7 +268,7 @@ export function aiActionStates(home: HomeData): AiActionState[] {
           : { action: 'Build market brief', available: true, context: 'Sends role, level, location and criterion names only.' },
     !locked
       ? { action: 'Run matching', available: false, context: notLocked }
-      : candidates.length === 0
+      : applications.length === 0
         ? { action: 'Run matching', available: false, context: 'Not available · no resumes uploaded yet.' }
         : { action: 'Run matching', available: true, context: `${unscreened} not matched yet · ${unclear} unclear.` },
     !locked

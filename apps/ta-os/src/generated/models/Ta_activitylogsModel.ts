@@ -39,7 +39,7 @@ export interface Ta_activitylogsBase {
   ta_artifact?: string;
   ta_artifactid?: string;
   ta_artifactversion?: number;
-  "ta_candidate@odata.bind"?: string;
+  "ta_application@odata.bind"?: string;
   ta_comment?: string;
   ta_correlationid?: string;
   ta_fromvalue?: string;
@@ -78,8 +78,8 @@ export interface Ta_activitylogs extends Ta_activitylogsBase {
   _owninguser_value?: string;
   ta_actor?: object;
   _ta_actor_value?: string;
-  ta_candidate?: object;
-  _ta_candidate_value?: string;
+  ta_application?: object;
+  _ta_application_value?: string;
   ta_requisition?: object;
   _ta_requisition_value?: string;
 }

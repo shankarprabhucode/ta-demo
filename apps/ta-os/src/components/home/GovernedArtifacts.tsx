@@ -36,9 +36,9 @@ export function GovernedArtifacts({ home, leftOut, onOpen }: { home: HomeData; l
   const name = (id: string | null) => (id && home.users[id]) || null;
   const kit = publishedKitVersion(home);
   const olderKit = kit === null ? 0 : home.cards.filter((c) => !c.submitted && c.kitVersion !== null && c.kitVersion < kit).length;
-  const counts = queueCounts(home.candidates).filter((q) => q.count > 0);
-  const screened = home.candidates.filter((c) => c.queue && c.queue !== 'Unscreened').length;
-  const moved = home.candidates.filter((c) => c.queue === 'Interview' || c.queue === 'Hold').length;
+  const counts = queueCounts(home.applications).filter((q) => q.count > 0);
+  const screened = home.applications.filter((c) => c.queue && c.queue !== 'Unscreened').length;
+  const moved = home.applications.filter((c) => c.queue === 'Interview' || c.queue === 'Hold').length;
 
   const row = (tab: Tab, title: string, a: ArtifactVersion | null, run: string, runNote: string | null, state: ReactNode, notes?: string | null) => (
     <tr key={tab}>
@@ -117,7 +117,7 @@ export function GovernedArtifacts({ home, leftOut, onOpen }: { home: HomeData; l
             <td className={styles.td}>
               <div className={styles.cell}>
                 <Chip kind="aiDraft">AI sorted</Chip>
-                <Caption1 className={styles.muted}>Run matching · {screened} of {home.candidates.length} candidates matched</Caption1>
+                <Caption1 className={styles.muted}>Run matching · {screened} of {home.applications.length} candidates matched</Caption1>
               </div>
             </td>
             <td className={styles.td}>

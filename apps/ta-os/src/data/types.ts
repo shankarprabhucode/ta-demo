@@ -7,7 +7,7 @@ export type Queue = (typeof QUEUES)[number];
 export const VERDICTS = ['Met', 'Partly met', 'Unclear'] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-export type CandidateAction = 'MoveToInterview' | 'PutOnHold' | 'ReturnToReview';
+export type QueueAction = 'MoveToInterview' | 'PutOnHold' | 'ReturnToReview';
 
 export interface Requisition {
   id: string;
@@ -16,8 +16,13 @@ export interface Requisition {
   status: string | null;
 }
 
-export interface CandidateRow {
+/**
+ * One candidate on one requisition (ADR 0005): `ta_application`. `id` is the application; `candidateId` the person.
+ * `code` is the candidate's code (C-0042), unique within a requisition, and the only label shown.
+ */
+export interface ApplicationRow {
   id: string;
+  candidateId: string | null;
   code: string;
   queue: Queue | null;
   currentEvidenceVersionId: string | null;
@@ -51,7 +56,7 @@ export interface CriterionRow {
 }
 
 export interface BoardData {
-  candidates: CandidateRow[];
+  applications: ApplicationRow[];
   evidenceVersions: EvidenceVersionRow[];
   items: EvidenceItemRow[];
   criteria: CriterionRow[];
@@ -63,8 +68,8 @@ export interface QueueState {
 }
 
 export interface TransitionRequest {
-  candidateId: string;
-  action: CandidateAction;
+  applicationId: string;
+  action: QueueAction;
   actorId: string | null;
   comment: string | null;
   correlationId: string;
@@ -81,9 +86,16 @@ export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDat
   userName(userId: string): Promise<string | null>;
   listRequisitions(): Promise<Requisition[]>;
   loadBoard(requisitionId: string): Promise<BoardData>;
-  readQueue(candidateId: string): Promise<QueueState>;
-  /** Calls ta_Transition with Scope Candidate and Source App. */
+  readQueue(applicationId: string): Promise<QueueState>;
+  /** Calls ta_Transition with Scope Application and Source App. */
   transition(request: TransitionRequest): Promise<TransitionResult>;
+  /**
+   * A new candidate applies: a candidate, an application on the requisition and a resume with the file. The upload starts
+   * TA - Auto parse resume. Returns the new candidate's code.
+   */
+  addCandidate(requisitionId: string, file: File): Promise<string>;
+  /** An existing candidate applies to this requisition too, with a copy of their newest resume. Returns their code. */
+  addExistingCandidate(requisitionId: string, candidateId: string): Promise<string>;
 }
 
 // Requisition home
@@ -139,7 +151,7 @@ export interface LogRow {
   comment: string | null;
   artifact: string | null;
   artifactVersion: number | null;
-  candidateId: string | null;
+  applicationId: string | null;
   occurredAt: string | null;
 }
 
@@ -149,8 +161,11 @@ export interface HomeData {
   criteria: ArtifactVersion | null;
   brief: ArtifactVersion | null;
   kit: ArtifactVersion | null;
-  /** `since`: when the candidate entered the current queue (latest candidate Transition row, else created). */
-  candidates: { id: string; code: string; queue: Queue | null; since?: string | null }[];
+  /**
+   * One per candidate on the requisition (ADR 0005): `id` is the application, `candidateId` the person, `code` the
+   * candidate's code. `since`: when it entered the current queue (latest Transition row about it, else created).
+   */
+  applications: { id: string; candidateId: string | null; code: string; queue: Queue | null; since?: string | null }[];
   log: LogRow[];
   /** Scorecards on the requisition by status; never their ratings. `oldestPendingAt` is for the dashboard only. */
   scorecards: { submitted: number; pending: number; oldestPendingAt?: string | null };
@@ -162,7 +177,7 @@ export interface HomeData {
 
 export interface ScorecardSummary {
   id: string;
-  candidateId: string | null;
+  applicationId: string | null;
   interviewerId: string | null;
   submitted: boolean;
   dueAt: string | null;
@@ -272,7 +287,7 @@ export interface KitRow {
 
 export interface ScorecardRow {
   id: string;
-  candidateId: string | null;
+  applicationId: string | null;
   kitId: string | null;
   interviewerId: string | null;
   submitted: boolean;
@@ -298,7 +313,7 @@ export interface KitCriterionRow {
 }
 
 export interface OutcomeRow {
-  candidateId: string;
+  applicationId: string;
   kitId: string | null;
   decision: string;
   reason: string | null;
@@ -307,7 +322,7 @@ export interface OutcomeRow {
 }
 
 export interface RatingsData {
-  candidates: { id: string; code: string; queue: Queue | null }[];
+  applications: { id: string; code: string; queue: Queue | null }[];
   kits: KitRow[];
   scorecards: ScorecardRow[];
   items: ScorecardItemRow[];
@@ -317,7 +332,7 @@ export interface RatingsData {
 }
 
 export interface OutcomeRequest {
-  candidateId: string;
+  applicationId: string;
   interviewKitId: string;
   decision: Outcome;
   reason: string | null;
@@ -357,7 +372,7 @@ export interface KitQuestionRow {
   kind: 'Question' | 'Probe';
   text: string;
   criterionId: string | null;
-  candidateId: string | null;
+  applicationId: string | null;
   gapReason: string | null;
   ordinal: number;
   rubric: Rubric;
@@ -367,7 +382,7 @@ export interface KitQuestionRow {
 export interface KitContent {
   questions: KitQuestionRow[];
   criteria: { id: string; text: string; mustHave: boolean; ordinal: number }[];
-  candidates: { id: string; code: string }[];
+  applications: { id: string; code: string }[];
 }
 
 export interface KitQuestionEdit {
@@ -398,7 +413,7 @@ export interface KitDataSource {
 
 export interface ScorecardDetail {
   id: string;
-  candidateId: string;
+  applicationId: string;
   candidateCode: string;
   kitId: string;
   kitVersion: number;
@@ -427,7 +442,7 @@ export interface ScorecardContent {
 
 export interface NewScorecard {
   requisitionId: string;
-  candidateId: string;
+  applicationId: string;
   candidateCode: string;
   kitId: string;
   interviewerId: string;

@@ -140,10 +140,10 @@ export function RequisitionList({ data, reloadKey, onOpen }: { data: TaOsData; r
                         <td className={styles.td}>
                           <div className={styles.chips}>
                             {h &&
-                              queueCounts(h.candidates)
+                              queueCounts(h.applications)
                                 .filter((q) => q.count > 0)
                                 .map((q) => <QueueChip key={q.queue} queue={q.queue} count={q.count} size="small" />)}
-                            {r.candidates === 0 && <Caption1 className={styles.muted}>None yet</Caption1>}
+                            {r.applications === 0 && <Caption1 className={styles.muted}>None yet</Caption1>}
                           </div>
                         </td>
                         <td className={styles.td}>

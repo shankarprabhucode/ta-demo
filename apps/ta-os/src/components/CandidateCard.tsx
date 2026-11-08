@@ -1,6 +1,6 @@
 import { Caption1, Card, CardHeader, Text, Tooltip, makeStyles, tokens } from '@fluentui/react-components';
 import { Warning16Regular } from '@fluentui/react-icons';
-import type { BoardCandidate } from '../domain/board';
+import type { BoardApplication } from '../domain/board';
 import { VerdictBadge } from './VerdictBadge';
 
 const useStyles = makeStyles({
@@ -17,7 +17,7 @@ export function CandidateCard({
   selected,
   onSelect,
 }: {
-  candidate: BoardCandidate;
+  candidate: BoardApplication;
   selected: boolean;
   onSelect: () => void;
 }) {

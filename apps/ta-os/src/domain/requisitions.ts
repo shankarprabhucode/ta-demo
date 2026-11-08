@@ -11,7 +11,7 @@ export interface RequisitionListRow {
   levelLocation: string;
   hiringManager: string | null;
   recruiter: string | null;
-  candidates: number;
+  applications: number;
   inInterview: number;
   /** The same rules as Home and the agent's pending-decisions tool. */
   waiting: PendingDecision[];
@@ -30,8 +30,8 @@ export function listRows(homes: HomeData[]): RequisitionListRow[] {
       levelLocation: [r.level, r.location].filter(Boolean).join(' · '),
       hiringManager: name(r.hiringManagerId),
       recruiter: name(r.recruiterId),
-      candidates: h.candidates.length,
-      inInterview: h.candidates.filter((c) => c.queue === 'Interview').length,
+      applications: h.applications.length,
+      inInterview: h.applications.filter((c) => c.queue === 'Interview').length,
       waiting: pendingDecisions(h),
       openedAt: r.openedAt,
     };

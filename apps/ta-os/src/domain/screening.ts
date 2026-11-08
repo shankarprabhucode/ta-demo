@@ -1,5 +1,5 @@
-import type { CandidateAction, HomeData, Queue } from '../data/types';
-import { BOARD_COLUMNS, offeredActions, type Board, type BoardCandidate, type CriterionEvidence } from './board';
+import type { QueueAction, HomeData, Queue } from '../data/types';
+import { BOARD_COLUMNS, offeredActions, type Board, type BoardApplication, type CriterionEvidence } from './board';
 import { formatDay } from './format';
 import { scorecardsFor } from './work';
 
@@ -16,7 +16,7 @@ export interface MatrixColumn {
 }
 
 export interface MatrixRow {
-  candidate: BoardCandidate;
+  candidate: BoardApplication;
   /** One cell per column, in column order. */
   cells: (CriterionEvidence | null)[];
   /** "Unclear on Spark 4+ yrs" or "1 partly, none unclear": which criteria, never a count out of a total. */
@@ -24,7 +24,7 @@ export interface MatrixRow {
   lastChange: string | null;
   interviewerAssigned: boolean;
   readyForOutcome: boolean;
-  actions: CandidateAction[];
+  actions: QueueAction[];
 }
 
 export interface MatrixGroup {
@@ -76,10 +76,10 @@ export function assessment(evidence: CriterionEvidence[], columns: MatrixColumn[
 /** Rows grouped by queue, decisions first. Candidates sort by code inside a group, never by how much evidence they have. */
 export function matrix(board: Board, home: HomeData | null, users: Record<string, string>, filter: Queue | 'All', sort: MatrixSort): { columns: MatrixColumn[]; groups: MatrixGroup[] } {
   const columns = matrixColumns(board);
-  const decided = new Set((home?.log ?? []).filter((l) => l.kind === 'Outcome').map((l) => l.candidateId));
-  const row = (c: BoardCandidate): MatrixRow => {
+  const decided = new Set((home?.log ?? []).filter((l) => l.kind === 'Outcome').map((l) => l.applicationId));
+  const row = (c: BoardApplication): MatrixRow => {
     const last = (home?.log ?? [])
-      .filter((l) => l.candidateId === c.id && l.kind === 'Transition')
+      .filter((l) => l.applicationId === c.id && l.kind === 'Transition')
       .sort((a, b) => (b.occurredAt ?? '').localeCompare(a.occurredAt ?? ''))[0];
     const cards = home ? scorecardsFor(home, c.id) : { cards: [], ready: false };
     return {
@@ -104,6 +104,6 @@ export function matrix(board: Board, home: HomeData | null, users: Record<string
 }
 
 /** Candidates the bulk bar may act on with this action: each must offer it. */
-export function bulkTargets(rows: MatrixRow[], selected: ReadonlySet<string>, action: CandidateAction): MatrixRow[] {
+export function bulkTargets(rows: MatrixRow[], selected: ReadonlySet<string>, action: QueueAction): MatrixRow[] {
   return rows.filter((r) => selected.has(r.candidate.id) && r.actions.includes(action));
 }

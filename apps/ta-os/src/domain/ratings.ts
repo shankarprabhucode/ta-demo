@@ -11,18 +11,18 @@ export interface RatingsCandidate {
 
 /** Candidates in Interview or with a scorecard, by code. Counts are scorecards in, never a measure of the candidate. */
 export function ratingsCandidates(data: RatingsData): RatingsCandidate[] {
-  const withCards = new Set(data.scorecards.map((s) => s.candidateId));
-  return data.candidates
+  const withCards = new Set(data.scorecards.map((s) => s.applicationId));
+  return data.applications
     .filter((c) => c.queue === 'Interview' || withCards.has(c.id))
     .map((c) => {
       // Every scorecard counts, whichever kit it was issued on; the grid flags the ones on an older kit.
-      const cards = data.scorecards.filter((s) => s.candidateId === c.id);
+      const cards = data.scorecards.filter((s) => s.applicationId === c.id);
       return {
         id: c.id,
         code: c.code,
         submitted: cards.filter((s) => s.submitted).length,
         expected: cards.length,
-        outcome: data.outcomes.filter((o) => o.candidateId === c.id).at(-1) ?? null,
+        outcome: data.outcomes.filter((o) => o.applicationId === c.id).at(-1) ?? null,
       };
     })
     .sort((a, b) => a.code.localeCompare(b.code));
@@ -32,8 +32,8 @@ export function ratingsCandidates(data: RatingsData): RatingsCandidate[] {
  * The kit the grid compares on: the newest Published kit, else the newest among the candidate's scorecards. A
  * scorecard on another kit stays in the grid, flagged, so publishing a kit never hides an in-flight scorecard.
  */
-export function kitFor(data: RatingsData, candidateId: string): KitRow | null {
-  const ids = new Set(data.scorecards.filter((s) => s.candidateId === candidateId).map((s) => s.kitId));
+export function kitFor(data: RatingsData, applicationId: string): KitRow | null {
+  const ids = new Set(data.scorecards.filter((s) => s.applicationId === applicationId).map((s) => s.kitId));
   const newest = (kits: KitRow[]) => [...kits].sort((a, b) => b.version - a.version)[0] ?? null;
   return newest(data.kits.filter((k) => k.status === 'Published')) ?? newest(data.kits.filter((k) => ids.has(k.id)));
 }
@@ -72,11 +72,11 @@ export interface Grid {
   rows: GridRow[];
 }
 
-export function buildGrid(data: RatingsData, candidateId: string): Grid {
-  const kit = kitFor(data, candidateId);
+export function buildGrid(data: RatingsData, applicationId: string): Grid {
+  const kit = kitFor(data, applicationId);
   const kits = new Map(data.kits.map((k) => [k.id, k]));
   const cards = data.scorecards
-    .filter((s) => s.candidateId === candidateId)
+    .filter((s) => s.applicationId === applicationId)
     .sort((a, b) => Number(b.submitted) - Number(a.submitted) || name(data, a.interviewerId).localeCompare(name(data, b.interviewerId)));
   const columns = cards.map((s) => ({
     scorecardId: s.id,
@@ -130,7 +130,7 @@ export class OutcomeRefusedError extends Error {}
 /** Record Proceed, Hold or Close through the shared flow. Every outcome needs a reason. */
 export async function recordOutcome(
   data: RatingsDataSource,
-  input: { candidateId: string; kitId: string | null; decision: Outcome | null; reason: string; actorId: string | null },
+  input: { applicationId: string; kitId: string | null; decision: Outcome | null; reason: string; actorId: string | null },
 ): Promise<void> {
   const reason = input.reason.trim();
   if (!input.decision) throw new OutcomeRefusedError('Choose Proceed, Hold or Close.');
@@ -138,7 +138,7 @@ export async function recordOutcome(
   if (!input.kitId) throw new OutcomeRefusedError('This candidate has no interview kit, so there is nothing to decide on yet.');
   if (!input.actorId) throw new OutcomeRefusedError('Your user could not be identified. Reload the app and try again.');
   const out = await data.recordOutcome({
-    candidateId: input.candidateId,
+    applicationId: input.applicationId,
     interviewKitId: input.kitId,
     decision: input.decision,
     reason: reason || null,

@@ -3,7 +3,7 @@ import type { RatingsData, RatingsDataSource } from '../data/types';
 import { agreement, buildGrid, kitFor, outcomeBlocker, OutcomeRefusedError, ratingsCandidates, readiness, recordOutcome } from './ratings';
 
 const data = (): RatingsData => ({
-  candidates: [
+  applications: [
     { id: 'c2', code: 'C-0002', queue: 'Interview' },
     { id: 'c1', code: 'C-0001', queue: 'Interview' },
     { id: 'c3', code: 'C-0003', queue: 'Mixed' },
@@ -13,9 +13,9 @@ const data = (): RatingsData => ({
     { id: 'kit2', version: 2, status: 'Published', criteriaVersionId: 'cv2' },
   ],
   scorecards: [
-    { id: 's1', candidateId: 'c1', kitId: 'kit2', interviewerId: 'p1', submitted: true, dueAt: null, submittedAt: '2026-11-05', overallNotes: 'Clear' },
-    { id: 's2', candidateId: 'c1', kitId: 'kit2', interviewerId: 'p2', submitted: true, dueAt: null, submittedAt: '2026-11-05', overallNotes: 'Unsure' },
-    { id: 's3', candidateId: 'c1', kitId: 'kit2', interviewerId: 'p3', submitted: false, dueAt: '2026-11-08', submittedAt: null, overallNotes: 'draft notes' },
+    { id: 's1', applicationId: 'c1', kitId: 'kit2', interviewerId: 'p1', submitted: true, dueAt: null, submittedAt: '2026-11-05', overallNotes: 'Clear' },
+    { id: 's2', applicationId: 'c1', kitId: 'kit2', interviewerId: 'p2', submitted: true, dueAt: null, submittedAt: '2026-11-05', overallNotes: 'Unsure' },
+    { id: 's3', applicationId: 'c1', kitId: 'kit2', interviewerId: 'p3', submitted: false, dueAt: '2026-11-08', submittedAt: null, overallNotes: 'draft notes' },
   ],
   items: [
     { scorecardId: 's1', criterionId: 'k1', rating: '4 Exceeds', evidenceHeard: 'Ran 12 clusters' },
@@ -31,7 +31,7 @@ const data = (): RatingsData => ({
     { id: 'k4', criteriaVersionId: 'cv2', text: 'Left out', mustHave: true, ordinal: 4, includedInLock: false },
     { id: 'old', criteriaVersionId: 'cv1', text: 'Old criterion', mustHave: true, ordinal: 1, includedInLock: true },
   ],
-  outcomes: [{ candidateId: 'c2', kitId: 'kit2', decision: 'Proceed', reason: null, actorId: 'hm', at: '2026-11-06' }],
+  outcomes: [{ applicationId: 'c2', kitId: 'kit2', decision: 'Proceed', reason: null, actorId: 'hm', at: '2026-11-06' }],
   users: { p1: 'Panel 1', p2: 'Panel 2', p3: 'TA Lead 1' },
 });
 
@@ -83,7 +83,7 @@ describe('buildGrid', () => {
 describe('scorecards on an older kit', () => {
   const withOld = (): RatingsData => {
     const d = data();
-    d.scorecards.push({ id: 's4', candidateId: 'c1', kitId: 'kit1', interviewerId: 'p4', submitted: false, dueAt: '2026-11-10', submittedAt: null, overallNotes: null });
+    d.scorecards.push({ id: 's4', applicationId: 'c1', kitId: 'kit1', interviewerId: 'p4', submitted: false, dueAt: '2026-11-10', submittedAt: null, overallNotes: null });
     d.users.p4 = 'Panel 4';
     return d;
   };
@@ -106,12 +106,12 @@ describe('recordOutcome', () => {
     loadRatings: async () => data(),
     recordOutcome: vi.fn<RatingsDataSource['recordOutcome']>(async () => result),
   });
-  const base = { candidateId: 'c1', kitId: 'kit2', reason: '', actorId: 'hm' };
+  const base = { applicationId: 'c1', kitId: 'kit2', reason: '', actorId: 'hm' };
 
   it('sends the decision through the flow', async () => {
     const s = source();
     await recordOutcome(s, { ...base, decision: 'Hold', reason: ' wait for budget ' });
-    expect(s.recordOutcome).toHaveBeenCalledWith({ candidateId: 'c1', interviewKitId: 'kit2', decision: 'Hold', reason: 'wait for budget', actorId: 'hm' });
+    expect(s.recordOutcome).toHaveBeenCalledWith({ applicationId: 'c1', interviewKitId: 'kit2', decision: 'Hold', reason: 'wait for budget', actorId: 'hm' });
   });
 
   it('needs a decision, and a reason for every outcome', async () => {

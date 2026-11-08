@@ -18,9 +18,9 @@ export interface Alert {
 
 export function governanceAlerts(home: HomeData): Alert[] {
   const r = home.requisition;
-  const code = (id: string | null) => home.candidates.find((c) => c.id === id)?.code ?? 'A candidate';
+  const code = (id: string | null) => home.applications.find((c) => c.id === id)?.code ?? 'A candidate';
   const who = (id: string | null) => (id && home.users[id]) || 'an interviewer';
-  const decided = new Set(home.log.filter((l) => l.kind === 'Outcome').map((l) => l.candidateId));
+  const decided = new Set(home.log.filter((l) => l.kind === 'Outcome').map((l) => l.applicationId));
   const out: Alert[] = [];
 
   const kit = publishedKitVersion(home);
@@ -30,7 +30,7 @@ export function governanceAlerts(home: HomeData): Alert[] {
         reqId: r.id,
         kind: 'olderKit',
         lead: 'Interviewer on an older kit.',
-        text: `${r.code}: the scorecard for ${code(c.candidateId)} (${who(c.interviewerId)}) was issued on kit v${c.kitVersion}; kit v${kit} is published. Ratings will compare two rubrics.`,
+        text: `${r.code}: the scorecard for ${code(c.applicationId)} (${who(c.interviewerId)}) was issued on kit v${c.kitVersion}; kit v${kit} is published. Ratings will compare two rubrics.`,
         target: { kind: 'ratings' },
         fix: 'Review ratings',
       });
@@ -39,7 +39,7 @@ export function governanceAlerts(home: HomeData): Alert[] {
 
   const flagged = new Set<string>();
   for (const c of home.cards) {
-    const candidate = home.candidates.find((x) => x.id === c.candidateId);
+    const candidate = home.applications.find((x) => x.id === c.applicationId);
     if (!candidate || flagged.has(candidate.id) || decided.has(candidate.id) || candidate.queue === 'Interview') continue;
     flagged.add(candidate.id);
     out.push({
@@ -58,7 +58,7 @@ export function governanceAlerts(home: HomeData): Alert[] {
         reqId: r.id,
         kind: 'outcomeWithoutReason',
         lead: 'Outcome without a reason.',
-        text: `${r.code}: ${l.action ?? 'An outcome'} for ${code(l.candidateId)} was recorded without a reason. Outcomes now need one.`,
+        text: `${r.code}: ${l.action ?? 'An outcome'} for ${code(l.applicationId)} was recorded without a reason. Outcomes now need one.`,
         target: { kind: 'ratings' },
         fix: 'Open ratings',
       });

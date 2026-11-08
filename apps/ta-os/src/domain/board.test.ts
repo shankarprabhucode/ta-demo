@@ -1,12 +1,12 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import type { BoardData, CandidateRow, QueueState, TaOsData } from '../data/types';
+import type { BoardData, ApplicationRow, QueueState, TaOsData } from '../data/types';
 import { buildBoard, MissingReasonError, moveCandidate, offeredActions, StaleCandidateError } from './board';
 
 const data: BoardData = {
-  candidates: [
-    { id: 'c2', code: 'C-0002', queue: 'Mixed', currentEvidenceVersionId: 'ev2', rowVersion: '11' },
-    { id: 'c1', code: 'C-0001', queue: 'Mixed', currentEvidenceVersionId: 'ev1', rowVersion: '10' },
-    { id: 'c3', code: 'C-0003', queue: null, currentEvidenceVersionId: null, rowVersion: null },
+  applications: [
+    { id: 'c2', candidateId: null, code: 'C-0002', queue: 'Mixed', currentEvidenceVersionId: 'ev2', rowVersion: '11' },
+    { id: 'c1', candidateId: null, code: 'C-0001', queue: 'Mixed', currentEvidenceVersionId: 'ev1', rowVersion: '10' },
+    { id: 'c3', candidateId: null, code: 'C-0003', queue: null, currentEvidenceVersionId: null, rowVersion: null },
   ],
   evidenceVersions: [
     { id: 'ev1', name: 'C-0001 evidence v1 (criteria v2)', triageReason: 'No must-have is Unclear' },
@@ -61,14 +61,14 @@ function fakeData(state: QueueState): { readQueue: TaOsData['readQueue']; transi
   };
 }
 
-const candidate: CandidateRow = data.candidates[1];
+const candidate: ApplicationRow = data.applications[1];
 
 describe('moveCandidate', () => {
   it('calls the kernel with the actor and a correlation id', async () => {
     const fake = fakeData({ queue: 'Mixed', rowVersion: '10' });
     await moveCandidate(fake, candidate, 'MoveToInterview', { actorId: 'u1', newId: () => 'corr-1' });
     expect(fake.transition).toHaveBeenCalledWith({
-      candidateId: 'c1',
+      applicationId: 'c1',
       action: 'MoveToInterview',
       actorId: 'u1',
       comment: null,

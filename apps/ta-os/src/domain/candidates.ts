@@ -3,57 +3,69 @@ import { activityLine, type ActivityLine } from './activity';
 import { daysSince, plural } from './format';
 import type { ListFilter } from './requisitions';
 
+// A candidate is the person; an application is one candidate on one requisition (ADR 0005). Screens label both by the
+// candidate's code, which is unique within a requisition.
+
 /** Candidates sort by code or by how long they have waited, never by how much evidence they have. */
 export const CANDIDATE_SORTS = ['Candidate ID', 'Longest in queue'] as const;
 export type CandidateSort = (typeof CANDIDATE_SORTS)[number];
 
-export interface CandidateOutcome {
+export interface ApplicationOutcome {
   action: string;
   by: string | null;
   at: string | null;
   reason: string | null;
 }
 
-export interface CandidateLine {
+export interface ApplicationLine {
   id: string;
+  candidateId: string | null;
   code: string;
   queue: Queue | null;
-  /** When the candidate entered the current queue. */
+  /** When the application entered the current queue. */
   since: string | null;
-  /** Scorecards for the candidate: status only, never ratings. */
+  /** Scorecards for the application: status only, never ratings. */
   cards: ScorecardSummary[];
-  outcome: CandidateOutcome | null;
+  outcome: ApplicationOutcome | null;
   latest: ActivityLine | null;
 }
 
-export interface CandidateRequisition {
+export interface ApplicationRequisition {
   id: string;
   code: string;
   name: string;
   status: RequisitionStatus | null;
 }
 
-/** A candidate on the cross-requisition Candidates page. */
-export interface ListedCandidate extends CandidateLine {
-  requisition: CandidateRequisition;
+/** An application with its requisition, for views across requisitions. */
+export interface ListedApplication extends ApplicationLine {
+  requisition: ApplicationRequisition;
+}
+
+/** A candidate and their applications, on the Candidates page. */
+export interface PersonLine {
+  candidateId: string;
+  code: string;
+  applications: ListedApplication[];
 }
 
 const newest = (rows: LogRow[]) => [...rows].sort((a, b) => (b.occurredAt ?? '').localeCompare(a.occurredAt ?? ''))[0];
 
-/** One line per candidate on a requisition, from what Home loads. */
-export function candidateLines(home: HomeData): CandidateLine[] {
-  const codes = Object.fromEntries(home.candidates.map((c) => [c.id, c.code]));
-  return home.candidates.map((c) => {
-    const log = home.log.filter((l) => l.candidateId === c.id);
+/** One line per application on a requisition, from what Home loads. */
+export function applicationLines(home: HomeData): ApplicationLine[] {
+  const codes = Object.fromEntries(home.applications.map((c) => [c.id, c.code]));
+  return home.applications.map((c) => {
+    const log = home.log.filter((l) => l.applicationId === c.id);
     const moved = newest(log.filter((l) => l.kind === 'Transition'));
     const outcome = newest(log.filter((l) => l.kind === 'Outcome'));
     const latest = newest(log);
     return {
       id: c.id,
+      candidateId: c.candidateId,
       code: c.code,
       queue: c.queue,
       since: c.since ?? moved?.occurredAt ?? null,
-      cards: home.cards.filter((s) => s.candidateId === c.id),
+      cards: home.cards.filter((s) => s.applicationId === c.id),
       outcome: outcome
         ? { action: outcome.action ?? 'Outcome', by: (outcome.actorId && home.users[outcome.actorId]) || null, at: outcome.occurredAt, reason: outcome.comment?.trim() || null }
         : null,
@@ -62,19 +74,19 @@ export function candidateLines(home: HomeData): CandidateLine[] {
   });
 }
 
-/** Every candidate on every requisition. */
-export function listedCandidates(homes: HomeData[]): ListedCandidate[] {
+/** Every application on every requisition. */
+export function listedApplications(homes: HomeData[]): ListedApplication[] {
   return homes.flatMap((h) => {
     const r = h.requisition;
     const requisition = { id: r.id, code: r.code, name: r.name, status: r.status };
-    return candidateLines(h).map((c) => ({ ...c, requisition }));
+    return applicationLines(h).map((c) => ({ ...c, requisition }));
   });
 }
 
-export function sortCandidates<T extends CandidateLine>(lines: T[], sort: CandidateSort): T[] {
+export function sortApplications<T extends ApplicationLine>(lines: T[], sort: CandidateSort): T[] {
   const byCode = (a: T, b: T) => a.code.localeCompare(b.code);
   if (sort === 'Candidate ID') return [...lines].sort(byCode);
-  // Oldest entry first; candidates with no time go last.
+  // Oldest entry first; applications with no time go last.
   return [...lines].sort((a, b) => (a.since ?? '￿').localeCompare(b.since ?? '￿') || byCode(a, b));
 }
 
@@ -87,7 +99,7 @@ export interface CandidateFilter {
 
 export const ALL_CANDIDATES: CandidateFilter = { show: 'Open', queue: 'All', requisitionId: 'All', search: '' };
 
-export function filterCandidates(lines: ListedCandidate[], f: CandidateFilter): ListedCandidate[] {
+export function filterApplications(lines: ListedApplication[], f: CandidateFilter): ListedApplication[] {
   const q = f.search.trim().toLowerCase();
   return lines.filter((c) => {
     const closed = c.requisition.status === 'Closed';
@@ -97,6 +109,38 @@ export function filterCandidates(lines: ListedCandidate[], f: CandidateFilter): 
     if (f.requisitionId !== 'All' && c.requisition.id !== f.requisitionId) return false;
     return !q || c.code.toLowerCase().includes(q) || c.requisition.code.toLowerCase().includes(q);
   });
+}
+
+/**
+ * Applications grouped by candidate, each candidate's applications oldest-requisition first. Sorted by code, or by the
+ * longest wait among their applications. An application with no candidate stands on its own.
+ */
+export function people(lines: ListedApplication[], sort: CandidateSort): PersonLine[] {
+  const byPerson = new Map<string, PersonLine>();
+  for (const a of lines) {
+    const key = a.candidateId ?? `application:${a.id}`;
+    const person = byPerson.get(key) ?? { candidateId: key, code: a.code, applications: [] };
+    person.applications.push(a);
+    byPerson.set(key, person);
+  }
+  const all = [...byPerson.values()].map((p) => ({ ...p, applications: [...p.applications].sort((x, y) => x.requisition.code.localeCompare(y.requisition.code)) }));
+  const waited = (p: PersonLine) => p.applications.map((a) => a.since ?? '￿').sort()[0] ?? '￿';
+  return all.sort((a, b) => (sort === 'Longest in queue' ? waited(a).localeCompare(waited(b)) : 0) || a.code.localeCompare(b.code));
+}
+
+/** The candidate's applications on other requisitions. */
+export function otherApplications(all: ListedApplication[], candidateId: string | null, requisitionId: string): ListedApplication[] {
+  if (!candidateId) return [];
+  return all.filter((a) => a.candidateId === candidateId && a.requisition.id !== requisitionId);
+}
+
+/** Candidates who can be added to this requisition: they have applied elsewhere, not here. One entry per candidate. */
+export function addableCandidates(all: ListedApplication[], requisitionId: string): PersonLine[] {
+  const here = new Set(all.filter((a) => a.requisition.id === requisitionId).map((a) => a.candidateId));
+  return people(
+    all.filter((a) => a.candidateId && !here.has(a.candidateId)),
+    'Candidate ID',
+  );
 }
 
 /** "2 of 3 in", "None assigned": scorecard status, never ratings. */

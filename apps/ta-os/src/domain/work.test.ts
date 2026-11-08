@@ -15,18 +15,18 @@ const home = (over: Partial<HomeData> = {}): HomeData => ({
   criteria: null,
   brief: null,
   kit: { id: 'kit5', table: 'ta_interviewkit', version: 5, status: 'Published', decidedAt: ago(1), decidedById: 'hm' },
-  candidates: [
-    { id: 'c1', code: 'C-1001', queue: 'Interview', since: ago(3) },
-    { id: 'c2', code: 'C-1002', queue: 'Interview', since: ago(3) },
-    { id: 'c4', code: 'C-1004', queue: 'Unclear', since: ago(4) },
-    { id: 'c5', code: 'C-1005', queue: 'Unclear', since: ago(4) },
+  applications: [
+    { id: 'c1', candidateId: null, code: 'C-1001', queue: 'Interview', since: ago(3) },
+    { id: 'c2', candidateId: null, code: 'C-1002', queue: 'Interview', since: ago(3) },
+    { id: 'c4', candidateId: null, code: 'C-1004', queue: 'Unclear', since: ago(4) },
+    { id: 'c5', candidateId: null, code: 'C-1005', queue: 'Unclear', since: ago(4) },
   ],
   log: [],
   scorecards: { submitted: 1, pending: 2 },
   cards: [
-    { id: 's1', candidateId: 'c1', interviewerId: 'p1', submitted: true, dueAt: null, kitVersion: 5 },
-    { id: 's2', candidateId: 'c2', interviewerId: 'hm', submitted: false, dueAt: '2026-11-10T17:00:00Z', kitVersion: 4 },
-    { id: 's3', candidateId: 'c4', interviewerId: 'p1', submitted: false, dueAt: null, kitVersion: 5 },
+    { id: 's1', applicationId: 'c1', interviewerId: 'p1', submitted: true, dueAt: null, kitVersion: 5 },
+    { id: 's2', applicationId: 'c2', interviewerId: 'hm', submitted: false, dueAt: '2026-11-10T17:00:00Z', kitVersion: 4 },
+    { id: 's3', applicationId: 'c4', interviewerId: 'p1', submitted: false, dueAt: null, kitVersion: 5 },
   ],
   users: { hm: 'Hiring Manager 1', rec: 'Recruiter 1', p1: 'Panel 1' },
   ...over,
@@ -74,7 +74,7 @@ describe('decisions', () => {
 describe('governanceAlerts', () => {
   it('flags an older kit, an interviewer outside Interview, and an outcome without a reason', () => {
     const h = home({
-      log: [{ id: 'o1', kind: 'Outcome', action: 'Proceed', from: null, to: null, actorId: 'hm', source: 'App', comment: null, artifact: null, artifactVersion: null, candidateId: 'c1', occurredAt: ago(1) }],
+      log: [{ id: 'o1', kind: 'Outcome', action: 'Proceed', from: null, to: null, actorId: 'hm', source: 'App', comment: null, artifact: null, artifactVersion: null, applicationId: 'c1', occurredAt: ago(1) }],
     });
     expect(governanceAlerts(h).map((a) => [a.kind, a.text])).toEqual([
       ['olderKit', 'REQ-1000: the scorecard for C-1002 (Hiring Manager 1) was issued on kit v4; kit v5 is published. Ratings will compare two rubrics.'],

@@ -23,7 +23,7 @@ export function Activity({ data, requisitionId, reloadKey }: { data: TaOsData; r
     };
   }, [data, requisitionId, reloadKey]);
 
-  const codes = useMemo(() => Object.fromEntries((home?.candidates ?? []).map((c) => [c.id, c.code])), [home]);
+  const codes = useMemo(() => Object.fromEntries((home?.applications ?? []).map((c) => [c.id, c.code])), [home]);
 
   return (
     <div className={page.root}>

@@ -4,8 +4,8 @@
  */
 
 export interface ManualTriggerInput {
-  // The candidate the screen showed
-  candidateId: string;
+  // The application the screen showed
+  applicationId: string;
   // The interview kit the scorecards were built on
   interviewKitId: string;
   // Proceed, Hold or Close

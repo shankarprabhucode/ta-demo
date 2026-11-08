@@ -13,7 +13,7 @@ afterEach(() => {
 function renderApp() {
   render(
     <FluentProvider theme={webLightTheme}>
-      <App data={createFakeData()} launch={{ reqId: 'r1', candidateId: null }} />
+      <App data={createFakeData()} launch={{ reqId: 'r1', applicationId: null }} />
     </FluentProvider>,
   );
 }
@@ -138,6 +138,39 @@ describe('Requisition candidates', () => {
     fireEvent.click(within(record).getByRole('button', { name: 'Open in Screening' }));
     expect(await screen.findByRole('tab', { name: 'Screening', selected: true })).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Hide why' })).toBeTruthy();
+  });
+
+  it("shows the candidate's applications on other requisitions", async () => {
+    const list = await openCandidates();
+    fireEvent.click(within(list).getByRole('button', { name: 'C-0001' }));
+    const others = await screen.findByRole('list', { name: 'Other applications' });
+    expect(within(others).getByText('REQ-0004 Cloud architect (synthetic)')).toBeTruthy();
+  });
+
+  it('adds a new candidate with a resume file', async () => {
+    const list = await openCandidates();
+    fireEvent.click(screen.getByRole('button', { name: 'Add candidate' }));
+    const dialog = await screen.findByRole('dialog');
+    const add = within(dialog).getByRole('button', { name: 'Add candidate' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    const file = new File(['synthetic resume'], 'synthetic-resume.pdf', { type: 'application/pdf' });
+    fireEvent.change(within(dialog).getByLabelText('Resume file'), { target: { files: [file] } });
+    fireEvent.click(add);
+    expect(await screen.findByText(/C-0007 added to REQ-0001/)).toBeTruthy();
+    await waitFor(() => expect(within(list).getByRole('row', { name: 'C-0007' })).toBeTruthy());
+  });
+
+  it('adds a candidate who applied to another requisition', async () => {
+    const list = await openCandidates();
+    fireEvent.click(screen.getByRole('button', { name: 'Add existing candidate' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Candidate' }));
+    // C-0001 is already on this requisition, so it is not offered.
+    expect(screen.queryByRole('option', { name: /^C-0001/ })).toBeNull();
+    fireEvent.click(await screen.findByRole('option', { name: /^C-0401/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add to REQ-0001' }));
+    expect(await screen.findByText(/C-0401 now applies to REQ-0001 as well/)).toBeTruthy();
+    await waitFor(() => expect(within(list).getByRole('row', { name: 'C-0401' })).toBeTruthy());
   });
 });
 
@@ -365,7 +398,7 @@ describe('Scorecard deep link', () => {
   it('opens My scorecards on the linked scorecard', async () => {
     render(
       <FluentProvider theme={webLightTheme}>
-        <App data={createFakeData()} launch={{ reqId: 'r1', candidateId: null, page: 'scorecards', scorecardId: 's3' }} />
+        <App data={createFakeData()} launch={{ reqId: 'r1', applicationId: null, page: 'scorecards', scorecardId: 's3' }} />
       </FluentProvider>,
     );
     expect(await screen.findByLabelText('Criterion Runs production Kubernetes clusters')).toBeTruthy();
@@ -454,7 +487,7 @@ describe('JD review', () => {
 function renderLanding() {
   render(
     <FluentProvider theme={webLightTheme}>
-      <App data={createFakeData()} launch={{ reqId: null, candidateId: null }} />
+      <App data={createFakeData()} launch={{ reqId: null, applicationId: null }} />
     </FluentProvider>,
   );
 }
@@ -505,25 +538,32 @@ describe('All candidates', () => {
     return screen.findByRole('region', { name: 'Candidates' });
   }
 
-  it('lists candidates on open requisitions and filters by queue, requisition and search', async () => {
+  it('lists each candidate once with their applications, and filters by queue, requisition and search', async () => {
     const list = await renderCandidates();
-    const codes = () => within(list).queryAllByRole('row').slice(1).map((r) => r.getAttribute('aria-label'));
-    expect(codes()).toContain('C-0001');
-    expect(codes()).toContain('C-0501');
-    expect(codes()).not.toContain('C-0601');
+    const applications = () =>
+      within(list)
+        .queryAllByRole('row')
+        .map((r) => r.getAttribute('aria-label') ?? '')
+        .filter((l) => l.includes(' on '));
+    // C-0001 applied to REQ-0001 and REQ-0004: one candidate, two applications.
+    expect(within(within(list).getByRole('row', { name: 'C-0001' })).getByText(/2 applications/)).toBeTruthy();
+    expect(applications()).toEqual(expect.arrayContaining(['C-0001 on REQ-0001', 'C-0001 on REQ-0004', 'C-0501 on REQ-0005']));
+    expect(applications().some((l) => l.endsWith('REQ-0006'))).toBe(false);
     fireEvent.change(screen.getByRole('combobox', { name: 'Queue' }), { target: { value: 'Interview' } });
-    await waitFor(() => expect(codes()).toEqual(['C-0005', 'C-0006', 'C-0501', 'C-0502']));
+    await waitFor(() => expect(applications()).toEqual(['C-0005 on REQ-0001', 'C-0006 on REQ-0001', 'C-0501 on REQ-0005', 'C-0502 on REQ-0005']));
     fireEvent.change(screen.getByRole('combobox', { name: 'Requisition' }), { target: { value: 'r5' } });
-    await waitFor(() => expect(codes()).toEqual(['C-0501', 'C-0502']));
-    expect(within(within(list).getByRole('row', { name: 'C-0502' })).getByText('Proceed')).toBeTruthy();
+    await waitFor(() => expect(applications()).toEqual(['C-0501 on REQ-0005', 'C-0502 on REQ-0005']));
+    expect(within(within(list).getByRole('row', { name: 'C-0502 on REQ-0005' })).getByText('Proceed')).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox', { name: 'Requisition' }), { target: { value: 'All' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search candidates' }), { target: { value: '0006' } });
-    await waitFor(() => expect(codes()).toEqual(['C-0006']));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Queue' }), { target: { value: 'All' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search candidates' }), { target: { value: 'C-0001' } });
+    await waitFor(() => expect(applications()).toEqual(['C-0001 on REQ-0001', 'C-0001 on REQ-0004']));
+    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
   });
 
-  it("opens a candidate's record on the requisition and comes back", async () => {
+  it("opens an application's record on its requisition and comes back", async () => {
     const list = await renderCandidates();
-    fireEvent.click(within(list).getByRole('button', { name: 'C-0005' }));
+    fireEvent.click(within(within(list).getByRole('row', { name: 'C-0005 on REQ-0001' })).getByRole('button'));
     expect(await screen.findByRole('tab', { name: 'Candidates', selected: true })).toBeTruthy();
     expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'All candidates' }));

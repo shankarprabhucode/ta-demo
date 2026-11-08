@@ -26,7 +26,7 @@ const log = (over: Partial<LogRow>): LogRow => ({
   comment: null,
   artifact: null,
   artifactVersion: null,
-  candidateId: null,
+  applicationId: null,
   occurredAt: null,
   ...over,
 });
@@ -51,7 +51,7 @@ const home = (over: Partial<HomeData> = {}): HomeData => ({
   criteria: null,
   brief: null,
   kit: null,
-  candidates: [],
+  applications: [],
   log: [],
   scorecards: { submitted: 0, pending: 0 },
   cards: [],
@@ -66,14 +66,14 @@ describe('pendingDecisions', () => {
         criteria: { id: 'cv', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null },
         brief: { id: 'mb', table: 'ta_marketbrief', version: 1, status: 'Proposed', decidedAt: null, decidedById: null },
         kit: { id: 'k', table: 'ta_interviewkit', version: 1, status: 'Proposed', decidedAt: null, decidedById: null },
-        candidates: [
-          { id: 'c2', code: 'C-0002', queue: 'Mixed' },
-          { id: 'c1', code: 'C-0001', queue: 'Strong evidence' },
-          { id: 'c3', code: 'C-0003', queue: 'Interview' },
-          { id: 'c4', code: 'C-0004', queue: 'Interview' },
-          { id: 'c5', code: 'C-0005', queue: 'Hold' },
+        applications: [
+          { id: 'c2', candidateId: null, code: 'C-0002', queue: 'Mixed' },
+          { id: 'c1', candidateId: null, code: 'C-0001', queue: 'Strong evidence' },
+          { id: 'c3', candidateId: null, code: 'C-0003', queue: 'Interview' },
+          { id: 'c4', candidateId: null, code: 'C-0004', queue: 'Interview' },
+          { id: 'c5', candidateId: null, code: 'C-0005', queue: 'Hold' },
         ],
-        log: [log({ kind: 'Outcome', candidateId: 'c4', action: 'Proceed' })],
+        log: [log({ kind: 'Outcome', applicationId: 'c4', action: 'Proceed' })],
       }),
     );
     expect(items.map((i) => [i.person, i.text])).toEqual([
@@ -110,7 +110,7 @@ describe('summary helpers', () => {
   });
 
   it('counts candidates per queue, unscreened included', () => {
-    const counts = queueCounts(home({ candidates: [{ id: "a", code: "C-1", queue: null }, { id: "b", code: "C-2", queue: "Mixed" }] }).candidates);
+    const counts = queueCounts(home({ applications: [{ id: "a", candidateId: null, code: "C-1", queue: null }, { id: "b", candidateId: null, code: "C-2", queue: "Mixed" }] }).applications);
     expect(counts.find((c) => c.queue === 'Unscreened')?.count).toBe(1);
     expect(counts.find((c) => c.queue === 'Mixed')?.count).toBe(1);
     expect(counts).toHaveLength(7);
@@ -185,11 +185,11 @@ describe('statusAction', () => {
   it('offers Close in Decision pending and names candidates without an outcome', () => {
     const h = home({
       requisition: { ...home().requisition, status: 'Decision pending' },
-      candidates: [
-        { id: 'c1', code: 'C-0001', queue: 'Interview' },
-        { id: 'c2', code: 'C-0002', queue: 'Interview' },
+      applications: [
+        { id: 'c1', candidateId: null, code: 'C-0001', queue: 'Interview' },
+        { id: 'c2', candidateId: null, code: 'C-0002', queue: 'Interview' },
       ],
-      log: [log({ kind: 'Outcome', candidateId: 'c1', action: 'Proceed' })],
+      log: [log({ kind: 'Outcome', applicationId: 'c1', action: 'Proceed' })],
     });
     expect(statusAction(h)).toMatchObject({ action: 'CloseRequisition', enabled: true, note: 'No outcome recorded yet for C-0002.' });
   });
@@ -230,7 +230,7 @@ describe('aiActionStates', () => {
       criteria: locked,
       jd: { id: 'j', table: 'ta_jdversion', version: 2, status: 'Approved', decidedAt: null, decidedById: null },
       kit: { id: 'k', table: 'ta_interviewkit', version: 5, status: 'Proposed', decidedAt: null, decidedById: null },
-      candidates: [{ id: 'a', code: 'C-1', queue: 'Unclear' }],
+      applications: [{ id: 'a', candidateId: null, code: 'C-1', queue: 'Unclear' }],
     });
     expect(s['Extract criteria']!.context).toBe('Not available · criteria v11 are locked.');
     expect(s['Optimize JD']).toMatchObject({ available: false, context: 'Not available · already approved (JD v2).' });

@@ -79,7 +79,7 @@ const useStyles = makeStyles({
 /** Where the app was opened from: query parameters of the app URL (Teams cards, the agent) and the environment. */
 export interface LaunchParams {
   reqId: string | null;
-  candidateId: string | null;
+  applicationId: string | null;
   /** A scorecard to open (the Teams scorecard notice links here). */
   scorecardId?: string | null;
   /**
@@ -117,9 +117,9 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const styles = useStyles();
   const [requisitions, setRequisitions] = useState<Requisition[] | null>(null);
   const [reqId, setReqId] = useState<string | null>(launch.reqId);
-  const [page, setPage] = useState<Page>(PAGES.includes(launch.page as Page) ? (launch.page as Page) : launch.candidateId ? 'queues' : 'home');
+  const [page, setPage] = useState<Page>(PAGES.includes(launch.page as Page) ? (launch.page as Page) : launch.applicationId ? 'queues' : 'home');
   // The candidate a page opens on: from the launch link, or from a Candidates row.
-  const [focus, setFocus] = useState<string | null>(launch.reqId ? launch.candidateId : null);
+  const [focus, setFocus] = useState<string | null>(launch.reqId ? launch.applicationId : null);
   const [section, setSection] = useState<Section>(SECTIONS.includes(launch.page as Section) ? (launch.page as Section) : 'dashboard');
   const [scorecardId, setScorecardId] = useState<string | null>(launch.reqId ? (launch.scorecardId ?? null) : null);
   const [actorId, setActorId] = useState<string | null>(null);
@@ -154,8 +154,8 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
     setFocus(null);
     setReqId(id);
   };
-  const openCandidate = (requisitionId: string, candidateId: string, p: Page = 'candidates') => {
-    setFocus(candidateId);
+  const openCandidate = (requisitionId: string, applicationId: string, p: Page = 'candidates') => {
+    setFocus(applicationId);
     setPage(p);
     setReqId(requisitionId);
   };
@@ -283,9 +283,10 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           data={data}
           requisitionId={reqId}
           reloadKey={reloadKey}
-          initialCandidateId={focus}
+          initialApplicationId={focus}
           onOpenScreening={(c) => openCandidate(reqId, c, 'queues')}
           onOpenRatings={() => setPage('ratings')}
+          onOpenApplication={(r, c) => openCandidate(r, c)}
         />
       )}
       {reqId && page === 'activity' && <Activity key={reqId} data={data} requisitionId={reqId} reloadKey={reloadKey} />}

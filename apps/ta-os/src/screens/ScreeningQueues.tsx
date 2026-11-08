@@ -13,8 +13,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { CandidateCard } from '../components/CandidateCard';
 import { EvidencePanel } from '../components/EvidencePanel';
 import { HoldDialog } from '../components/HoldDialog';
-import type { CandidateAction, TaOsData } from '../data/types';
-import { ACTION_LABELS, BOARD_COLUMNS, buildBoard, moveCandidate, type Board, type BoardCandidate } from '../domain/board';
+import type { QueueAction, TaOsData } from '../data/types';
+import { ACTION_LABELS, BOARD_COLUMNS, buildBoard, moveCandidate, type Board, type BoardApplication } from '../domain/board';
 
 const useStyles = makeStyles({
   root: { display: 'flex', flex: 1, minHeight: 0, backgroundColor: tokens.colorNeutralBackground2 },
@@ -62,7 +62,7 @@ export function ScreeningQueues({
   const styles = useStyles();
   const [board, setBoard] = useState<Board | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(initialCandidateId);
-  const [holding, setHolding] = useState<BoardCandidate | null>(null);
+  const [holding, setHolding] = useState<BoardApplication | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
 
@@ -84,7 +84,7 @@ export function ScreeningQueues({
     [board, selectedId],
   );
 
-  const run = async (candidate: BoardCandidate, action: CandidateAction, comment?: string) => {
+  const run = async (candidate: BoardApplication, action: QueueAction, comment?: string) => {
     setBusy(true);
     setMessage(null);
     try {
@@ -99,7 +99,7 @@ export function ScreeningQueues({
     }
   };
 
-  const onAction = (action: CandidateAction) => {
+  const onAction = (action: QueueAction) => {
     if (!selected) return;
     if (action === 'PutOnHold') {
       setHolding(selected);
