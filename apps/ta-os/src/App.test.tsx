@@ -25,13 +25,13 @@ async function openQueues() {
 }
 
 describe('App shell', () => {
-  it('shows the requisition with its stage, people and the eight tabs, and who is viewing', async () => {
+  it('shows the requisition with its stage, people and the nine tabs, and who is viewing', async () => {
     renderApp();
     expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0001 Platform Engineer (synthetic)' })).toBeTruthy();
     expect(await screen.findByText(/Hiring manager HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
     const tabs = within(screen.getByRole('tablist', { name: 'Requisition pages' }));
-    expect(tabs.getAllByRole('tab')).toHaveLength(8);
-    for (const name of ['Overview', 'Job description', 'Criteria', 'Market', 'Screening', 'Interview kit', 'Ratings', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
+    expect(tabs.getAllByRole('tab')).toHaveLength(9);
+    for (const name of ['Overview', 'Job description', 'Criteria', 'Market', 'Screening', 'Candidates', 'Interview kit', 'Ratings', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
     expect(tabs.queryByRole('tab', { name: 'My scorecards' })).toBeNull();
     expect(await screen.findByText('HR Manager 1 (synthetic)', { selector: 'span' })).toBeTruthy();
     expect(screen.queryByText(/\bSoon\b/)).toBeNull();
@@ -108,6 +108,36 @@ describe('Screening matrix', () => {
     await openQueues();
     fireEvent.click(screen.getByRole('radio', { name: 'Board' }));
     expect(await screen.findByRole('region', { name: 'Mixed' })).toBeTruthy();
+  });
+});
+
+describe('Requisition candidates', () => {
+  async function openCandidates() {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Candidates' }));
+    return screen.findByRole('region', { name: 'Candidates' });
+  }
+
+  it('lists every candidate by ID with queue, scorecard status and outcome, and no scores', async () => {
+    const list = await openCandidates();
+    const rows = within(list).getAllByRole('row').slice(1);
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['C-0001', 'C-0002', 'C-0003', 'C-0004', 'C-0005', 'C-0006']);
+    expect(within(within(list).getByRole('row', { name: 'C-0005' })).getByText('2 of 3 in')).toBeTruthy();
+    expect(within(within(list).getByRole('row', { name: 'C-0004' })).getByText('None assigned')).toBeTruthy();
+    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
+  });
+
+  it('opens one candidate with evidence, scorecards, outcome and activity, and links to Screening', async () => {
+    const list = await openCandidates();
+    fireEvent.click(within(list).getByRole('button', { name: 'C-0003' }));
+    const record = await screen.findByRole('region', { name: 'Candidate C-0003' });
+    expect(within(record).getByText('C-0003 evidence v1 (criteria v1)')).toBeTruthy();
+    expect(within(record).getByText(/Quote not found in the resume/)).toBeTruthy();
+    expect(within(record).getByText('Panel 2 (synthetic)')).toBeTruthy();
+    expect(within(record).getByText(/No outcome yet/)).toBeTruthy();
+    fireEvent.click(within(record).getByRole('button', { name: 'Open in Screening' }));
+    expect(await screen.findByRole('tab', { name: 'Screening', selected: true })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Hide why' })).toBeTruthy();
   });
 });
 
@@ -465,6 +495,39 @@ describe('Interviews', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Interviews' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Open scorecard' }));
     expect(await screen.findByLabelText('Criterion Runs production Kubernetes clusters')).toBeTruthy();
+  });
+});
+
+describe('All candidates', () => {
+  async function renderCandidates() {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Candidates' }));
+    return screen.findByRole('region', { name: 'Candidates' });
+  }
+
+  it('lists candidates on open requisitions and filters by queue, requisition and search', async () => {
+    const list = await renderCandidates();
+    const codes = () => within(list).queryAllByRole('row').slice(1).map((r) => r.getAttribute('aria-label'));
+    expect(codes()).toContain('C-0001');
+    expect(codes()).toContain('C-0501');
+    expect(codes()).not.toContain('C-0601');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Queue' }), { target: { value: 'Interview' } });
+    await waitFor(() => expect(codes()).toEqual(['C-0005', 'C-0006', 'C-0501', 'C-0502']));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Requisition' }), { target: { value: 'r5' } });
+    await waitFor(() => expect(codes()).toEqual(['C-0501', 'C-0502']));
+    expect(within(within(list).getByRole('row', { name: 'C-0502' })).getByText('Proceed')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Requisition' }), { target: { value: 'All' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search candidates' }), { target: { value: '0006' } });
+    await waitFor(() => expect(codes()).toEqual(['C-0006']));
+  });
+
+  it("opens a candidate's record on the requisition and comes back", async () => {
+    const list = await renderCandidates();
+    fireEvent.click(within(list).getByRole('button', { name: 'C-0005' }));
+    expect(await screen.findByRole('tab', { name: 'Candidates', selected: true })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'All candidates' }));
+    expect(await screen.findByRole('textbox', { name: 'Search candidates' })).toBeTruthy();
   });
 });
 

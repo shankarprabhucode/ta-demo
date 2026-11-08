@@ -9,6 +9,8 @@ import type { PendingTarget } from './domain/home';
 import { stageOf } from './domain/stages';
 import { roleLabel } from './domain/work';
 import { Activity } from './screens/Activity';
+import { AllCandidates } from './screens/AllCandidates';
+import { Candidates } from './screens/Candidates';
 import { CriteriaReview } from './screens/CriteriaReview';
 import { Dashboard } from './screens/Dashboard';
 import { Interviews } from './screens/Interviews';
@@ -81,31 +83,33 @@ export interface LaunchParams {
   /** A scorecard to open (the Teams scorecard notice links here). */
   scorecardId?: string | null;
   /**
-   * Which page to open. With a requisition: home (default), jd, criteria, market, queues, kit, ratings, activity or scorecards.
-   * Without one: dashboard (default), requisitions or interviews.
+   * Which page to open. With a requisition: home (default), jd, criteria, market, queues, candidates, kit, ratings, activity or scorecards.
+   * Without one: dashboard (default), requisitions, candidates or interviews.
    */
   page?: string | null;
   /** Dataverse URL, for links to the model-driven back office. */
   orgUrl?: string | null;
 }
 
-type Page = 'home' | 'jd' | 'criteria' | 'market' | 'queues' | 'kit' | 'ratings' | 'activity' | 'scorecards';
-const PAGES: readonly Page[] = ['home', 'jd', 'criteria', 'market', 'queues', 'kit', 'ratings', 'activity', 'scorecards'];
+type Page = 'home' | 'jd' | 'criteria' | 'market' | 'queues' | 'candidates' | 'kit' | 'ratings' | 'activity' | 'scorecards';
+const PAGES: readonly Page[] = ['home', 'jd', 'criteria', 'market', 'queues', 'candidates', 'kit', 'ratings', 'activity', 'scorecards'];
 const TABS: [Page, string][] = [
   ['home', 'Overview'],
   ['jd', 'Job description'],
   ['criteria', 'Criteria'],
   ['market', 'Market'],
   ['queues', 'Screening'],
+  ['candidates', 'Candidates'],
   ['kit', 'Interview kit'],
   ['ratings', 'Ratings'],
   ['activity', 'Activity'],
 ];
-type Section = 'dashboard' | 'requisitions' | 'interviews';
-const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'interviews'];
+type Section = 'dashboard' | 'requisitions' | 'candidates' | 'interviews';
+const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'candidates', 'interviews'];
 const NAV: [Section, string][] = [
   ['dashboard', 'Dashboard'],
   ['requisitions', 'Requisitions'],
+  ['candidates', 'Candidates'],
   ['interviews', 'Interviews'],
 ];
 
@@ -113,7 +117,9 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const styles = useStyles();
   const [requisitions, setRequisitions] = useState<Requisition[] | null>(null);
   const [reqId, setReqId] = useState<string | null>(launch.reqId);
-  const [page, setPage] = useState<Page>(launch.candidateId ? 'queues' : PAGES.includes(launch.page as Page) ? (launch.page as Page) : 'home');
+  const [page, setPage] = useState<Page>(PAGES.includes(launch.page as Page) ? (launch.page as Page) : launch.candidateId ? 'queues' : 'home');
+  // The candidate a page opens on: from the launch link, or from a Candidates row.
+  const [focus, setFocus] = useState<string | null>(launch.reqId ? launch.candidateId : null);
   const [section, setSection] = useState<Section>(SECTIONS.includes(launch.page as Section) ? (launch.page as Section) : 'dashboard');
   const [scorecardId, setScorecardId] = useState<string | null>(launch.reqId ? (launch.scorecardId ?? null) : null);
   const [actorId, setActorId] = useState<string | null>(null);
@@ -145,7 +151,13 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const current = requisitions?.find((r) => r.id === reqId);
   const open = (id: string, target?: PendingTarget) => {
     setPage(target && target.kind !== 'record' ? target.kind : 'home');
+    setFocus(null);
     setReqId(id);
+  };
+  const openCandidate = (requisitionId: string, candidateId: string, p: Page = 'candidates') => {
+    setFocus(candidateId);
+    setPage(p);
+    setReqId(requisitionId);
   };
   const openScorecard = (requisitionId: string, id: string) => {
     setScorecardId(id);
@@ -192,7 +204,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           <div className={styles.reqInner}>
             <button type="button" className={styles.back} onClick={() => setReqId(null)}>
               <ArrowLeft16Regular aria-hidden />
-              {section === 'requisitions' ? 'All requisitions' : section === 'interviews' ? 'My interviews' : 'Dashboard'}
+              {section === 'requisitions' ? 'All requisitions' : section === 'candidates' ? 'All candidates' : section === 'interviews' ? 'My interviews' : 'Dashboard'}
             </button>
             <div className={styles.titleRow}>
               <h1 className={styles.h1}>{shownReq ? `${shownReq.code} ${shownReq.name}` : ''}</h1>
@@ -235,6 +247,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         <Dashboard data={data} reloadKey={reloadKey} actorId={actorId} onOpen={open} onShowAll={() => setSection('requisitions')} />
       )}
       {!reqId && requisitions && section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} />}
+      {!reqId && requisitions && section === 'candidates' && <AllCandidates data={data} reloadKey={reloadKey} onOpen={(r, c) => openCandidate(r, c)} />}
       {!reqId && requisitions && section === 'interviews' && <Interviews data={data} actorId={actorId} reloadKey={reloadKey} onOpen={openScorecard} />}
       {reqId && page === 'home' && (
         <RequisitionHome
@@ -264,6 +277,17 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       )}
       {reqId && page === 'ratings' && <RatingsReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
       {reqId && page === 'criteria' && <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
+      {reqId && page === 'candidates' && (
+        <Candidates
+          key={`${reqId}:${focus ?? ''}`}
+          data={data}
+          requisitionId={reqId}
+          reloadKey={reloadKey}
+          initialCandidateId={focus}
+          onOpenScreening={(c) => openCandidate(reqId, c, 'queues')}
+          onOpenRatings={() => setPage('ratings')}
+        />
+      )}
       {reqId && page === 'activity' && <Activity key={reqId} data={data} requisitionId={reqId} reloadKey={reloadKey} />}
       {reqId && page === 'queues' && (
         <ScreeningMatrix
@@ -271,7 +295,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           data={data}
           requisitionId={reqId}
           actorId={actorId}
-          initialCandidateId={reqId === launch.reqId ? launch.candidateId : null}
+          initialCandidateId={focus}
           reloadKey={reloadKey}
           onOpenRatings={() => setPage('ratings')}
         />

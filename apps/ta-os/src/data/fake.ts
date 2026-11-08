@@ -88,7 +88,7 @@ export function createFakeData(): TaOsData {
     criteria: { id: 'cv1', table: 'ta_criteriaversion', version: 1, status: 'Locked', decidedAt: '2026-11-02T10:00:00Z', decidedById: 'u1' },
     brief: { id: 'mb1', table: 'ta_marketbrief', version: 1, status: 'Proposed', decidedAt: null, decidedById: null },
     kit: null,
-    candidates: board.candidates.map((c) => ({ id: c.id, code: c.code, queue: c.queue })),
+    candidates: board.candidates.map((c) => ({ id: c.id, code: c.code, queue: c.queue, since: '2026-11-03T11:00:00Z' })),
     log: structuredClone(log),
     scorecards: {
       submitted: scorecards.filter((c) => c.submitted).length,

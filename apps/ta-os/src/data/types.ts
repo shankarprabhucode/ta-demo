@@ -149,7 +149,7 @@ export interface HomeData {
   criteria: ArtifactVersion | null;
   brief: ArtifactVersion | null;
   kit: ArtifactVersion | null;
-  /** `since`: when the candidate entered the current queue (latest candidate Transition row, else created). Dashboard only. */
+  /** `since`: when the candidate entered the current queue (latest candidate Transition row, else created). */
   candidates: { id: string; code: string; queue: Queue | null; since?: string | null }[];
   log: LogRow[];
   /** Scorecards on the requisition by status; never their ratings. `oldestPendingAt` is for the dashboard only. */

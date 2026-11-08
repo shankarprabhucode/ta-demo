@@ -164,7 +164,7 @@ export function createDataverseData(): TaOsData {
         Ta_criteriaversionsService.getAll({ ...latest, select: ['ta_criteriaversionid', 'ta_version', 'ta_versionstatus', 'ta_lockedat', '_ta_lockedby_value', 'createdon'] }),
         Ta_marketbriefsService.getAll({ ...latest, select: ['ta_marketbriefid', 'ta_version', 'ta_versionstatus', 'ta_acknowledgedat', '_ta_acknowledgedby_value', 'createdon'] }),
         Ta_interviewkitsService.getAll({ ...latest, select: ['ta_interviewkitid', 'ta_version', 'ta_versionstatus', 'ta_publishedat', '_ta_publishedby_value', 'createdon'] }),
-        Ta_candidatesService.getAll({ select: ['ta_candidateid', 'ta_candidatecode', 'ta_name', 'ta_queue'], filter }),
+        Ta_candidatesService.getAll({ select: ['ta_candidateid', 'ta_candidatecode', 'ta_name', 'ta_queue', 'createdon'], filter }),
         Ta_activitylogsService.getAll({
           select: [
             'ta_activitylogid', 'ta_kind', 'ta_action', 'ta_fromvalue', 'ta_tovalue', '_ta_actor_value', 'ta_source', 'ta_comment',
@@ -225,6 +225,7 @@ export function createDataverseData(): TaOsData {
           id: x.ta_candidateid,
           code: x.ta_candidatecode ?? x.ta_name ?? x.ta_candidateid,
           queue: x.ta_queue !== undefined ? (Ta_candidatesta_queue[x.ta_queue] as Queue) : null,
+          since: x.createdon ?? null,
         })),
         log: unwrap(log, 'activity log').map((l) => ({
           id: l.ta_activitylogid,
@@ -247,6 +248,11 @@ export function createDataverseData(): TaOsData {
         cards: summaries,
         users: {},
       };
+      // When each candidate entered its queue: the newest Transition row in the loaded log, else when it was created.
+      for (const cand of home.candidates) {
+        const moved = home.log.find((l) => l.candidateId === cand.id && l.kind === 'Transition');
+        if (moved?.occurredAt) cand.since = moved.occurredAt;
+      }
       home.users = await userNames([
         home.requisition.hiringManagerId,
         home.requisition.recruiterId,

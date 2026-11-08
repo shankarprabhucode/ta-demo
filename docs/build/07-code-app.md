@@ -7,7 +7,7 @@ rating control and the sticky action bar come from `src/theme.ts` and `src/compo
 current stage and the one primary button. Dates read "Nov 6, 4:17 PM"; events read as sentences; no raw JSON, event
 names or markdown on screen. Ratings are never totalled, averaged or ranked; screening shows evidence, never a score.
 
-- **Top bar** (every page): TA OS, Dashboard · Requisitions · Interviews, and "Viewing as {name} · {roles}". Roles are
+- **Top bar** (every page): TA OS, Dashboard · Requisitions · Candidates · Interviews, and "Viewing as {name} · {roles}". Roles are
   worked out per requisition from its hiring manager, recruiter and scorecards. They are labels, not permissions
   (CLAUDE.md rule 6): a person acting on someone else's decision sees whose it is, and the action is logged under their
   own name.
@@ -19,10 +19,14 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   where the viewer is recruiter or hiring manager; everyone else sees all open ones, with a note.
 - **Requisitions** (`?page=requisitions`): every requisition with stage, people, queue counts, what waits and when it
   opened; Open, All or Closed, search, and the filters that used to be on the dashboard.
+- **Candidates** (`?page=candidates`): every candidate on every requisition by ID, with requisition, stage, queue, time
+  in queue, scorecard status (received of assigned, never ratings) and outcome; Open, All or Closed, filters by queue
+  and requisition, search by code, sort by ID or longest in queue. Opening one opens its record on the requisition's
+  Candidates tab. Uses the same query as the Dashboard.
 - **Interviews** (`?page=interviews`): the viewer's scorecards across requisitions; opening one opens the scorecard.
 - **Requisition header**: back link, code and name, stage chip, level · location · opened · hiring manager · recruiter
-  (you), Refresh, and the tabs Overview · Job description · Criteria · Market · Screening · Interview kit · Ratings ·
-  Activity. Six stages everywhere (Draft, Criteria, Screening, Interviewing, Decision, Closed), mapped from the seven
+  (you), Refresh, and the tabs Overview · Job description · Criteria · Market · Screening · Candidates · Interview kit ·
+  Ratings · Activity. Six stages everywhere (Draft, Criteria, Screening, Interviewing, Decision, Closed), mapped from the seven
   stored statuses for display only (`src/domain/stages.ts`).
 - **Overview** (`?reqId=`): lifecycle rail; a status banner for what blocks the outcome (and the status step through
   `ta_Transition`: Move to Decision, Close requisition); What happens next, one card per person; Governed artifacts (AI
@@ -41,6 +45,10 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   grouped by queue with the recruiter's decisions first; Why opens the evidence rule, what was found and the verified
   quote. Select candidates, give a reason, then Move to Interview or Hold: one `ta_Transition` call per candidate, each
   logged with the reason. Sort by decision or ID only. The board stays as a second view.
+- **Candidates tab** (`?page=candidates&reqId=&candidateId=`): one row per candidate (queue, time in queue, scorecard
+  status, outcome, latest activity). Opening one shows its record: the evidence version and each criterion with the
+  verified quote, its interviewers with kit version and due date, the outcome and reason, and its own activity. Read
+  only: Open in Screening and Open Ratings take you to where those decisions are made.
 - **Interview kit** (`?page=kit&reqId=`): questions by criterion with the rubric behind a toggle, probes per candidate, a
   warning when pending scorecards are on an older kit; Publish and Request changes run `TA - App kit decision`.
 - **Ratings** (`?page=ratings&reqId=`): candidates by readiness (ready, waiting on scorecards, decided); submitted
