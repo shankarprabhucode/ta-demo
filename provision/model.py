@@ -305,6 +305,46 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             memo("Evidence heard", 2000),
         ],
     ),
+    # A one-way video interview of one application (ADR 0003). Written only by the interview API; its status only by
+    # ta_Transition. The candidate's one-time link token is never stored, only its SHA-256 hash.
+    "Video interview": (
+        200,
+        [
+            REQ,
+            lookup("Application", "Application", required=True),
+            lookup("Interview kit", "Interview kit"),  # the exact published version the questions come from
+            choice("Video interview status", "Video interview status"),
+            text("Token hash", 64),
+            dt("Expires at"),
+            text("Notice version", 32),
+            dt("Consented at"),
+            dt("Submitted at"),
+            user("Reviewed by"),
+            dt("Reviewed at"),
+            memo("Review comment", 2000),
+            *COMMON,
+        ],
+    ),
+    # One question of a video interview and the candidate's recorded answer. The recording stays in Blob Storage; only
+    # its path is here. Proctoring events are the browser's raw events; Flags are what the kernel's Proctoring made of
+    # them (schemas/proctoring-events.v1.json, schemas/proctoring-flags.v1.json). No score and no count.
+    "Video answer": (
+        200,
+        [
+            REQ,
+            lookup("Video interview", "Video interview"),
+            lookup("Kit question", "Kit question"),
+            whole("Ordinal"),
+            text("Prompt path", 400),
+            text("Recording path", 400),
+            dt("Prompt served at"),
+            dt("Answer started at"),
+            dt("Answer ended at"),
+            memo("Proctoring events", 1048576),
+            memo("Flags", 100000),
+            *COMMON,
+        ],
+    ),
     "Market data point": (
         300,
         [
@@ -355,6 +395,8 @@ KEYS: dict[str, list[tuple[str, list[str]]]] = {
     "Hiring team member": [("Requisition user role", ["Requisition", "User", "Team role"])],
     # An email is read once, however many sources see it.
     "Inbox message": [("Message id", ["Message id"])],
+    # One answer per question position of a video interview.
+    "Video answer": [("Interview ordinal", ["Video interview", "Ordinal"])],
 }
 
 

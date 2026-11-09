@@ -38,6 +38,8 @@
 | Question kind | Question, Probe |
 | Requested action | Extract criteria, Build market brief, Parse resume, Run matching, Build interview kit, Optimize JD |
 | Team role | Hiring manager, Recruiter, Coordinator |
+| Inbox status | Received, Matched, Unmatched, No resume, Imported, Already applied, Dismissed, Failed |
+| Video interview status | Invited, In progress, Submitted, Reviewed, Expired, Withdrawn |
 
 ## Flows, prompts, cards, kernel
 

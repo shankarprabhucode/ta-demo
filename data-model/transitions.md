@@ -1,6 +1,6 @@
 # Transitions
 
-`ta_Transition` is the only writer of Requisition status and Application queue. The allowed transitions are a table in the kernel code, unit-tested. Every call writes an Activity log row with `Kind = Transition`. No role check in the POC: any signed-in user may raise any human action.
+`ta_Transition` is the only writer of Requisition status, Application queue and Video interview status. The allowed transitions are a table in the kernel code, unit-tested. Every call writes an Activity log row with `Kind = Transition`. No role check in the POC: any signed-in user may raise any human action.
 
 ## Requisition status
 
@@ -49,6 +49,23 @@ application Unclear. A version with no locked must-haves sends the application t
 After a new evidence version, `ta_Screen` applies `Transitions.TriageActions`: an Unscreened application (or one with
 no queue) is triaged; one in Strong evidence, Mixed, Unclear or Needs review is retriaged then triaged; one in Interview
 or Hold stays where a person put it, and only the evidence version records the triage result.
+
+## Video interview status (ADR 0003)
+
+`ta_Transition` with Scope `VideoInterview` and the video interview id as Target id. The log row carries the
+application, and the video interview as its artifact.
+
+| From | Action | To | Raised by |
+|---|---|---|---|
+| (no status) | Invite | Invited | Interview API, when a recruiter invites; needs the application in Interview and the requisition Interviewing (`Transitions.CheckInvite`) |
+| Invited | Start | In progress | Interview API, when the candidate consents |
+| In progress | Submit | Submitted | Interview API, after the last answer; sets Submitted at |
+| Submitted | MarkReviewed | Reviewed | A reviewer on the staff side; sets Reviewed by and Reviewed at |
+| Invited or In progress | Expire | Expired | Interview API, when the link expires unused or unfinished |
+| Invited or In progress | Withdraw | Withdrawn | The candidate declining consent, or the recruiter withdrawing the invite |
+
+A video interview never reaches a verdict: Reviewed means people have watched it. Ratings go on scorecards; Proceed,
+Hold and Close stay with the queue and the outcome card.
 
 There is no Reject action and no Rejected queue. An application leaves the process only through an Activity log row with `Kind = Outcome` and action `Close`, written from the outcome card by a person.
 

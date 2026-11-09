@@ -10,6 +10,9 @@ public enum Scope
 
     /// <summary>One candidate on one requisition (ADR 0005); its label is the queue.</summary>
     Application,
+
+    /// <summary>One one-way video interview of an application (ADR 0003); its label is the video interview status.</summary>
+    VideoInterview,
 }
 
 public sealed class TransitionRule
@@ -66,6 +69,17 @@ public static class Transitions
         public const string Hold = "Hold";
     }
 
+    /// <summary>A video interview's session, never a verdict: reviewers rate on scorecards (ADR 0003).</summary>
+    public static class VideoStatus
+    {
+        public const string Invited = "Invited";
+        public const string InProgress = "In progress";
+        public const string Submitted = "Submitted";
+        public const string Reviewed = "Reviewed";
+        public const string Expired = "Expired";
+        public const string Withdrawn = "Withdrawn";
+    }
+
     /// <summary>The From value of a row whose status has never been set (a requisition just created).</summary>
     private const string NoValue = "";
 
@@ -100,6 +114,13 @@ public static class Transitions
         new TransitionRule(Scope.Application, ScreenedQueues.Concat(new[] { Queue.Interview }).ToArray(), "PutOnHold", new[] { Queue.Hold }),
         new TransitionRule(Scope.Application, new[] { Queue.Hold }, "ReturnToReview", new[] { Queue.NeedsReview }),
         new TransitionRule(Scope.Application, ScreenedQueues.Concat(new[] { Queue.Interview, Queue.Hold }).ToArray(), "Retriage", new[] { Queue.Unscreened }),
+
+        new TransitionRule(Scope.VideoInterview, new[] { NoValue }, "Invite", new[] { VideoStatus.Invited }),
+        new TransitionRule(Scope.VideoInterview, new[] { VideoStatus.Invited }, "Start", new[] { VideoStatus.InProgress }),
+        new TransitionRule(Scope.VideoInterview, new[] { VideoStatus.InProgress }, "Submit", new[] { VideoStatus.Submitted }),
+        new TransitionRule(Scope.VideoInterview, new[] { VideoStatus.Submitted }, "MarkReviewed", new[] { VideoStatus.Reviewed }),
+        new TransitionRule(Scope.VideoInterview, new[] { VideoStatus.Invited, VideoStatus.InProgress }, "Expire", new[] { VideoStatus.Expired }),
+        new TransitionRule(Scope.VideoInterview, new[] { VideoStatus.Invited, VideoStatus.InProgress }, "Withdraw", new[] { VideoStatus.Withdrawn }),
     };
 
     /// <summary>
@@ -110,7 +131,8 @@ public static class Transitions
     {
         if (string.IsNullOrWhiteSpace(from))
         {
-            // An application with no queue is unscreened; a requisition with no status can only be opened.
+            // An application with no queue is unscreened; a requisition or video interview with no status can only be
+            // opened or invited.
             from = scope == Scope.Application ? Queue.Unscreened : NoValue;
         }
 
@@ -135,6 +157,24 @@ public static class Transitions
         }
 
         return requestedTo;
+    }
+
+    /// <summary>
+    /// Invite's preconditions beyond the video interview's own status: only a shortlisted application (Interview queue)
+    /// on a requisition that is interviewing. Throws <see cref="TransitionNotAllowedException"/> otherwise.
+    /// </summary>
+    public static void CheckInvite(string applicationQueue, string requisitionStatus)
+    {
+        if (applicationQueue != Queue.Interview)
+        {
+            var queue = string.IsNullOrWhiteSpace(applicationQueue) ? Queue.Unscreened : applicationQueue;
+            throw new TransitionNotAllowedException($"Only an application in the Interview queue can be invited; this one is in {queue}.");
+        }
+
+        if (requisitionStatus != Status.Interviewing)
+        {
+            throw new TransitionNotAllowedException($"Video interviews need the requisition in Interviewing; it is {requisitionStatus}.");
+        }
     }
 
     /// <summary>

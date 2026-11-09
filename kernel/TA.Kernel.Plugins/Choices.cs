@@ -20,6 +20,7 @@ internal static class Choices
     public static readonly IReadOnlyList<string> ParseStatus = new[] { "Pending", "Parsed", "Failed" };
     public static readonly IReadOnlyList<string> LogKind = new[] { "Transition", "Decision", "Outcome", "Reminder", "Error" };
     public static readonly IReadOnlyList<string> ActionSource = new[] { "App", "Card", "Flow", "Kernel" };
+    public static readonly IReadOnlyList<string> VideoInterviewStatus = new[] { "Invited", "In progress", "Submitted", "Reviewed", "Expired", "Withdrawn" };
 
     public static int Value(IReadOnlyList<string> choice, string label)
     {

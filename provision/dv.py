@@ -54,8 +54,11 @@ CHOICES: dict[str, list[str]] = {
     "Requested action": ["Extract criteria", "Build market brief", "Parse resume", "Run matching", "Build interview kit", "Optimize JD"],
     # A hiring team member's role (ADR 0006): a label, not a permission.
     "Team role": ["Hiring manager", "Recruiter", "Coordinator"],
-    # Inbox intake (ADR 0007): what a watched folder holds, and where each email it brought in stands.
+    # Inbox intake (ADR 0007): where each email a watched folder brought in stands.
     "Inbox status": ["Received", "Matched", "Unmatched", "No resume", "Imported", "Already applied", "Dismissed", "Failed"],
+    # A one-way video interview's session (ADR 0003), never a verdict; only ta_Transition writes it. The order matches
+    # Choices.VideoInterviewStatus in the kernel plugins.
+    "Video interview status": ["Invited", "In progress", "Submitted", "Reviewed", "Expired", "Withdrawn"],
 }
 
 

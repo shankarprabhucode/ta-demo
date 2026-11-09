@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proctoring events of one video answer, as the interview site's browser reports them (ta_videoanswer.ta_proctoringevents, ADR 0003). Event types and times only: no images, embeddings or biometric templates",
+  "type": "array",
+  "maxItems": 10000,
+  "items": {
+    "type": "object",
+    "required": ["type", "atMs"],
+    "additionalProperties": false,
+    "properties": {
+      "type": {
+        "enum": ["hidden", "visible", "blur", "focus", "fullscreen-exit", "fullscreen-enter", "extended-display", "faces"]
+      },
+      "atMs": { "type": "integer", "minimum": 0, "description": "milliseconds from the start of the answer" },
+      "faces": { "type": "integer", "minimum": 0, "maximum": 20, "description": "faces counts only: the number of faces the on-device detector saw" }
+    }
+  }
+}

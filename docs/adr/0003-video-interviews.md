@@ -1,6 +1,29 @@
 # ADR 0003: One-way video interviews with light proctoring
 
-Date: 2026-11-05. Status: proposed.
+Date: 2026-11-05. Status: accepted (2026-11-09), with the amendments below.
+
+## Amendments on acceptance (2026-11-09)
+
+ADRs 0005, 0006 and 0007 came after this one was written. Where they differ, this section wins.
+
+1. **Application, not Candidate (ADR 0005).** A video interview belongs to one candidate on one requisition. Video
+   interview has an Application lookup and no Candidate lookup. "A candidate in the Interview queue" means an
+   application in the Interview queue.
+2. **Sending the link.** The recruiter still sends the one-time link themselves; TA OS sends no email in this ADR.
+   Since ADR 0007, TA OS holds an applicant's address on the Inbox message they applied from. Emailing the link from
+   TA OS belongs to the Follow-ups module, with its own ADR.
+3. **Reviewers (ADR 0006).** Anyone on the requisition's hiring team, or its primary hiring manager or recruiter, may
+   review. Ratings stay on the existing scorecards, one per interviewer per criterion, never totalled.
+4. **Status transitions.** The kernel adds a third scope, `VideoInterview`, to the allowed-transition table. Its
+   actions are Invite, Start, Submit, MarkReviewed, Expire and Withdraw (see `data-model/transitions.md`). Invite also
+   needs the application in the Interview queue and the requisition Interviewing, checked in the kernel.
+5. **No flag count.** Video answer keeps the events and the flags, not a Flag count column: a number per answer
+   invites sorting candidates by it. The site shows each flag at its time.
+6. **Build in slices**, each one approved and tested:
+   - A: kernel and tables, no Azure.
+   - B: Azure resources and the interview API.
+   - C: the candidate site.
+   - D: staff review.
 
 ## Context
 

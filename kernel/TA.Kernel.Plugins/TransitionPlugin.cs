@@ -7,7 +7,7 @@ using Microsoft.Xrm.Sdk.Query;
 namespace TA.Kernel.Plugins;
 
 /// <summary>
-/// Custom API ta_Transition. Inputs: Scope ("Requisition" | "Application"), TargetId, Action, To (Triage and Advance),
+/// Custom API ta_Transition. Inputs: Scope ("Requisition" | "Application" | "VideoInterview"), TargetId, Action, To (Triage and Advance),
 /// ActorId (empty for flows), Source ("App" | "Card" | "Flow" | "Kernel"), Comment, CorrelationId.
 /// Action "Advance" walks a requisition forward to To through the allowed rules, one log row per step.
 /// Outputs: From, To, LogId (the last log row; empty when nothing changed).
@@ -132,20 +132,52 @@ public sealed class TransitionPlugin : IPlugin
         string? comment,
         string? correlationId)
     {
-        var table = scope == Scope.Requisition ? "ta_requisition" : "ta_application";
-        var column = scope == Scope.Requisition ? "ta_status" : "ta_queue";
-        var choice = scope == Scope.Requisition ? Choices.RequisitionStatus : Choices.Queue;
+        string table;
+        string column;
+        IReadOnlyList<string> choice;
+        ColumnSet columns;
+        switch (scope)
+        {
+            case Scope.Requisition:
+                // A requisition has no Requisition lookup; the other rows carry one.
+                table = "ta_requisition";
+                column = "ta_status";
+                choice = Choices.RequisitionStatus;
+                columns = new ColumnSet(column, "ta_correlationid");
+                break;
+            case Scope.Application:
+                table = "ta_application";
+                column = "ta_queue";
+                choice = Choices.Queue;
+                columns = new ColumnSet(column, "ta_requisition", "ta_correlationid");
+                break;
+            default:
+                table = "ta_videointerview";
+                column = "ta_videointerviewstatus";
+                choice = Choices.VideoInterviewStatus;
+                columns = new ColumnSet(column, "ta_requisition", "ta_application", "ta_correlationid");
+                break;
+        }
 
-        // A requisition has no Requisition lookup; only an application row carries one.
-        var columns = scope == Scope.Requisition ? new ColumnSet(column, "ta_correlationid") : new ColumnSet(column, "ta_requisition", "ta_correlationid");
         var row = service.Retrieve(table, targetId, columns);
         var current = row.GetAttributeValue<OptionSetValue>(column);
         var from = current is null ? string.Empty : Choices.Label(choice, current.Value);
+        var requisitionId = scope == Scope.Requisition ? targetId : row.GetAttributeValue<EntityReference>("ta_requisition").Id;
+        var applicationId = scope switch
+        {
+            Scope.Application => targetId,
+            Scope.VideoInterview => row.GetAttributeValue<EntityReference>("ta_application")?.Id,
+            _ => (Guid?)null,
+        };
 
         string to;
         try
         {
             to = Transitions.Apply(scope, from, action, requestedTo);
+            if (scope == Scope.VideoInterview && action == "Invite")
+            {
+                CheckInvite(service, requisitionId, applicationId);
+            }
         }
         catch (TransitionNotAllowedException ex)
         {
@@ -159,13 +191,26 @@ public sealed class TransitionPlugin : IPlugin
             update["ta_closedat"] = DateTime.UtcNow;
         }
 
+        if (scope == Scope.VideoInterview && to == Transitions.VideoStatus.Submitted)
+        {
+            update["ta_submittedat"] = DateTime.UtcNow;
+        }
+
+        if (scope == Scope.VideoInterview && to == Transitions.VideoStatus.Reviewed)
+        {
+            update["ta_reviewedat"] = DateTime.UtcNow;
+            if (actorId.HasValue)
+            {
+                update["ta_reviewedby"] = new EntityReference("systemuser", actorId.Value);
+            }
+        }
+
         service.Update(update);
 
-        var requisitionId = scope == Scope.Requisition ? targetId : row.GetAttributeValue<EntityReference>("ta_requisition").Id;
         var logId = Log.Write(
             service,
             requisitionId,
-            scope == Scope.Application ? targetId : (Guid?)null,
+            applicationId,
             "Transition",
             action,
             from,
@@ -173,9 +218,26 @@ public sealed class TransitionPlugin : IPlugin
             actorId,
             source,
             comment,
-            correlationId ?? row.GetAttributeValue<string>("ta_correlationid"));
+            correlationId ?? row.GetAttributeValue<string>("ta_correlationid"),
+            scope == Scope.VideoInterview ? "Video interview" : null,
+            scope == Scope.VideoInterview ? targetId : (Guid?)null);
 
         return new Outcome(from, to, logId);
+    }
+
+    /// <summary>Invite needs the application shortlisted (Interview queue) on an interviewing requisition.</summary>
+    private static void CheckInvite(IOrganizationService service, Guid requisitionId, Guid? applicationId)
+    {
+        if (applicationId is null)
+        {
+            throw new TransitionNotAllowedException("A video interview needs its application before it can be invited.");
+        }
+
+        var queue = service.Retrieve("ta_application", applicationId.Value, new ColumnSet("ta_queue")).GetAttributeValue<OptionSetValue>("ta_queue");
+        var status = service.Retrieve("ta_requisition", requisitionId, new ColumnSet("ta_status")).GetAttributeValue<OptionSetValue>("ta_status");
+        Transitions.CheckInvite(
+            queue is null ? string.Empty : Choices.Label(Choices.Queue, queue.Value),
+            status is null ? string.Empty : Choices.Label(Choices.RequisitionStatus, status.Value));
     }
 
     private static string? Optional(IPluginExecutionContext context, string name)

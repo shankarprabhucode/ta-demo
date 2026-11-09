@@ -1,6 +1,6 @@
 # Tables
 
-Twenty tables in creation order. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. The one exception is Application's Candidate lookup, Referential with **restrict delete**: a candidate with applications cannot be deleted. Candidate and Inbox source are the only tables without a Requisition lookup, because they hold no requisition data (ADR 0005, ADR 0007); an Inbox message gets its Requisition when it is matched. No column security. `provision/02_tables.py` creates all of this from the same definitions.
+Twenty-two tables, grouped by area. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. The one exception is Application's Candidate lookup, Referential with **restrict delete**: a candidate with applications cannot be deleted. Candidate and Inbox source are the only tables without a Requisition lookup, because they hold no requisition data (ADR 0005, ADR 0007); an Inbox message gets its Requisition when it is matched. No column security. `provision/02_tables.py` creates all of this from the same definitions.
 
 ---
 
@@ -358,11 +358,60 @@ One email intake read. Holds the sender and subject, so synthetic mail only in p
 
 Alternate key `ta_messageid`: Message id.
 
+## Video interviews (ADR 0003)
+
+Both tables are written only by the interview API (slice B), and the status only by `ta_Transition` (scope
+`VideoInterview`). They are created ahead of the API, in slice A.
+
+### 21. Video interview (`ta_videointerview`)
+
+One one-way video interview of one application.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 200 | `<candidate code> on <requisition code> video` |
+| Requisition | Lookup Requisition | Parental |
+| Application | Lookup Application | Required: the shortlisted application (Interview queue) |
+| Interview kit | Lookup Interview kit | The exact published version the questions come from |
+| Video interview status | Choice: Video interview status | Invited, In progress, Submitted, Reviewed, Expired, Withdrawn; only `ta_Transition` writes it |
+| Token hash | Text 64 | SHA-256 of the candidate's one-time link token; the token itself is never stored |
+| Expires at | Date and time | The link stops working after this |
+| Notice version | Text 32 | The notice the candidate consented to |
+| Consented at | Date and time | |
+| Submitted at | Date and time | Set by `ta_Transition` on Submit |
+| Reviewed by | Lookup User | Set by `ta_Transition` on MarkReviewed (the actor) |
+| Reviewed at | Date and time | Set by `ta_Transition` on MarkReviewed |
+| Review comment | Multiline text 2000 | Optional |
+| Correlation id | Text 64 | |
+
+### 22. Video answer (`ta_videoanswer`)
+
+One question of a video interview and the candidate's answer. The recording stays in Blob Storage under
+`<requisition>/<video interview>/<answer>`; only its path is here.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 200 | `<video interview> answer <ordinal>` |
+| Requisition | Lookup Requisition | Parental |
+| Video interview | Lookup Video interview | Referential |
+| Kit question | Lookup Kit question | The question asked |
+| Ordinal | Whole number | 1, 2, 3, ... |
+| Prompt path | Text 400 | The audio prompt in Blob Storage |
+| Recording path | Text 400 | The answer in Blob Storage |
+| Prompt served at | Date and time | When the prompt was played: the time limit counts from here |
+| Answer started at | Date and time | |
+| Answer ended at | Date and time | |
+| Proctoring events | Multiline text 1048576 | JSON, `schemas/proctoring-events.v1.json`: event types and times from the browser |
+| Flags | Multiline text 100000 | JSON, `schemas/proctoring-flags.v1.json`: what the kernel's `Proctoring` made of the events. No score and no count |
+| Correlation id | Text 64 | |
+
+Alternate key: Video interview, Ordinal.
+
 ---
 
 ## Checklist
 
 - [ ] Global choices created
-- [ ] Tables 1 to 20, each but Candidate and Inbox source with a parental Requisition lookup
+- [ ] Tables 1 to 22, each but Candidate and Inbox source with a parental Requisition lookup
 - [ ] Market data points loaded
 - [ ] Auditing turned on for the environment (one switch, optional for the demo)

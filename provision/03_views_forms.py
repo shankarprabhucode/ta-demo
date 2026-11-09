@@ -92,6 +92,30 @@ FORMS: dict[str, list[str]] = {
         "Message id",
         "Attachment",
     ],
+    "Video interview": [
+        "Requisition",
+        "Application",
+        "Interview kit",
+        "Video interview status",
+        "Expires at",
+        "Notice version",
+        "Consented at",
+        "Submitted at",
+        "Reviewed by",
+        "Reviewed at",
+        "Review comment",
+    ],
+    "Video answer": [
+        "Requisition",
+        "Video interview",
+        "Kit question",
+        "Ordinal",
+        "Prompt served at",
+        "Answer started at",
+        "Answer ended at",
+        "Recording path",
+        "Flags",
+    ],
     "Resume": [
         "Requisition",
         "Application",
@@ -188,6 +212,7 @@ SUBGRIDS: dict[str, list[tuple[str, str, str]]] = {
     "Interview kit": [("Questions and probes", "Kit question", "Interview kit")],
     "Scorecard": [("Ratings", "Scorecard item", "Scorecard")],
     "Market brief": [("Findings", "Market finding", "Market brief")],
+    "Video interview": [("Answers", "Video answer", "Video interview")],
 }
 
 # Columns of each table's default "Active" view, after Name.
@@ -209,6 +234,8 @@ VIEWS: dict[str, list[str]] = {
     "Kit question": ["Kind", "Criterion", "Application", "Ordinal"],
     "Scorecard": ["Application", "Interviewer", "Scorecard status", "Due at", "Submitted at"],
     "Scorecard item": ["Criterion", "Rating"],
+    "Video interview": ["Application", "Video interview status", "Expires at", "Submitted at", "Reviewed at"],
+    "Video answer": ["Video interview", "Ordinal", "Kit question", "Answer ended at"],
     "Market data point": ["Role", "Level", "Location", "Metric", "Value", "Skill"],
     "Market brief": ["Requisition", "Version", "Version status", "Query summary"],
     "Market finding": ["Category", "Confidence", "Citation"],

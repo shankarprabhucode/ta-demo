@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proctoring flags of one video answer, made by the kernel's Proctoring from its events (ta_videoanswer.ta_flags, ADR 0003). Moments for a reviewer to watch: they never reject, rank or score",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["kind", "startMs", "endMs"],
+    "additionalProperties": false,
+    "properties": {
+      "kind": { "enum": ["tab-hidden", "window-blur", "fullscreen-left", "second-display", "no-face", "several-faces"] },
+      "startMs": { "type": "integer", "minimum": 0 },
+      "endMs": { "type": "integer", "minimum": 0 }
+    }
+  }
+}

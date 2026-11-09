@@ -34,6 +34,7 @@ NAV: list[tuple[str, list[tuple[str, ...]]]] = [
     ),
     ("Reference", [("Market data", "Market data point"), ("Activity log", "Activity log")]),
     ("Inbox", [("Inbox messages", "Inbox message"), ("Inbox sources", "Inbox source")]),
+    ("Video interviews", [("Video interviews", "Video interview"), ("Video answers", "Video answer")]),
 ]
 
 # App-level overrides of Microsoft's AI form features. Off: no TA OS form is filled from pasted text or dropped files
@@ -62,7 +63,7 @@ def sitemap_xml(view_urls: dict[str, str] | None = None) -> str:
             target = f"Url={quoteattr(url)}" if url else f'Entity="{logical(table)}"'
             subareas += f'<SubArea Id="{sub_id}" {target}><Titles><Title LCID="1033" Title={quoteattr(title)}/></Titles></SubArea>'
         groups += (
-            f'<Group Id="group_{group_title.lower()}" IntroducedVersion="7.0.0.0"><Titles><Title LCID="1033" Title={quoteattr(group_title)}/></Titles>'
+            f'<Group Id="group_{re.sub(r"[^a-z0-9]+", "_", group_title.lower()).strip("_")}" IntroducedVersion="7.0.0.0"><Titles><Title LCID="1033" Title={quoteattr(group_title)}/></Titles>'
             f"{subareas}</Group>"
         )
     return (
