@@ -1,33 +1,28 @@
-import { Body1, Button, Caption1, Field, MessageBar, MessageBarBody, Select, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { ArrowLeft16Regular, ArrowUpload16Regular, ChevronLeft16Regular, ChevronRight16Regular, Delete16Regular, PersonAdd20Regular, PersonArrowRight20Regular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Body1, Button, Caption1, Field, MessageBar, MessageBarBody, Select, Spinner, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { PersonAdd20Regular, PersonArrowRight20Regular } from '@fluentui/react-icons';
+import { useEffect, useMemo, useState } from 'react';
 import { AddCandidateDialog, AddExistingDialog, NewResumeDialog, RemoveApplicationDialog } from '../components/candidates/AddCandidateDialog';
-import { SectionCard } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
-import { ActivityList } from '../components/ui/ActivityList';
 import { Chip, QueueChip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
-import { EvidenceItem } from '../components/ui/EvidenceItem';
-import { VideoChip, VideoInterviewSection, WithdrawVideoDialog } from '../components/video/VideoInterviewSection';
+import { CandidatePage, type CandidateTab } from '../components/candidates/CandidatePage';
+import { VideoChip, WithdrawVideoDialog } from '../components/video/VideoInterviewSection';
 import type { HomeData, TaOsData, VideoInterview } from '../data/types';
-import { BOARD_COLUMNS, buildBoard, type Board } from '../domain/board';
+import { buildBoard, type Board } from '../domain/board';
 import {
   CANDIDATE_SORTS,
   addableCandidates,
   applicationLines,
   listedApplications,
   otherApplications,
-  removeBlocker,
   scorecardStatus,
   sortApplications,
   timeInQueue,
-  type ApplicationLine,
   type CandidateSort,
   type ListedApplication,
 } from '../domain/candidates';
-import { formatDue, formatWhen } from '../domain/format';
+import { formatWhen } from '../domain/format';
 import { latestByApplication } from '../domain/video';
-import { publishedKitVersion } from '../domain/work';
 
 const useStyles = makeStyles({
   toolbar: { display: 'flex', alignItems: 'flex-end', gap: tokens.spacingHorizontalL, flexWrap: 'wrap' },
@@ -107,8 +102,7 @@ export function Candidates({
   actorId,
   reloadKey,
   initialApplicationId,
-  onOpenScreening,
-  onOpenRatings,
+  initialTab,
   onOpenApplication,
 }: {
   data: TaOsData;
@@ -116,8 +110,8 @@ export function Candidates({
   actorId: string | null;
   reloadKey: number;
   initialApplicationId: string | null;
-  onOpenScreening: (applicationId: string) => void;
-  onOpenRatings: () => void;
+  /** Ratings links open a candidate on this tab; with no candidate given, the first one waiting for an outcome. */
+  initialTab?: CandidateTab;
   onOpenApplication: (requisitionId: string, applicationId: string) => void;
 }) {
   const styles = useStyles();
@@ -125,7 +119,13 @@ export function Candidates({
   const [home, setHome] = useState<HomeData | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
   const [sort, setSort] = useState<CandidateSort>('Candidate ID');
-  const [open, setOpen] = useState<string | null>(initialApplicationId);
+  const [open, setOpenState] = useState<string | null>(initialApplicationId);
+  // Once a person opens or closes a candidate, the "first waiting for an outcome" default no longer applies.
+  const [picked, setPicked] = useState(false);
+  const setOpen = (id: string | null) => {
+    setPicked(true);
+    setOpenState(id);
+  };
   const [all, setAll] = useState<ListedApplication[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState<Adding>(null);
@@ -136,6 +136,7 @@ export function Candidates({
   const [now] = useState(() => new Date());
   const [videos, setVideos] = useState<VideoInterview[]>([]);
   const [withdrawing, setWithdrawing] = useState<VideoInterview | null>(null);
+  const [tab, setTab] = useState<CandidateTab>(initialTab ?? 'overview');
 
   useEffect(() => {
     let cancelled = false;
@@ -162,7 +163,8 @@ export function Candidates({
   }, [data, requisitionId, reloadKey, loads]);
 
   const lines = useMemo(() => (home ? sortApplications(applicationLines(home), sort) : []), [home, sort]);
-  const chosen = lines.find((l) => l.id === open) ?? null;
+  const waiting = initialTab === 'ratings' && !initialApplicationId ? (lines.find((l) => l.queue === 'Interview' && !l.outcome) ?? null) : null;
+  const chosen = lines.find((l) => l.id === open) ?? (open === null && !picked ? waiting : null);
   const addable = useMemo(() => addableCandidates(all, requisitionId), [all, requisitionId]);
   const reqLabel = home?.requisition.code ?? 'this requisition';
   const latestVideo = useMemo(() => latestByApplication(videos), [videos]);
@@ -213,22 +215,27 @@ export function Candidates({
         )}
         {!home && !error && <Spinner label="Loading candidates" />}
         {home && chosen && (
-          <CandidateRecord
+          <CandidatePage
+            data={data}
+            requisitionId={requisitionId}
+            actorId={actorId}
+            reloadKey={reloadKey + loads}
             line={chosen}
             home={home}
             board={board}
             position={{ index: lines.indexOf(chosen), total: lines.length }}
-            onStep={(step) => setOpen(lines[lines.indexOf(chosen) + step]?.id ?? chosen.id)}
+            tab={tab}
             others={otherApplications(all, chosen.candidateId, requisitionId)}
             videos={videos.filter((v) => v.applicationId === chosen.id)}
             busy={busy}
+            onTab={setTab}
+            onStep={(step) => setOpen(lines[lines.indexOf(chosen) + step]?.id ?? chosen.id)}
+            onClose={() => setOpen(null)}
+            onChanged={() => setLoads((n) => n + 1)}
             onWithdrawVideo={(v) => (setAddError(null), setWithdrawing(v), setAdding('withdraw'))}
             onUploadResume={() => (setAddError(null), setAdding('resume'))}
             onRemove={() => (setAddError(null), setAdding('remove'))}
             onOpenApplication={onOpenApplication}
-            onClose={() => setOpen(null)}
-            onOpenScreening={() => onOpenScreening(chosen.id)}
-            onOpenRatings={onOpenRatings}
           />
         )}
         {home && !chosen && (
@@ -306,7 +313,7 @@ export function Candidates({
               )}
             </section>
             <p className={styles.footer}>
-              Candidates are shown by ID until the hiring manager records an outcome. Move candidates in Screening; record outcomes in Ratings.
+              Candidates are shown by ID until the hiring manager records an outcome. Open a candidate to move them on its Screening tab and record the outcome on its Ratings tab; the requisition's Screening tab compares every candidate.
             </p>
           </>
         )}
@@ -361,225 +368,6 @@ export function Candidates({
             onAdd={(candidateId) => void add(() => data.addExistingCandidate(requisitionId, candidateId), `now applies to ${reqLabel} as well`)}
           />
         )}
-      </div>
-    </div>
-  );
-}
-
-function CandidateRecord({
-  line,
-  home,
-  board,
-  position,
-  onStep,
-  others,
-  videos,
-  busy,
-  onWithdrawVideo,
-  onOpenApplication,
-  onUploadResume,
-  onRemove,
-  onClose,
-  onOpenScreening,
-  onOpenRatings,
-}: {
-  line: ApplicationLine;
-  home: HomeData;
-  board: Board | null;
-  /** Where this candidate is in the list as sorted, for Previous and Next. */
-  position: { index: number; total: number };
-  onStep: (step: -1 | 1) => void;
-  others: ListedApplication[];
-  videos: VideoInterview[];
-  busy: boolean;
-  onWithdrawVideo: (v: VideoInterview) => void;
-  onOpenApplication: (requisitionId: string, applicationId: string) => void;
-  onUploadResume: () => void;
-  onRemove: () => void;
-  onClose: () => void;
-  onOpenScreening: () => void;
-  onOpenRatings: () => void;
-}) {
-  const styles = useStyles();
-  const screened = board ? BOARD_COLUMNS.flatMap((q) => board[q]).find((c) => c.id === line.id) : undefined;
-  const published = publishedKitVersion(home);
-  const log = useMemo(() => home.log.filter((l) => l.applicationId === line.id), [home, line.id]);
-  const codes = { [line.id]: line.code };
-  const blocker = removeBlocker(line);
-  const latestVideo = videos[0] ?? null;
-  const page = usePage();
-  const top = useRef<HTMLDivElement>(null);
-  // Opening a candidate, or stepping to the next one, starts at the top of the page, not where the list was scrolled.
-  useEffect(() => {
-    // A block body: newer browsers return a Promise from scrollIntoView, and an effect may only return a clean-up.
-    top.current?.scrollIntoView?.({ block: 'start' });
-  }, [line.id]);
-
-  return (
-    <div ref={top} className={styles.detail} role="region" aria-label={`Candidate ${line.code}`}>
-      <nav className={styles.crumbs} aria-label="Candidate navigation">
-        <Button appearance="subtle" icon={<ArrowLeft16Regular />} onClick={onClose}>
-          Back to candidates
-        </Button>
-        <span className={styles.spacer} />
-        <Caption1 className={styles.muted}>
-          {position.index + 1} of {position.total}
-        </Caption1>
-        <Button appearance="subtle" icon={<ChevronLeft16Regular />} aria-label="Previous candidate" disabled={position.index <= 0} onClick={() => onStep(-1)} />
-        <Button
-          appearance="subtle"
-          icon={<ChevronRight16Regular />}
-          aria-label="Next candidate"
-          disabled={position.index >= position.total - 1}
-          onClick={() => onStep(1)}
-        />
-      </nav>
-      <section className={mergeClasses(page.card, styles.header)} aria-label={`${line.code} summary`}>
-        <div className={styles.detailHead}>
-          <h2 className={styles.h1}>{line.code}</h2>
-          <QueueChip queue={line.queue} />
-          {latestVideo && <VideoChip status={latestVideo.status} />}
-          {line.outcome && <Chip kind="human">{line.outcome.action}</Chip>}
-        </div>
-        <Caption1 className={styles.muted}>
-          {[home.requisition.code, home.requisition.name, `scorecards ${scorecardStatus(line.cards).toLowerCase()}`, line.latest && `last activity ${formatWhen(line.latest.at)}`]
-            .filter(Boolean)
-            .join(' · ')}
-        </Caption1>
-        <div className={styles.actions}>
-          <Button appearance="secondary" onClick={onOpenScreening}>
-            Open in Screening
-          </Button>
-          {line.queue === 'Interview' && (
-            <Button appearance="secondary" onClick={onOpenRatings}>
-              Open Ratings
-            </Button>
-          )}
-          <Button appearance="secondary" icon={<ArrowUpload16Regular />} onClick={onUploadResume}>
-            Upload new resume
-          </Button>
-          {!blocker && (
-            <Button appearance="secondary" icon={<Delete16Regular />} onClick={onRemove}>
-              Remove application
-            </Button>
-          )}
-        </div>
-        {blocker && <Caption1 className={styles.muted}>Not removable: {blocker}</Caption1>}
-      </section>
-
-      <div className={styles.columns}>
-        <div className={styles.column}>
-          <SectionCard title="Screening evidence">
-            {!board && <Spinner size="tiny" label="Loading evidence" />}
-            {screened && (
-              <>
-                {screened.evidenceVersionName && <Caption1 className={styles.muted}>{screened.evidenceVersionName}</Caption1>}
-                {screened.triageReason && (
-                  <Text>
-                    <Text weight="semibold">Sorted into {screened.queue ?? 'Unscreened'}:</Text> {screened.triageReason}
-                  </Text>
-                )}
-                {screened.evidence.length === 0 ? (
-                  <Body1 className={styles.muted}>No evidence yet. Run matching for this requisition.</Body1>
-                ) : (
-                  <div className={styles.evidence}>
-                    {screened.evidence.map((e) => (
-                      <EvidenceItem key={e.criterionId ?? e.criterion} e={e} />
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </SectionCard>
-
-          <SectionCard title="Video interview">
-            <VideoInterviewSection interviews={videos} users={home.users} busy={busy} onWithdraw={onWithdrawVideo} />
-          </SectionCard>
-        </div>
-        <div className={styles.column}>
-          <SectionCard title="Scorecards">
-            <Caption1 className={styles.muted}>Who is interviewing and whether their scorecard is in. Ratings are in Ratings, side by side.</Caption1>
-            {line.cards.length === 0 ? (
-              <Body1 className={styles.muted}>No interviewers assigned.</Body1>
-            ) : (
-              <ul className={styles.list}>
-                {line.cards.map((c) => (
-                  <li key={c.id} className={styles.item}>
-                    <Text className={styles.grow}>{(c.interviewerId && home.users[c.interviewerId]) || 'Interviewer not set'}</Text>
-                    <Caption1 className={styles.muted}>Kit v{c.kitVersion ?? '?'}</Caption1>
-                    {published !== null && c.kitVersion !== null && c.kitVersion !== published && (
-                      <Chip kind="partly" size="small">
-                        Older kit
-                      </Chip>
-                    )}
-                    {c.submitted ? (
-                      <Chip kind="human" size="small">
-                        Submitted
-                      </Chip>
-                    ) : (
-                      <Chip kind="onTime" size="small">
-                        {c.dueAt ? `Due ${formatDue(c.dueAt)}` : 'No due date'}
-                      </Chip>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-
-          <SectionCard title="Outcome">
-            {line.outcome ? (
-              <>
-                <Text>
-                  <Text weight="semibold">{line.outcome.action}</Text>, recorded by {line.outcome.by ?? 'the system'} · {formatWhen(line.outcome.at)}
-                </Text>
-                {line.outcome.reason ? (
-                  <Text className={styles.reason}>{line.outcome.reason}</Text>
-                ) : (
-                  <Chip kind="partly" size="small">
-                    No reason recorded
-                  </Chip>
-                )}
-              </>
-            ) : (
-              <Body1 className={styles.muted}>No outcome yet. The hiring manager records it in Ratings once every scorecard is in.</Body1>
-            )}
-          </SectionCard>
-
-          <SectionCard title="Other applications">
-            <Caption1 className={styles.muted}>
-              The same candidate on other requisitions. Each is screened and decided on its own; nothing from it is used here.
-            </Caption1>
-            {others.length === 0 ? (
-              <Body1 className={styles.muted}>None. Only this requisition.</Body1>
-            ) : (
-              <ul className={styles.list} aria-label="Other applications">
-                {others.map((a) => (
-                  <li key={a.id} className={styles.item}>
-                    <button type="button" className={mergeClasses(styles.open, styles.grow)} onClick={() => onOpenApplication(a.requisition.id, a.id)}>
-                      {a.requisition.code} {a.requisition.name}
-                    </button>
-                    <QueueChip queue={a.queue} size="small" />
-                    {a.outcome && (
-                      <Chip kind="human" size="small">
-                        {a.outcome.action}
-                      </Chip>
-                    )}
-                    {a.requisition.status === 'Closed' && (
-                      <Chip kind="neutral" size="small">
-                        Closed
-                      </Chip>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-
-          <SectionCard title="Activity">
-            <ActivityList log={log} users={home.users} codes={codes} />
-          </SectionCard>
-        </div>
       </div>
     </div>
   );

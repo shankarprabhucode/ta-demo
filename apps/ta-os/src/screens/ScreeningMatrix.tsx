@@ -84,7 +84,7 @@ export function ScreeningMatrix({
   actorId: string | null;
   initialCandidateId: string | null;
   reloadKey: number;
-  onOpenRatings: () => void;
+  onOpenRatings: (applicationId: string) => void;
 }) {
   const styles = useStyles();
   const page = usePage();
@@ -282,7 +282,7 @@ export function ScreeningMatrix({
                           selected={selected.has(r.candidate.id)}
                           onToggle={() => toggle(r.candidate.id)}
                           onOpen={() => setOpen(open === r.candidate.id ? null : r.candidate.id)}
-                          onOpenRatings={onOpenRatings}
+                          onOpenRatings={() => onOpenRatings(r.candidate.id)}
                         />
                       ))}
                     </Fragment>

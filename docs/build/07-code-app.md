@@ -70,18 +70,25 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   grouped by queue with the recruiter's decisions first; Why opens the evidence rule, what was found and the verified
   quote. Select candidates, give a reason, then Move to Interview or Hold: one `ta_Transition` call per candidate, each
   logged with the reason. Sort by decision or ID only. The board stays as a second view.
-- **Candidates tab** (`?page=candidates&reqId=&applicationId=`): one row per candidate's application (queue, time in queue, scorecard
-  status, outcome, latest activity). Opening one shows its record: the evidence version and each criterion with the
-  verified quote, its interviewers with kit version and due date, the outcome and reason, its own activity, and the
-  candidate's applications on other requisitions. Open in Screening and Open Ratings take you to where decisions are
-  made. **Add candidate** uploads a resume: a new candidate, an application and a resume, written by the app; the upload
+- **Candidates tab** (`?page=candidates&reqId=&applicationId=`): one row per candidate's application (queue, time in
+  queue, scorecard status, video interview, outcome, latest activity). Opening one replaces the list with the candidate's
+  own page: Back to candidates, n of m with previous and next, a header with the queue, video and outcome chips, Upload
+  new resume and Remove, then five tabs:
+  - **Overview**: each criterion's verdict, the video interview at a glance, interviewers with kit version and due
+    date, the outcome and reason, and the candidate's applications on other requisitions.
+  - **Screening**: the evidence version and each criterion with the verified quote, and this candidate's queue moves
+    (Move to interview, Put on hold, Return to review), each with a reason through `ta_Transition`.
+  - **Video interview**: as below.
+  - **Ratings**: as described under Ratings below.
+  - **Activity**: this application's activity.
+  **Add candidate** uploads a resume: a new candidate, an application and a resume, written by the app; the upload
   starts `TA - Auto parse resume`. **Add existing candidate** picks someone who applied elsewhere: a new application
   here with a copy of their newest resume, read and screened again against this requisition's criteria. A second
   application for the same candidate is refused (alternate key).
 - **Interview kit** (`?page=kit&reqId=`): questions by criterion with the rubric behind a toggle, probes per candidate, a
   warning when pending scorecards are on an older kit; Publish and Request changes run `TA - App kit decision`.
-- **Ratings** (`?page=ratings&reqId=`): candidates by readiness (ready, waiting on scorecards, decided); submitted
-  scorecards side by side with score tiles and Agree, Within 1 or Differ (tinted on a must-have); pending scorecards
+- **Ratings** (the candidate page's Ratings tab; `?page=ratings&reqId=` opens the first candidate in Interview without
+  an outcome on it): Add interviewer; submitted scorecards side by side with score tiles and Agree, Within 1 or Differ (tinted on a must-have); pending scorecards
   listed apart, removable from a menu after confirming; every scorecard kept whatever kit it was issued on, flagged when
   older. Record outcome needs Proceed, Hold or Close and a reason, and runs `TA - App record outcome`.
 - **Scorecard** (`?page=scorecards&reqId=&scorecardId=`, from Interviews): the 1–4 rating control with the chosen

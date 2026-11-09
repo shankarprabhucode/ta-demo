@@ -21,7 +21,6 @@ import { JdReview } from './screens/JdReview';
 import { KitReview } from './screens/KitReview';
 import { MarketBrief } from './screens/MarketBrief';
 import { MyScorecards } from './screens/MyScorecards';
-import { RatingsReview } from './screens/RatingsReview';
 import { RequisitionList } from './screens/RequisitionList';
 import { RequisitionHome, type RequisitionHeading } from './screens/RequisitionHome';
 import { ScreeningMatrix } from './screens/ScreeningMatrix';
@@ -104,7 +103,6 @@ const TABS: [Page, string][] = [
   ['queues', 'Screening'],
   ['candidates', 'Candidates'],
   ['kit', 'Interview kit'],
-  ['ratings', 'Ratings'],
   ['activity', 'Activity'],
 ];
 type Section = 'dashboard' | 'requisitions' | 'candidates' | 'interviews' | 'inbox';
@@ -320,7 +318,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
                   .join(' · ')}
               </div>
             )}
-            <TabList className={styles.tabs} selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)} aria-label="Requisition pages">
+            <TabList className={styles.tabs} selectedValue={page === 'ratings' ? 'candidates' : page} onTabSelect={(_, d) => setPage(d.value as Page)} aria-label="Requisition pages">
               {TABS.map(([value, label]) => (
                 <Tab key={value} value={value}>
                   {label}
@@ -400,18 +398,17 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           initialScorecardId={scorecardId}
         />
       )}
-      {reqId && page === 'ratings' && <RatingsReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
       {reqId && page === 'criteria' && <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
-      {reqId && page === 'candidates' && (
+      {/* Ratings has no tab of its own: it is the Ratings tab of a candidate on the Candidates tab. */}
+      {reqId && (page === 'candidates' || page === 'ratings') && (
         <Candidates
-          key={`${reqId}:${focus ?? ''}`}
+          key={`${reqId}:${focus ?? ''}:${page}`}
           data={data}
           requisitionId={reqId}
           actorId={actorId}
           reloadKey={reloadKey}
           initialApplicationId={focus}
-          onOpenScreening={(c) => openCandidate(reqId, c, 'queues')}
-          onOpenRatings={() => setPage('ratings')}
+          initialTab={page === 'ratings' ? 'ratings' : undefined}
           onOpenApplication={(r, c) => openCandidate(r, c)}
         />
       )}
@@ -424,7 +421,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           actorId={actorId}
           initialCandidateId={focus}
           reloadKey={reloadKey}
-          onOpenRatings={() => setPage('ratings')}
+          onOpenRatings={(c) => openCandidate(reqId, c, 'ratings')}
         />
       )}
     </div>
