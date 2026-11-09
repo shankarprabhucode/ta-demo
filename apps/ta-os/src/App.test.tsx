@@ -500,7 +500,8 @@ describe('Assigning interviewers', () => {
     await waitFor(() => expect(within(pending).getByText('TA Lead 1 (synthetic)')).toBeTruthy());
     fireEvent.click(within(pending).getByRole('button', { name: 'More for TA Lead 1 (synthetic)' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove interviewer' }));
-    const confirm = await screen.findByRole('dialog');
+    // By its title: on a slow machine the Add interviewer dialog may still be closing.
+    const confirm = await screen.findByRole('dialog', { name: 'Remove TA Lead 1 (synthetic)?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Remove interviewer' }));
     expect(await screen.findByText(/pending scorecard removed/)).toBeTruthy();
   });
