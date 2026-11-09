@@ -15,8 +15,8 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { ArrowLeft16Regular, ArrowUpload16Regular, ChevronLeft16Regular, ChevronRight16Regular, Delete16Regular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { HomeData, QueueAction, TaOsData, VideoInterview } from '../../data/types';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { HomeData, QueueAction, ScorecardSummary, TaOsData, VideoInterview } from '../../data/types';
 import { ACTION_LABELS, BOARD_COLUMNS, moveCandidate, offeredActions, type Board } from '../../domain/board';
 import { removeBlocker, scorecardStatus, type ApplicationLine, type ListedApplication } from '../../domain/candidates';
 import { formatDue, formatWhen } from '../../domain/format';
@@ -78,6 +78,15 @@ const useStyles = makeStyles({
     textAlign: 'left',
     ':hover': { textDecoration: 'underline' },
   },
+  mine: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+    padding: '10px 12px',
+    borderRadius: '8px',
+    backgroundColor: C.selectedRow,
+    flexWrap: 'wrap',
+  },
   muted: { color: C.muted },
 });
 
@@ -117,6 +126,7 @@ export function CandidatePage({
   onUploadResume,
   onRemove,
   onOpenApplication,
+  onOpenScorecard,
 }: {
   data: TaOsData;
   requisitionId: string;
@@ -140,9 +150,12 @@ export function CandidatePage({
   onUploadResume: () => void;
   onRemove: () => void;
   onOpenApplication: (requisitionId: string, applicationId: string) => void;
+  onOpenScorecard: (scorecardId: string) => void;
 }) {
   const styles = useStyles();
   const page = usePage();
+  // The viewer's own scorecard for this candidate, if they are one of its interviewers.
+  const mine = actorId ? (line.cards.find((c) => c.interviewerId === actorId) ?? null) : null;
   const screened = board ? BOARD_COLUMNS.flatMap((q) => board[q]).find((c) => c.id === line.id) : undefined;
   const log = useMemo(() => home.log.filter((l) => l.applicationId === line.id), [home, line.id]);
   const codes = { [line.id]: line.code };
@@ -242,7 +255,7 @@ export function CandidatePage({
             </SectionCard>
           </div>
           <div className={styles.column}>
-            <Scorecards line={line} home={home} onOpenRatings={() => onTab('ratings')} />
+            <Scorecards line={line} home={home} mine={mine} onOpenScorecard={onOpenScorecard} onOpenRatings={() => onTab('ratings')} />
             <Outcome line={line} />
             <OtherApplications others={others} onOpenApplication={onOpenApplication} />
           </div>
@@ -288,7 +301,9 @@ export function CandidatePage({
       )}
 
       {tab === 'ratings' && (
-        <CandidateRatings data={data} requisitionId={requisitionId} applicationId={line.id} actorId={actorId} reloadKey={reloadKey} onChanged={onChanged} />
+        <RatingsTab mine={mine} onOpenScorecard={onOpenScorecard}>
+          <CandidateRatings data={data} requisitionId={requisitionId} applicationId={line.id} actorId={actorId} reloadKey={reloadKey} onChanged={onChanged} />
+        </RatingsTab>
       )}
 
       {tab === 'activity' && (
@@ -378,11 +393,68 @@ function QueueDecision({
   );
 }
 
-function Scorecards({ line, home, onOpenRatings }: { line: ApplicationLine; home: HomeData; onOpenRatings: () => void }) {
+/**
+ * Rule 4 and independent ratings: an interviewer whose own scorecard is not in yet is asked to submit it before seeing
+ * the others'. They can still look (the hiring manager may decide without their own), but it is a choice, not a default.
+ */
+function RatingsTab({ mine, onOpenScorecard, children }: { mine: ScorecardSummary | null; onOpenScorecard: (id: string) => void; children: ReactNode }) {
+  const styles = useStyles();
+  const [showAnyway, setShowAnyway] = useState(false);
+  if (!mine || mine.submitted || showAnyway) return <>{children}</>;
+  return (
+    <SectionCard title="Submit your scorecard first">
+      <Body1>
+        You are interviewing this candidate and your scorecard is not in yet{mine.dueAt ? ` (due ${formatDue(mine.dueAt)})` : ''}. Rate on your own first, so
+        your ratings stay independent; the other interviewers&apos; ratings are here once yours is submitted.
+      </Body1>
+      <div className={styles.actions}>
+        <Button appearance="primary" onClick={() => onOpenScorecard(mine.id)}>
+          Open your scorecard
+        </Button>
+        <Button appearance="secondary" onClick={() => setShowAnyway(true)}>
+          Show ratings anyway
+        </Button>
+      </div>
+    </SectionCard>
+  );
+}
+
+function Scorecards({
+  line,
+  home,
+  mine,
+  onOpenScorecard,
+  onOpenRatings,
+}: {
+  line: ApplicationLine;
+  home: HomeData;
+  mine: ScorecardSummary | null;
+  onOpenScorecard: (id: string) => void;
+  onOpenRatings: () => void;
+}) {
   const styles = useStyles();
   const published = publishedKitVersion(home);
   return (
     <SectionCard title="Scorecards" aside={line.cards.length > 0 ? <TabLink label="Open ratings" onClick={onOpenRatings} /> : undefined}>
+      {mine && (
+        <div className={styles.mine} role="group" aria-label="Your scorecard">
+          <Text weight="semibold" className={styles.grow}>
+            Your scorecard
+          </Text>
+          {mine.submitted ? (
+            <Chip kind="human" size="small">
+              Submitted
+            </Chip>
+          ) : (
+            <Chip kind="onTime" size="small">
+              {mine.dueAt ? `Due ${formatDue(mine.dueAt)}` : 'Not submitted'}
+            </Chip>
+          )}
+          <Button size="small" appearance={mine.submitted ? 'secondary' : 'primary'} onClick={() => onOpenScorecard(mine.id)}>
+            {mine.submitted ? 'View' : 'Open'}
+          </Button>
+        </div>
+      )}
       {line.cards.length === 0 ? (
         <Body1 className={styles.muted}>No interviewers assigned. Add them on the Ratings tab once the candidate is in Interview.</Body1>
       ) : (

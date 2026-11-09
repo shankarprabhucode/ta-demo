@@ -410,6 +410,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           initialApplicationId={focus}
           initialTab={page === 'ratings' ? 'ratings' : undefined}
           onOpenApplication={(r, c) => openCandidate(r, c)}
+          onOpenScorecard={(id) => openScorecard(reqId, id)}
         />
       )}
       {reqId && page === 'activity' && <Activity key={reqId} data={data} requisitionId={reqId} reloadKey={reloadKey} />}

@@ -313,8 +313,34 @@ describe('Criteria review', () => {
 
 async function openRatings(code = 'C-0005') {
   await openCandidate(code, 'Ratings');
+  // The signed-in hiring manager also interviews C-0005 and has not submitted: look anyway.
+  const anyway = screen.queryByRole('button', { name: 'Show ratings anyway' });
+  if (anyway) fireEvent.click(anyway);
   return screen.findByRole('table', { name: 'Ratings side by side' });
 }
+
+describe('Your scorecard on the candidate page', () => {
+  it('offers your own scorecard on Overview and opens it', async () => {
+    const record = await openCandidate('C-0005');
+    const mine = await within(record).findByRole('group', { name: 'Your scorecard' });
+    expect(within(mine).getByText('Due Sun, Nov 8')).toBeTruthy();
+    fireEvent.click(within(mine).getByRole('button', { name: 'Open' }));
+    expect(await screen.findByText('Scorecard · C-0005')).toBeTruthy();
+  });
+
+  it('asks you to submit your own scorecard before showing the others, and lets you look anyway', async () => {
+    await openCandidate('C-0005', 'Ratings');
+    expect(await screen.findByText('Submit your scorecard first')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Ratings side by side' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show ratings anyway' }));
+    expect(await screen.findByRole('table', { name: 'Ratings side by side' })).toBeTruthy();
+  });
+
+  it('shows no scorecard prompt to someone who is not interviewing the candidate', async () => {
+    const record = await openCandidate('C-0006');
+    expect(within(record).queryByRole('group', { name: 'Your scorecard' })).toBeNull();
+  });
+});
 
 describe('Ratings', () => {
   it('shows submitted ratings side by side with agreement, lists pending ones apart, and no figures', async () => {
@@ -337,6 +363,7 @@ describe('Ratings', () => {
     expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
     expect(within(screen.getByRole('tablist', { name: 'C-0005 sections' })).getByRole('tab', { name: 'Ratings', selected: true })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Candidates', selected: true })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Show ratings anyway' }));
     expect(await screen.findByRole('table', { name: 'Ratings side by side' })).toBeTruthy();
   });
 

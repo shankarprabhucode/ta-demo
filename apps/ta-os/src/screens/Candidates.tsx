@@ -104,6 +104,7 @@ export function Candidates({
   initialApplicationId,
   initialTab,
   onOpenApplication,
+  onOpenScorecard,
 }: {
   data: TaOsData;
   requisitionId: string;
@@ -112,6 +113,8 @@ export function Candidates({
   initialApplicationId: string | null;
   /** Ratings links open a candidate on this tab; with no candidate given, the first one waiting for an outcome. */
   initialTab?: CandidateTab;
+  /** The signed-in interviewer's own scorecard for a candidate. */
+  onOpenScorecard: (scorecardId: string) => void;
   onOpenApplication: (requisitionId: string, applicationId: string) => void;
 }) {
   const styles = useStyles();
@@ -236,6 +239,7 @@ export function Candidates({
             onUploadResume={() => (setAddError(null), setAdding('resume'))}
             onRemove={() => (setAddError(null), setAdding('remove'))}
             onOpenApplication={onOpenApplication}
+            onOpenScorecard={onOpenScorecard}
           />
         )}
         {home && !chosen && (
