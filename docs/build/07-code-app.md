@@ -7,6 +7,9 @@ rating control and the sticky action bar come from `src/theme.ts` and `src/compo
 current stage and the one primary button. Dates read "Nov 6, 4:17 PM"; events read as sentences; no raw JSON, event
 names or markdown on screen. Ratings are never totalled, averaged or ranked; screening shows evidence, never a score.
 
+- **No Power Apps bar**: `power.config.json` has `appSettings.showHeader: false` (`pa app set-setting --show-header
+  false`), so the player's purple header with Share, settings and full screen is hidden for everyone. Share the app from
+  make.powerapps.com instead. Set it back to `true` and push to show it again.
 - **Top bar** (every page): TA OS, Dashboard · Requisitions · Candidates · Interviews, and "Viewing as {name} · {roles}". Roles are
   worked out per requisition from its hiring manager, recruiter and scorecards. They are labels, not permissions
   (CLAUDE.md rule 6): a person acting on someone else's decision sees whose it is, and the action is logged under their
