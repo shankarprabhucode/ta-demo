@@ -160,6 +160,9 @@ export function RequisitionDialog({
                 <Input value={input.location} maxLength={100} onChange={(_, d) => set({ location: d.value })} />
               </Field>
             </div>
+            <Field label="Posting title" hint="The job title as posted on LinkedIn or the careers site, if it differs. Inbox matches application emails to it.">
+              <Input value={input.postingTitle ?? ''} maxLength={200} onChange={(_, d) => set({ postingTitle: d.value })} />
+            </Field>
             <div className={styles.row}>
               <PersonField label="Hiring manager" people={people} value={input.hiringManagerId} onChange={(hiringManagerId) => set({ hiringManagerId })} />
               <PersonField label="Recruiter" people={people} value={input.recruiterId} onChange={(recruiterId) => set({ recruiterId })} />

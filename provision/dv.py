@@ -54,6 +54,8 @@ CHOICES: dict[str, list[str]] = {
     "Requested action": ["Extract criteria", "Build market brief", "Parse resume", "Run matching", "Build interview kit", "Optimize JD"],
     # A hiring team member's role (ADR 0006): a label, not a permission.
     "Team role": ["Hiring manager", "Recruiter", "Coordinator"],
+    # Inbox intake (ADR 0007): what a watched folder holds, and where each email it brought in stands.
+    "Inbox status": ["Received", "Matched", "Unmatched", "No resume", "Imported", "Already applied", "Dismissed", "Failed"],
 }
 
 

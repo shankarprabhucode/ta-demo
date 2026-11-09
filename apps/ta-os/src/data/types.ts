@@ -80,7 +80,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource, JdDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource, JdDataSource, InboxDataSource {
   currentUserId(): Promise<string | null>;
   /** The signed-in person's display name, for "Viewing as". */
   userName(userId: string): Promise<string | null>;
@@ -130,6 +130,8 @@ export interface RequisitionInput {
   name: string;
   level: string;
   location: string;
+  /** The job title as posted (LinkedIn, the careers site): Inbox intake matches email subjects to it. Empty: the role title. */
+  postingTitle?: string;
   hiringManagerId: string | null;
   recruiterId: string | null;
 }
@@ -150,6 +152,7 @@ export interface RequisitionDetail {
   status: RequisitionStatus | null;
   level: string | null;
   location: string | null;
+  postingTitle?: string | null;
   hiringManagerId: string | null;
   recruiterId: string | null;
   ownerId: string | null;
@@ -607,4 +610,96 @@ export interface JdDataSource {
     result: string;
     message: string;
   }>;
+}
+
+// Inbox intake (ADR 0007)
+
+export const INBOX_STATUSES = ['Received', 'Matched', 'Unmatched', 'No resume', 'Imported', 'Already applied', 'Dismissed', 'Failed'] as const;
+export type InboxStatus = (typeof INBOX_STATUSES)[number];
+
+/** The part of an email a rule looks in. */
+export const RULE_FIELDS = ['subject', 'sender', 'body'] as const;
+export type RuleField = (typeof RULE_FIELDS)[number];
+
+/**
+ * What happens to an email: send it to one requisition, find the requisition whose posting title is in the subject,
+ * leave it under Needs you, or ignore it (never recorded).
+ */
+export const RULE_ACTIONS = ['requisition', 'title', 'person', 'ignore'] as const;
+export type RuleAction = (typeof RULE_ACTIONS)[number];
+
+export interface RuleOutcome {
+  then: RuleAction;
+  /** Only for `requisition`. */
+  requisitionId?: string | null;
+}
+
+export interface InboxRule extends RuleOutcome {
+  field: RuleField;
+  /** Matched in any letter case. */
+  contains: string;
+}
+
+/** A folder's rules (schemas/inbox-rules.v1.json): checked top to bottom, the first match wins, else `otherwise`. */
+export interface InboxRules {
+  version: 1;
+  rules: InboxRule[];
+  otherwise: RuleOutcome;
+}
+
+/** A mailbox folder TA - Inbox intake reads every 5 minutes. */
+export interface InboxSource {
+  id: string;
+  recruiterId: string | null;
+  mailbox: string;
+  folderId: string;
+  /** The folder's path as picked, e.g. "Inbox / LinkedIn applicants". */
+  folder: string;
+  rules: InboxRules;
+  active: boolean;
+  checkedUpTo: string | null;
+  lastRun: string | null;
+}
+
+export interface InboxSourceInput {
+  mailbox: string;
+  folderId: string;
+  folder: string;
+  rules: InboxRules;
+}
+
+/** One email intake read. Synthetic mail only in phase 1 (rule 1). */
+export interface InboxMessage {
+  id: string;
+  subject: string;
+  sender: string | null;
+  receivedAt: string | null;
+  status: InboxStatus | null;
+  detail: string | null;
+  sourceId: string | null;
+  requisitionId: string | null;
+  applicationId: string | null;
+  attachmentName: string | null;
+}
+
+export interface MailFolder {
+  id: string;
+  path: string;
+}
+
+export interface InboxDataSource {
+  /** The signed-in person's own mailbox address, or null when the user record has none. */
+  myMailbox(): Promise<string | null>;
+  /** Every folder of a mailbox, as the signed-in person sees it through Office 365 Outlook. */
+  listMailFolders(mailbox: string): Promise<MailFolder[]>;
+  listInboxSources(): Promise<InboxSource[]>;
+  addInboxSource(input: InboxSourceInput, recruiterId: string | null): Promise<void>;
+  setInboxSourceRules(sourceId: string, rules: InboxRules): Promise<void>;
+  setInboxSourceActive(sourceId: string, active: boolean): Promise<void>;
+  removeInboxSource(sourceId: string): Promise<void>;
+  /** The newest emails first; at most a few hundred. */
+  listInboxMessages(): Promise<InboxMessage[]>;
+  /** Sets the requisition and Matched, which starts TA - Inbox import. Also how a Failed email is tried again. */
+  assignInboxMessage(messageId: string, requisitionId: string): Promise<void>;
+  dismissInboxMessage(messageId: string): Promise<void>;
 }

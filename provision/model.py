@@ -63,6 +63,8 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             # the market brief looks up its data by role title and level, and records the location in its query
             text("Level", 50, required=True),
             text("Location", 100, required=True),
+            # the job title as posted (LinkedIn, the careers site): Inbox intake matches an email's subject to it (ADR 0007)
+            text("Posting title", 200),
             lookup("Current criteria version", "Criteria version"),
             lookup("Current JD version", "JD version"),
             dt("Opened at"),
@@ -166,6 +168,42 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             REQ,
             Col("User", "user", required=True),
             choice("Team role", "Team role"),
+            *COMMON,
+        ],
+    ),
+    # A mailbox folder Inbox intake reads (ADR 0007): configuration, no requisition data, so no parental lookup.
+    # Any number per recruiter, in their own mailbox or a shared one.
+    "Inbox source": (
+        200,
+        [
+            Col("Recruiter", "user", required=True),
+            text("Mailbox", 320, required=True),
+            text("Folder id", 400, required=True),
+            text("Folder", 400),  # the folder's path as the recruiter picked it, for display
+            # what happens to each email (schemas/inbox-rules.v1.json): rules top to bottom, then "otherwise"
+            memo("Rules", 10000),
+            Col("Active", "bool"),
+            dt("Checked up to"),
+            memo("Last run", 4000),
+            *COMMON,
+        ],
+    ),
+    # One email Inbox intake read (ADR 0007). Its Requisition is set when it is matched or assigned; until then it
+    # belongs to no case file. Holds the sender and subject, so synthetic mail only (rule 1).
+    "Inbox message": (
+        400,
+        [
+            lookup("Inbox source", "Inbox source"),
+            REQ,
+            lookup("Candidate", "Candidate"),
+            lookup("Application", "Application"),
+            text("Message id", 400),
+            dt("Received at"),
+            text("Sender", 320),
+            text("Applicant key", 200),  # LinkedIn profile or sender address: how a returning applicant is recognised
+            Col("Attachment", "file", 32768),
+            choice("Inbox status", "Inbox status"),
+            text("Detail", 1000),
             *COMMON,
         ],
     ),
@@ -315,6 +353,8 @@ KEYS: dict[str, list[tuple[str, list[str]]]] = {
     "Application": [("Requisition candidate", ["Requisition", "Candidate"])],
     # A person is on a requisition's team once per role.
     "Hiring team member": [("Requisition user role", ["Requisition", "User", "Team role"])],
+    # An email is read once, however many sources see it.
+    "Inbox message": [("Message id", ["Message id"])],
 }
 
 

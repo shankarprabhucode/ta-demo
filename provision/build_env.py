@@ -3,7 +3,7 @@
 Usage:
     python provision/build_env.py --env-url https://<org>.crm.dynamics.com
     python provision/build_env.py --env-url ... --account you@tenant.onmicrosoft.com
-    python provision/build_env.py --env-url ... --from 4        # start at step 4 (order: 0-6, 9, 7, 10, 11, 8)
+    python provision/build_env.py --env-url ... --from 4        # start at step 4 (order: 0-6, 9, 7, 10, 11, 12, 8)
     python provision/build_env.py --env-url ... --only 5,8      # just these steps
 
 A step that needs something made by hand first (the app, the first prompt, the template flow) is skipped with the
@@ -35,11 +35,12 @@ STEPS = [
     (7, "07_flows.py", "button flows and the Dataverse connection reference"),
     (10, "10_agent.py", "agent tools (Copilot Studio flows)"),
     (11, "11_cards.py", "decision card flows and the Teams connection reference"),
+    (12, "12_inbox.py", "Inbox intake flows and the Outlook connection reference"),
     (8, "08_demo_data.py", "demo requisition, JD v1, candidates, resumes"),
 ]
 
 
-FLOW_STEPS = {7, 10, 11}  # steps that update flows, which turns them off and on again
+FLOW_STEPS = {7, 10, 11, 12}  # steps that update flows, which turns them off and on again
 
 
 def load(file: str):

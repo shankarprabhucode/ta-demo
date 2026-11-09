@@ -23,8 +23,8 @@ make.powerapps.com under the gear icon > Session details > Instance url.
 | | `dv.py` | shared sign-in, Web API client, choices, naming | `data-model/naming.md` | |
 | | `model.py` | every table and column | `data-model/tables.md` | |
 | 0 | `00_preflight.py` | nothing: reads the environment (type, group, connector policy hint), connections, AI Builder, .NET SDK | | prints ACTION lines for what an admin must do |
-| 1 | `01_choices.py` | publisher, solution, 15 global choices | `dv.CHOICES` | |
-| 2 | `02_tables.py` | 18 tables, columns, relationships, the Application and Hiring team alternate keys | `model.TABLES`, `model.KEYS` | |
+| 1 | `01_choices.py` | publisher, solution, 17 global choices | `dv.CHOICES` | |
+| 2 | `02_tables.py` | 20 tables, columns, relationships, the Application, Hiring team and Inbox message alternate keys | `model.TABLES`, `model.KEYS` | |
 | 3 | `03_views_forms.py` | default view and main form per table, Case file subgrids | `FORMS`, `VIEWS`, `SUBGRIDS` | file columns on two forms |
 | 4 | `04_app.py` | navigation and tables of the model-driven app | `NAV` | the empty app, if the API refuses to create it |
 | 5 | `05_market_data.py` | 56 market data points | `evals/synthetic/output/market/datapoints.csv` | |
@@ -33,8 +33,9 @@ make.powerapps.com under the gear icon > Session details > Instance url.
 | 7 | `07_flows.py` | 5 button flows and the Dataverse connection reference (assigned automatically) | `flows/README.md` | a Microsoft Dataverse connection; the connector policy allowing "Perform an unbound action" |
 | 10 | `10_agent.py` | 3 agent tools as Copilot Studio flows: requisition summary, pending decisions, create requisition | `cards/new-requisition.json` | the agent itself, by hand (`docs/build/05-teams-agent-cards.md`) |
 | 11 | `11_cards.py` | 5 decision card flows, the Teams connection reference (assigned automatically) and the `ta_CodeAppUrl` environment variable | `cards/*.json` | a Microsoft Teams connection; the code app pushed (`docs/build/07-code-app.md`) for the candidate card to open it |
+| 12 | `12_inbox.py` | Inbox intake (ADR 0007): `TA - Inbox intake` (every 5 minutes) and `TA - Inbox import`, and the Outlook connection reference `ta_outlook` (assigned automatically) | `docs/adr/0007-inbox-intake.md` | an Office 365 Outlook connection, signed in as the intake account |
 | 8 | `08_demo_data.py` | demo requisition (opened by `ta_Transition`), JD v1, candidates and their applications with resumes; after matching and a kit, two candidates in Interview and synthetic scorecards. `--demo-state` also runs the AI buttons and seeds the decisions in between (logged as demo data) | `evals/synthetic/output` | without `--demo-state`: the clicks, then rerun step 8 for scorecards |
-| | `build_env.py` | runs 0-6, 9, 7, 10, 11, 8 in order, skips what needs a hand first, prints what is left | | |
+| | `build_env.py` | runs 0-6, 9, 7, 10, 11, 12, 8 in order, skips what needs a hand first, prints what is left | | |
 
 ## What a person does once per environment
 

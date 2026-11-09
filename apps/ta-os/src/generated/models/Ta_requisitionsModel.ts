@@ -47,6 +47,7 @@ export interface Ta_requisitionsBase {
   ta_location: string;
   ta_name?: string;
   ta_openedat?: string;
+  ta_postingtitle?: string;
   "ta_recruiter@odata.bind"?: string;
   ta_requestedaction?: Ta_requisitionsta_requestedaction;
   ta_requisitioncode?: string;

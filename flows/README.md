@@ -75,6 +75,21 @@ Automate refuses to save a flow that calls a missing Custom API, so step 7 stops
 Re-running matching: `ta_Screen` retriages an application in an automatic queue (Strong evidence, Mixed, Unclear, Needs
 review). An application a person put in Interview or Hold stays there; the new evidence version still records its triage.
 
+## Inbox intake (ADR 0007, step 12)
+
+| Starts | Table | Flow | Reads | Writes |
+|---|---|---|---|---|
+| every 5 minutes | Inbox source | `TA - Inbox intake` | each active source's rules and folder through Office 365 Outlook "Send an HTTP request" (Graph `/users/<mailbox>/mailFolders/<id>/messages`, received since Checked up to less 10 minutes, 50 at a time) and each new email's attachments | for each email the first matching rule, else the source's "otherwise": Ignore writes nothing (counted in Last run); else one Inbox message per email not seen before (idempotency key: the Internet message id, also the table's alternate key), with the first PDF or image attached, the Applicant key and the matched requisition; status last: Matched, Unmatched or No resume; the source's Checked up to and Last run (or the failed steps) |
+| Inbox status = Matched, with a requisition | Inbox message | `TA - Inbox import` | an earlier Inbox message with the same Applicant key (the returning candidate), the application for that candidate on that requisition | a candidate if new, the application, a resume with the attachment uploaded (which starts `TA - Auto parse resume`); Imported, Already applied, or Failed with the failed steps in Detail |
+
+Assign and Try again in the code app set the requisition and Matched; Dismiss sets Dismissed. Matching is
+deterministic and set per folder in its Rules (`schemas/inbox-rules.v1.json`): a rule's subject, sender or body
+contains its text (any letter case), checked top to bottom; the first match, else "otherwise", sends the email to a
+requisition while it is open, to the one open requisition whose Posting title (or Name) is in the subject, to Needs
+you, or ignores it. A source without rules matches every email by job title. The Applicant key is the LinkedIn
+profile linked in the body, else the sender's address unless it is a no-reply or job-board address. `TA - Inbox intake` uses a second connection reference, `ta_outlook` (Office 365 Outlook), whose account
+must be able to open every watched mailbox.
+
 ## Connection
 
 All five flows share one connection reference, `ta_dataverse` (display name `TA OS Dataverse`), created by the

@@ -60,6 +60,7 @@ export function requisitionProblems(input: RequisitionInput, jd?: JdDraft): stri
   if (input.name.length > 200) problems.push('Role title is at most 200 characters.');
   if (input.level.length > 50) problems.push('Level is at most 50 characters.');
   if (input.location.length > 100) problems.push('Location is at most 100 characters.');
+  if ((input.postingTitle ?? '').length > 200) problems.push('Posting title is at most 200 characters.');
   if (jd) problems.push(...jdProblems(jd));
   return problems;
 }

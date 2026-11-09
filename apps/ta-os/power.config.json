@@ -70,6 +70,15 @@
         "workflowDisplayName": "TA - App record outcome",
         "workflowName": "e6e3b944-9b2a-4ce3-2871-54170eba62b1"
       }
+    },
+    "4faabba5-f410-4e29-94c6-892e3147d440": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_office365",
+      "displayName": "Office 365 Outlook",
+      "dataSources": [
+        "office365"
+      ],
+      "authenticationType": "oauthDelegated",
+      "dataSets": {}
     }
   },
   "databaseReferences": {
@@ -173,6 +182,16 @@
         "hiringteammembers": {
           "entitySetName": "ta_hiringteammembers",
           "logicalName": "ta_hiringteammember",
+          "isHidden": false
+        },
+        "inboxsources": {
+          "entitySetName": "ta_inboxsources",
+          "logicalName": "ta_inboxsource",
+          "isHidden": false
+        },
+        "inboxmessages": {
+          "entitySetName": "ta_inboxmessages",
+          "logicalName": "ta_inboxmessage",
           "isHidden": false
         }
       },

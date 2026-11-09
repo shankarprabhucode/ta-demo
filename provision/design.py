@@ -353,7 +353,7 @@ DESIGNS: dict[str, Design] = {
                 [
                     # What someone opens a requisition to read comes first; the AI-step control sits at the bottom
                     # (the command-bar buttons in docs/build/06 replace the dropdown).
-                    Section("Role", [["Name", "Level"], ["Location", "Opened at"], [None, "Closed at"]]),
+                    Section("Role", [["Name", "Level"], ["Location", "Opened at"], ["Posting title", "Closed at"]]),
                     # The primary hiring manager and recruiter are in the header; everyone else on the team is here.
                     Section("Hiring team", grids=[Grid("Hiring team", "Hiring team member", "Requisition", "req_team")]),
                     Section("Job description", [["Current JD version"]], quick_view=("Current JD version", "jd_text")),

@@ -24,6 +24,13 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   All or Closed, filters by queue and requisition, search by code, sort by ID or longest in queue. Opening an
   application opens its record on that requisition's Candidates tab. Uses the same query as the Dashboard.
 - **Interviews** (`?page=interviews`): the viewer's scorecards across requisitions; opening one opens the scorecard.
+- **Inbox** (`?page=inbox`, ADR 0007): four tabs. Needs you (Unmatched, No resume and Failed, with Assign, Try again
+  and Dismiss), Brought in (matched, imported, already applied, with Open candidate), Dismissed (with Assign for one
+  that has a resume) and Watched folders (Watch a folder: My mailbox or a shared address, a folder picked from the
+  mailbox's real folders through the Office 365 Outlook data source, and its rules; Edit rules, Pause, Resume,
+  Remove). A rule is "Subject, Sender or Body contains <text> → a requisition, find the job title in the subject,
+  Needs you, or Ignore", checked top to bottom, then "Every other email". Assign sets the requisition and Matched,
+  which starts `TA - Inbox import`.
 - **Adding and editing** (what people create in the back office, `docs/build/06`): **New requisition** on Dashboard and
   Requisitions (role title, level, location, hiring manager, recruiter, JD pasted or uploaded; created, opened to Draft
   through `ta_Transition`, and the JD saved, which starts `TA - Auto extract criteria`). An uploaded JD (PDF, PNG, JPG

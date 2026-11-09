@@ -30,6 +30,11 @@ import { Ta_candidatesService } from '../generated/services/Ta_candidatesService
 import { Ta_resumesService } from '../generated/services/Ta_resumesService';
 import { Ta_hiringteammembersService } from '../generated/services/Ta_hiringteammembersService';
 import { Ta_hiringteammembersta_teamrole } from '../generated/models/Ta_hiringteammembersModel';
+import { Ta_inboxmessagesta_inboxstatus } from '../generated/models/Ta_inboxmessagesModel';
+import { Office365OutlookService } from '../generated/services/Office365OutlookService';
+import { Ta_inboxmessagesService } from '../generated/services/Ta_inboxmessagesService';
+import { Ta_inboxsourcesService } from '../generated/services/Ta_inboxsourcesService';
+import { cleanRules, folderPaths, parseRules, type GraphFolder } from '../domain/inbox';
 import { removeBlocker } from '../domain/candidates';
 import { deleteBlocker } from '../domain/requisitions';
 import { Ta_criterionsService } from '../generated/services/Ta_criterionsService';
@@ -47,6 +52,8 @@ import type {
   BriefContent,
   BriefVersionRow,
   JdVersionRow,
+  InboxSource,
+  InboxStatus,
   FindingCategory,
   BoardData,
   HomeData,
@@ -165,8 +172,9 @@ export function createDataverseData(): TaOsData {
       const [req, jd, criteria, brief, kit, candidates, log, cards, kitVersions, team] = await Promise.all([
         Ta_requisitionsService.get(id, {
           select: [
-            'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', '_ta_hiringmanager_value',
-            '_ta_recruiter_value', '_owninguser_value', 'ta_openedat', 'ta_requestedaction', 'ta_lastrun', 'versionnumber',
+            'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', 'ta_postingtitle',
+            '_ta_hiringmanager_value', '_ta_recruiter_value', '_owninguser_value', 'ta_openedat', 'ta_requestedaction', 'ta_lastrun',
+            'versionnumber',
           ],
         }),
         Ta_jdversionsService.getAll({ ...latest, select: ['ta_jdversionid', 'ta_version', 'ta_versionstatus', 'ta_approvedat', '_ta_approvedby_value', 'createdon'] }),
@@ -219,6 +227,7 @@ export function createDataverseData(): TaOsData {
           status: r.ta_status !== undefined ? (Ta_requisitionsta_status[r.ta_status] as RequisitionStatus) : null,
           level: r.ta_level ?? null,
           location: r.ta_location ?? null,
+          postingTitle: r.ta_postingtitle ?? null,
           hiringManagerId: r._ta_hiringmanager_value ?? null,
           recruiterId: r._ta_recruiter_value ?? null,
           ownerId: r._owninguser_value ?? null,
@@ -1149,6 +1158,7 @@ export function createDataverseData(): TaOsData {
           ta_name: input.name.trim(),
           ta_level: input.level.trim(),
           ta_location: input.location.trim(),
+          ...(input.postingTitle?.trim() ? { ta_postingtitle: input.postingTitle.trim() } : {}),
           ta_openedat: new Date().toISOString(),
           ...people(input),
           ta_correlationid: crypto.randomUUID(),
@@ -1170,6 +1180,8 @@ export function createDataverseData(): TaOsData {
           ta_name: input.name.trim(),
           ta_level: input.level.trim(),
           ta_location: input.location.trim(),
+          // Emptied: Inbox matching falls back to the role title.
+          ...(input.postingTitle !== undefined ? { ta_postingtitle: input.postingTitle.trim() || (null as unknown as string) } : {}),
           ...people(input),
         }),
         'the requisition',
@@ -1239,6 +1251,139 @@ export function createDataverseData(): TaOsData {
       return label;
     },
 
+    // Inbox intake (ADR 0007). Sources and the Dismissed or Matched status are not status or queue decisions, so the
+    // app writes them directly; Matched starts TA - Inbox import, which adds the candidate.
+    async myMailbox() {
+      const id = await this.currentUserId();
+      if (!id) return null;
+      const u = unwrap(await SystemusersService.get(guid(id), { select: ['internalemailaddress'] }), 'your user record');
+      return u.internalemailaddress ?? null;
+    },
+
+    async listMailFolders(mailbox) {
+      const base = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mailbox.trim())}/mailFolders`;
+      const get = async (url: string): Promise<GraphFolder[]> => {
+        const res = await Office365OutlookService.HttpRequest(`${url}${url.includes('?') ? '&' : '?'}$top=100&$select=id,displayName,childFolderCount`, 'GET');
+        if (!res.success) throw new Error(res.error?.message ?? 'Outlook refused the request');
+        return ((res.data as { value?: GraphFolder[] } | undefined)?.value ?? []).map((f) => ({ id: f.id, displayName: f.displayName, childFolderCount: f.childFolderCount }));
+      };
+      // Child folders four levels down, which covers any folder a person files applications in.
+      const withChildren = async (folders: GraphFolder[], depth: number): Promise<GraphFolder[]> =>
+        Promise.all(
+          folders.map(async (f) =>
+            depth > 0 && (f.childFolderCount ?? 0) > 0 ? { ...f, children: await withChildren(await get(`${base}/${encodeURIComponent(f.id)}/childFolders`), depth - 1) } : f,
+          ),
+        );
+      return folderPaths(await withChildren(await get(base), 4));
+    },
+
+    async listInboxSources() {
+      const rows = unwrap(
+        await Ta_inboxsourcesService.getAll({
+          select: ['ta_inboxsourceid', '_ta_recruiter_value', 'ta_mailbox', 'ta_folderid', 'ta_folder', 'ta_rules', 'ta_active', 'ta_checkedupto', 'ta_lastrun'],
+          filter: 'statecode eq 0',
+          orderBy: ['createdon asc'],
+        }),
+        'watched folders',
+      );
+      return rows.map(
+        (r): InboxSource => ({
+          id: r.ta_inboxsourceid,
+          recruiterId: r._ta_recruiter_value ?? null,
+          mailbox: r.ta_mailbox ?? '',
+          folderId: r.ta_folderid ?? '',
+          folder: r.ta_folder ?? r.ta_folderid ?? '',
+          rules: parseRules(r.ta_rules),
+          active: r.ta_active === true,
+          checkedUpTo: r.ta_checkedupto ?? null,
+          lastRun: r.ta_lastrun ?? null,
+        }),
+      );
+    },
+
+    async addInboxSource(input, recruiterId) {
+      const week = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+      unwrap(
+        await Ta_inboxsourcesService.create({
+          statecode: 0,
+          ta_name: `${input.folder} in ${input.mailbox}`.slice(0, 200),
+          ta_mailbox: input.mailbox.trim(),
+          ta_folderid: input.folderId,
+          ta_folder: input.folder.slice(0, 400),
+          ta_rules: JSON.stringify(cleanRules(input.rules)),
+          ta_active: true,
+          // The first read takes the last 7 days of mail; after that, only what is newer.
+          ta_checkedupto: week,
+          ...(recruiterId ? { 'ta_recruiter@odata.bind': `/systemusers(${guid(recruiterId)})` } : {}),
+          ta_correlationid: crypto.randomUUID(),
+        } as Parameters<typeof Ta_inboxsourcesService.create>[0]),
+        'the watched folder',
+      );
+    },
+
+    async setInboxSourceRules(sourceId, rules) {
+      unwrap(await Ta_inboxsourcesService.update(guid(sourceId), { ta_rules: JSON.stringify(cleanRules(rules)) }), 'the folder rules');
+    },
+
+    async setInboxSourceActive(sourceId, active) {
+      unwrap(await Ta_inboxsourcesService.update(guid(sourceId), { ta_active: active }), 'the watched folder');
+    },
+
+    async removeInboxSource(sourceId) {
+      unwrap(await Ta_inboxsourcesService.delete(guid(sourceId)), 'the watched folder');
+    },
+
+    async listInboxMessages() {
+      const rows = unwrap(
+        await Ta_inboxmessagesService.getAll({
+          select: [
+            'ta_inboxmessageid', 'ta_name', 'ta_sender', 'ta_receivedat', 'ta_inboxstatus', 'ta_detail', '_ta_inboxsource_value',
+            '_ta_requisition_value', '_ta_application_value', 'ta_attachment_name',
+          ],
+          filter: 'statecode eq 0',
+          orderBy: ['ta_receivedat desc'],
+          top: 300,
+        }),
+        'inbox emails',
+      );
+      return rows.map((r) => {
+        const row = r as typeof r & { ta_attachment_name?: string };
+        return {
+          id: row.ta_inboxmessageid,
+          subject: row.ta_name ?? '',
+          sender: row.ta_sender ?? null,
+          receivedAt: row.ta_receivedat ?? null,
+          status: row.ta_inboxstatus !== undefined ? (Ta_inboxmessagesta_inboxstatus[row.ta_inboxstatus] as InboxStatus) : null,
+          detail: row.ta_detail ?? null,
+          sourceId: row._ta_inboxsource_value ?? null,
+          requisitionId: row._ta_requisition_value ?? null,
+          applicationId: row._ta_application_value ?? null,
+          attachmentName: row.ta_attachment_name || null,
+        };
+      });
+    },
+
+    async assignInboxMessage(messageId, requisitionId) {
+      unwrap(
+        await Ta_inboxmessagesService.update(guid(messageId), {
+          'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
+          ta_inboxstatus: choiceValue(Ta_inboxmessagesta_inboxstatus, 'Matched'),
+          ta_detail: 'Assigned in TA OS; adding the candidate',
+        } as Parameters<typeof Ta_inboxmessagesService.update>[1]),
+        'the email',
+      );
+    },
+
+    async dismissInboxMessage(messageId) {
+      unwrap(
+        await Ta_inboxmessagesService.update(guid(messageId), {
+          ta_inboxstatus: choiceValue(Ta_inboxmessagesta_inboxstatus, 'Dismissed'),
+          ta_detail: 'Dismissed in TA OS',
+        }),
+        'the email',
+      );
+    },
+
     // The hiring team (ADR 0006) is not a status or queue decision, so the app writes it directly, as it writes
     // applications. The alternate key refuses a person twice in one role.
     async addTeamMember(requisitionId, userId, role) {
@@ -1285,6 +1430,11 @@ export function createDataverseData(): TaOsData {
       }
     },
   };
+}
+
+/** A choice's number from its label, for the generated enums (value -> label). */
+function choiceValue<E extends Record<number, string>>(choice: E, label: string): keyof E & number {
+  return Number(Object.entries(choice).find(([, l]) => l === label)![0]) as keyof E & number;
 }
 
 function teamRoleValue(role: TeamRole): Ta_hiringteammembersta_teamrole {

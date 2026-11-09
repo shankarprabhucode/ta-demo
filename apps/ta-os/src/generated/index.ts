@@ -5,6 +5,7 @@
 
 // Models
 export * as CommonModels from './models/CommonModels';
+export * as Office365OutlookModel from './models/Office365OutlookModel';
 export * as SystemusersModel from './models/SystemusersModel';
 export * as TA_AppJDdecisionModel from './models/TA_AppJDdecisionModel';
 export * as TA_AppbriefacknowledgeModel from './models/TA_AppbriefacknowledgeModel';
@@ -20,6 +21,8 @@ export * as Ta_criterionsModel from './models/Ta_criterionsModel';
 export * as Ta_evidenceitemsModel from './models/Ta_evidenceitemsModel';
 export * as Ta_evidenceversionsModel from './models/Ta_evidenceversionsModel';
 export * as Ta_hiringteammembersModel from './models/Ta_hiringteammembersModel';
+export * as Ta_inboxmessagesModel from './models/Ta_inboxmessagesModel';
+export * as Ta_inboxsourcesModel from './models/Ta_inboxsourcesModel';
 export * as Ta_interviewkitsModel from './models/Ta_interviewkitsModel';
 export * as Ta_jdversionsModel from './models/Ta_jdversionsModel';
 export * as Ta_kitquestionsModel from './models/Ta_kitquestionsModel';
@@ -33,6 +36,7 @@ export * as Ta_scorecardsModel from './models/Ta_scorecardsModel';
 export * as WhoAmIModel from './models/WhoAmIModel';
 
 // Services
+export * from './services/Office365OutlookService';
 export * from './services/SystemusersService';
 export * from './services/TA_AppJDdecisionService';
 export * from './services/TA_AppbriefacknowledgeService';
@@ -48,6 +52,8 @@ export * from './services/Ta_criterionsService';
 export * from './services/Ta_evidenceitemsService';
 export * from './services/Ta_evidenceversionsService';
 export * from './services/Ta_hiringteammembersService';
+export * from './services/Ta_inboxmessagesService';
+export * from './services/Ta_inboxsourcesService';
 export * from './services/Ta_interviewkitsService';
 export * from './services/Ta_jdversionsService';
 export * from './services/Ta_kitquestionsService';

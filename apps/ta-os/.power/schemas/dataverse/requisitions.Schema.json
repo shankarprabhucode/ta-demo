@@ -443,6 +443,14 @@
           "x-ms-dataverse-type": "DateTimeType",
           "x-ms-schema-name": "ta_openedat"
         },
+        "ta_postingtitle": {
+          "type": "string",
+          "title": "Posting title",
+          "x-ms-dataverse-attribute": "ta_postingtitle",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_postingtitle",
+          "maxLength": 200
+        },
         "ta_recruiter": {
           "type": "string",
           "title": "Recruiter",

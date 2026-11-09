@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Inbox source rules (ta_inboxsource.ta_rules, ADR 0007): checked top to bottom by TA - Inbox intake, the first match wins, else otherwise",
+  "type": "object",
+  "required": ["version", "rules", "otherwise"],
+  "additionalProperties": false,
+  "$defs": {
+    "outcome": {
+      "type": "object",
+      "required": ["then"],
+      "properties": {
+        "then": {
+          "description": "requisition: to requisitionId; title: the one open requisition whose posting title is in the subject; person: Needs you; ignore: not recorded",
+          "enum": ["requisition", "title", "person", "ignore"]
+        },
+        "requisitionId": { "type": ["string", "null"], "format": "uuid" }
+      },
+      "if": { "properties": { "then": { "const": "requisition" } } },
+      "then": { "required": ["requisitionId"] }
+    }
+  },
+  "properties": {
+    "version": { "const": 1 },
+    "rules": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "allOf": [{ "$ref": "#/$defs/outcome" }],
+        "type": "object",
+        "required": ["field", "contains"],
+        "properties": {
+          "field": { "enum": ["subject", "sender", "body"] },
+          "contains": { "type": "string", "minLength": 1, "maxLength": 200, "description": "matched in any letter case" },
+          "then": true,
+          "requisitionId": true
+        },
+        "additionalProperties": false
+      }
+    },
+    "otherwise": {
+      "allOf": [{ "$ref": "#/$defs/outcome" }],
+      "type": "object",
+      "properties": { "then": true, "requisitionId": true },
+      "additionalProperties": false
+    }
+  }
+}

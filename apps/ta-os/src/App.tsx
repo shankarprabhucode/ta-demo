@@ -15,6 +15,7 @@ import { AllCandidates } from './screens/AllCandidates';
 import { Candidates } from './screens/Candidates';
 import { CriteriaReview } from './screens/CriteriaReview';
 import { Dashboard } from './screens/Dashboard';
+import { Inbox } from './screens/Inbox';
 import { Interviews } from './screens/Interviews';
 import { JdReview } from './screens/JdReview';
 import { KitReview } from './screens/KitReview';
@@ -86,7 +87,7 @@ export interface LaunchParams {
   scorecardId?: string | null;
   /**
    * Which page to open. With a requisition: home (default), jd, criteria, market, queues, candidates, kit, ratings, activity or scorecards.
-   * Without one: dashboard (default), requisitions, candidates or interviews.
+   * Without one: dashboard (default), requisitions, candidates, interviews or inbox.
    */
   page?: string | null;
   /** Dataverse URL, for links to the model-driven back office. */
@@ -106,13 +107,14 @@ const TABS: [Page, string][] = [
   ['ratings', 'Ratings'],
   ['activity', 'Activity'],
 ];
-type Section = 'dashboard' | 'requisitions' | 'candidates' | 'interviews';
-const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'candidates', 'interviews'];
+type Section = 'dashboard' | 'requisitions' | 'candidates' | 'interviews' | 'inbox';
+const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'candidates', 'interviews', 'inbox'];
 const NAV: [Section, string][] = [
   ['dashboard', 'Dashboard'],
   ['requisitions', 'Requisitions'],
   ['candidates', 'Candidates'],
   ['interviews', 'Interviews'],
+  ['inbox', 'Inbox'],
 ];
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
@@ -200,7 +202,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
     if (kind !== 'delete' && people.length === 0) setPeople(await data.listPeople().catch(() => []));
     if (kind === 'edit' && reqId) {
       const r = (await data.loadHome(reqId)).requisition;
-      setDialog({ kind, initial: { name: r.name, level: r.level ?? '', location: r.location ?? '', hiringManagerId: r.hiringManagerId, recruiterId: r.recruiterId } });
+      setDialog({ kind, initial: { name: r.name, level: r.level ?? '', location: r.location ?? '', postingTitle: r.postingTitle ?? '', hiringManagerId: r.hiringManagerId, recruiterId: r.recruiterId } });
       return;
     }
     setDialog({ kind, initial: { name: '', level: '', location: '', hiringManagerId: actorId, recruiterId: null } });
@@ -274,7 +276,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           <div className={styles.reqInner}>
             <button type="button" className={styles.back} onClick={() => setReqId(null)}>
               <ArrowLeft16Regular aria-hidden />
-              {section === 'requisitions' ? 'All requisitions' : section === 'candidates' ? 'All candidates' : section === 'interviews' ? 'My interviews' : 'Dashboard'}
+              {section === 'requisitions' ? 'All requisitions' : section === 'candidates' ? 'All candidates' : section === 'interviews' ? 'My interviews' : section === 'inbox' ? 'Inbox' : 'Dashboard'}
             </button>
             <div className={styles.titleRow}>
               <h1 className={styles.h1}>{shownReq ? `${shownReq.code} ${shownReq.name}` : ''}</h1>
@@ -368,6 +370,9 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       )}
       {!reqId && requisitions && section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} onNew={() => void openDialog('new')} />}
       {!reqId && requisitions && section === 'candidates' && <AllCandidates data={data} reloadKey={reloadKey} onOpen={(r, c) => openCandidate(r, c)} />}
+      {!reqId && requisitions && section === 'inbox' && (
+        <Inbox data={data} actorId={actorId} reloadKey={reloadKey} requisitions={requisitions} onOpenApplication={(r, c) => openCandidate(r, c)} />
+      )}
       {!reqId && requisitions && section === 'interviews' && <Interviews data={data} actorId={actorId} reloadKey={reloadKey} onOpen={openScorecard} />}
       {reqId && page === 'home' && (
         <RequisitionHome

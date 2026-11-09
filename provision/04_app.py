@@ -33,6 +33,7 @@ NAV: list[tuple[str, list[tuple[str, ...]]]] = [
         ],
     ),
     ("Reference", [("Market data", "Market data point"), ("Activity log", "Activity log")]),
+    ("Inbox", [("Inbox messages", "Inbox message"), ("Inbox sources", "Inbox source")]),
 ]
 
 # App-level overrides of Microsoft's AI form features. Off: no TA OS form is filled from pasted text or dropped files

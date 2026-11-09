@@ -1,6 +1,6 @@
 # Tables
 
-Eighteen tables in creation order. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. The one exception is Application's Candidate lookup, Referential with **restrict delete**: a candidate with applications cannot be deleted. Candidate is the only table without a Requisition lookup, because it holds no requisition data (ADR 0005). No column security. `provision/02_tables.py` creates all of this from the same definitions.
+Twenty tables in creation order. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. The one exception is Application's Candidate lookup, Referential with **restrict delete**: a candidate with applications cannot be deleted. Candidate and Inbox source are the only tables without a Requisition lookup, because they hold no requisition data (ADR 0005, ADR 0007); an Inbox message gets its Requisition when it is matched. No column security. `provision/02_tables.py` creates all of this from the same definitions.
 
 ---
 
@@ -17,6 +17,7 @@ Eighteen tables in creation order. Column types are Dataverse designer types. Ev
 | Recruiter | Lookup User | The primary recruiter |
 | Level | Text 50 | Required on the form: the market brief looks up data by role title and level |
 | Location | Text 100 | Required on the form |
+| Posting title | Text 200 | The job title as posted (LinkedIn, the careers site); Inbox intake matches an email subject to it, or to the Name when empty (ADR 0007) |
 | Current criteria version | Lookup Criteria version | Set at lock |
 | Current JD version | Lookup JD version | Set at JD approval |
 | Opened at | Date and time | |
@@ -316,9 +317,52 @@ Alternate key `ta_requisitionuserrole`: Requisition + User + Team role.
 
 ---
 
+## Inbox (ADR 0007)
+
+### 19. Inbox source (`ta_inboxsource`)
+
+A mailbox folder `TA - Inbox intake` reads every 5 minutes. Configuration, written by the code app (Inbox > Watched folders). No Requisition lookup.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 200 | `<folder> in <mailbox>` |
+| Recruiter | Lookup User | Required: who added it |
+| Mailbox | Text 320 | Required: the recruiter's own address or a shared mailbox |
+| Folder id | Text 400 | Required: the Microsoft Graph mail folder id |
+| Folder | Text 400 | The path as picked, e.g. `Inbox / LinkedIn applicants` |
+| Rules | Multiline text 10000 | JSON, `schemas/inbox-rules.v1.json`: what happens to each email. Rules (subject, sender or body contains a text) checked top to bottom, the first match wins, then "otherwise". Each sends the email to a requisition, finds the requisition by the job title in the subject, leaves it under Needs you, or ignores it. Empty: every email by job title |
+| Active | Yes/No | Paused folders are not read |
+| Checked up to | Date and time | Mail received after this is read next; set to 7 days back when the source is added |
+| Last run | Multiline text 4000 | `Read N emails at ...` or the failure |
+| Correlation id | Text 64 | |
+
+### 20. Inbox message (`ta_inboxmessage`)
+
+One email intake read. Holds the sender and subject, so synthetic mail only in phase 1 (rule 1).
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 400 | The subject |
+| Inbox source | Lookup Inbox source | Referential |
+| Requisition | Lookup Requisition | Parental; empty until matched or assigned |
+| Candidate | Lookup Candidate | Set by `TA - Inbox import` |
+| Application | Lookup Application | Set by `TA - Inbox import` |
+| Message id | Text 400 | The Internet message id |
+| Received at | Date and time | |
+| Sender | Text 320 | |
+| Applicant key | Text 200 | `linkedin:<profile>` when the body links a LinkedIn profile, else `email:<sender>` unless the sender is a no-reply address: how a returning applicant is recognised, kept here and never on Candidate |
+| Attachment | File | The first PDF or image attached |
+| Inbox status | Choice: Inbox status | Received, Matched, Unmatched, No resume, Imported, Already applied, Dismissed, Failed |
+| Detail | Text 1000 | What happened, or the failure |
+| Correlation id | Text 64 | |
+
+Alternate key `ta_messageid`: Message id.
+
+---
+
 ## Checklist
 
 - [ ] Global choices created
-- [ ] Tables 1 to 18, each but Candidate with a parental Requisition lookup
+- [ ] Tables 1 to 20, each but Candidate and Inbox source with a parental Requisition lookup
 - [ ] Market data points loaded
 - [ ] Auditing turned on for the environment (one switch, optional for the demo)

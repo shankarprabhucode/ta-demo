@@ -14,6 +14,8 @@ import type {
   ScorecardItemRow,
   ScorecardRow,
   HomeData,
+  InboxMessage,
+  InboxSource,
   LogRow,
   Queue,
   QueueState,
@@ -35,7 +37,7 @@ export function createFakeData(): TaOsData {
   ];
   let status: RequisitionStatus = 'Interviewing';
   // REQ-0001's details, editable from the requisition header.
-  const detail = { name: 'Platform Engineer (synthetic)', level: 'Senior', location: 'Toronto', hiringManagerId: 'u1', recruiterId: 'u2' };
+  const detail = { name: 'Platform Engineer (synthetic)', level: 'Senior', location: 'Toronto', postingTitle: '', hiringManagerId: 'u1', recruiterId: 'u2' };
   const board: BoardData = {
     applications: [
       { id: 'c1', candidateId: 'p1', code: 'C-0001', queue: 'Strong evidence', currentEvidenceVersionId: 'e1', rowVersion: '1' },
@@ -78,6 +80,43 @@ export function createFakeData(): TaOsData {
     { ...entry('l3', 'Decision', 'LockCriteria', null, null, 'u1', 'Card', '2026-11-02T10:00:00Z'), artifact: 'Criteria version', artifactVersion: 1 },
     entry('l4', 'Transition', 'StartScreening', 'Criteria locked', 'Screening', 'u2', 'Flow', '2026-11-03T11:00:00Z'),
   ];
+  // Inbox intake (ADR 0007): one watched folder and the synthetic emails it brought in.
+  const inboxSources: InboxSource[] = [
+    {
+      id: 's1',
+      recruiterId: 'u2',
+      mailbox: 'recruiter1@demo.test',
+      folderId: 'f-linkedin',
+      folder: 'Inbox / LinkedIn applicants',
+      rules: {
+        version: 1,
+        rules: [
+          { field: 'subject', contains: 'New application', then: 'title' },
+          { field: 'sender', contains: 'microsoft.com', then: 'ignore' },
+        ],
+        otherwise: { then: 'person' },
+      },
+      active: true,
+      checkedUpTo: '2026-11-08T10:00:00Z',
+      lastRun: 'Read 3 emails at 2026-11-08T10:00:00Z',
+    },
+  ];
+  const inboxMessage = (over: Partial<InboxMessage> & { id: string; subject: string }): InboxMessage => ({
+    sender: 'jobs-noreply@linkedin.example',
+    receivedAt: '2026-11-08T09:00:00Z',
+    status: 'Imported',
+    detail: null,
+    sourceId: 's1',
+    requisitionId: null,
+    applicationId: null,
+    attachmentName: 'resume.pdf',
+    ...over,
+  });
+  const inboxMessages: InboxMessage[] = [
+    inboxMessage({ id: 'm1', subject: 'New application: Platform Engineer from Synthetic Applicant 7', requisitionId: 'r1', applicationId: 'c1', detail: 'Added C-0001 to REQ-0001' }),
+    inboxMessage({ id: 'm2', subject: 'New application: Cloud Specialist from Synthetic Applicant 8', status: 'Unmatched', receivedAt: '2026-11-08T09:30:00Z', detail: 'No single open requisition matches the subject: assign one' }),
+    inboxMessage({ id: 'm3', subject: 'New application: Platform Engineer from Synthetic Applicant 9', status: 'No resume', attachmentName: null, receivedAt: '2026-11-08T09:45:00Z', requisitionId: 'r1', detail: 'No PDF or image attached' }),
+  ];
   const home = (): HomeData => ({
     requisition: {
       id: 'r1',
@@ -86,6 +125,7 @@ export function createFakeData(): TaOsData {
       status,
       level: detail.level,
       location: detail.location,
+      postingTitle: detail.postingTitle || null,
       hiringManagerId: detail.hiringManagerId,
       recruiterId: detail.recruiterId,
       ownerId: 'u1',
@@ -471,6 +511,43 @@ export function createFakeData(): TaOsData {
       if (scorecards.some((c) => c.applicationId === id)) throw new Error('Interviewers are assigned. Remove their pending scorecards first, or put the application on hold.');
       if (a.queue && a.queue !== 'Unscreened') throw new Error(`It has been screened (${a.queue}). Put it on hold or record a Close outcome instead, with a reason.`);
       board.applications.splice(board.applications.indexOf(a), 1);
+    },
+    myMailbox: async () => 'hr.manager1@demo.test',
+    listMailFolders: async (mailbox) => {
+      if (!mailbox.endsWith('@demo.test')) throw new Error('You do not have access to that mailbox.');
+      return [
+        { id: 'f-inbox', path: 'Inbox' },
+        { id: 'f-linkedin', path: 'Inbox / LinkedIn applicants' },
+        { id: 'f-referrals', path: 'Inbox / Referrals' },
+        { id: 'f-archive', path: 'Archive' },
+      ];
+    },
+    listInboxSources: async () => structuredClone(inboxSources),
+    addInboxSource: async (input, recruiterId) => {
+      inboxSources.push({ id: `s${inboxSources.length + 10}`, recruiterId, ...input, active: true, checkedUpTo: null, lastRun: null });
+    },
+    setInboxSourceRules: async (id, rules) => {
+      const s = inboxSources.find((x) => x.id === id);
+      if (s) s.rules = structuredClone(rules);
+    },
+    setInboxSourceActive: async (id, active) => {
+      const s = inboxSources.find((x) => x.id === id);
+      if (s) s.active = active;
+    },
+    removeInboxSource: async (id) => {
+      const i = inboxSources.findIndex((x) => x.id === id);
+      if (i >= 0) inboxSources.splice(i, 1);
+    },
+    listInboxMessages: async () => structuredClone(inboxMessages),
+    assignInboxMessage: async (id, requisitionId) => {
+      const m = inboxMessages.find((x) => x.id === id);
+      if (!m?.attachmentName) throw new Error('This email has no resume to add.');
+      // The real app's TA - Inbox import does this a few seconds later.
+      Object.assign(m, { requisitionId, status: 'Imported', detail: 'Added C-0099 (synthetic)', applicationId: 'c1' });
+    },
+    dismissInboxMessage: async (id) => {
+      const m = inboxMessages.find((x) => x.id === id);
+      if (m) m.status = 'Dismissed';
     },
     loadBoard: async () => structuredClone(board),
     readQueue: async (id): Promise<QueueState> => {

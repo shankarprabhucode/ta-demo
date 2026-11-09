@@ -766,3 +766,92 @@ describe('Requisitions list', () => {
     expect(await screen.findByRole('table', { name: 'Requisitions' })).toBeTruthy();
   });
 });
+
+describe('Inbox', () => {
+  function renderInbox() {
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <App data={createFakeData()} launch={{ reqId: null, applicationId: null, page: 'inbox' }} />
+      </FluentProvider>,
+    );
+  }
+
+  it('assigns an unmatched email, dismisses one without a resume, and keeps each in its own tab', async () => {
+    renderInbox();
+    expect(await screen.findByRole('tab', { name: 'Needs you (2)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Brought in (1)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Dismissed (0)' })).toBeTruthy();
+    const unmatched = await screen.findByRole('row', { name: /Cloud Specialist/ });
+    expect(within(unmatched).getByText('Unmatched')).toBeTruthy();
+    // No resume: nothing to import, so only Dismiss.
+    const noResume = screen.getByRole('row', { name: /Synthetic Applicant 9/ });
+    expect(within(noResume).queryByRole('button', { name: 'Assign' })).toBeNull();
+
+    const assign = within(unmatched).getByRole('button', { name: 'Assign' }) as HTMLButtonElement;
+    expect(assign.disabled).toBe(true);
+    fireEvent.change(within(unmatched).getByRole('combobox'), { target: { value: 'r1' } });
+    fireEvent.click(assign);
+    expect(await screen.findByText(/Assigned to REQ-0001 Platform Engineer/)).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: 'Needs you (1)' })).toBeTruthy();
+
+    fireEvent.click(within(screen.getByRole('row', { name: /Synthetic Applicant 9/ })).getByRole('button', { name: 'Dismiss' }));
+    expect(await screen.findByText(/^Dismissed. Nothing was added/)).toBeTruthy();
+    expect(await screen.findByText('Nothing waiting.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Dismissed (1)' }));
+    const dismissed = await screen.findByRole('row', { name: /Synthetic Applicant 9/ });
+    expect(within(dismissed).queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Brought in (2)' }));
+    expect(await screen.findByRole('row', { name: /Cloud Specialist/ })).toBeTruthy();
+  });
+
+  it('watches a folder picked from the mailbox, refuses it twice, and pauses it', async () => {
+    renderInbox();
+    fireEvent.click(await screen.findByRole('tab', { name: /Watched folders/ }));
+    const linkedin = await screen.findByRole('row', { name: 'Inbox / LinkedIn applicants in recruiter1@demo.test' });
+    expect(
+      within(linkedin).getByText('Subject contains "New application" → find the job title in the subject; Sender contains "microsoft.com" → ignore; otherwise Needs you'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Watch a folder' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('hr.manager1@demo.test')).toBeTruthy();
+    const folder = await within(dialog).findByRole('combobox', { name: /Folder/ });
+    await within(dialog).findByRole('option', { name: 'Inbox / Referrals' });
+    fireEvent.change(folder, { target: { value: 'f-referrals' } });
+    // A rule with no text is refused; with text and a requisition it is saved.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add rule' }));
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Rule 1 then' }), { target: { value: 'req:r1' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Watch folder' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Rule 1: say what the subject contains.');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Rule 1 text' }), { target: { value: 'Platform' } });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Every other email then' }), { target: { value: 'ignore' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Watch folder' }));
+    const added = await screen.findByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' });
+    expect(within(added).getByText('Subject contains "Platform" → REQ-0001 Platform Engineer (synthetic); otherwise ignore')).toBeTruthy();
+
+    // Edit rules: drop the rule, so every email is matched by its job title.
+    fireEvent.click(within(added).getByRole('button', { name: 'Edit rules' }));
+    const edit = await screen.findByRole('dialog');
+    fireEvent.click(within(edit).getByRole('button', { name: 'Remove rule 1' }));
+    fireEvent.change(within(edit).getByRole('combobox', { name: 'Every other email then' }), { target: { value: 'title' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save rules' }));
+    expect(await screen.findByText(/^Rules for Inbox \/ Referrals saved/)).toBeTruthy();
+    expect(
+      await within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).findByText('Every email → find the job title in the subject'),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Watch a folder' }));
+    const again = await screen.findByRole('dialog');
+    await within(again).findByRole('option', { name: 'Inbox / Referrals' });
+    fireEvent.change(within(again).getByRole('combobox', { name: /Folder/ }), { target: { value: 'f-referrals' } });
+    fireEvent.click(within(again).getByRole('button', { name: 'Watch folder' }));
+    expect(within(again).getByRole('alert').textContent).toBe('Inbox / Referrals in hr.manager1@demo.test is already watched.');
+    fireEvent.click(within(again).getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByRole('button', { name: 'Pause' }));
+    expect(await screen.findByText('Inbox / Referrals paused.')).toBeTruthy();
+    await waitFor(() =>
+      expect(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByText('Paused')).toBeTruthy(),
+    );
+  });
+});
