@@ -1,6 +1,6 @@
 import { Body1, Button, Caption1, Field, MessageBar, MessageBarBody, Select, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { ArrowUpload16Regular, Delete16Regular, Dismiss16Regular, PersonAdd20Regular, PersonArrowRight20Regular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft16Regular, ArrowUpload16Regular, ChevronLeft16Regular, ChevronRight16Regular, Delete16Regular, PersonAdd20Regular, PersonArrowRight20Regular } from '@fluentui/react-icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AddCandidateDialog, AddExistingDialog, NewResumeDialog, RemoveApplicationDialog } from '../components/candidates/AddCandidateDialog';
 import { SectionCard } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
@@ -32,8 +32,19 @@ import { publishedKitVersion } from '../domain/work';
 const useStyles = makeStyles({
   toolbar: { display: 'flex', alignItems: 'flex-end', gap: tokens.spacingHorizontalL, flexWrap: 'wrap' },
   add: { marginLeft: 'auto', display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
-  split: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', alignItems: 'start' },
-  splitOpen: { gridTemplateColumns: 'minmax(0, 1fr) minmax(360px, 460px)', '@media (max-width: 1100px)': { gridTemplateColumns: 'minmax(0, 1fr)' } },
+  crumbs: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
+  spacer: { flex: 1 },
+  header: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, padding: '20px 24px' },
+  h1: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0 },
+  // The evidence and the video interview get the room; the people and the history sit beside them.
+  columns: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 3fr) minmax(320px, 2fr)',
+    gap: '20px',
+    alignItems: 'start',
+    '@media (max-width: 1100px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
+  },
+  column: { display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 },
   scroll: { overflowX: 'auto' },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: '14px' },
   th: {
@@ -201,7 +212,26 @@ export function Candidates({
           </MessageBar>
         )}
         {!home && !error && <Spinner label="Loading candidates" />}
-        {home && (
+        {home && chosen && (
+          <CandidateRecord
+            line={chosen}
+            home={home}
+            board={board}
+            position={{ index: lines.indexOf(chosen), total: lines.length }}
+            onStep={(step) => setOpen(lines[lines.indexOf(chosen) + step]?.id ?? chosen.id)}
+            others={otherApplications(all, chosen.candidateId, requisitionId)}
+            videos={videos.filter((v) => v.applicationId === chosen.id)}
+            busy={busy}
+            onWithdrawVideo={(v) => (setAddError(null), setWithdrawing(v), setAdding('withdraw'))}
+            onUploadResume={() => (setAddError(null), setAdding('resume'))}
+            onRemove={() => (setAddError(null), setAdding('remove'))}
+            onOpenApplication={onOpenApplication}
+            onClose={() => setOpen(null)}
+            onOpenScreening={() => onOpenScreening(chosen.id)}
+            onOpenRatings={onOpenRatings}
+          />
+        )}
+        {home && !chosen && (
           <>
             <div className={styles.toolbar}>
               <Field label="Sort">
@@ -220,80 +250,61 @@ export function Candidates({
                 </Button>
               </div>
             </div>
-            <div className={mergeClasses(styles.split, chosen ? styles.splitOpen : undefined)}>
-              <section className={page.card} aria-label="Candidates">
-                {lines.length === 0 ? (
-                  <Body1 style={{ padding: '20px' }}>No candidates yet. Add a candidate with their resume, or one who applied to another requisition.</Body1>
-                ) : (
-                  <div className={styles.scroll}>
-                    <table className={styles.table}>
-                      <thead>
-                        <tr>
-                          {['Candidate', 'Queue', 'In queue', 'Scorecards', 'Video', 'Outcome', 'Latest activity'].map((h) => (
-                            <th key={h} className={styles.th}>
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {lines.map((l) => (
-                          <tr key={l.id} className={mergeClasses(open === l.id && styles.selected)} aria-label={l.code}>
-                            <td className={styles.td}>
-                              <button type="button" className={styles.open} aria-expanded={open === l.id} onClick={() => setOpen(open === l.id ? null : l.id)}>
-                                {l.code}
-                              </button>
-                            </td>
-                            <td className={styles.td}>
-                              <QueueChip queue={l.queue} size="small" />
-                            </td>
-                            <td className={styles.td}>
-                              <Caption1>{timeInQueue(l.since, now) ?? '—'}</Caption1>
-                            </td>
-                            <td className={styles.td}>
-                              <Caption1>{scorecardStatus(l.cards)}</Caption1>
-                            </td>
-                            <td className={styles.td}>
-                              {latestVideo[l.id] ? <VideoChip status={latestVideo[l.id].status} size="small" /> : <Caption1 className={styles.muted}>—</Caption1>}
-                            </td>
-                            <td className={styles.td}>
-                              {l.outcome ? <Chip kind="human" size="small">{l.outcome.action}</Chip> : <Caption1 className={styles.muted}>None yet</Caption1>}
-                            </td>
-                            <td className={styles.td}>
-                              {l.latest ? (
-                                <div className={styles.cell}>
-                                  <Caption1>{l.latest.sentence}</Caption1>
-                                  <Caption1 className={styles.muted}>{formatWhen(l.latest.at)}</Caption1>
-                                </div>
-                              ) : (
-                                <Caption1 className={styles.muted}>—</Caption1>
-                              )}
-                            </td>
-                          </tr>
+          <section className={page.card} aria-label="Candidates">
+              {lines.length === 0 ? (
+                <Body1 style={{ padding: '20px' }}>No candidates yet. Add a candidate with their resume, or one who applied to another requisition.</Body1>
+              ) : (
+                <div className={styles.scroll}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        {['Candidate', 'Queue', 'In queue', 'Scorecards', 'Video', 'Outcome', 'Latest activity'].map((h) => (
+                          <th key={h} className={styles.th}>
+                            {h}
+                          </th>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
-              {chosen && (
-                <CandidateRecord
-                  line={chosen}
-                  home={home}
-                  board={board}
-                  others={otherApplications(all, chosen.candidateId, requisitionId)}
-                  videos={videos.filter((v) => v.applicationId === chosen.id)}
-                  busy={busy}
-                  onWithdrawVideo={(v) => (setAddError(null), setWithdrawing(v), setAdding('withdraw'))}
-                  onUploadResume={() => (setAddError(null), setAdding('resume'))}
-                  onRemove={() => (setAddError(null), setAdding('remove'))}
-                  onOpenApplication={onOpenApplication}
-                  onClose={() => setOpen(null)}
-                  onOpenScreening={() => onOpenScreening(chosen.id)}
-                  onOpenRatings={onOpenRatings}
-                />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lines.map((l) => (
+                        <tr key={l.id} className={mergeClasses(open === l.id && styles.selected)} aria-label={l.code}>
+                          <td className={styles.td}>
+                            <button type="button" className={styles.open} aria-expanded={open === l.id} onClick={() => setOpen(open === l.id ? null : l.id)}>
+                              {l.code}
+                            </button>
+                          </td>
+                          <td className={styles.td}>
+                            <QueueChip queue={l.queue} size="small" />
+                          </td>
+                          <td className={styles.td}>
+                            <Caption1>{timeInQueue(l.since, now) ?? '—'}</Caption1>
+                          </td>
+                          <td className={styles.td}>
+                            <Caption1>{scorecardStatus(l.cards)}</Caption1>
+                          </td>
+                          <td className={styles.td}>
+                            {latestVideo[l.id] ? <VideoChip status={latestVideo[l.id].status} size="small" /> : <Caption1 className={styles.muted}>—</Caption1>}
+                          </td>
+                          <td className={styles.td}>
+                            {l.outcome ? <Chip kind="human" size="small">{l.outcome.action}</Chip> : <Caption1 className={styles.muted}>None yet</Caption1>}
+                          </td>
+                          <td className={styles.td}>
+                            {l.latest ? (
+                              <div className={styles.cell}>
+                                <Caption1>{l.latest.sentence}</Caption1>
+                                <Caption1 className={styles.muted}>{formatWhen(l.latest.at)}</Caption1>
+                              </div>
+                            ) : (
+                              <Caption1 className={styles.muted}>—</Caption1>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
-            </div>
+            </section>
             <p className={styles.footer}>
               Candidates are shown by ID until the hiring manager records an outcome. Move candidates in Screening; record outcomes in Ratings.
             </p>
@@ -359,6 +370,8 @@ function CandidateRecord({
   line,
   home,
   board,
+  position,
+  onStep,
   others,
   videos,
   busy,
@@ -373,6 +386,9 @@ function CandidateRecord({
   line: ApplicationLine;
   home: HomeData;
   board: Board | null;
+  /** Where this candidate is in the list as sorted, for Previous and Next. */
+  position: { index: number; total: number };
+  onStep: (step: -1 | 1) => void;
   others: ListedApplication[];
   videos: VideoInterview[];
   busy: boolean;
@@ -390,19 +406,46 @@ function CandidateRecord({
   const log = useMemo(() => home.log.filter((l) => l.applicationId === line.id), [home, line.id]);
   const codes = { [line.id]: line.code };
   const blocker = removeBlocker(line);
+  const latestVideo = videos[0] ?? null;
+  const page = usePage();
+  const top = useRef<HTMLDivElement>(null);
+  // Opening a candidate, or stepping to the next one, starts at the top of the page, not where the list was scrolled.
+  useEffect(() => {
+    // A block body: newer browsers return a Promise from scrollIntoView, and an effect may only return a clean-up.
+    top.current?.scrollIntoView?.({ block: 'start' });
+  }, [line.id]);
 
   return (
-    <div className={styles.detail} role="region" aria-label={`Candidate ${line.code}`}>
-      <SectionCard
-        title={
-          <span className={styles.detailHead}>
-            <span className={styles.h2}>{line.code}</span>
-            <QueueChip queue={line.queue} />
-          </span>
-        }
-        label={`${line.code} summary`}
-        aside={<Button appearance="subtle" size="small" icon={<Dismiss16Regular />} aria-label="Close candidate" onClick={onClose} />}
-      >
+    <div ref={top} className={styles.detail} role="region" aria-label={`Candidate ${line.code}`}>
+      <nav className={styles.crumbs} aria-label="Candidate navigation">
+        <Button appearance="subtle" icon={<ArrowLeft16Regular />} onClick={onClose}>
+          Back to candidates
+        </Button>
+        <span className={styles.spacer} />
+        <Caption1 className={styles.muted}>
+          {position.index + 1} of {position.total}
+        </Caption1>
+        <Button appearance="subtle" icon={<ChevronLeft16Regular />} aria-label="Previous candidate" disabled={position.index <= 0} onClick={() => onStep(-1)} />
+        <Button
+          appearance="subtle"
+          icon={<ChevronRight16Regular />}
+          aria-label="Next candidate"
+          disabled={position.index >= position.total - 1}
+          onClick={() => onStep(1)}
+        />
+      </nav>
+      <section className={mergeClasses(page.card, styles.header)} aria-label={`${line.code} summary`}>
+        <div className={styles.detailHead}>
+          <h2 className={styles.h1}>{line.code}</h2>
+          <QueueChip queue={line.queue} />
+          {latestVideo && <VideoChip status={latestVideo.status} />}
+          {line.outcome && <Chip kind="human">{line.outcome.action}</Chip>}
+        </div>
+        <Caption1 className={styles.muted}>
+          {[home.requisition.code, home.requisition.name, `scorecards ${scorecardStatus(line.cards).toLowerCase()}`, line.latest && `last activity ${formatWhen(line.latest.at)}`]
+            .filter(Boolean)
+            .join(' · ')}
+        </Caption1>
         <div className={styles.actions}>
           <Button appearance="secondary" onClick={onOpenScreening}>
             Open in Screening
@@ -422,117 +465,122 @@ function CandidateRecord({
           )}
         </div>
         {blocker && <Caption1 className={styles.muted}>Not removable: {blocker}</Caption1>}
-      </SectionCard>
+      </section>
 
-      <SectionCard title="Screening evidence">
-        {!board && <Spinner size="tiny" label="Loading evidence" />}
-        {screened && (
-          <>
-            {screened.evidenceVersionName && <Caption1 className={styles.muted}>{screened.evidenceVersionName}</Caption1>}
-            {screened.triageReason && (
-              <Text>
-                <Text weight="semibold">Sorted into {screened.queue ?? 'Unscreened'}:</Text> {screened.triageReason}
-              </Text>
-            )}
-            {screened.evidence.length === 0 ? (
-              <Body1 className={styles.muted}>No evidence yet. Run matching for this requisition.</Body1>
-            ) : (
-              <div className={styles.evidence}>
-                {screened.evidence.map((e) => (
-                  <EvidenceItem key={e.criterionId ?? e.criterion} e={e} />
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </SectionCard>
-
-      <SectionCard title="Scorecards">
-        <Caption1 className={styles.muted}>Who is interviewing and whether their scorecard is in. Ratings are in Ratings, side by side.</Caption1>
-        {line.cards.length === 0 ? (
-          <Body1 className={styles.muted}>No interviewers assigned.</Body1>
-        ) : (
-          <ul className={styles.list}>
-            {line.cards.map((c) => (
-              <li key={c.id} className={styles.item}>
-                <Text className={styles.grow}>{(c.interviewerId && home.users[c.interviewerId]) || 'Interviewer not set'}</Text>
-                <Caption1 className={styles.muted}>Kit v{c.kitVersion ?? '?'}</Caption1>
-                {published !== null && c.kitVersion !== null && c.kitVersion !== published && (
-                  <Chip kind="partly" size="small">
-                    Older kit
-                  </Chip>
+      <div className={styles.columns}>
+        <div className={styles.column}>
+          <SectionCard title="Screening evidence">
+            {!board && <Spinner size="tiny" label="Loading evidence" />}
+            {screened && (
+              <>
+                {screened.evidenceVersionName && <Caption1 className={styles.muted}>{screened.evidenceVersionName}</Caption1>}
+                {screened.triageReason && (
+                  <Text>
+                    <Text weight="semibold">Sorted into {screened.queue ?? 'Unscreened'}:</Text> {screened.triageReason}
+                  </Text>
                 )}
-                {c.submitted ? (
-                  <Chip kind="human" size="small">
-                    Submitted
-                  </Chip>
+                {screened.evidence.length === 0 ? (
+                  <Body1 className={styles.muted}>No evidence yet. Run matching for this requisition.</Body1>
                 ) : (
-                  <Chip kind="onTime" size="small">
-                    {c.dueAt ? `Due ${formatDue(c.dueAt)}` : 'No due date'}
-                  </Chip>
+                  <div className={styles.evidence}>
+                    {screened.evidence.map((e) => (
+                      <EvidenceItem key={e.criterionId ?? e.criterion} e={e} />
+                    ))}
+                  </div>
                 )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectionCard>
-
-      <SectionCard title="Video interview">
-        <VideoInterviewSection interviews={videos} users={home.users} busy={busy} onWithdraw={onWithdrawVideo} />
-      </SectionCard>
-
-      <SectionCard title="Outcome">
-        {line.outcome ? (
-          <>
-            <Text>
-              <Text weight="semibold">{line.outcome.action}</Text>, recorded by {line.outcome.by ?? 'the system'} · {formatWhen(line.outcome.at)}
-            </Text>
-            {line.outcome.reason ? (
-              <Text className={styles.reason}>{line.outcome.reason}</Text>
-            ) : (
-              <Chip kind="partly" size="small">
-                No reason recorded
-              </Chip>
+              </>
             )}
-          </>
-        ) : (
-          <Body1 className={styles.muted}>No outcome yet. The hiring manager records it in Ratings once every scorecard is in.</Body1>
-        )}
-      </SectionCard>
+          </SectionCard>
 
-      <SectionCard title="Other applications">
-        <Caption1 className={styles.muted}>
-          The same candidate on other requisitions. Each is screened and decided on its own; nothing from it is used here.
-        </Caption1>
-        {others.length === 0 ? (
-          <Body1 className={styles.muted}>None. Only this requisition.</Body1>
-        ) : (
-          <ul className={styles.list} aria-label="Other applications">
-            {others.map((a) => (
-              <li key={a.id} className={styles.item}>
-                <button type="button" className={mergeClasses(styles.open, styles.grow)} onClick={() => onOpenApplication(a.requisition.id, a.id)}>
-                  {a.requisition.code} {a.requisition.name}
-                </button>
-                <QueueChip queue={a.queue} size="small" />
-                {a.outcome && (
-                  <Chip kind="human" size="small">
-                    {a.outcome.action}
+          <SectionCard title="Video interview">
+            <VideoInterviewSection interviews={videos} users={home.users} busy={busy} onWithdraw={onWithdrawVideo} />
+          </SectionCard>
+        </div>
+        <div className={styles.column}>
+          <SectionCard title="Scorecards">
+            <Caption1 className={styles.muted}>Who is interviewing and whether their scorecard is in. Ratings are in Ratings, side by side.</Caption1>
+            {line.cards.length === 0 ? (
+              <Body1 className={styles.muted}>No interviewers assigned.</Body1>
+            ) : (
+              <ul className={styles.list}>
+                {line.cards.map((c) => (
+                  <li key={c.id} className={styles.item}>
+                    <Text className={styles.grow}>{(c.interviewerId && home.users[c.interviewerId]) || 'Interviewer not set'}</Text>
+                    <Caption1 className={styles.muted}>Kit v{c.kitVersion ?? '?'}</Caption1>
+                    {published !== null && c.kitVersion !== null && c.kitVersion !== published && (
+                      <Chip kind="partly" size="small">
+                        Older kit
+                      </Chip>
+                    )}
+                    {c.submitted ? (
+                      <Chip kind="human" size="small">
+                        Submitted
+                      </Chip>
+                    ) : (
+                      <Chip kind="onTime" size="small">
+                        {c.dueAt ? `Due ${formatDue(c.dueAt)}` : 'No due date'}
+                      </Chip>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          <SectionCard title="Outcome">
+            {line.outcome ? (
+              <>
+                <Text>
+                  <Text weight="semibold">{line.outcome.action}</Text>, recorded by {line.outcome.by ?? 'the system'} · {formatWhen(line.outcome.at)}
+                </Text>
+                {line.outcome.reason ? (
+                  <Text className={styles.reason}>{line.outcome.reason}</Text>
+                ) : (
+                  <Chip kind="partly" size="small">
+                    No reason recorded
                   </Chip>
                 )}
-                {a.requisition.status === 'Closed' && (
-                  <Chip kind="neutral" size="small">
-                    Closed
-                  </Chip>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectionCard>
+              </>
+            ) : (
+              <Body1 className={styles.muted}>No outcome yet. The hiring manager records it in Ratings once every scorecard is in.</Body1>
+            )}
+          </SectionCard>
 
-      <SectionCard title="Activity">
-        <ActivityList log={log} users={home.users} codes={codes} />
-      </SectionCard>
+          <SectionCard title="Other applications">
+            <Caption1 className={styles.muted}>
+              The same candidate on other requisitions. Each is screened and decided on its own; nothing from it is used here.
+            </Caption1>
+            {others.length === 0 ? (
+              <Body1 className={styles.muted}>None. Only this requisition.</Body1>
+            ) : (
+              <ul className={styles.list} aria-label="Other applications">
+                {others.map((a) => (
+                  <li key={a.id} className={styles.item}>
+                    <button type="button" className={mergeClasses(styles.open, styles.grow)} onClick={() => onOpenApplication(a.requisition.id, a.id)}>
+                      {a.requisition.code} {a.requisition.name}
+                    </button>
+                    <QueueChip queue={a.queue} size="small" />
+                    {a.outcome && (
+                      <Chip kind="human" size="small">
+                        {a.outcome.action}
+                      </Chip>
+                    )}
+                    {a.requisition.status === 'Closed' && (
+                      <Chip kind="neutral" size="small">
+                        Closed
+                      </Chip>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          <SectionCard title="Activity">
+            <ActivityList log={log} users={home.users} codes={codes} />
+          </SectionCard>
+        </div>
+      </div>
     </div>
   );
 }

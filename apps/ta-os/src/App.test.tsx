@@ -168,9 +168,12 @@ describe('Requisition candidates', () => {
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Role paused (synthetic)' } });
     fireEvent.click(withdraw);
     expect(await screen.findByText("C-0006's video interview was withdrawn. Their link no longer works.")).toBeTruthy();
-    await waitFor(() => expect(within(within(list).getByRole('row', { name: 'C-0006' })).getByText('Withdrawn')).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'C-0006 summary' })).getByText('Withdrawn')).toBeTruthy());
     // In the row's latest activity and in the record's activity.
     expect((await screen.findAllByText(/withdrew C-0006's video interview/)).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to candidates' }));
+    const back = await screen.findByRole('region', { name: 'Candidates' });
+    expect(within(within(back).getByRole('row', { name: 'C-0006' })).getByText('Withdrawn')).toBeTruthy();
   });
 
   it("shows the candidate's applications on other requisitions", async () => {
@@ -197,12 +200,16 @@ describe('Requisition candidates', () => {
     const list = await openCandidates();
     fireEvent.click(within(list).getByRole('button', { name: 'C-0003' }));
     expect(await screen.findByText(/Not removable: Interviewers are assigned/)).toBeTruthy();
-    fireEvent.click(within(list).getByRole('button', { name: 'C-0004' }));
+    // Next candidate walks the list in its order: C-0003 to C-0004.
+    fireEvent.click(screen.getByRole('button', { name: 'Next candidate' }));
+    expect(await screen.findByRole('region', { name: 'Candidate C-0004' })).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Remove application' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove application' }));
     expect(await screen.findByText('C-0004 was removed from REQ-0001.')).toBeTruthy();
-    await waitFor(() => expect(within(list).queryByRole('row', { name: 'C-0004' })).toBeNull());
+    // Removing closes the candidate and goes back to the list, without it.
+    const after = await screen.findByRole('region', { name: 'Candidates' });
+    await waitFor(() => expect(within(after).queryByRole('row', { name: 'C-0004' })).toBeNull());
   });
 
   it('uploads a newer resume for an application', async () => {

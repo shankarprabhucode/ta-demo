@@ -106,7 +106,9 @@ export function VideoInterviewSection({
                         <Caption1 className={styles.muted}>Nothing flagged</Caption1>
                       ) : (
                         <div className={styles.flags}>
-                          {a.flags.map((f) => (
+                          {[...a.flags]
+                            .sort((x, y) => x.startMs - y.startMs)
+                            .map((f) => (
                             <Chip key={`${f.kind}-${f.startMs}`} kind="partly" size="small">
                               {flagText(f)}
                             </Chip>
