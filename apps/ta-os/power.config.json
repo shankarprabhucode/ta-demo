@@ -193,6 +193,16 @@
           "entitySetName": "ta_inboxmessages",
           "logicalName": "ta_inboxmessage",
           "isHidden": false
+        },
+        "videointerviews": {
+          "entitySetName": "ta_videointerviews",
+          "logicalName": "ta_videointerview",
+          "isHidden": false
+        },
+        "videoanswers": {
+          "entitySetName": "ta_videoanswers",
+          "logicalName": "ta_videoanswer",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

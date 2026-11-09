@@ -19,6 +19,17 @@ describe('activity sentences', () => {
     expect(line({ kind: 'Outcome', action: 'Proceed', actorId: 'hm', applicationId: 'c1', comment: 'Strong panel' })).toBe('Hiring Manager 1 recorded Proceed for C-1001');
   });
 
+  it('words video interview steps, crediting the candidate for their own steps', () => {
+    const line = (action: string, actorId: string | null = 'rec') =>
+      activityLine(row({ action, actorId, applicationId: 'c1', artifact: 'Video interview', from: 'Invited', to: 'In progress' }), users, codes).sentence;
+    expect(line('Invite')).toBe('Recruiter 1 invited C-1001 to a video interview');
+    expect(line('Start', null)).toBe('C-1001 started the video interview');
+    expect(line('Submit', null)).toBe('C-1001 submitted the video interview');
+    expect(line('MarkReviewed', 'hm')).toBe("Hiring Manager 1 marked C-1001's video interview reviewed");
+    expect(line('Expire', null)).toBe("C-1001's video interview link expired");
+    expect(line('Withdraw')).toBe("Recruiter 1 withdrew C-1001's video interview");
+  });
+
   it('flags an outcome without a reason', () => {
     expect(activityLine(row({ kind: 'Outcome', action: 'Proceed', actorId: 'hm', applicationId: 'c1' }), users, codes).missingReason).toBe(true);
   });

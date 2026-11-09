@@ -80,7 +80,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource, JdDataSource, InboxDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource {
   currentUserId(): Promise<string | null>;
   /** The signed-in person's display name, for "Viewing as". */
   userName(userId: string): Promise<string | null>;
@@ -702,4 +702,54 @@ export interface InboxDataSource {
   /** Sets the requisition and Matched, which starts TA - Inbox import. Also how a Failed email is tried again. */
   assignInboxMessage(messageId: string, requisitionId: string): Promise<void>;
   dismissInboxMessage(messageId: string): Promise<void>;
+}
+
+// Video interviews (ADR 0003). The interview API writes them; TA OS shows them and can withdraw an invite.
+
+export const VIDEO_STATUSES = ['Invited', 'In progress', 'Submitted', 'Reviewed', 'Expired', 'Withdrawn'] as const;
+export type VideoStatus = (typeof VIDEO_STATUSES)[number];
+
+/** What the kernel's Proctoring flags (schemas/proctoring-flags.v1.json). */
+export const FLAG_KINDS = ['tab-hidden', 'window-blur', 'fullscreen-left', 'second-display', 'no-face', 'several-faces'] as const;
+export type FlagKind = (typeof FLAG_KINDS)[number];
+
+/** A moment for a reviewer to watch. Never totalled, ranked or scored (rules 4 and 9). */
+export interface ProctoringFlag {
+  kind: FlagKind;
+  /** Milliseconds from the start of the answer. */
+  startMs: number;
+  endMs: number;
+}
+
+export interface VideoAnswer {
+  id: string;
+  ordinal: number | null;
+  /** The kit question asked. */
+  question: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  flags: ProctoringFlag[];
+  hasRecording: boolean;
+}
+
+export interface VideoInterview {
+  id: string;
+  applicationId: string;
+  status: VideoStatus | null;
+  kitVersion: number | null;
+  invitedAt: string | null;
+  expiresAt: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewedById: string | null;
+  reviewComment: string | null;
+  /** In question order. */
+  answers: VideoAnswer[];
+}
+
+export interface VideoDataSource {
+  /** Every video interview on the requisition, with its answers, newest first. */
+  listVideoInterviews(requisitionId: string): Promise<VideoInterview[]>;
+  /** ta_Transition Withdraw: the recruiter takes back an invite that is Invited or In progress. */
+  withdrawVideoInterview(videoInterviewId: string, actorId: string | null, reason: string): Promise<void>;
 }

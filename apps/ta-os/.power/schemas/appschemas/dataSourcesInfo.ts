@@ -5779,6 +5779,20 @@ export const dataSourcesInfo = {
       }
     }
   },
+  "ta_videoanswers": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_videoanswerid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "ta_videointerviews": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_videointerviewid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "whoami": {
     "tableId": "",
     "version": "",

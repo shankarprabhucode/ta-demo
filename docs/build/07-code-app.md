@@ -23,6 +23,11 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   requisition, stage, queue, time in queue, scorecard status (received of assigned, never ratings) and outcome; Open,
   All or Closed, filters by queue and requisition, search by code, sort by ID or longest in queue. Opening an
   application opens its record on that requisition's Candidates tab. Uses the same query as the Dashboard.
+- **Video interviews** (ADR 0003): on a requisition's Candidates tab, a Video column with each application's latest
+  video interview status, and a Video interview section on the candidate. It shows the status, kit version, dates,
+  review comment, and each answer's question and flagged moments (for example "No face 0:30–0:36"), never a count.
+  Withdraw invite (Invited or In progress, with a reason) calls `ta_Transition`. Inviting, watching and marking
+  reviewed are on the interview site (slices B to D).
 - **Interviews** (`?page=interviews`): the viewer's scorecards across requisitions; opening one opens the scorecard.
 - **Inbox** (`?page=inbox`, ADR 0007): four tabs. Needs you (Unmatched, No resume and Failed, with Assign, Try again
   and Dismiss), Brought in (matched, imported, already applied, with Open candidate), Dismissed (with Assign for one

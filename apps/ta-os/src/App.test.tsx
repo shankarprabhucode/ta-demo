@@ -140,6 +140,39 @@ describe('Requisition candidates', () => {
     expect(await screen.findByRole('button', { name: 'Hide why' })).toBeTruthy();
   });
 
+  it('shows each video interview with its answers and flagged moments, never a count', async () => {
+    const list = await openCandidates();
+    expect(within(within(list).getByRole('row', { name: 'C-0005' })).getByText('Submitted')).toBeTruthy();
+    expect(within(within(list).getByRole('row', { name: 'C-0006' })).getByText('Invited')).toBeTruthy();
+    fireEvent.click(within(list).getByRole('button', { name: 'C-0005' }));
+    const record = await screen.findByRole('region', { name: 'Candidate C-0005' });
+    const answers = await within(record).findByRole('list', { name: 'Answers' });
+    expect(within(answers).getByText('How do you test a data transformation?')).toBeTruthy();
+    const second = within(answers).getByRole('listitem', { name: 'Answer 2' });
+    expect(within(second).getByText('No face 0:30–0:36')).toBeTruthy();
+    expect(within(second).getByText('Tab switched 1:02')).toBeTruthy();
+    expect(within(within(answers).getByRole('listitem', { name: 'Answer 1' })).getByText('Nothing flagged')).toBeTruthy();
+    // Submitted: nothing left to withdraw, and no number of flags anywhere.
+    expect(within(record).queryByRole('button', { name: 'Withdraw invite' })).toBeNull();
+    expect(within(record).queryByText(/\b\d+ flags?\b/i)).toBeNull();
+  });
+
+  it('withdraws an unfinished video interview with a reason', async () => {
+    const list = await openCandidates();
+    fireEvent.click(within(list).getByRole('button', { name: 'C-0006' }));
+    const record = await screen.findByRole('region', { name: 'Candidate C-0006' });
+    fireEvent.click(await within(record).findByRole('button', { name: 'Withdraw invite' }));
+    const dialog = await screen.findByRole('dialog');
+    const withdraw = within(dialog).getByRole('button', { name: 'Withdraw invite' }) as HTMLButtonElement;
+    expect(withdraw.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Role paused (synthetic)' } });
+    fireEvent.click(withdraw);
+    expect(await screen.findByText("C-0006's video interview was withdrawn. Their link no longer works.")).toBeTruthy();
+    await waitFor(() => expect(within(within(list).getByRole('row', { name: 'C-0006' })).getByText('Withdrawn')).toBeTruthy());
+    // In the row's latest activity and in the record's activity.
+    expect((await screen.findAllByText(/withdrew C-0006's video interview/)).length).toBeGreaterThan(0);
+  });
+
   it("shows the candidate's applications on other requisitions", async () => {
     const list = await openCandidates();
     fireEvent.click(within(list).getByRole('button', { name: 'C-0001' }));

@@ -407,6 +407,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           key={`${reqId}:${focus ?? ''}`}
           data={data}
           requisitionId={reqId}
+          actorId={actorId}
           reloadKey={reloadKey}
           initialApplicationId={focus}
           onOpenScreening={(c) => openCandidate(reqId, c, 'queues')}

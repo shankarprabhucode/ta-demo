@@ -33,6 +33,16 @@ const MOVES: Record<string, (code: string) => string> = {
   ReturnToReview: (c) => `returned ${c} to review`,
 };
 
+/** Video interview steps (ADR 0003). Start, Submit and Expire are the candidate's or the clock's, not the actor's. */
+const VIDEO: Record<string, (who: string, code: string) => string> = {
+  Invite: (who, c) => `${who} invited ${c} to a video interview`,
+  Start: (_, c) => `${c} started the video interview`,
+  Submit: (_, c) => `${c} submitted the video interview`,
+  MarkReviewed: (who, c) => `${who} marked ${c}'s video interview reviewed`,
+  Expire: (_, c) => `${c}'s video interview link expired`,
+  Withdraw: (who, c) => `${who} withdrew ${c}'s video interview`,
+};
+
 /** "Criteria version" v11 -> "criteria v11"; "JD version" v2 -> "JD v2". */
 function artifactName(row: LogRow): string {
   const name = (row.artifact ?? 'version').replace(/ version$/i, '');
@@ -58,6 +68,8 @@ export function activityLine(row: LogRow, users: Record<string, string>, codes: 
       return { ...base, provenance: 'error', sentence: `${action || 'A flow'} failed` };
     default: {
       if (row.applicationId) {
+        const video = row.artifact === 'Video interview' ? VIDEO[action] : undefined;
+        if (video) return { ...base, sentence: video(who, code) };
         const move = MOVES[action];
         if (move) return { ...base, sentence: `${who} ${move(code)}` };
         return { ...base, sentence: `${code} moved from ${row.from || 'Unscreened'} to ${row.to || 'Unscreened'}` };

@@ -16,6 +16,7 @@ import type {
   HomeData,
   InboxMessage,
   InboxSource,
+  VideoInterview,
   LogRow,
   Queue,
   QueueState,
@@ -79,6 +80,49 @@ export function createFakeData(): TaOsData {
     entry('l2', 'Transition', 'SubmitCriteria', 'Draft', 'Criteria review', null, 'Flow', '2026-11-01T09:05:00Z'),
     { ...entry('l3', 'Decision', 'LockCriteria', null, null, 'u1', 'Card', '2026-11-02T10:00:00Z'), artifact: 'Criteria version', artifactVersion: 1 },
     entry('l4', 'Transition', 'StartScreening', 'Criteria locked', 'Screening', 'u2', 'Flow', '2026-11-03T11:00:00Z'),
+  ];
+  // Video interviews (ADR 0003): C-0005 has answered, C-0006 is invited. No recordings in the fake.
+  const videoInterviews: VideoInterview[] = [
+    {
+      id: 'v1',
+      applicationId: 'c5',
+      status: 'Submitted',
+      kitVersion: 2,
+      invitedAt: '2026-11-04T09:00:00Z',
+      expiresAt: '2026-11-11T09:00:00Z',
+      submittedAt: '2026-11-05T14:20:00Z',
+      reviewedAt: null,
+      reviewedById: null,
+      reviewComment: null,
+      answers: [
+        { id: 'va1', ordinal: 1, question: 'Walk us through a pipeline you built end to end.', startedAt: '2026-11-05T14:02:00Z', endedAt: '2026-11-05T14:04:00Z', flags: [], hasRecording: false },
+        {
+          id: 'va2',
+          ordinal: 2,
+          question: 'How do you test a data transformation?',
+          startedAt: '2026-11-05T14:08:00Z',
+          endedAt: '2026-11-05T14:10:00Z',
+          flags: [
+            { kind: 'tab-hidden', startMs: 62_000, endMs: 62_400 },
+            { kind: 'no-face', startMs: 30_000, endMs: 36_000 },
+          ],
+          hasRecording: false,
+        },
+      ],
+    },
+    {
+      id: 'v2',
+      applicationId: 'c6',
+      status: 'Invited',
+      kitVersion: 2,
+      invitedAt: '2026-11-07T09:00:00Z',
+      expiresAt: '2026-11-14T09:00:00Z',
+      submittedAt: null,
+      reviewedAt: null,
+      reviewedById: null,
+      reviewComment: null,
+      answers: [],
+    },
   ];
   // Inbox intake (ADR 0007): one watched folder and the synthetic emails it brought in.
   const inboxSources: InboxSource[] = [
@@ -568,6 +612,19 @@ export function createFakeData(): TaOsData {
       const n = board.applications.length + 1;
       board.applications.push({ id: `c${n}`, candidateId, code: person.code, queue: 'Unscreened', currentEvidenceVersionId: null, rowVersion: '1' });
       return person.code;
+    },
+    listVideoInterviews: async (requisitionId) => (requisitionId === 'r1' ? structuredClone(videoInterviews) : []),
+    withdrawVideoInterview: async (id, _actorId, reason) => {
+      const v = videoInterviews.find((x) => x.id === id);
+      if (!v || (v.status !== 'Invited' && v.status !== 'In progress')) throw new Error(`Withdraw is not allowed from '${v?.status ?? ''}' on VideoInterview.`);
+      const from = v.status;
+      v.status = 'Withdrawn';
+      log.push({
+        ...entry(`l${log.length + 1}`, 'Transition', 'Withdraw', from, 'Withdrawn', 'u2', 'App', new Date().toISOString()),
+        applicationId: v.applicationId,
+        comment: reason,
+        artifact: 'Video interview',
+      });
     },
     transition: async (req: TransitionRequest): Promise<TransitionResult> => {
       const c = board.applications.find((x) => x.id === req.applicationId);

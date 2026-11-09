@@ -16,21 +16,29 @@ present": it clicks the AI buttons (Extract criteria, Build market brief, Run ma
 the human decisions in between as seeded demo decisions, each logged with "Demo data" in its comment: the criteria are
 locked with the flagged ones left out, the brief is acknowledged, two candidates go to Interview, the kit is published,
 and the scorecards are seeded. Without it, every decision stays a person's click.
+Demo video interview (ADR 0003, with --demo-state or --video): the first application in the Interview queue gets one
+video interview taken through ta_Transition to Submitted, with three answers. There are no recordings until the
+interview site exists, and the proctoring events and flags are synthetic, written here to match each other (in real
+use the kernel's Proctoring makes the flags). The candidate's link token is thrown away, so the link cannot be used.
+Skipped when the requisition is not Interviewing, there is no published kit, or the application already has one.
 Safe to rerun: the requisition is matched by name, candidates by External ref, applications by requisition and
 candidate, scorecards by application, interviewer and kit;
 each demo-state stage is skipped when it is already done.
-Usage: python provision/08_demo_data.py --env-url https://<org>.crm.dynamics.com [--jd REQ-0001]
+Usage: python provision/08_demo_data.py --env-url https://<org>.crm.dynamics.com [--jd REQ-0001] [--demo-state] [--video]
+       --video seeds only the demo video interview, on a requisition that already exists.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import random
+import secrets
 import sys
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from dv import REPO, Dataverse, StepSkipped, choice_value, connect, parser
 
@@ -457,13 +465,122 @@ def ensure_demo_state(dv: Dataverse, req_id: str) -> None:
         print(f"demo state           interview kit v{kit['ta_version']} published")
 
 
-def run(dv: Dataverse, jd_codes: list[str] | None = None, demo_state: bool | None = None) -> None:
+DEMO_VIDEO = "Demo data: synthetic video interview seeded by provision/08_demo_data.py. No recordings; not a real interview."
+# Per answer: (seconds into the answer, event) pairs and the flags they make, both synthetic. Face samples every 2 s.
+DEMO_ANSWERS = [
+    ([], []),
+    (
+        [(30, "faces", 0), (32, "faces", 0), (34, "faces", 0), (36, "faces", 1), (62, "hidden", None), (62.4, "visible", None)],
+        [{"kind": "no-face", "startMs": 30000, "endMs": 36000}, {"kind": "tab-hidden", "startMs": 62000, "endMs": 62400}],
+    ),
+    ([(0, "extended-display", None)], [{"kind": "second-display", "startMs": 0, "endMs": 0}]),
+]
+ANSWER_SECONDS = 120
+
+
+def video_transition(dv: Dataverse, video_id: str, action: str, actor: str | None) -> None:
+    body = {
+        "Scope": "VideoInterview",
+        "TargetId": video_id,
+        "Action": action,
+        "Source": "Kernel",
+        "Comment": DEMO_VIDEO,
+        "CorrelationId": str(uuid.uuid4()),
+    }
+    if actor:
+        body["ActorId"] = actor
+    dv.call("POST", "ta_Transition", body, in_solution=False)
+
+
+def ensure_video_interview(dv: Dataverse, req_id: str) -> None:
+    """One submitted demo video interview on the first shortlisted application (see the module docstring)."""
+    req = dv.get(f"ta_requisitions({req_id})?$select=ta_status,ta_requisitioncode") or {}
+    if req.get("ta_status") != choice_value("Requisition status", "Interviewing"):
+        print("video interview      skipped: the requisition is not Interviewing")
+        return
+    kit = dv.first(
+        f"ta_interviewkits?$select=ta_interviewkitid,ta_version&$filter=_ta_requisition_value eq {req_id} and "
+        f"ta_versionstatus eq {choice_value('Version status', 'Published')}&$orderby=ta_version desc&$top=1"
+    )
+    if not kit:
+        print("video interview      skipped: no published interview kit")
+        return
+    app = dv.first(
+        f"ta_applications?$select=ta_applicationid,ta_name&$filter=_ta_requisition_value eq {req_id} and "
+        f"ta_queue eq {choice_value('Queue', 'Interview')} and statecode eq 0&$orderby=ta_name asc&$top=1"
+    )
+    if not app:
+        print("video interview      skipped: no application in the Interview queue")
+        return
+    if dv.first(f"ta_videointerviews?$select=ta_videointerviewid&$filter=_ta_application_value eq {app['ta_applicationid']}"):
+        print(f"video interview      exists for {app['ta_name']}")
+        return
+    questions = dv.get_all(
+        f"ta_kitquestions?$select=ta_kitquestionid,ta_ordinal&$filter=_ta_interviewkit_value eq {kit['ta_interviewkitid']} and "
+        f"ta_kind eq {choice_value('Question kind', 'Question')} and statecode eq 0&$orderby=ta_ordinal asc"
+    )[: len(DEMO_ANSWERS)]
+    if not questions:
+        print("video interview      skipped: the published kit has no questions")
+        return
+
+    recruiter = user_ids(dv, [DEMO_RECRUITER])[0][1]
+    now = datetime.now(timezone.utc)
+    token = secrets.token_bytes(32)  # thrown away: only its hash is kept, so the demo link cannot be opened
+    video_id = dv.create(
+        "ta_videointerviews",
+        {
+            "ta_name": f"{app['ta_name']} video (demo)",
+            "ta_requisition@odata.bind": f"/ta_requisitions({req_id})",
+            "ta_application@odata.bind": f"/ta_applications({app['ta_applicationid']})",
+            "ta_interviewkit@odata.bind": f"/ta_interviewkits({kit['ta_interviewkitid']})",
+            "ta_tokenhash": hashlib.sha256(token).hexdigest(),
+            "ta_expiresat": (now + timedelta(days=7)).isoformat(),
+            "ta_noticeversion": "demo-v1",
+            "ta_correlationid": str(uuid.uuid4()),
+        },
+    )
+    video_transition(dv, video_id, "Invite", recruiter)
+    dv.update("ta_videointerviews", video_id, {"ta_consentedat": now.isoformat()})
+    video_transition(dv, video_id, "Start", None)
+    for i, (q, (events, flags)) in enumerate(zip(questions, DEMO_ANSWERS), start=1):
+        started = now + timedelta(minutes=4 * i)
+        dv.create(
+            "ta_videoanswers",
+            {
+                "ta_name": f"{app['ta_name']} video answer {i}",
+                "ta_requisition@odata.bind": f"/ta_requisitions({req_id})",
+                "ta_videointerview@odata.bind": f"/ta_videointerviews({video_id})",
+                "ta_kitquestion@odata.bind": f"/ta_kitquestions({q['ta_kitquestionid']})",
+                "ta_ordinal": i,
+                "ta_promptservedat": (started - timedelta(seconds=30)).isoformat(),
+                "ta_answerstartedat": started.isoformat(),
+                "ta_answerendedat": (started + timedelta(seconds=ANSWER_SECONDS)).isoformat(),
+                "ta_proctoringevents": json.dumps(
+                    [{"type": t, "atMs": int(s * 1000), **({"faces": f} if f is not None else {})} for s, t, f in events]
+                ),
+                "ta_flags": json.dumps(flags),
+                "ta_correlationid": str(uuid.uuid4()),
+            },
+        )
+    video_transition(dv, video_id, "Submit", None)
+    print(f"video interview      {app['ta_name']}: Submitted with {len(questions)} answers (demo data, no recordings)")
+
+
+def run(dv: Dataverse, jd_codes: list[str] | None = None, demo_state: bool | None = None, video_only: bool = False) -> None:
     demo_state = os.environ.get("TA_DEMO_STATE") == "1" if demo_state is None else demo_state
     data = manifest()
     for jd_code in jd_codes or [DEFAULT_JD]:
         jd = next((j for j in data["jds"] if j["code"] == jd_code), None)
         if not jd:
             raise RuntimeError(f"{jd_code} is not in the manifest")
+        if video_only:
+            row = dv.first(f"ta_requisitions?$select=ta_requisitionid,ta_requisitioncode&$filter=ta_name eq '{jd['title']}'")
+            if not row:
+                print(f"video interview      skipped: no requisition named {jd['title']}")
+                continue
+            print(f"requisition exists   {row['ta_requisitioncode']} {jd['title']}")
+            ensure_video_interview(dv, row["ta_requisitionid"])
+            continue
         req_id, code = ensure_requisition(dv, jd)
         ensure_jd_version(dv, req_id, code, jd)
         for resume in data["resumes"]:
@@ -473,19 +590,22 @@ def run(dv: Dataverse, jd_codes: list[str] | None = None, demo_state: bool | Non
             ensure_demo_state(dv, req_id)
         ensure_interview_queue(dv, req_id)
         ensure_scorecards(dv, req_id)
+        if demo_state:
+            ensure_video_interview(dv, req_id)
 
 
 def main() -> None:
     p = parser(__doc__)
     p.add_argument("--jd", action="append", help=f"JD code from the manifest, repeatable (default {DEFAULT_JD})")
     p.add_argument("--demo-state", action="store_true", help="Also bring the requisition to 'ready to present' (seeded demo decisions)")
+    p.add_argument("--video", action="store_true", help="Only seed the demo video interview on an existing requisition")
     args = p.parse_args()
     data = manifest()
     print(f"{len(data['jds'])} JDs and {len(data['resumes'])} resumes in the manifest")
     if args.dry_run:
         return
     try:
-        run(connect(args), args.jd, args.demo_state)
+        run(connect(args), args.jd, args.demo_state, args.video)
         print("done")
     except StepSkipped as exc:
         print(f"\nSKIPPED: {exc}")

@@ -34,6 +34,10 @@ import { Ta_inboxmessagesta_inboxstatus } from '../generated/models/Ta_inboxmess
 import { Office365OutlookService } from '../generated/services/Office365OutlookService';
 import { Ta_inboxmessagesService } from '../generated/services/Ta_inboxmessagesService';
 import { Ta_inboxsourcesService } from '../generated/services/Ta_inboxsourcesService';
+import { Ta_videointerviewsta_videointerviewstatus } from '../generated/models/Ta_videointerviewsModel';
+import { Ta_videoanswersService } from '../generated/services/Ta_videoanswersService';
+import { Ta_videointerviewsService } from '../generated/services/Ta_videointerviewsService';
+import { parseFlags } from '../domain/video';
 import { cleanRules, folderPaths, parseRules, type GraphFolder } from '../domain/inbox';
 import { removeBlocker } from '../domain/candidates';
 import { deleteBlocker } from '../domain/requisitions';
@@ -54,6 +58,8 @@ import type {
   JdVersionRow,
   InboxSource,
   InboxStatus,
+  VideoInterview,
+  VideoStatus,
   FindingCategory,
   BoardData,
   HomeData,
@@ -1371,6 +1377,71 @@ export function createDataverseData(): TaOsData {
           ta_detail: 'Assigned in TA OS; adding the candidate',
         } as Parameters<typeof Ta_inboxmessagesService.update>[1]),
         'the email',
+      );
+    },
+
+    async listVideoInterviews(requisitionId) {
+      const filter = `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`;
+      const [interviews, answers, kits, questions] = await Promise.all([
+        Ta_videointerviewsService.getAll({
+          select: [
+            'ta_videointerviewid', '_ta_application_value', '_ta_interviewkit_value', 'ta_videointerviewstatus', 'createdon', 'ta_expiresat',
+            'ta_submittedat', 'ta_reviewedat', '_ta_reviewedby_value', 'ta_reviewcomment',
+          ],
+          filter,
+          orderBy: ['createdon desc'],
+        }),
+        Ta_videoanswersService.getAll({
+          select: ['ta_videoanswerid', '_ta_videointerview_value', '_ta_kitquestion_value', 'ta_ordinal', 'ta_answerstartedat', 'ta_answerendedat', 'ta_flags', 'ta_recordingpath'],
+          filter,
+          orderBy: ['ta_ordinal asc'],
+        }),
+        Ta_interviewkitsService.getAll({ select: ['ta_interviewkitid', 'ta_version'], filter }),
+        Ta_kitquestionsService.getAll({ select: ['ta_kitquestionid', 'ta_name'], filter }),
+      ]);
+      const kitVersion = new Map(unwrap(kits, 'interview kits').map((k) => [k.ta_interviewkitid, k.ta_version ?? null]));
+      const question = new Map(unwrap(questions, 'kit questions').map((q) => [q.ta_kitquestionid, q.ta_name ?? null]));
+      const answerRows = unwrap(answers, 'video answers');
+      return unwrap(interviews, 'video interviews').map(
+        (v): VideoInterview => ({
+          id: v.ta_videointerviewid,
+          applicationId: v._ta_application_value ?? '',
+          status: v.ta_videointerviewstatus !== undefined ? (Ta_videointerviewsta_videointerviewstatus[v.ta_videointerviewstatus] as VideoStatus) : null,
+          kitVersion: v._ta_interviewkit_value ? (kitVersion.get(v._ta_interviewkit_value) ?? null) : null,
+          invitedAt: v.createdon ?? null,
+          expiresAt: v.ta_expiresat ?? null,
+          submittedAt: v.ta_submittedat ?? null,
+          reviewedAt: v.ta_reviewedat ?? null,
+          reviewedById: v._ta_reviewedby_value ?? null,
+          reviewComment: v.ta_reviewcomment ?? null,
+          answers: answerRows
+            .filter((a) => a._ta_videointerview_value === v.ta_videointerviewid)
+            .map((a) => ({
+              id: a.ta_videoanswerid,
+              ordinal: a.ta_ordinal ?? null,
+              question: a._ta_kitquestion_value ? (question.get(a._ta_kitquestion_value) ?? null) : null,
+              startedAt: a.ta_answerstartedat ?? null,
+              endedAt: a.ta_answerendedat ?? null,
+              flags: parseFlags(a.ta_flags),
+              hasRecording: !!a.ta_recordingpath,
+            })),
+        }),
+      );
+    },
+
+    async withdrawVideoInterview(videoInterviewId, actorId, reason) {
+      unwrap(
+        await Ta_TransitionService.ta_Transition(
+          'VideoInterview',
+          guid(videoInterviewId),
+          'Withdraw',
+          undefined,
+          actorId ? guid(actorId) : undefined,
+          'App',
+          reason,
+          crypto.randomUUID(),
+        ),
+        'ta_Transition',
       );
     },
 

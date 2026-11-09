@@ -33,6 +33,8 @@ export * as Ta_requisitionsModel from './models/Ta_requisitionsModel';
 export * as Ta_resumesModel from './models/Ta_resumesModel';
 export * as Ta_scorecarditemsModel from './models/Ta_scorecarditemsModel';
 export * as Ta_scorecardsModel from './models/Ta_scorecardsModel';
+export * as Ta_videoanswersModel from './models/Ta_videoanswersModel';
+export * as Ta_videointerviewsModel from './models/Ta_videointerviewsModel';
 export * as WhoAmIModel from './models/WhoAmIModel';
 
 // Services
@@ -64,4 +66,6 @@ export * from './services/Ta_requisitionsService';
 export * from './services/Ta_resumesService';
 export * from './services/Ta_scorecarditemsService';
 export * from './services/Ta_scorecardsService';
+export * from './services/Ta_videoanswersService';
+export * from './services/Ta_videointerviewsService';
 export * from './services/WhoAmIService';

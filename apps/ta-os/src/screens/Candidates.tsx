@@ -8,7 +8,8 @@ import { ActivityList } from '../components/ui/ActivityList';
 import { Chip, QueueChip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { EvidenceItem } from '../components/ui/EvidenceItem';
-import type { HomeData, TaOsData } from '../data/types';
+import { VideoChip, VideoInterviewSection, WithdrawVideoDialog } from '../components/video/VideoInterviewSection';
+import type { HomeData, TaOsData, VideoInterview } from '../data/types';
 import { BOARD_COLUMNS, buildBoard, type Board } from '../domain/board';
 import {
   CANDIDATE_SORTS,
@@ -25,6 +26,7 @@ import {
   type ListedApplication,
 } from '../domain/candidates';
 import { formatDue, formatWhen } from '../domain/format';
+import { latestByApplication } from '../domain/video';
 import { publishedKitVersion } from '../domain/work';
 
 const useStyles = makeStyles({
@@ -80,7 +82,7 @@ const useStyles = makeStyles({
   footer: { color: C.muted, fontSize: '13px' },
 });
 
-type Adding = 'new' | 'existing' | 'resume' | 'remove' | null;
+type Adding = 'new' | 'existing' | 'resume' | 'remove' | 'withdraw' | null;
 type Message = { intent: 'success' | 'error'; text: string };
 
 /**
@@ -91,6 +93,7 @@ type Message = { intent: 'success' | 'error'; text: string };
 export function Candidates({
   data,
   requisitionId,
+  actorId,
   reloadKey,
   initialApplicationId,
   onOpenScreening,
@@ -99,6 +102,7 @@ export function Candidates({
 }: {
   data: TaOsData;
   requisitionId: string;
+  actorId: string | null;
   reloadKey: number;
   initialApplicationId: string | null;
   onOpenScreening: (applicationId: string) => void;
@@ -119,6 +123,8 @@ export function Candidates({
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
   const [now] = useState(() => new Date());
+  const [videos, setVideos] = useState<VideoInterview[]>([]);
+  const [withdrawing, setWithdrawing] = useState<VideoInterview | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -129,6 +135,11 @@ export function Candidates({
         setBoard(buildBoard(b));
       })
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    // Video interviews (ADR 0003): optional, so the page still works where the tables are missing.
+    data
+      .listVideoInterviews(requisitionId)
+      .then((v) => !cancelled && setVideos(v))
+      .catch(() => !cancelled && setVideos([]));
     // Every requisition's applications: for "also applied to" and Add existing candidate. Optional.
     data
       .loadAllRequisitions()
@@ -143,6 +154,7 @@ export function Candidates({
   const chosen = lines.find((l) => l.id === open) ?? null;
   const addable = useMemo(() => addableCandidates(all, requisitionId), [all, requisitionId]);
   const reqLabel = home?.requisition.code ?? 'this requisition';
+  const latestVideo = useMemo(() => latestByApplication(videos), [videos]);
 
   const act = async (run: () => Promise<void>, done: string, close = false) => {
     setBusy(true);
@@ -217,7 +229,7 @@ export function Candidates({
                     <table className={styles.table}>
                       <thead>
                         <tr>
-                          {['Candidate', 'Queue', 'In queue', 'Scorecards', 'Outcome', 'Latest activity'].map((h) => (
+                          {['Candidate', 'Queue', 'In queue', 'Scorecards', 'Video', 'Outcome', 'Latest activity'].map((h) => (
                             <th key={h} className={styles.th}>
                               {h}
                             </th>
@@ -240,6 +252,9 @@ export function Candidates({
                             </td>
                             <td className={styles.td}>
                               <Caption1>{scorecardStatus(l.cards)}</Caption1>
+                            </td>
+                            <td className={styles.td}>
+                              {latestVideo[l.id] ? <VideoChip status={latestVideo[l.id].status} size="small" /> : <Caption1 className={styles.muted}>—</Caption1>}
                             </td>
                             <td className={styles.td}>
                               {l.outcome ? <Chip kind="human" size="small">{l.outcome.action}</Chip> : <Caption1 className={styles.muted}>None yet</Caption1>}
@@ -267,6 +282,9 @@ export function Candidates({
                   home={home}
                   board={board}
                   others={otherApplications(all, chosen.candidateId, requisitionId)}
+                  videos={videos.filter((v) => v.applicationId === chosen.id)}
+                  busy={busy}
+                  onWithdrawVideo={(v) => (setAddError(null), setWithdrawing(v), setAdding('withdraw'))}
                   onUploadResume={() => (setAddError(null), setAdding('resume'))}
                   onRemove={() => (setAddError(null), setAdding('remove'))}
                   onOpenApplication={onOpenApplication}
@@ -311,6 +329,17 @@ export function Candidates({
             onRemove={() => void act(() => data.removeApplication(chosen.id), `${chosen.code} was removed from ${reqLabel}.`, true)}
           />
         )}
+        {adding === 'withdraw' && chosen && withdrawing && (
+          <WithdrawVideoDialog
+            code={chosen.code}
+            busy={busy}
+            error={addError}
+            onCancel={() => setAdding(null)}
+            onWithdraw={(reason) =>
+              void act(() => data.withdrawVideoInterview(withdrawing.id, actorId, reason), `${chosen.code}'s video interview was withdrawn. Their link no longer works.`)
+            }
+          />
+        )}
         {adding === 'existing' && (
           <AddExistingDialog
             requisition={reqLabel}
@@ -331,6 +360,9 @@ function CandidateRecord({
   home,
   board,
   others,
+  videos,
+  busy,
+  onWithdrawVideo,
   onOpenApplication,
   onUploadResume,
   onRemove,
@@ -342,6 +374,9 @@ function CandidateRecord({
   home: HomeData;
   board: Board | null;
   others: ListedApplication[];
+  videos: VideoInterview[];
+  busy: boolean;
+  onWithdrawVideo: (v: VideoInterview) => void;
   onOpenApplication: (requisitionId: string, applicationId: string) => void;
   onUploadResume: () => void;
   onRemove: () => void;
@@ -440,6 +475,10 @@ function CandidateRecord({
             ))}
           </ul>
         )}
+      </SectionCard>
+
+      <SectionCard title="Video interview">
+        <VideoInterviewSection interviews={videos} users={home.users} busy={busy} onWithdraw={onWithdrawVideo} />
       </SectionCard>
 
       <SectionCard title="Outcome">
