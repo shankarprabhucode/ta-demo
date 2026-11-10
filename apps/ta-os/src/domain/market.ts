@@ -27,12 +27,15 @@ export function findingGroups(content: BriefContent): FindingGroup[] {
     .filter((g) => g.findings.length > 0);
 }
 
-/** A data point's value as a person reads it: pay with its currency, counts and days plainly. */
+/** A data point's value as a person reads it: pay with its currency and period, percentages, counts and days. */
 export function formatValue(point: DataPointRow): string {
   if (point.value === null) return 'no value';
   const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(point.value);
-  if (point.metric === 'Time to fill') return `${number} days`;
-  return point.currency ? `${number} ${point.currency}` : number;
+  const unit = point.unit?.trim().toLowerCase() || null;
+  if (unit === 'percent' || unit === '%') return `${number}%`;
+  if (point.metric === 'Time to fill' || unit === 'days') return `${number} days`;
+  if (point.currency) return unit ? `${number} ${point.currency} ${unit}` : `${number} ${point.currency}`;
+  return unit ? `${number} ${unit}` : number;
 }
 
 /**

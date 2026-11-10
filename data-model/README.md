@@ -1,6 +1,6 @@
 # Data model (POC)
 
-One Dataverse solution, `TA OS`, prefix `ta`. Twenty-two tables. No security roles, business units, Dataverse teams or column security (the Hiring team table, ADR 0006, is labels only): every demo user is a system administrator on the environment. Access control is phase 2.
+One Dataverse solution, `TA OS`, prefix `ta`. Twenty-three tables. No security roles, business units, Dataverse teams or column security (the Hiring team table, ADR 0006, is labels only): every demo user is a system administrator on the environment. Access control is phase 2.
 
 Read in this order: `naming.md`, `tables.md`, `transitions.md`, `erd.md`.
 
@@ -18,5 +18,5 @@ Read in this order: `naming.md`, `tables.md`, `transitions.md`, `erd.md`.
 1. Publisher and the `TA OS` solution.
 2. Global choices (`naming.md`).
 3. Tables in the order listed in `tables.md`, parental Requisition lookup on each.
-4. Load `Market data point` from `evals/synthetic/market/`.
+4. No market data to load: Build market brief fetches it from the web each time (ADR 0008).
 5. Kernel Custom APIs, then flows, then the app.

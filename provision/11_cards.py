@@ -981,7 +981,7 @@ def flow_market_brief(app_url: str, code_app: str | None = None) -> dict:
         **common(req_id, version, brief_id),
         "querySummary": f"coalesce({T('ta_querysummary')}, '')",
         "guardResult": "'Role, level, location and criterion names only'",
-        "asOf": "'Synthetic market dataset (phase 1)'",
+        "asOf": "'Public web sources, fetched for this brief (ADR 0008)'",
         "findingsText": f"join(body('Select_findings'), {NL})",
         "briefUrl": f"concat('{code_app}?page=market&reqId=', {req_id})" if code_app else record_url(app_url, "ta_marketbrief", brief_id),
     }

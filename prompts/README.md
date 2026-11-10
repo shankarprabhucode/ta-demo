@@ -8,7 +8,12 @@ Rules: never edit a released version, add `v2`; every prompt ends with the JSON 
 |---|---|---|
 | `extract-criteria.v1.md` | `jd_text` | `schemas/extract-criteria.v1.json` |
 | `optimize-jd.v1.md` | `jd_text`, `criteria_json` | `schemas/optimize-jd.v1.json` |
-| `market-brief.v1.md` | `query_json`, `datapoints_json` | `schemas/market-brief.v1.json` |
+| `market-brief.v1.md` | `query_json`, `datapoints_json` | `schemas/market-brief.v1.json` (retired: synthetic dataset) |
+| `market-fetch.v1.md` | `query_json`, `research_text` | `schemas/market-fetch.v1.json` (ADR 0008) |
+| `market-brief.v2.md` | `query_json`, `datapoints_json` | `schemas/market-brief.v2.json` (ADR 0008) |
+
+`agent/market-research.v1.txt` is not an AI Builder prompt: it is the research message the agent tool
+`TA - Agent market research request` hands the TA OS assistant, with `{query_json}` filled in by the flow (ADR 0008).
 | `match-evidence.v1.md` | `resume_text`, `criteria_json` | `schemas/match-evidence.v1.json` |
 | `interview-kit.v1.md` | `criteria_json` | `schemas/interview-kit.v1.json` |
 | `probes.v1.md` | `gaps_json` | `schemas/probes.v1.json` |

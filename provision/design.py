@@ -572,7 +572,7 @@ DESIGNS: dict[str, Design] = {
                     Section("Findings", grids=[Grid("Findings", "Market finding", "Market brief", "brief_findings")]),
                     Section("What was asked (no candidate data is sent)", [["Query summary"]]),
                     Section("Acknowledgement", [["Version status", "Acknowledged by"], ["Acknowledged at", None]]),
-                    Section("Source", [["Criteria version", "Prompt version"], ["Model", None]]),
+                    Section("Source", [["Criteria version", "Market fetch"], ["Prompt version", "Model"]]),
                 ],
             ),
         ],

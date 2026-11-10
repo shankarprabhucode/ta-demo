@@ -544,6 +544,8 @@ export interface BriefVersionRow {
   promptVersion: string | null;
   model: string | null;
   rowVersion: string | null;
+  /** The web research this brief was built from (ADR 0008); null for a brief from the old synthetic dataset. */
+  fetchId: string | null;
 }
 
 export interface DataPointRow {
@@ -552,8 +554,25 @@ export interface DataPointRow {
   metric: string | null;
   value: number | null;
   currency: string | null;
+  /** What the figure counts, as the source states it: per year, per hour, days, roles, percent. */
+  unit?: string | null;
+  skill?: string | null;
+  location?: string | null;
   sourceName: string | null;
+  sourceUrl?: string | null;
+  /** The source's own sentence, as the agent's reply quoted it; checked by ta_VerifyMarket. */
+  quote?: string | null;
   asOf: string | null;
+}
+
+/** One web research run (ADR 0008): when, from where, and how many figures survived verification. */
+export interface MarketFetch {
+  id: string;
+  fetchedAt: string | null;
+  source: string | null;
+  kept: number | null;
+  dropped: number | null;
+  droppedReasons: string | null;
 }
 
 export interface FindingRow {
@@ -567,7 +586,9 @@ export interface FindingRow {
 
 export interface BriefContent {
   findings: FindingRow[];
+  /** Every verified figure of the brief's fetch, or for an old brief only the cited ones. */
   dataPoints: DataPointRow[];
+  fetch: MarketFetch | null;
 }
 
 export interface MarketDataSource {

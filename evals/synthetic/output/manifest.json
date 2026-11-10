@@ -451,9 +451,5 @@
         "contact_lens": "absent"
       }
     }
-  ],
-  "market": {
-    "file": "evals/synthetic/output/market/datapoints.csv",
-    "rows": 80
-  }
+  ]
 }

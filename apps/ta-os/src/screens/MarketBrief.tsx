@@ -19,8 +19,10 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {
+  ArrowClockwise16Regular,
   DataBarVertical24Regular,
   Database16Regular,
+  Globe20Regular,
   Diamond20Regular,
   Lightbulb20Regular,
   Money20Regular,
@@ -40,9 +42,6 @@ const useStyles = makeStyles({
   inputs: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap', padding: '12px 20px' },
   inputsIcon: { color: C.met.text, display: 'flex' },
   pre: { margin: 0, padding: '12px 20px', borderTop: `1px solid ${C.divider}`, whiteSpace: 'pre-wrap', fontFamily: 'Consolas, Menlo, monospace', fontSize: '12px', color: C.muted },
-  tiles: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' },
-  tile: { padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '4px' },
-  value: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, color: C.text },
   groups: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '20px', alignItems: 'start' },
   findings: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
   finding: {
@@ -59,6 +58,25 @@ const useStyles = makeStyles({
   flags: { display: 'flex', gap: '6px', flexWrap: 'wrap' },
   muted: { color: C.muted },
   link: { background: 'none', border: 'none', padding: 0, font: 'inherit', color: C.link, cursor: 'pointer', marginLeft: 'auto', ':hover': { textDecoration: 'underline' } },
+  fetchLine: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  scroll: { overflowX: 'auto' },
+  table: { width: '100%', borderCollapse: 'collapse', fontSize: '14px' },
+  th: {
+    textAlign: 'left',
+    padding: '8px 10px',
+    fontSize: '12px',
+    fontWeight: tokens.fontWeightSemibold,
+    textTransform: 'uppercase',
+    letterSpacing: '0.03em',
+    color: C.muted,
+    borderBottom: `1px solid ${C.border}`,
+    whiteSpace: 'nowrap',
+  },
+  td: { padding: '10px', borderBottom: `1px solid ${C.divider}`, verticalAlign: 'top' },
+  figure: { fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap' },
+  quote: { display: 'block', color: C.muted, marginTop: '2px', maxWidth: '520px' },
+  sourceLink: { color: C.link, ':hover': { textDecoration: 'underline' } },
+  reasons: { margin: 0, paddingLeft: '18px', color: C.muted, fontSize: '13px' },
 });
 
 const CATEGORY_ICON: Record<string, ReactElement> = {
@@ -74,11 +92,13 @@ type Message = { intent: 'success' | 'error'; text: string };
 export function MarketBrief({
   data,
   requisitionId,
+  requisitionCode,
   actorId,
   reloadKey,
 }: {
   data: TaOsData;
   requisitionId: string;
+  requisitionCode: string | null;
   actorId: string | null;
   reloadKey: number;
 }) {
@@ -93,6 +113,40 @@ export function MarketBrief({
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
   const [showInputs, setShowInputs] = useState(false);
+  const [showDropped, setShowDropped] = useState(false);
+  const [askingTeams, setAskingTeams] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // The web research is done by the TA OS assistant in Teams (ADR 0008): a cloud flow cannot call that agent, so the
+  // person asks it. It saves its answer, and Build market brief checks every figure and writes the new brief version.
+  const ask = `Fetch market data for ${requisitionCode ?? 'this requisition'}`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(ask);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const refetchButton = (label: string) => (
+    <Button appearance="secondary" icon={<ArrowClockwise16Regular />} onClick={() => (setAskingTeams(true), setCopied(false))}>
+      {label}
+    </Button>
+  );
+  const teamsPanel = askingTeams && (
+    <MessageBar intent="info">
+      <MessageBarBody>
+        <Text weight="semibold">Ask TA OS assistant in Teams:</Text> <code>{ask}</code>{' '}
+        <Button size="small" appearance="transparent" onClick={() => void copy()}>
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+        <div>
+          It searches the web and saves what it finds. TA OS then checks every figure against its source, and the new brief version appears here in
+          a few minutes.
+        </div>
+      </MessageBarBody>
+    </MessageBar>
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -132,7 +186,17 @@ export function MarketBrief({
     return (
       <div className={page.root}>
         <div className={page.page}>
-          <Body1>No market brief yet. Use Build market brief on Overview once the criteria are proposed or locked.</Body1>
+          {message && (
+            <MessageBar intent={message.intent}>
+              <MessageBarBody>{message.text}</MessageBarBody>
+            </MessageBar>
+          )}
+          <Body1>
+            No market brief yet. The TA OS assistant in Teams searches the web for this role&apos;s pay, demand and skills; TA OS checks each figure
+            against its source and writes a brief from them. Best once the criteria are proposed or locked, so the skills are known.
+          </Body1>
+          <div>{refetchButton('Fetch market data')}</div>
+          {teamsPanel}
         </div>
       </div>
     );
@@ -191,8 +255,11 @@ export function MarketBrief({
               <ShieldLock20Regular />
             </span>
             <Body1>
-              <Text weight="semibold">Inputs:</Text> role, level, location and criterion names only; no candidate or employee data. Synthetic market dataset (phase 1). Advisory:
-              it decides nothing about candidates.
+              <Text weight="semibold">Inputs:</Text> role, level, location and must-have skill names only; no candidate or employee data.{' '}
+              {brief.fetchId
+                ? 'Live web research by the TA OS assistant; every figure below was checked against the source text it came from.'
+                : 'Built from the synthetic market dataset, before live web research.'}{' '}
+              Advisory: it decides nothing about candidates.
             </Body1>
             <button type="button" className={styles.link} aria-expanded={showInputs} onClick={() => setShowInputs((v) => !v)}>
               {showInputs ? 'Hide inputs' : 'View inputs'}
@@ -200,19 +267,68 @@ export function MarketBrief({
           </div>
           {showInputs && <pre className={styles.pre}>{prettyInputs(brief.querySummary)}</pre>}
         </section>
-        {content && content.dataPoints.length > 0 && (
-          <div className={styles.tiles} aria-label="Figures">
-            {content.dataPoints.map((d) => (
-              <section key={d.id} className={mergeClasses(page.card, styles.tile)} aria-label={d.metric ?? d.name}>
-                <Caption1 className={styles.muted}>{d.metric ?? d.name}</Caption1>
-                <span className={styles.value}>{formatValue(d)}</span>
-                <Caption1 className={styles.muted}>
-                  {d.sourceName ?? 'Market dataset'}
-                  {d.asOf ? ` · as of ${formatDay(d.asOf)}` : ''}
-                </Caption1>
-              </section>
-            ))}
-          </div>
+        {content && (
+          <SectionCard title="Market data" icon={<Globe20Regular />} aside={refetchButton('Refetch')}>
+            {teamsPanel}
+            {content.fetch ? (
+              <div className={styles.fetchLine}>
+                <Body1>
+                  <Text weight="semibold">Fetched {formatTime(content.fetch.fetchedAt)}</Text>
+                  {content.fetch.source ? ` from ${content.fetch.source}` : ''} · {content.fetch.kept ?? 0} figures kept
+                  {content.fetch.dropped ? `, ${content.fetch.dropped} dropped` : ''}
+                </Body1>
+                {!!content.fetch.dropped && content.fetch.droppedReasons && (
+                  <button type="button" className={styles.link} aria-expanded={showDropped} onClick={() => setShowDropped((v) => !v)}>
+                    {showDropped ? 'Hide why' : 'Why dropped'}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <Caption1 className={styles.muted}>This brief is from the synthetic market dataset. Refetch to build one from live web data.</Caption1>
+            )}
+            {showDropped && content.fetch?.droppedReasons && (
+              <ul className={styles.reasons} aria-label="Dropped figures">
+                {content.fetch.droppedReasons.split('\n').map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
+            )}
+            {content.dataPoints.length > 0 && (
+              <div className={styles.scroll}>
+                <table className={styles.table} aria-label="Figures">
+                  <thead>
+                    <tr>
+                      {['Figure', 'Value', 'For', 'Source', 'Date'].map((h) => (
+                        <th key={h} className={styles.th}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {content.dataPoints.map((d) => (
+                      <tr key={d.id} aria-label={d.metric ?? d.name}>
+                        <td className={styles.td}>{d.metric ?? d.name}</td>
+                        <td className={mergeClasses(styles.td, styles.figure)}>{formatValue(d)}</td>
+                        <td className={styles.td}>{[d.skill, d.location].filter(Boolean).join(' · ') || '—'}</td>
+                        <td className={styles.td}>
+                          {d.sourceUrl ? (
+                            <a className={styles.sourceLink} href={d.sourceUrl} target="_blank" rel="noreferrer noopener">
+                              {d.sourceName ?? d.sourceUrl}
+                            </a>
+                          ) : (
+                            (d.sourceName ?? 'Market dataset')
+                          )}
+                          {d.quote && <Caption1 className={styles.quote}>&ldquo;{d.quote}&rdquo;</Caption1>}
+                        </td>
+                        <td className={mergeClasses(styles.td, styles.figure)}>{d.asOf ? formatDay(d.asOf) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SectionCard>
         )}
         {!content ? (
           <Spinner label="Loading findings" />
@@ -251,7 +367,14 @@ export function MarketBrief({
                           <Caption1 className={styles.source}>
                             <Database16Regular className={styles.sourceIcon} aria-hidden />
                             <span>
-                              {f.source.sourceName ?? 'Market dataset'} · {f.source.metric}: {formatValue(f.source)}
+                              {f.source.sourceUrl ? (
+                                <a className={styles.sourceLink} href={f.source.sourceUrl} target="_blank" rel="noreferrer noopener">
+                                  {f.source.sourceName ?? f.source.sourceUrl}
+                                </a>
+                              ) : (
+                                (f.source.sourceName ?? 'Market dataset')
+                              )}{' '}
+                              · {f.source.metric}: {formatValue(f.source)}
                               {f.source.asOf ? ` · as of ${formatDay(f.source.asOf)}` : ''}
                             </span>
                           </Caption1>

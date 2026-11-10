@@ -5677,6 +5677,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "ta_marketfetches": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_marketfetchid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "ta_marketfindings": {
     "tableId": "",
     "version": "",

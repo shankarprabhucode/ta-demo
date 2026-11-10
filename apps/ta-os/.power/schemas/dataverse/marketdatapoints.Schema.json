@@ -323,6 +323,14 @@
           "x-ms-dataverse-type": "DateTimeType",
           "x-ms-schema-name": "ta_asof"
         },
+        "ta_correlationid": {
+          "type": "string",
+          "title": "Correlation id",
+          "x-ms-dataverse-attribute": "ta_correlationid",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_correlationid",
+          "maxLength": 64
+        },
         "ta_currency": {
           "type": "string",
           "title": "Currency",
@@ -357,6 +365,26 @@
           "required": true,
           "x-ms-keyType": "primary"
         },
+        "ta_marketfetch": {
+          "type": "string",
+          "title": "Market fetch",
+          "x-ms-dataverse-attribute": "ta_marketfetch",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_marketfetch",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_marketfetch"
+          ]
+        },
+        "ta_marketfetchname": {
+          "type": "string",
+          "title": "ta_marketfetchname",
+          "x-ms-dataverse-attribute": "ta_marketfetchname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_marketfetchName",
+          "x-ms-dataverse-attribute-of": "ta_marketfetch",
+          "x-ms-read-only": true,
+          "maxLength": 200
+        },
         "ta_metric": {
           "type": "string",
           "title": "Metric",
@@ -369,7 +397,11 @@
             "Pay p25",
             "Pay p75",
             "Time to fill",
-            "Scarcity"
+            "Scarcity",
+            "Average pay",
+            "Pay range low",
+            "Pay range high",
+            "Open roles"
           ],
           "x-ms-enum-values": [
             710000000,
@@ -377,9 +409,17 @@
             710000002,
             710000003,
             710000004,
-            710000005
+            710000005,
+            710000006,
+            710000007,
+            710000008,
+            710000009
           ],
           "Color": [
+            null,
+            null,
+            null,
+            null,
             null,
             null,
             null,
@@ -410,6 +450,34 @@
           "x-ms-dataverse-primary-name": true,
           "maxLength": 850
         },
+        "ta_quote": {
+          "type": "string",
+          "title": "Quote",
+          "x-ms-dataverse-attribute": "ta_quote",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "ta_quote",
+          "maxLength": 2000
+        },
+        "ta_requisition": {
+          "type": "string",
+          "title": "Requisition",
+          "x-ms-dataverse-attribute": "ta_requisition",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_requisition",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_requisition"
+          ]
+        },
+        "ta_requisitionname": {
+          "type": "string",
+          "title": "ta_requisitionname",
+          "x-ms-dataverse-attribute": "ta_requisitionname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_requisitionName",
+          "x-ms-dataverse-attribute-of": "ta_requisition",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
         "ta_role": {
           "type": "string",
           "title": "Role",
@@ -433,6 +501,22 @@
           "x-ms-dataverse-type": "StringType",
           "x-ms-schema-name": "ta_sourcename",
           "maxLength": 200
+        },
+        "ta_sourceurl": {
+          "type": "string",
+          "title": "Source URL",
+          "x-ms-dataverse-attribute": "ta_sourceurl",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_sourceurl",
+          "maxLength": 1000
+        },
+        "ta_unit": {
+          "type": "string",
+          "title": "Unit",
+          "x-ms-dataverse-attribute": "ta_unit",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_unit",
+          "maxLength": 50
         },
         "ta_value": {
           "type": "string",

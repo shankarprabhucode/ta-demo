@@ -345,9 +345,32 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             *COMMON,
         ],
     ),
+    # One web research run for a requisition's market brief (ADR 0008): what was asked, the agent's reply, what the fetch
+    # prompt extracted, and what ta_VerifyMarket kept. Written by TA - Build market brief and ta_VerifyMarket.
+    "Market fetch": (
+        200,
+        [
+            REQ,
+            lookup("Criteria version", "Criteria version"),
+            text("Query", 1000),
+            dt("Fetched at"),
+            text("Source", 100),  # where the research came from: the TA OS agent's web search
+            memo("Research text", 100000),
+            memo("Extracted", 100000),
+            whole("Kept"),
+            whole("Dropped"),
+            memo("Dropped reasons", 4000),
+            text("Verifier version", 64),
+            *PROMPTED,
+            *COMMON,
+        ],
+    ),
+    # A market figure kept by ta_VerifyMarket from a fetch, with its source link, date and the source's own sentence.
     "Market data point": (
         300,
         [
+            REQ,
+            lookup("Market fetch", "Market fetch"),
             text("Role", 100),
             text("Level", 50),
             text("Location", 100),
@@ -355,8 +378,12 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             choice("Metric", "Market metric"),
             Col("Value", "decimal"),
             text("Currency", 3),
+            text("Unit", 50),
             text("Source name", 200),
+            text("Source URL", 1000),
+            memo("Quote", 2000),
             Col("As of", "date"),
+            *COMMON,
         ],
     ),
     "Market brief": (
@@ -364,6 +391,7 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
         [
             REQ,
             lookup("Criteria version", "Criteria version"),
+            lookup("Market fetch", "Market fetch"),  # the web data it was built from (ADR 0008)
             whole("Version"),
             choice("Version status", "Version status"),
             text("Query summary", 1000),

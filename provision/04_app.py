@@ -32,7 +32,7 @@ NAV: list[tuple[str, list[tuple[str, ...]]]] = [
             ("My scorecards", "Scorecard", "TA OS: my scorecards to submit"),
         ],
     ),
-    ("Reference", [("Market data", "Market data point"), ("Activity log", "Activity log")]),
+    ("Reference", [("Market fetches", "Market fetch"), ("Market data", "Market data point"), ("Activity log", "Activity log")]),
     ("Inbox", [("Inbox messages", "Inbox message"), ("Inbox sources", "Inbox source")]),
     ("Video interviews", [("Video interviews", "Video interview"), ("Video answers", "Video answer")]),
 ]

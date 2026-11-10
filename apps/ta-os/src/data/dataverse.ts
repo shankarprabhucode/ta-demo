@@ -35,6 +35,7 @@ import { Office365OutlookService } from '../generated/services/Office365OutlookS
 import { Ta_inboxmessagesService } from '../generated/services/Ta_inboxmessagesService';
 import { Ta_inboxsourcesService } from '../generated/services/Ta_inboxsourcesService';
 import { Ta_videointerviewsta_videointerviewstatus } from '../generated/models/Ta_videointerviewsModel';
+import { Ta_marketfetchesService } from '../generated/services/Ta_marketfetchesService';
 import { Ta_videoanswersService } from '../generated/services/Ta_videoanswersService';
 import { Ta_videointerviewsService } from '../generated/services/Ta_videointerviewsService';
 import { parseFlags } from '../domain/video';
@@ -978,7 +979,7 @@ export function createDataverseData(): TaOsData {
         await Ta_marketbriefsService.getAll({
           select: [
             'ta_marketbriefid', 'ta_version', 'ta_versionstatus', '_ta_criteriaversion_value', 'ta_querysummary', '_ta_acknowledgedby_value',
-            'ta_acknowledgedat', 'ta_promptversion', 'ta_model', 'versionnumber',
+            'ta_acknowledgedat', 'ta_promptversion', 'ta_model', 'versionnumber', '_ta_marketfetch_value',
           ],
           filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`,
           orderBy: ['ta_version desc'],
@@ -997,6 +998,7 @@ export function createDataverseData(): TaOsData {
         promptVersion: b.ta_promptversion ?? null,
         model: b.ta_model ?? null,
         rowVersion: b.versionnumber !== undefined ? String(b.versionnumber) : null,
+        fetchId: b._ta_marketfetch_value ?? null,
       }));
     },
 
@@ -1009,16 +1011,24 @@ export function createDataverseData(): TaOsData {
         'market findings',
       );
       const ids = [...new Set(findings.map((f) => f._ta_sourcedatapoint_value).filter((id): id is string => !!id))].map(guid);
-      const points =
-        ids.length === 0
-          ? []
-          : unwrap(
-              await Ta_marketdatapointsService.getAll({
-                select: ['ta_marketdatapointid', 'ta_name', 'ta_metric', 'ta_value', 'ta_currency', 'ta_sourcename', 'ta_asof'],
-                filter: ids.map((id) => `ta_marketdatapointid eq ${id}`).join(' or '),
-              }),
-              'market data points',
-            );
+      const pointColumns = [
+        'ta_marketdatapointid', 'ta_name', 'ta_metric', 'ta_value', 'ta_currency', 'ta_unit', 'ta_skill', 'ta_location', 'ta_sourcename', 'ta_sourceurl',
+        'ta_quote', 'ta_asof',
+      ];
+      // A brief from web research shows every verified figure of its fetch (ADR 0008); an old one, only those it cites.
+      const pointFilter = brief.fetchId
+        ? `_ta_marketfetch_value eq ${guid(brief.fetchId)} and statecode eq 0`
+        : ids.map((id) => `ta_marketdatapointid eq ${id}`).join(' or ');
+      const [points, fetchRow] = await Promise.all([
+        pointFilter
+          ? Ta_marketdatapointsService.getAll({ select: pointColumns, filter: pointFilter, orderBy: ['ta_name asc'] }).then((r) => unwrap(r, 'market data points'))
+          : Promise.resolve([]),
+        brief.fetchId
+          ? Ta_marketfetchesService.get(guid(brief.fetchId), {
+              select: ['ta_marketfetchid', 'ta_fetchedat', 'ta_source', 'ta_kept', 'ta_dropped', 'ta_droppedreasons'],
+            }).then((r) => unwrap(r, 'the market fetch'))
+          : Promise.resolve(null),
+      ]);
       return {
         findings: findings.map((f) => ({
           id: f.ta_marketfindingid,
@@ -1034,9 +1044,24 @@ export function createDataverseData(): TaOsData {
           metric: d.ta_metric !== undefined ? Ta_marketdatapointsta_metric[d.ta_metric] : null,
           value: d.ta_value ?? null,
           currency: d.ta_currency ?? null,
+          unit: d.ta_unit ?? null,
+          skill: d.ta_skill ?? null,
+          location: d.ta_location ?? null,
           sourceName: d.ta_sourcename ?? null,
+          sourceUrl: d.ta_sourceurl ?? null,
+          quote: d.ta_quote ?? null,
           asOf: d.ta_asof ?? null,
         })),
+        fetch: fetchRow
+          ? {
+              id: fetchRow.ta_marketfetchid,
+              fetchedAt: fetchRow.ta_fetchedat ?? null,
+              source: fetchRow.ta_source ?? null,
+              kept: fetchRow.ta_kept ?? null,
+              dropped: fetchRow.ta_dropped ?? null,
+              droppedReasons: fetchRow.ta_droppedreasons ?? null,
+            }
+          : null,
       };
     },
 

@@ -28,7 +28,6 @@ STEPS = [
     (2, "02_tables.py", "tables, columns, relationships"),
     (3, "03_views_forms.py", "views and forms"),
     (4, "04_app.py", "model-driven app navigation"),
-    (5, "05_market_data.py", "market dataset"),
     (6, "06_prompts.py", "AI Builder prompts"),
     # The kernel runs before every flow: Power Automate refuses to save a flow that calls a Custom API that is missing.
     (9, "09_kernel.py", "kernel plugin and Custom APIs (needs the .NET SDK)"),

@@ -1,4 +1,4 @@
-"""Generate the synthetic JD, resume and market dataset for the POC.
+"""Generate the synthetic JDs and resumes for the POC (the market dataset went with ADR 0008: live web research).
 
 Everything here is invented: names are built from syllables, emails use example.com,
 phone numbers use reserved fictional ranges, addresses are made up. The manifest records
@@ -10,7 +10,6 @@ Usage: python evals/synthetic/generate.py --out evals/synthetic/output
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import random
 from dataclasses import dataclass, field
@@ -230,8 +229,6 @@ EXTRA_JDS = [
         resumes=6,
     ),
 ]
-EXTRA_MARKET_ROLES = [("AWS Connect Engineer", "Senior", ["Toronto", "London", "Bengaluru"], "CAD")]
-EXTRA_MARKET_SKILLS = ["Amazon Connect", "Amazon Lex", "AWS CDK", "Contact Lens"]
 
 # Designed profiles per JD: which must-haves each resume meets. Makes the queues predictable in the demo.
 PROFILES = {
@@ -261,12 +258,6 @@ PROFILES = {
         {"discovery": "absent", "roadmap": "absent", "metrics": "partly", "b2b_saas": "absent", "stakeholders": "met"},
     ],
 }
-
-MARKET_ROLES = [
-    ("Senior data engineer", "Senior", ["Toronto", "London", "Bengaluru", "Paris"], "CAD"),
-    ("Product manager", "Mid", ["London", "Toronto", "Paris"], "GBP"),
-]
-MARKET_SKILLS = ["Spark", "dbt", "Terraform", "Kafka", "Customer discovery", "Product metrics"]
 
 
 def make_name(rng: random.Random) -> str:
@@ -390,59 +381,12 @@ def write_pdf(path: Path, text: str) -> None:
     path.write_bytes(bytes(out))
 
 
-def market_rows(rng: random.Random, roles=MARKET_ROLES, skills=MARKET_SKILLS, start: int = 0) -> list[dict[str, object]]:
-    rows: list[dict[str, object]] = []
-    n = start
-    for role, level, locations, currency in roles:
-        for loc in locations:
-            base = rng.randint(90, 140) * 1000
-            for metric, value in [
-                ("Candidate pool", rng.randint(400, 6000)),
-                ("Median pay", base),
-                ("Pay p25", int(base * 0.85)),
-                ("Pay p75", int(base * 1.2)),
-                ("Time to fill", rng.randint(28, 75)),
-            ]:
-                n += 1
-                rows.append(
-                    {
-                        "id": f"MDP-{n:04d}",
-                        "role": role,
-                        "level": level,
-                        "location": loc,
-                        "skill": "",
-                        "metric": metric,
-                        "value": value,
-                        "currency": currency if "pay" in metric.lower() else "",
-                        "source_name": f"Synthetic survey {rng.choice(['A', 'B', 'C'])}",
-                        "as_of": f"2026-{rng.randint(1, 9):02d}-01",
-                    }
-                )
-            for skill in rng.sample(skills, 3):
-                n += 1
-                rows.append(
-                    {
-                        "id": f"MDP-{n:04d}",
-                        "role": role,
-                        "level": level,
-                        "location": loc,
-                        "skill": skill,
-                        "metric": "Scarcity",
-                        "value": round(rng.uniform(0.2, 0.9), 2),
-                        "currency": "",
-                        "source_name": "Synthetic postings index",
-                        "as_of": f"2026-{rng.randint(1, 9):02d}-01",
-                    }
-                )
-    return rows
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="evals/synthetic/output")
     args = parser.parse_args()
     out = Path(args.out)
-    for sub in ("jds", "resumes", "market"):
+    for sub in ("jds", "resumes"):
         (out / sub).mkdir(parents=True, exist_ok=True)
 
     rng = random.Random(SEED)
@@ -494,19 +438,14 @@ def main() -> None:
 
     for jd in JDS:
         write_jd(jd, rng)
-    rows = market_rows(rng)
+    # The market dataset went with ADR 0008 (live web research); nothing drew from rng after it, so the JDs and resumes
+    # are unchanged.
     extra = random.Random(SEED_EXTRA)
     for jd in EXTRA_JDS:
         write_jd(jd, extra)
-    rows += market_rows(extra, EXTRA_MARKET_ROLES, EXTRA_MARKET_SKILLS, start=len(rows))
-    with (out / "market" / "datapoints.csv").open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        writer.writeheader()
-        writer.writerows(rows)
-    manifest["market"] = {"file": str(out / "market" / "datapoints.csv"), "rows": len(rows)}
 
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"{len(JDS) + len(EXTRA_JDS)} JDs, {candidate_n} resumes, {len(rows)} market rows -> {out}")
+    print(f"{len(JDS) + len(EXTRA_JDS)} JDs, {candidate_n} resumes -> {out}")
 
 
 if __name__ == "__main__":

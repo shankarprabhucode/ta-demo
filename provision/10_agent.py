@@ -6,6 +6,8 @@ requisition code or role title, and answering with one text output ("Respond to 
   TA - Agent requisition summary    status, latest criteria / brief / kit versions, applications by candidate code and queue
   TA - Agent pending decisions      what is waiting for a person, and for whom
   TA - Agent create requisition     the New requisition form (cards/new-requisition.json): requisition + JD v1
+  TA - Agent market research request  the web research message for a requisition, its query built here (ADR 0008)
+  TA - Agent save market research   the agent's web research -> Market fetch, then Build market brief (ADR 0008)
 
 The first two only list rows. The third is the one writer: it creates a requisition (status Draft, the requester as
 hiring manager, opened to Draft by ta_Transition) and its JD version 1, and logs a Decision row; nothing else runs until someone chooses Extract
@@ -408,6 +410,102 @@ def app_url(dv: Dataverse | None) -> str:
     return f"{dv.env_url}/main.aspx?appid={app['appmoduleid']}"
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Market research in Teams (ADR 0008). The Teams assistant runs on the GitHub Copilot harness, which a cloud flow cannot
+# call, so the agent does the research when a person asks it to, through two tools: one hands it the research message
+# built from the requisition (rule 8: the query comes from the flow, never from the chat), the other saves its answer.
+# Saving starts TA - Build market brief, which extracts, verifies (ta_VerifyMarket) and writes the brief.
+
+MARKET_MESSAGE = (F.REPO / "prompts/agent/market-research.v1.txt").read_text()
+MARKET_SOURCE = "TA OS assistant (Teams, web search)"
+RESEARCH_INPUTS = {
+    "text": ("Requisition", "The requisition code, such as REQ-1000, or words from its role title"),
+    "research": ("Research", "Your whole web research answer, unchanged: one line per figure as the research message asked"),
+}
+
+
+def market_query_steps() -> list[tuple[str, dict]]:
+    """The query, built here from the requisition and its latest criteria version's must-have names only."""
+    version = f"coalesce({first('List_criteria_versions', 'ta_criteriaversionid')}, '00000000-0000-0000-0000-000000000000')"
+    must = v("Criterion type", "Must have")
+    query = {
+        "role": f"@{FOUND}?['ta_name']",
+        "level": f"@{FOUND}?['ta_level']",
+        "location": f"@{FOUND}?['ta_location']",
+        "must_have_skills": "@body('Select_skills')",
+    }
+    return [
+        latest("List_criteria_versions", "ta_criteriaversions"),
+        (
+            "List_criteria",
+            list_rows(
+                "ta_criterions",
+                f"_ta_criteriaversion_value eq @{{{version}}} and ta_includedinlock eq true and ta_criteriontype eq {must}",
+                "ta_ordinal asc",
+            ),
+        ),
+        ("Select_skills", select("@outputs('List_criteria')?['body/value']", "@item()?['ta_name']")),
+        ("Compose_query", compose(query)),
+    ]
+
+
+def flow_market_request() -> dict:
+    code = f"{FOUND}?['ta_requisitioncode']"
+    message = MARKET_MESSAGE.replace("{query_json}", "@{string(outputs('Compose_query'))}") + (
+        '\nWhen you have the answer, call the tool "TA - Agent save market research" with Requisition = '
+        f"@{{{code}}} and Research = your whole answer, unchanged. Then tell the user it is saved and that TA OS checks "
+        "every figure against its source before the market brief uses it."
+    )
+    found = [*market_query_steps(), ("Compose_answer", compose(message))]
+    return definition(find_and_branch(found, "Compose_answer"))
+
+
+def flow_market_save(req_link: str) -> dict:
+    research = "trim(coalesce(triggerBody()?['research'], ''))"
+    code = f"{FOUND}?['ta_requisitioncode']"
+    saved = (
+        f"@{{concat('Saved the web research for ', {code}, '. TA OS is checking each figure against its source; the market brief ', "
+        "'appears on the Market tab in a few minutes. Figures that cannot be verified are dropped.', decodeUriComponent('%0A'), "
+        f"'Open in TA OS: {req_link}', {REQ_ID})}}"
+    )
+    save = [
+        *market_query_steps(),
+        (
+            "Create_fetch",
+            F.create_row(
+                "ta_marketfetches",
+                {
+                    "ta_name": f"@{{{code}}} market fetch @{{formatDateTime(utcNow(), 'yyyy-MM-dd HH:mm')}}",
+                    "ta_requisition@odata.bind": F.bind("ta_requisitions", REQ_ID),
+                    "ta_criteriaversion@odata.bind": F.bind_or_null(
+                        "ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")
+                    ),
+                    "ta_query": "@{" + F.truncate("string(outputs('Compose_query'))", 1000) + "}",
+                    "ta_fetchedat": "@{utcNow()}",
+                    "ta_source": MARKET_SOURCE,
+                    "ta_researchtext": "@{" + F.truncate(research, 100000) + "}",
+                    "ta_correlationid": "@{guid()}",
+                },
+            ),
+        ),
+        # The button flow does the rest: TA Market fetch v1, ta_VerifyMarket, TA Market brief v2.
+        (
+            "Start_brief",
+            F.update_row("ta_requisitions", f"@{{{REQ_ID}}}", {"ta_requestedaction": v("Requested action", "Build market brief")}),
+        ),
+        ("Compose_answer", compose(saved)),
+    ]
+    empty = [("Compose_empty", compose("Nothing saved: the research was empty. Run the research again and pass the whole answer."))]
+    found = [
+        (
+            "If_research",
+            condition({"and": [{"equals": [f"@empty({research})", False]}]}, save, empty),
+        ),
+        ("Compose_reply", compose("@{coalesce(outputs('Compose_answer'), outputs('Compose_empty'))}")),
+    ]
+    return definition(find_and_branch(found, "Compose_reply"), RESEARCH_INPUTS)
+
+
 def build_all(url: str) -> list[tuple[str, str, dict]]:
     return [
         (
@@ -424,6 +522,16 @@ def build_all(url: str) -> list[tuple[str, str, dict]]:
             "TA - Agent create requisition",
             "Agent tool (writes): the New requisition form -> requisition (Draft, requester as hiring manager) + JD v1",
             flow_create_requisition(url),
+        ),
+        (
+            "TA - Agent market research request",
+            "Agent tool (read only): the web research message for one requisition, with its query built from the role and must-haves (ADR 0008)",
+            flow_market_request(),
+        ),
+        (
+            "TA - Agent save market research",
+            "Agent tool (writes): the agent's web research -> Market fetch, then Build market brief checks and uses it (ADR 0008)",
+            flow_market_save(url),
         ),
     ]
 

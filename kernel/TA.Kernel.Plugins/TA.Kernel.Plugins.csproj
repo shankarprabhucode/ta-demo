@@ -12,6 +12,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.56" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- DataContractJsonSerializer for ta_VerifyMarket's input: part of .NET Framework, so the sandbox loads it. -->
+    <Reference Include="System.Runtime.Serialization" />
   </ItemGroup>
   <!-- Dataverse loads a classic plugin assembly on its own, so the kernel source is compiled in rather than referenced. -->
   <ItemGroup>

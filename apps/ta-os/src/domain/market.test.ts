@@ -20,6 +20,7 @@ const content: BriefContent = {
     { id: 'f3', text: 'Lost source', category: 'Pay', confidence: 'Low', citation: null, dataPointId: 'gone' },
   ],
   dataPoints: [point({ id: 'd1' }), point({ id: 'd2', metric: 'Candidate pool', value: 420, currency: null })],
+  fetch: null,
 };
 
 describe('findingGroups', () => {
@@ -39,6 +40,13 @@ describe('formatValue', () => {
     expect(formatValue(point({}))).toMatch(/135.000 CAD/);
     expect(formatValue(point({ metric: 'Candidate pool', value: 420, currency: null }))).toBe('420');
     expect(formatValue(point({ metric: 'Time to fill', value: 45, currency: null }))).toBe('45 days');
+  });
+
+  it('says the period of web pay figures and shows percentages and other units as the source states them', () => {
+    expect(formatValue(point({ unit: 'per year' }))).toMatch(/135.000 CAD per year/);
+    expect(formatValue(point({ metric: 'Scarcity', value: 65, currency: null, unit: 'percent' }))).toBe('65%');
+    expect(formatValue(point({ metric: 'Open roles', value: 420, currency: null, unit: 'roles' }))).toBe('420 roles');
+    expect(formatValue(point({ metric: 'Time to fill', value: 46, currency: null, unit: 'days' }))).toBe('46 days');
   });
 });
 

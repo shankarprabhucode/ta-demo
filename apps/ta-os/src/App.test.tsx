@@ -546,14 +546,32 @@ describe('Market brief', () => {
     expect(within(sent).queryByText(/Platform Engineer · Senior · Toronto/)).toBeNull();
     fireEvent.click(within(sent).getByRole('button', { name: 'View inputs' }));
     expect(within(sent).getByText(/Platform Engineer · Senior · Toronto/)).toBeTruthy();
-    expect(within(await screen.findByRole('region', { name: 'Median pay' })).getByText(/135,000 CAD/)).toBeTruthy();
+    const figures = await screen.findByRole('table', { name: 'Figures' });
+    const median = within(figures).getByRole('row', { name: 'Median pay' });
+    expect(within(median).getByText(/135,000 CAD per year/)).toBeTruthy();
+    expect((within(median).getByRole('link', { name: 'Example Salary Guide' }) as HTMLAnchorElement).href).toBe('https://salaries.example.com/platform');
+    expect(within(median).getByText(/The median salary is \$135,000 per year/)).toBeTruthy();
     const pay = screen.getByRole('region', { name: 'Pay' });
     expect(within(pay).getByText('High confidence')).toBeTruthy();
-    expect(within(pay).getByText('Sentence says 130,000; the source says 135,000 CAD')).toBeTruthy();
+    expect(within(pay).getByText('Sentence says 130,000; the source says 135,000 CAD per year')).toBeTruthy();
     expect(within(pay).queryByText(/Citation:/)).toBeNull();
     const scarce = screen.getByRole('region', { name: 'Scarce skills' });
     expect(within(scarce).getByText(/cited data point was not found/)).toBeTruthy();
     expect(screen.queryByText(/C-000/)).toBeNull();
+  });
+
+  it('says when the web data was fetched, why figures were dropped, and refetches', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Market' }));
+    const market = await screen.findByRole('region', { name: 'Market data' });
+    expect(await within(market).findByText(/^Fetched /)).toBeTruthy();
+    expect(within(market).getByText(/3 figures kept, 1 dropped/)).toBeTruthy();
+    fireEvent.click(within(market).getByRole('button', { name: 'Why dropped' }));
+    expect(within(market).getByText("Average pay 150000: quote not in the agent's reply")).toBeTruthy();
+    // Refetch is a question to the Teams assistant, which a flow cannot call (ADR 0008).
+    fireEvent.click(within(market).getByRole('button', { name: 'Refetch' }));
+    expect(await within(market).findByText('Fetch market data for REQ-0001')).toBeTruthy();
+    expect(within(market).getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
   it('acknowledges and becomes read-only', async () => {

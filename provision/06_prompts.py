@@ -29,6 +29,7 @@ QUICK_TEST = {
     "criteria_json": '[{"criterion_id":"c1","text":"4+ years building production Spark pipelines","type":"must_have","definition":"","evidence_rule":"Spark pipelines in production"}]',
     "query_json": '{"role":"Senior data engineer","level":"Senior","location":"Toronto","must_have_criteria":["Spark"]}',
     "datapoints_json": '[{"id":"MDP-0001","role":"Senior data engineer","level":"Senior","location":"Toronto","metric":"Median pay","value":134000,"currency":"CAD","as_of":"2026-09-01"}]',
+    "research_text": '- "The median salary for a senior data engineer in Toronto is $134,000 per year." | Source: Example Salary Guide | URL: https://salaries.example.com/de-toronto | Date: 2026-09',
     "gaps_json": '[{"criterion_id":"c1","evidence_item_id":"e1","criterion":"Spark pipelines","verdict":"Unclear","quote":"","rationale":"No mention of Spark"}]',
 }
 

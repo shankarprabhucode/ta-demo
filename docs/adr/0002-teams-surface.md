@@ -72,4 +72,5 @@ blocks the Dataverse action flows use to call Custom APIs until it is allowed fo
   policy entirely, kept as the fallback if a tenant refuses to allow the action.
 - Web results feeding the market brief flow: needs a search API (the standalone Bing Search API is retired; its
   replacement needs an Azure resource) or a licensed market-data connector, and gives briefs that cannot be repeated.
-  Left for phase 2.
+  Left for phase 2. **Superseded by ADR 0008 (2026-11-09):** the brief is now built from the agent's web research
+  through a verified path, and each brief keeps the fetch it was built from.

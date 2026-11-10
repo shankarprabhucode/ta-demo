@@ -18,7 +18,11 @@ export const Ta_marketdatapointsta_metric = {
   710000002: 'Pay p25',
   710000003: 'Pay p75',
   710000004: 'Time to fill',
-  710000005: 'Scarcity'
+  710000005: 'Scarcity',
+  710000006: 'Average pay',
+  710000007: 'Pay range low',
+  710000008: 'Pay range high',
+  710000009: 'Open roles'
 } as const;
 export type Ta_marketdatapointsta_metric = keyof typeof Ta_marketdatapointsta_metric;
 
@@ -28,15 +32,21 @@ export interface Ta_marketdatapointsBase {
   statecode: Ta_marketdatapointsstatecode;
   statuscode?: Ta_marketdatapointsstatuscode;
   ta_asof?: string;
+  ta_correlationid?: string;
   ta_currency?: string;
   ta_level?: string;
   ta_location?: string;
   ta_marketdatapointid: string;
+  "ta_marketfetch@odata.bind"?: string;
   ta_metric?: Ta_marketdatapointsta_metric;
   ta_name?: string;
+  ta_quote?: string;
+  "ta_requisition@odata.bind"?: string;
   ta_role?: string;
   ta_skill?: string;
   ta_sourcename?: string;
+  ta_sourceurl?: string;
+  ta_unit?: string;
   ta_value?: number;
   timezoneruleversionnumber?: number;
   utcconversiontimezonecode?: number;
@@ -64,4 +74,8 @@ export interface Ta_marketdatapoints extends Ta_marketdatapointsBase {
   _owningteam_value?: string;
   owninguser?: object;
   _owninguser_value?: string;
+  ta_marketfetch?: object;
+  _ta_marketfetch_value?: string;
+  ta_requisition?: object;
+  _ta_requisition_value?: string;
 }

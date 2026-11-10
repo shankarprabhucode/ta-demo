@@ -45,7 +45,19 @@ CHOICES: dict[str, list[str]] = {
     "Rating": ["1 Below bar", "2 Partly meets", "3 Meets", "4 Exceeds"],
     "Confidence": ["High", "Medium", "Low"],
     "Finding category": ["Availability", "Pay", "Scarce skills"],
-    "Market metric": ["Candidate pool", "Median pay", "Pay p25", "Pay p75", "Time to fill", "Scarcity"],
+    # Order matches MarketVerifier.Metrics in the kernel; the last four are what web sources quote (ADR 0008).
+    "Market metric": [
+        "Candidate pool",
+        "Median pay",
+        "Pay p25",
+        "Pay p75",
+        "Time to fill",
+        "Scarcity",
+        "Average pay",
+        "Pay range low",
+        "Pay range high",
+        "Open roles",
+    ],
     "Parse status": ["Pending", "Parsed", "Failed"],
     "Log kind": ["Transition", "Decision", "Outcome", "Reminder", "Error"],
     "Action source": ["App", "Card", "Flow", "Kernel"],
@@ -68,7 +80,7 @@ def logical(display: str) -> str:
 
 def entity_set(display: str) -> str:
     name = logical(display)
-    return name + ("es" if name.endswith("s") else "s")
+    return name + ("es" if name.endswith(("s", "ch", "sh", "x")) else "s")
 
 
 def choice_value(choice: str, item: str) -> int:
@@ -83,7 +95,7 @@ def label(text: str) -> dict:
 
 
 def plural(display: str) -> str:
-    return display + ("es" if display.endswith("s") else "s")
+    return display + ("es" if display.endswith(("s", "ch", "sh", "x")) else "s")
 
 
 class StepSkipped(Exception):

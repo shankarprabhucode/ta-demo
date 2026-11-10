@@ -203,6 +203,11 @@
           "entitySetName": "ta_videoanswers",
           "logicalName": "ta_videoanswer",
           "isHidden": false
+        },
+        "marketfetches": {
+          "entitySetName": "ta_marketfetches",
+          "logicalName": "ta_marketfetch",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

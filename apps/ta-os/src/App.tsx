@@ -384,7 +384,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         />
       )}
       {reqId && page === 'jd' && <JdReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
-      {reqId && page === 'market' && <MarketBrief key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
+      {reqId && page === 'market' && <MarketBrief key={reqId} data={data} requisitionId={reqId} requisitionCode={current?.code ?? null} actorId={actorId} reloadKey={reloadKey} />}
       {reqId && page === 'kit' && (
         <KitReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} onOpenCriteria={() => setPage('criteria')} />
       )}

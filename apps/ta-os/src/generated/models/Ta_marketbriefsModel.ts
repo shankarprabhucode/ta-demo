@@ -33,6 +33,7 @@ export interface Ta_marketbriefsBase {
   ta_correlationid?: string;
   "ta_criteriaversion@odata.bind"?: string;
   ta_marketbriefid: string;
+  "ta_marketfetch@odata.bind"?: string;
   ta_model?: string;
   ta_name?: string;
   ta_promptversion?: string;
@@ -70,6 +71,8 @@ export interface Ta_marketbriefs extends Ta_marketbriefsBase {
   _ta_acknowledgedby_value?: string;
   ta_criteriaversion?: object;
   _ta_criteriaversion_value?: string;
+  ta_marketfetch?: object;
+  _ta_marketfetch_value?: string;
   ta_requisition?: object;
   _ta_requisition_value?: string;
 }

@@ -1,6 +1,6 @@
 # Tables
 
-Twenty-two tables, grouped by area. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. The one exception is Application's Candidate lookup, Referential with **restrict delete**: a candidate with applications cannot be deleted. Candidate and Inbox source are the only tables without a Requisition lookup, because they hold no requisition data (ADR 0005, ADR 0007); an Inbox message gets its Requisition when it is matched. No column security. `provision/02_tables.py` creates all of this from the same definitions.
+Twenty-three tables, grouped by area. Column types are Dataverse designer types. Every table is user-owned (the default) and every `Requisition` lookup is **Parental**; other lookups are Referential, remove link on delete, so a demo requisition always deletes cleanly. The one exception is Application's Candidate lookup, Referential with **restrict delete**: a candidate with applications cannot be deleted. Candidate and Inbox source are the only tables without a Requisition lookup, because they hold no requisition data (ADR 0005, ADR 0007); an Inbox message gets its Requisition when it is matched. No column security. `provision/02_tables.py` creates all of this from the same definitions.
 
 ---
 
@@ -252,22 +252,50 @@ Outcomes (Proceed, Hold, Close per application) are rows in Activity log with `K
 
 ## Market
 
-### 15. Market data point (`ta_marketdatapoint`)
+### 15a. Market fetch (`ta_marketfetch`)
 
-Synthetic dataset loaded from `evals/synthetic/market/`.
+One web research run for a requisition's market brief (ADR 0008). Written by `TA - Build market brief`; Kept,
+Dropped and Dropped reasons by `ta_VerifyMarket`.
 
 | Column | Type | Notes |
 |---|---|---|
-| Name | Text 300 | `<role> / <level> / <location> / <metric>` |
-| Role | Text 100 | |
-| Level | Text 50 | |
-| Location | Text 100 | |
-| Skill | Text 100 | Optional |
-| Metric | Choice: Market metric | |
-| Value | Decimal | |
-| Currency | Text 3 | |
-| Source name | Text 200 | Synthetic label |
-| As of | Date only | |
+| Name | Text 200 | `REQ-0042 market fetch 2026-11-09 16:10` |
+| Requisition | Lookup Requisition | Parental |
+| Criteria version | Lookup Criteria version | Whose must-have names were searched |
+| Query | Text 1000 | Exactly what was sent: role, level, location, must-have skill names |
+| Fetched at | Date and time | |
+| Source | Text 100 | `TA OS assistant (web search)` |
+| Research text | Multiline text 100000 | The agent's reply, which every kept figure was checked against |
+| Extracted | Multiline text 100000 | `TA Market fetch v1` output, `schemas/market-fetch.v1.json` |
+| Kept, Dropped | Whole number | Figures that passed and failed verification |
+| Dropped reasons | Multiline text 4000 | One line per dropped figure: `<metric> <value>: <reason>` |
+| Verifier version | Text 64 | Kernel version |
+| Prompt version, Model | Text 64 | |
+| Correlation id | Text 64 | |
+
+### 15. Market data point (`ta_marketdatapoint`)
+
+A web figure kept by `ta_VerifyMarket` (ADR 0008). Rows from the old synthetic dataset have no Requisition or Market
+fetch.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 300 | `<fetch name> <n> <metric>[ / <skill>]` |
+| Requisition | Lookup Requisition | Parental |
+| Market fetch | Lookup Market fetch | |
+| Role | Text 100 | The requisition's |
+| Level | Text 50 | The requisition's |
+| Location | Text 100 | Where the figure is for, as the source says |
+| Skill | Text 100 | For a skill figure |
+| Metric | Choice: Market metric | Candidate pool, Median pay, Pay p25, Pay p75, Time to fill, Scarcity, Average pay, Pay range low, Pay range high, Open roles |
+| Value | Decimal | As the source states it, never converted |
+| Currency | Text 3 | For pay |
+| Unit | Text 50 | per year, per month, per hour, days, roles, people, percent |
+| Source name | Text 200 | |
+| Source URL | Text 1000 | |
+| Quote | Multiline text 2000 | The source's sentence, as the agent's reply gave it |
+| As of | Date only | The source's own date |
+| Correlation id | Text 64 | |
 
 ### 16. Market brief (`ta_marketbrief`)
 
@@ -276,6 +304,7 @@ Synthetic dataset loaded from `evals/synthetic/market/`.
 | Name | Text 200 | `REQ-0042 market brief v1` |
 | Requisition | Lookup Requisition | Parental |
 | Criteria version | Lookup Criteria version | |
+| Market fetch | Lookup Market fetch | The web data it was built from (ADR 0008) |
 | Version | Whole number | |
 | Version status | Choice: Version status | Draft, Acknowledged, Superseded |
 | Query summary | Text 1000 | Exactly what was sent: role, level, location, skills |
@@ -412,6 +441,5 @@ Alternate key: Video interview, Ordinal.
 ## Checklist
 
 - [ ] Global choices created
-- [ ] Tables 1 to 22, each but Candidate and Inbox source with a parental Requisition lookup
-- [ ] Market data points loaded
+- [ ] All 23 tables, each but Candidate and Inbox source with a parental Requisition lookup
 - [ ] Auditing turned on for the environment (one switch, optional for the demo)

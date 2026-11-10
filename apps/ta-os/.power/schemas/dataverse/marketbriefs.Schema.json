@@ -391,6 +391,26 @@
           "required": true,
           "x-ms-keyType": "primary"
         },
+        "ta_marketfetch": {
+          "type": "string",
+          "title": "Market fetch",
+          "x-ms-dataverse-attribute": "ta_marketfetch",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_marketfetch",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_marketfetch"
+          ]
+        },
+        "ta_marketfetchname": {
+          "type": "string",
+          "title": "ta_marketfetchname",
+          "x-ms-dataverse-attribute": "ta_marketfetchname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_marketfetchName",
+          "x-ms-dataverse-attribute-of": "ta_marketfetch",
+          "x-ms-read-only": true,
+          "maxLength": 200
+        },
         "ta_model": {
           "type": "string",
           "title": "Model",

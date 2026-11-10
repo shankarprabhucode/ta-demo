@@ -7,7 +7,7 @@ Usage: python provision/02_tables.py --env-url https://<org>.crm.dynamics.com
 
 from __future__ import annotations
 
-from dv import PREFIX, Dataverse, label, logical, plural, run_step
+from dv import PREFIX, Dataverse, entity_set, label, logical, plural, run_step
 from model import KEYS, TABLES, Col, relationship_name
 
 
@@ -129,6 +129,8 @@ def entity_metadata(display: str, name_length: int) -> dict:
         "SchemaName": logical(display),
         "DisplayName": label(display),
         "DisplayCollectionName": label(plural(display)),
+        # Set rather than left to Dataverse, so the flows and the code app agree on it (dv.entity_set).
+        "EntitySetName": entity_set(display),
         "OwnershipType": "UserOwned",
         "HasActivities": False,
         "HasNotes": False,

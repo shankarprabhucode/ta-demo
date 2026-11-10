@@ -730,22 +730,31 @@ def flow_optimize_jd(prompts: dict[str, str]) -> dict:
     return definition(row_trigger("ta_requisition", "ta_requestedaction", "Optimize JD"), actions)
 
 
+# ADR 0008: the brief is built from live web research. The TA OS agent searches the web; a prompt structures its
+# reply; ta_VerifyMarket keeps only figures whose quote, value and link are in the reply; the brief cites those.
+# The research comes from the Teams assistant (ADR 0008): it saves its answer as a Market fetch through the tool
+# "TA - Agent save market research" (step 10), which then picks Build market brief. A cloud flow cannot call that
+# agent itself: it runs on the GitHub Copilot harness.
+NEW_FETCH = "first(outputs('List_new_fetches')?['body/value'])"
+FETCH = f"{NEW_FETCH}?['ta_marketfetchid']"
+
+
 def flow_market_brief(prompts: dict[str, str]) -> dict:
+    # Built here from the requisition and its criterion names only; never typed by a person, never candidate data (rule 8).
     query = {
         "role": "@triggerOutputs()?['body/ta_name']",
         "level": "@triggerOutputs()?['body/ta_level']",
         "location": "@triggerOutputs()?['body/ta_location']",
-        "must_have_criteria": "@body('Select_criteria_names')",
+        "must_have_skills": "@body('Select_criteria_names')",
     }
     data_point = {
-        "id": "@first(split(item()?['ta_name'], ' '))",
-        "role": "@item()?['ta_role']",
-        "level": "@item()?['ta_level']",
-        "location": "@item()?['ta_location']",
-        "skill": "@item()?['ta_skill']",
+        "id": "@item()?['ta_marketdatapointid']",
         "metric": "@item()?['ta_metric@OData.Community.Display.V1.FormattedValue']",
         "value": "@item()?['ta_value']",
+        "unit": "@item()?['ta_unit']",
         "currency": "@item()?['ta_currency']",
+        "skill": "@item()?['ta_skill']",
+        "location": "@item()?['ta_location']",
         "source": "@item()?['ta_sourcename']",
         "as_of": "@item()?['ta_asof']",
     }
@@ -755,38 +764,67 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
         "scarce_skills": v("Finding category", "Scarce skills"),
     }
     confidences = {"high": v("Confidence", "High"), "medium": v("Confidence", "Medium"), "low": v("Confidence", "Low")}
-    match = "@startsWith(item()?['ta_name'], concat(items('For_each_finding')?['datapoint_id'], ' '))"
-    role, level = odata_text("triggerOutputs()?['body/ta_name']"), odata_text("triggerOutputs()?['body/ta_level']")
+    match = "@equals(item()?['ta_marketdatapointid'], items('For_each_finding')?['datapoint_id'])"
+    point = "first(body('Filter_data_point'))"
     try_actions = [
         *latest_criteria(must_have_only=True),
         ("Select_criteria_names", select("@outputs('List_criteria')?['body/value']", "@item()?['ta_name']")),
         ("Compose_query", compose(query)),
-        (
-            "List_data_points",
-            list_rows(
-                "ta_marketdatapoints",
-                f"ta_role eq '@{{{role}}}' and ta_level eq '@{{{level}}}'",
-            ),
-        ),
-        ("Select_data_points", select("@outputs('List_data_points')?['body/value']", data_point)),
-        # No data points for this role and level: say so before any AI call (a brief needs at least one finding).
+        # The newest research the assistant saved that has not been checked yet (Kept is set by ta_VerifyMarket).
+        ("List_new_fetches", list_rows("ta_marketfetches", f"_ta_requisition_value eq {REQ} and ta_kept eq null", "createdon desc", 1)),
         stop_if(
-            "If_no_data",
-            "@empty(outputs('List_data_points')?['body/value'])",
+            "If_no_research",
+            "@empty(outputs('List_new_fetches')?['body/value'])",
             "ta_requisitions",
             REQ,
             "Build market brief",
-            "no market data for role '@{triggerOutputs()?['body/ta_name']}' at level '@{coalesce(triggerOutputs()?['body/ta_level'], '(not set)')}'; "
-            "check the requisition's Role title and Level, or add data points for this role (Market data)",
+            f"no new web research to check. Ask TA OS assistant in Teams: Fetch market data for {REQ_CODE}",
         ),
+        ("Compose_reply", compose(f"@{{{NEW_FETCH}?['ta_researchtext']}}")),
+        (
+            "Run_fetch_prompt",
+            run_prompt(
+                prompts["TA Market fetch v1"],
+                {"query_json": "@{string(outputs('Compose_query'))}", "research_text": "@{outputs('Compose_reply')}"},
+            ),
+        ),
+        ("Parse_fetch", parse_json("Run_fetch_prompt", "market-fetch.v1.json")),
+        (
+            "Update_fetch",
+            update_row(
+                "ta_marketfetches",
+                f"@{{{FETCH}}}",
+                {
+                    "ta_extracted": "@{" + truncate("string(body('Parse_fetch'))", 100000) + "}",
+                    "ta_promptversion": "TA Market fetch v1",
+                    "ta_model": MODEL_LABEL,
+                },
+            ),
+        ),
+        # The kernel keeps only figures whose quote, value and link are in the agent's reply, as Market data points.
+        ("Verify_market", unbound_action("ta_VerifyMarket", {"MarketFetchId": f"@{{{FETCH}}}"})),
+        stop_if(
+            "If_nothing_verified",
+            "@equals(int(coalesce(outputs('Verify_market')?['body/Kept'], 0)), 0)",
+            "ta_requisitions",
+            REQ,
+            "Build market brief",
+            # Nothing kept and nothing dropped means the reply held no figures at all (an error or a refusal): say what it was.
+            "@{if(equals(int(coalesce(outputs('Verify_market')?['body/Dropped'], 0)), 0), "
+            "concat('the agent gave no figures: ', take(outputs('Compose_reply'), 300)), "
+            "'no figure from the web research could be verified against its source (see the market fetch''s Dropped reasons)')}; "
+            "no brief written",
+        ),
+        ("List_data_points", list_rows("ta_marketdatapoints", f"_ta_marketfetch_value eq @{{{FETCH}}}")),
+        ("Select_data_points", select("@outputs('List_data_points')?['body/value']", data_point)),
         (
             "Run_prompt",
             run_prompt(
-                prompts["TA Market brief v1"],
+                prompts["TA Market brief v2"],
                 {"query_json": "@{string(outputs('Compose_query'))}", "datapoints_json": "@{string(body('Select_data_points'))}"},
             ),
         ),
-        ("Parse_findings", parse_json("Run_prompt", "market-brief.v1.json")),
+        ("Parse_findings", parse_json("Run_prompt", "market-brief.v2.json")),
         ("List_briefs", list_rows("ta_marketbriefs", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
         ("Compose_version", compose(next_version("List_briefs"))),
         (
@@ -799,10 +837,11 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
                     "ta_criteriaversion@odata.bind": bind_or_null(
                         "ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")
                     ),
+                    "ta_marketfetch@odata.bind": bind("ta_marketfetches", FETCH),
                     "ta_version": "@outputs('Compose_version')",
                     "ta_versionstatus": v("Version status", "Draft"),
                     "ta_querysummary": "@{" + truncate("string(outputs('Compose_query'))", 1000) + "}",
-                    "ta_promptversion": "TA Market brief v1",
+                    "ta_promptversion": "TA Market brief v2",
                     "ta_model": MODEL_LABEL,
                     "ta_correlationid": CORR,
                 },
@@ -836,9 +875,14 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
                                                 "items('For_each_finding')?['confidence']", confidences, confidences["low"]
                                             ),
                                             "ta_sourcedatapoint@odata.bind": bind(
-                                                "ta_marketdatapoints", "first(body('Filter_data_point'))?['ta_marketdatapointid']"
+                                                "ta_marketdatapoints", f"{point}?['ta_marketdatapointid']"
                                             ),
-                                            "ta_citation": "@{" + truncate("first(body('Filter_data_point'))?['ta_name']", 300) + "}",
+                                            "ta_citation": "@{"
+                                            + truncate(
+                                                f"concat(coalesce({point}?['ta_sourcename'], ''), ' ', coalesce({point}?['ta_sourceurl'], ''))",
+                                                300,
+                                            )
+                                            + "}",
                                         },
                                     ),
                                 )
@@ -851,7 +895,10 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
         *supersede_open("ta_marketbriefs", "ta_marketbriefid", "Create_brief"),
         mark_proposed("ta_marketbriefs", "outputs('Create_brief')?['body/ta_marketbriefid']"),
     ]
-    summary = "market brief v@{outputs('Compose_version')} with @{length(body('Parse_findings')?['findings'])} findings from @{length(outputs('List_data_points')?['body/value'])} data points"
+    summary = (
+        "market brief v@{outputs('Compose_version')} with @{length(body('Parse_findings')?['findings'])} findings from "
+        "@{outputs('Verify_market')?['body/Kept']} verified web figures (@{outputs('Verify_market')?['body/Dropped']} dropped)"
+    )
     actions = {"Try": scope(try_actions)}
     actions.update(dict(finish("ta_requisitions", REQ, "Build market brief", summary)))
     return definition(row_trigger("ta_requisition", "ta_requestedaction", "Build market brief"), actions)
@@ -1352,7 +1399,7 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
         ),
         (
             "TA - Build market brief",
-            "Requested action = Build market brief: must-have criteria + market data -> brief with sourced findings",
+            "Requested action = Build market brief: the newest web research the Teams assistant saved -> verified market data -> brief with sourced findings",
             flow_market_brief(prompts),
         ),
         (
@@ -1380,14 +1427,15 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
 
 NEEDED = [
     "TA Extract criteria v1",
-    "TA Market brief v1",
+    "TA Market fetch v1",
+    "TA Market brief v2",
     "TA Match evidence v1",
     "TA Interview kit v1",
     "TA Probes v1",
     "TA Optimize JD v1",
 ]
 PLACEHOLDER = "00000000-0000-0000-0000-000000000000"
-KERNEL_APIS = ["ta_Redact", "ta_Screen", "ta_Transition"]
+KERNEL_APIS = ["ta_Redact", "ta_Screen", "ta_Transition", "ta_VerifyMarket"]
 
 
 def run(dv: Dataverse) -> None:

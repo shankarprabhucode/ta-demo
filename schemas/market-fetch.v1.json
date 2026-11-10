@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TA Market fetch v1 output: web research turned into data points, checked afterwards by ta_VerifyMarket (ADR 0008)",
+  "type": "object",
+  "required": ["datapoints"],
+  "additionalProperties": false,
+  "properties": {
+    "datapoints": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "required": ["metric", "value", "unit", "currency", "skill", "location", "source_name", "source_url", "source_date", "quote"],
+        "additionalProperties": false,
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": ["Median pay", "Average pay", "Pay p25", "Pay p75", "Pay range low", "Pay range high", "Open roles", "Candidate pool", "Time to fill", "Scarcity"]
+          },
+          "value": { "type": "number" },
+          "unit": { "type": "string", "maxLength": 50 },
+          "currency": { "type": "string", "maxLength": 3 },
+          "skill": { "type": "string", "maxLength": 100 },
+          "location": { "type": "string", "maxLength": 100 },
+          "source_name": { "type": "string", "maxLength": 200 },
+          "source_url": { "type": "string", "maxLength": 1000 },
+          "source_date": { "type": "string", "maxLength": 10 },
+          "quote": { "type": "string", "maxLength": 2000 }
+        }
+      }
+    }
+  }
+}

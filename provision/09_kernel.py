@@ -1,4 +1,4 @@
-"""Step 9: the kernel plugin and its three Custom APIs (ta_Redact, ta_Screen, ta_Transition), over the Dataverse API.
+"""Step 9: the kernel plugin and its four Custom APIs (ta_Redact, ta_Screen, ta_Transition, ta_VerifyMarket), over the Dataverse API.
 
 Builds kernel/TA.Kernel.Plugins in Release, strong-named with TA.Kernel.Plugins.snk (made here on the first run if it is
 missing; git-ignored, never commit it), uploads the DLL as a plugin assembly (sandbox, database), creates one plugin
@@ -46,6 +46,12 @@ CUSTOM_APIS: dict[str, tuple[str, str, list[tuple[str, bool]], list[tuple[str, i
         "Verifies every quote of an evidence version, sets final verdicts and triages the application.",
         [("EvidenceVersionId", False)],
         [("Queue", STRING), ("Reason", STRING)],
+    ),
+    "ta_VerifyMarket": (
+        "VerifyMarketPlugin",
+        "Keeps each web market figure whose quote, value and source link are in the agent's reply (ADR 0008).",
+        [("MarketFetchId", False)],
+        [("Kept", INTEGER), ("Dropped", INTEGER)],
     ),
     "ta_Transition": (
         "TransitionPlugin",

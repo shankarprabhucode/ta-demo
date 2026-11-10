@@ -257,7 +257,7 @@ export function createFakeData(): TaOsData {
   ];
 
   const briefs: BriefVersionRow[] = [
-    { id: 'mb1', version: 1, status: 'Proposed', criteriaVersionId: 'cv1', querySummary: 'Platform Engineer · Senior · Toronto · Runs production Kubernetes clusters; Infrastructure as code with Terraform', acknowledgedBy: null, acknowledgedAt: null, promptVersion: 'TA Market brief v1', model: 'gpt-4.1', rowVersion: '1' },
+    { id: 'mb1', version: 1, status: 'Proposed', criteriaVersionId: 'cv1', querySummary: 'Platform Engineer · Senior · Toronto · Runs production Kubernetes clusters; Infrastructure as code with Terraform', acknowledgedBy: null, acknowledgedAt: null, promptVersion: 'TA Market brief v2', model: 'gpt-4.1', rowVersion: '1', fetchId: 'mf1' },
   ];
 
   const jds: JdVersionRow[] = [
@@ -340,16 +340,31 @@ export function createFakeData(): TaOsData {
       return { result: 'ok', message: 'Done.' };
     },
     listBriefs: async () => structuredClone(briefs),
+    // Web research (ADR 0008), synthetic: example.com sources stand in for real pages.
     loadBrief: async () => ({
       findings: [
-        { id: 'f1', text: 'About 420 senior platform engineers in the Toronto pool.', category: 'Availability', confidence: 'Medium', citation: 'Synthetic talent census 2026', dataPointId: 'd1' },
-        { id: 'f2', text: 'Median pay for the level is around 130,000 CAD.', category: 'Pay', confidence: 'High', citation: 'Synthetic salary survey', dataPointId: 'd2' },
+        { id: 'f1', text: 'According to Example Labour Report, there are about 420 open senior platform roles in Toronto (public web sources).', category: 'Availability', confidence: 'Medium', citation: 'Example Labour Report https://labour.example.com/platform-toronto', dataPointId: 'd1' },
+        { id: 'f2', text: 'According to Example Salary Guide, median pay for the level is around 130,000 CAD per year (public web sources).', category: 'Pay', confidence: 'High', citation: 'Example Salary Guide https://salaries.example.com/platform', dataPointId: 'd2' },
         { id: 'f3', text: 'Kubernetes with Terraform together is scarce.', category: 'Scarce skills', confidence: 'Low', citation: null, dataPointId: 'gone' },
       ],
       dataPoints: [
-        { id: 'd1', name: 'Platform Engineer / Senior / Toronto / Candidate pool', metric: 'Candidate pool', value: 420, currency: null, sourceName: 'Synthetic talent census', asOf: '2026-09-30' },
-        { id: 'd2', name: 'Platform Engineer / Senior / Toronto / Median pay', metric: 'Median pay', value: 135000, currency: 'CAD', sourceName: 'Synthetic salary survey', asOf: '2026-09-30' },
+        {
+          id: 'd1', name: 'REQ-0001 market fetch 1 Open roles', metric: 'Open roles', value: 420, currency: null, unit: 'roles', skill: null, location: 'Toronto',
+          sourceName: 'Example Labour Report', sourceUrl: 'https://labour.example.com/platform-toronto', quote: 'About 420 senior platform engineering roles are open in Toronto.', asOf: '2026-09-30',
+        },
+        {
+          id: 'd2', name: 'REQ-0001 market fetch 2 Median pay', metric: 'Median pay', value: 135000, currency: 'CAD', unit: 'per year', skill: null, location: 'Toronto',
+          sourceName: 'Example Salary Guide', sourceUrl: 'https://salaries.example.com/platform', quote: 'The median salary is $135,000 per year.', asOf: '2026-09-01',
+        },
+        {
+          id: 'd3', name: 'REQ-0001 market fetch 3 Scarcity / Terraform', metric: 'Scarcity', value: 38, currency: null, unit: 'percent', skill: 'Terraform', location: 'Canada',
+          sourceName: 'Example Skills Index', sourceUrl: 'https://skills.example.com/terraform', quote: 'Terraform appears in 38% of postings.', asOf: '2026-08',
+        },
       ],
+      fetch: {
+        id: 'mf1', fetchedAt: '2026-11-09T16:10:00Z', source: 'TA OS assistant (web search)', kept: 3, dropped: 1,
+        droppedReasons: "Average pay 150000: quote not in the agent's reply",
+      },
     }),
     acknowledgeBrief: async (req) => {
       const b = briefs.find((x) => x.id === req.marketBriefId);
