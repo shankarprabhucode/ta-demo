@@ -53,10 +53,10 @@ const useStyles = makeStyles({
   groupCell: { padding: '10px 12px', borderBottom: `1px solid ${C.border}`, borderTop: `1px solid ${C.border}` },
   selected: { backgroundColor: C.selectedRow },
   candidate: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  // Padding and background on the cell; the flex layout on an inner div, since a flex <td> ignores colSpan.
+  whyCell: { padding: '16px 20px', backgroundColor: C.info, borderBottom: `1px solid ${C.border}` },
   why: {
-    padding: '16px 20px',
-    backgroundColor: C.info,
-    borderBottom: `1px solid ${C.border}`,
+    maxWidth: '960px',
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalM,
@@ -388,7 +388,14 @@ function MatrixLine({
               Ratings
             </Button>
           ) : (
-            <Button size="small" appearance="transparent" icon={open ? <ChevronDown16Regular /> : <ChevronRight16Regular />} aria-expanded={open} onClick={onOpen}>
+            <Button
+              size="small"
+              appearance="transparent"
+              style={{ whiteSpace: 'nowrap' }}
+              icon={open ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+              aria-expanded={open}
+              onClick={onOpen}
+            >
               {open ? 'Hide why' : 'Why'}
             </Button>
           )}
@@ -396,16 +403,18 @@ function MatrixLine({
       </tr>
       {open && (
         <tr>
-          <td colSpan={columns + 6} className={styles.why}>
-            {c.triageReason && (
-              <Text>
-                <Text weight="semibold">Sorted into {c.queue ?? 'Unscreened'}:</Text> {c.triageReason}
-              </Text>
-            )}
-            {c.evidence.length === 0 && <Text>No evidence yet. Run matching for this requisition.</Text>}
-            {(notMet.length > 0 ? notMet : c.evidence).map((e) => (
-              <EvidenceItem key={e.criterionId ?? e.criterion} e={e} why />
-            ))}
+          <td colSpan={columns + 6} className={styles.whyCell}>
+            <div className={styles.why}>
+              {c.triageReason && (
+                <Text>
+                  <Text weight="semibold">Sorted into {c.queue ?? 'Unscreened'}:</Text> {c.triageReason}
+                </Text>
+              )}
+              {c.evidence.length === 0 && <Text>No evidence yet. Run matching for this requisition.</Text>}
+              {(notMet.length > 0 ? notMet : c.evidence).map((e) => (
+                <EvidenceItem key={e.criterionId ?? e.criterion} e={e} why />
+              ))}
+            </div>
           </td>
         </tr>
       )}
