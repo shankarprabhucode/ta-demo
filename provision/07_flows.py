@@ -736,6 +736,11 @@ def flow_optimize_jd(prompts: dict[str, str]) -> dict:
 # "TA - Agent save market research" (step 10), which then picks Build market brief. A cloud flow cannot call that
 # agent itself: it runs on the GitHub Copilot harness.
 NEW_FETCH = "first(outputs('List_new_fetches')?['body/value'])"
+# Fetch market data (the app's Refetch): the request the Copilot Studio workflow passes to the agent. The workflow
+# writes the agent's answer into Research text; TA - Auto build market brief then starts Build market brief.
+RESEARCH_MESSAGE = (REPO / "prompts/agent/market-research.v1.txt").read_text() + (
+    "\nAnswer in this one reply. Do not call any tools and do not save anything: TA OS saves this answer itself."
+)
 FETCH = f"{NEW_FETCH}?['ta_marketfetchid']"
 
 
@@ -902,6 +907,88 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
     actions = {"Try": scope(try_actions)}
     actions.update(dict(finish("ta_requisitions", REQ, "Build market brief", summary)))
     return definition(row_trigger("ta_requisition", "ta_requestedaction", "Build market brief"), actions)
+
+
+def flow_fetch_market() -> dict:
+    """Requested action = Fetch market data: a Market fetch waiting for research, with the message for the agent. A
+    Copilot Studio workflow (made by hand, docs/build/04-market-brief.md) asks the TA OS assistant and writes back."""
+    query = {
+        "role": "@triggerOutputs()?['body/ta_name']",
+        "level": "@triggerOutputs()?['body/ta_level']",
+        "location": "@triggerOutputs()?['body/ta_location']",
+        "must_have_skills": "@body('Select_criteria_names')",
+    }
+    try_actions = [
+        *latest_criteria(must_have_only=True),
+        ("Select_criteria_names", select("@outputs('List_criteria')?['body/value']", "@item()?['ta_name']")),
+        ("Compose_query", compose(query)),
+        (
+            "Create_fetch",
+            create_row(
+                "ta_marketfetches",
+                {
+                    "ta_name": f"{REQ_CODE} market fetch @{{formatDateTime(utcNow(), 'yyyy-MM-dd HH:mm')}}",
+                    "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                    "ta_criteriaversion@odata.bind": bind_or_null(
+                        "ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")
+                    ),
+                    "ta_query": "@{" + truncate("string(outputs('Compose_query'))", 1000) + "}",
+                    "ta_fetchedat": NOW,
+                    "ta_source": "TA OS assistant (workflow, web search)",
+                    "ta_researchrequest": RESEARCH_MESSAGE.replace("{query_json}", "@{string(outputs('Compose_query'))}"),
+                    "ta_correlationid": CORR,
+                },
+            ),
+        ),
+    ]
+    actions = {"Try": scope(try_actions)}
+    actions.update(
+        dict(
+            finish(
+                "ta_requisitions",
+                REQ,
+                "Fetch market data",
+                "asked the TA OS assistant for web research; the market brief is built when it answers",
+            )
+        )
+    )
+    return definition(row_trigger("ta_requisition", "ta_requestedaction", "Fetch market data"), actions)
+
+
+def flow_auto_market_brief() -> dict:
+    """A Market fetch gets its research (from the workflow, or saved from Teams): pick Build market brief on its
+    requisition. Only a fetch not yet checked (Kept empty)."""
+    trigger = {
+        "type": "OpenApiConnectionWebhook",
+        "inputs": {
+            "host": {"apiId": DV_API, "connectionName": DV_CONN, "operationId": "SubscribeWebhookTrigger"},
+            "parameters": {
+                "subscriptionRequest/message": 4,  # added or modified (message 1 with a column filter never fires)
+                "subscriptionRequest/entityname": "ta_marketfetch",
+                "subscriptionRequest/scope": 4,
+                "subscriptionRequest/filteringattributes": "ta_researchtext",
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        "conditions": [
+            {
+                "expression": "@and(not(empty(trim(coalesce(triggerOutputs()?['body/ta_researchtext'], '')))), equals(triggerOutputs()?['body/ta_kept'], null))"
+            }
+        ],
+    }
+    actions = {
+        "Start_brief": {
+            **update_row(
+                "ta_requisitions",
+                "@{triggerOutputs()?['body/_ta_requisition_value']}",
+                {"ta_requestedaction": v("Requested action", "Build market brief")},
+            ),
+            "runAfter": {},
+        }
+    }
+    defn = definition(trigger, actions)
+    defn["triggers"] = {"When_research_arrives": defn["triggers"].pop("When_a_row_is_modified")}
+    return defn
 
 
 def flow_parse_resume(ocr_model_id: str) -> dict:
@@ -1401,6 +1488,16 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
             "TA - Build market brief",
             "Requested action = Build market brief: the newest web research the Teams assistant saved -> verified market data -> brief with sourced findings",
             flow_market_brief(prompts),
+        ),
+        (
+            "TA - Fetch market data",
+            "Requested action = Fetch market data: a Market fetch waiting for the TA OS assistant's web research (ADR 0008)",
+            flow_fetch_market(),
+        ),
+        (
+            "TA - Auto build market brief",
+            "Market fetch research arrives (workflow or Teams) -> Requested action = Build market brief on its requisition",
+            flow_auto_market_brief(),
         ),
         (
             "TA - Parse resume",

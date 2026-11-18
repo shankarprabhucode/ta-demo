@@ -445,6 +445,14 @@
           "x-ms-read-only": true,
           "maxLength": 850
         },
+        "ta_researchrequest": {
+          "type": "string",
+          "title": "Research request",
+          "x-ms-dataverse-attribute": "ta_researchrequest",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "ta_researchrequest",
+          "maxLength": 10000
+        },
         "ta_researchtext": {
           "type": "string",
           "title": "Research text",

@@ -493,7 +493,8 @@
             "Parse resume",
             "Run matching",
             "Build interview kit",
-            "Optimize JD"
+            "Optimize JD",
+            "Fetch market data"
           ],
           "x-ms-enum-values": [
             710000000,
@@ -501,9 +502,11 @@
             710000002,
             710000003,
             710000004,
-            710000005
+            710000005,
+            710000006
           ],
           "Color": [
+            null,
             null,
             null,
             null,

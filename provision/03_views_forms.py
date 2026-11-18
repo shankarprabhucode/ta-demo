@@ -184,6 +184,7 @@ FORMS: dict[str, list[str]] = {
         "Kept",
         "Dropped",
         "Dropped reasons",
+        "Research request",
         "Research text",
         "Extracted",
         "Verifier version",

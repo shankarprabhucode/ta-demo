@@ -139,7 +139,7 @@ export interface RequisitionInput {
 export const STATUSES = ['Draft', 'Criteria review', 'Criteria locked', 'Screening', 'Interviewing', 'Decision pending', 'Closed'] as const;
 export type RequisitionStatus = (typeof STATUSES)[number];
 
-export const AI_ACTIONS = ['Extract criteria', 'Optimize JD', 'Build market brief', 'Run matching', 'Build interview kit'] as const;
+export const AI_ACTIONS = ['Extract criteria', 'Optimize JD', 'Build market brief', 'Run matching', 'Build interview kit', 'Fetch market data'] as const;
 export type AiAction = (typeof AI_ACTIONS)[number];
 
 export const LOG_KINDS = ['Transition', 'Decision', 'Outcome', 'Reminder', 'Error'] as const;

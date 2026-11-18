@@ -31,6 +31,7 @@ export interface Ta_marketfetchesBase {
   ta_promptversion?: string;
   ta_query?: string;
   "ta_requisition@odata.bind"?: string;
+  ta_researchrequest?: string;
   ta_researchtext?: string;
   ta_source?: string;
   ta_verifierversion?: string;

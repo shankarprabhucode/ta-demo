@@ -488,11 +488,8 @@ def flow_market_save(req_link: str) -> dict:
                 },
             ),
         ),
-        # The button flow does the rest: TA Market fetch v1, ta_VerifyMarket, TA Market brief v2.
-        (
-            "Start_brief",
-            F.update_row("ta_requisitions", f"@{{{REQ_ID}}}", {"ta_requestedaction": v("Requested action", "Build market brief")}),
-        ),
+        # TA - Auto build market brief (step 7) sees the research and starts Build market brief: TA Market fetch v1,
+        # ta_VerifyMarket, TA Market brief v2.
         ("Compose_answer", compose(saved)),
     ]
     empty = [("Compose_empty", compose("Nothing saved: the research was empty. Run the research again and pass the whole answer."))]

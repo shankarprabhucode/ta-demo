@@ -18,7 +18,8 @@ export const Ta_requisitionsta_requestedaction = {
   710000002: 'Parse resume',
   710000003: 'Run matching',
   710000004: 'Build interview kit',
-  710000005: 'Optimize JD'
+  710000005: 'Optimize JD',
+  710000006: 'Fetch market data'
 } as const;
 export type Ta_requisitionsta_requestedaction = keyof typeof Ta_requisitionsta_requestedaction;
 export const Ta_requisitionsta_status = {

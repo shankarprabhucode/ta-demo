@@ -265,6 +265,7 @@ Dropped and Dropped reasons by `ta_VerifyMarket`.
 | Query | Text 1000 | Exactly what was sent: role, level, location, must-have skill names |
 | Fetched at | Date and time | |
 | Source | Text 100 | `TA OS assistant (web search)` |
+| Research request | Multiline text 10000 | Refetch in TA OS: the message the Copilot Studio workflow sends the assistant. Empty for research asked in Teams |
 | Research text | Multiline text 100000 | The agent's reply, which every kept figure was checked against |
 | Extracted | Multiline text 100000 | `TA Market fetch v1` output, `schemas/market-fetch.v1.json` |
 | Kept, Dropped | Whole number | Figures that passed and failed verification |

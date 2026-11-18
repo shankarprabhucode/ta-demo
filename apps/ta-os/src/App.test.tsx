@@ -568,8 +568,10 @@ describe('Market brief', () => {
     expect(within(market).getByText(/3 figures kept, 1 dropped/)).toBeTruthy();
     fireEvent.click(within(market).getByRole('button', { name: 'Why dropped' }));
     expect(within(market).getByText("Average pay 150000: quote not in the agent's reply")).toBeTruthy();
-    // Refetch is a question to the Teams assistant, which a flow cannot call (ADR 0008).
+    // Refetch asks the assistant through the workflow; asking in Teams is the other way (ADR 0008).
     fireEvent.click(within(market).getByRole('button', { name: 'Refetch' }));
+    expect(await screen.findByText(/Asked the TA OS assistant to research the web/)).toBeTruthy();
+    fireEvent.click(within(market).getByRole('button', { name: 'Or ask in Teams' }));
     expect(await within(market).findByText('Fetch market data for REQ-0001')).toBeTruthy();
     expect(within(market).getByRole('button', { name: 'Copy' })).toBeTruthy();
   });

@@ -94,8 +94,14 @@ Market metric gains Average pay, Pay range low, Pay range high and Open roles: w
   connector ("Execute Agent and wait"). The first run on TA-Dev (2026-11-09) was refused: "This action doesn't
   support agents built with the GitHub Copilot harness", and the TA OS assistant is built on that harness. A second
   agent on the standard harness needs the classic Copilot Studio experience, which the trial tenant does not allow.
-  So a person asks the assistant in Teams, and the assistant saves its answer through a tool. A requisition gets
-  fresh data only when someone asks for it. The Market tab's Refetch shows the message to send.
+  So the research is started in one of two ways (amended 2026-11-09):
+  - **Refetch in TA OS** (Requested action Fetch market data). A flow saves a Market fetch holding the research
+    request, built in the flow. A Copilot Studio workflow, made by hand, sends it to the assistant through an agent
+    node, which is Microsoft's supported way to call a GitHub Copilot harness agent from automation. The workflow
+    writes the answer back. This needs Workflows in the tenant.
+  - **Asking in Teams.** The assistant saves its answer through a tool.
+
+  Either way, `TA - Auto build market brief` starts Build market brief when the answer arrives.
 - **Setup.** The agent must be published, with web search on, and the two tools added to it with the instruction
   that says when to use them (`docs/build/05-teams-agent-cards.md`).
 - **Capgemini.** The tenant must allow web search for Copilot agents, as already noted in ADR 0002, and its owners

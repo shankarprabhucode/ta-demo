@@ -355,6 +355,8 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             text("Query", 1000),
             dt("Fetched at"),
             text("Source", 100),  # where the research came from: the TA OS agent's web search
+            # The message the Copilot Studio workflow sends the agent (Fetch market data); empty for research asked in Teams.
+            memo("Research request", 10000),
             memo("Research text", 100000),
             memo("Extracted", 100000),
             whole("Kept"),

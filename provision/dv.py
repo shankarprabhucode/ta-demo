@@ -63,7 +63,15 @@ CHOICES: dict[str, list[str]] = {
     "Action source": ["App", "Card", "Flow", "Kernel"],
     "Question kind": ["Question", "Probe"],
     # The conscious call to action: a person picks one of these on the row and saves; one flow per value.
-    "Requested action": ["Extract criteria", "Build market brief", "Parse resume", "Run matching", "Build interview kit", "Optimize JD"],
+    "Requested action": [
+        "Extract criteria",
+        "Build market brief",
+        "Parse resume",
+        "Run matching",
+        "Build interview kit",
+        "Optimize JD",
+        "Fetch market data",  # ADR 0008: asks the TA OS assistant for web research through a Copilot Studio workflow
+    ],
     # A hiring team member's role (ADR 0006): a label, not a permission.
     "Team role": ["Hiring manager", "Recruiter", "Coordinator"],
     # Inbox intake (ADR 0007): where each email a watched folder brought in stands.

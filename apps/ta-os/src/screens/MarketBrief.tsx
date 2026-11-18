@@ -116,10 +116,27 @@ export function MarketBrief({
   const [showDropped, setShowDropped] = useState(false);
   const [askingTeams, setAskingTeams] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [fetching, setFetching] = useState(false);
 
-  // The web research is done by the TA OS assistant in Teams (ADR 0008): a cloud flow cannot call that agent, so the
-  // person asks it. It saves its answer, and Build market brief checks every figure and writes the new brief version.
+  // Refetch is Fetch market data (ADR 0008): a Copilot Studio workflow asks the TA OS assistant to search the web and
+  // saves its answer; Build market brief then checks every figure and writes the new brief version. Asking the
+  // assistant in Teams does the same, and is the way when the workflow is not set up.
   const ask = `Fetch market data for ${requisitionCode ?? 'this requisition'}`;
+  const refetch = async () => {
+    setFetching(true);
+    setMessage(null);
+    try {
+      await data.requestAction(requisitionId, 'Fetch market data');
+      setMessage({
+        intent: 'success',
+        text: 'Asked the TA OS assistant to research the web. The new brief appears here in a few minutes, once every figure is checked against its source.',
+      });
+    } catch (e) {
+      setMessage({ intent: 'error', text: errorText(e) });
+    } finally {
+      setFetching(false);
+    }
+  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(ask);
@@ -129,14 +146,19 @@ export function MarketBrief({
     }
   };
   const refetchButton = (label: string) => (
-    <Button appearance="secondary" icon={<ArrowClockwise16Regular />} onClick={() => (setAskingTeams(true), setCopied(false))}>
-      {label}
-    </Button>
+    <span className={styles.fetchLine}>
+      <Button appearance="secondary" icon={<ArrowClockwise16Regular />} disabled={fetching} onClick={() => void refetch()}>
+        {label}
+      </Button>
+      <button type="button" className={styles.link} onClick={() => (setAskingTeams((v) => !v), setCopied(false))}>
+        Or ask in Teams
+      </button>
+    </span>
   );
   const teamsPanel = askingTeams && (
     <MessageBar intent="info">
       <MessageBarBody>
-        <Text weight="semibold">Ask TA OS assistant in Teams:</Text> <code>{ask}</code>{' '}
+        <Text weight="semibold">Or ask the TA OS assistant in Teams:</Text> <code>{ask}</code>{' '}
         <Button size="small" appearance="transparent" onClick={() => void copy()}>
           {copied ? 'Copied' : 'Copy'}
         </Button>
