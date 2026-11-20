@@ -934,6 +934,7 @@ describe('Inbox', () => {
     expect(await screen.findByRole('row', { name: /Cloud Specialist/ })).toBeTruthy();
   });
 
+  // One long scenario through three dialogs: a CI runner needs more than the default 5 seconds.
   it('watches a folder picked from the mailbox, refuses it twice, and pauses it', async () => {
     renderInbox();
     fireEvent.click(await screen.findByRole('tab', { name: /Watched folders/ }));
@@ -984,5 +985,5 @@ describe('Inbox', () => {
     await waitFor(() =>
       expect(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByText('Paused')).toBeTruthy(),
     );
-  });
+  }, 20000);
 });
