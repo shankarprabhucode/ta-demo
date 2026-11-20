@@ -1,0 +1,72 @@
+[
+ {
+  "jd": "REQ-0001",
+  "requisition": "REQ-1007",
+  "extracted": 8,
+  "wrong_type": [],
+  "no_quote": 0,
+  "flags_missed": [],
+  "resumes": 8,
+  "unverified": [],
+  "disagreed": [
+   "C-0001 spark: designed met, got Partly met",
+   "C-0002 spark: designed met, got Partly met",
+   "C-0003 spark: designed met, got Partly met",
+   "C-0003 kafka: designed partly, got Met",
+   "C-0004 spark: designed met, got Partly met",
+   "C-0004 sql_modeling: designed partly, got Unclear",
+   "C-0005 cloud: designed partly, got Unclear",
+   "C-0006 spark: designed met, got Partly met",
+   "C-0006 mentoring: designed partly, got Met",
+   "C-0007 sql_modeling: designed partly, got Unclear"
+  ],
+  "pii_survived": [],
+  "kit_missing": [],
+  "prompts": {
+   "extract": "TA Extract criteria v1",
+   "kit": "TA Interview kit v1"
+  }
+ },
+ {
+  "jd": "REQ-0002",
+  "requisition": "REQ-1008",
+  "extracted": 7,
+  "wrong_type": [],
+  "no_quote": 0,
+  "flags_missed": [],
+  "resumes": 4,
+  "unverified": [],
+  "disagreed": [
+   "C-0010 b2b_saas: designed partly, got Unclear",
+   "C-0011 discovery: designed partly, got Unclear"
+  ],
+  "pii_survived": [],
+  "kit_missing": [],
+  "prompts": {
+   "extract": "TA Extract criteria v1",
+   "kit": "TA Interview kit v1"
+  }
+ },
+ {
+  "jd": "REQ-0003",
+  "requisition": "REQ-1009",
+  "extracted": 8,
+  "wrong_type": [],
+  "no_quote": 0,
+  "flags_missed": [],
+  "resumes": 6,
+  "unverified": [],
+  "disagreed": [
+   "C-0014 lex: designed partly, got Met",
+   "C-0016 connect_flows: designed met, got Partly met",
+   "C-0016 aws_iac: designed partly, got Met",
+   "C-0018 connect_flows: designed absent, got Partly met"
+  ],
+  "pii_survived": [],
+  "kit_missing": [],
+  "prompts": {
+   "extract": "TA Extract criteria v1",
+   "kit": "TA Interview kit v1"
+  }
+ }
+]
