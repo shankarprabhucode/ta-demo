@@ -1,0 +1,11 @@
+<customapiresponseproperty uniquename="To">
+  <description default="To">
+    <label description="To" languagecode="1033" />
+  </description>
+  <displayname default="To">
+    <label description="To" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <name>ta_Transition.To</name>
+  <type>10</type>
+</customapiresponseproperty>

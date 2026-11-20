@@ -1,0 +1,60 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{8e000535-b1d8-f111-b1ea-70a8a510fe8d}</formid>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <FormPresentation>0</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab name="quick" id="{193E56BA-B272-4576-860E-1E3FCB82493D}" verticallayout="true" showlabel="false" expanded="true">
+          <labels>
+            <label description="Quick view" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="quick_section" id="{C4C4817E-8B1A-438A-B530-911A77087B48}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
+                  <labels>
+                    <label description="Quick view" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{E9320677-12F4-4322-8749-EDC226E3DCE9}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Version" languagecode="1033" />
+                        </labels>
+                        <control id="ta_version" classid="{C6D124CA-7EDA-4a60-AEA9-7FB8D318B68F}" datafieldname="ta_version" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{A5BBDF2C-BF1D-4842-BC36-522ABCC1AC46}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Kind" languagecode="1033" />
+                        </labels>
+                        <control id="ta_kind" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_kind" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{DEE0BA5B-5A44-4EDD-BED7-9509BDD5BA6E}" showlabel="true" locklevel="0" rowspan="15">
+                        <labels>
+                          <label description="Text" languagecode="1033" />
+                        </labels>
+                        <control id="ta_text" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_text" disabled="false" uniqueid="{2C89F200-73A3-4497-AFDF-0762BF29525F}" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="TA OS: job description" languagecode="1033" />
+    </LocalizedNames>
+  </systemform>
+</forms>

@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<optionset Name="ta_queue" localizedName="Queue" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <OptionSetType>picklist</OptionSetType>
+  <IsGlobal>1</IsGlobal>
+  <IntroducedVersion>1.0.0.0</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <displaynames>
+    <displayname description="Queue" languagecode="1033" />
+  </displaynames>
+  <options>
+    <option value="710000000" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Unscreened" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000001" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Strong evidence" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000002" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Mixed" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000003" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Unclear" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000004" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Needs review" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000005" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Interview" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000006" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Hold" languagecode="1033" />
+      </labels>
+    </option>
+  </options>
+</optionset>

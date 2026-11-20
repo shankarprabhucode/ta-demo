@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{fd214584-34ae-43b1-bc14-9e775eed3b44}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_evidenceversionid">
+          <cell name="ta_name" width="220" />
+          <cell name="ta_application" width="130" />
+          <cell name="ta_version" width="130" />
+          <cell name="ta_triagequeue" width="130" />
+          <cell name="ta_triagereason" width="220" />
+          <cell name="ta_criteriaversion" width="130" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_evidenceversion">
+          <attribute name="ta_evidenceversionid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_application" />
+          <attribute name="ta_version" />
+          <attribute name="ta_triagequeue" />
+          <attribute name="ta_triagereason" />
+          <attribute name="ta_criteriaversion" />
+          <order attribute="createdon" descending="true" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Evidence versions" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

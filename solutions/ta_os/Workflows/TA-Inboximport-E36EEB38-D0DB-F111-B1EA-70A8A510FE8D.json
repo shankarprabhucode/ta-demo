@@ -1,0 +1,465 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "When_a_row_is_modified": {
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 4,
+              "subscriptionRequest/entityname": "ta_inboxmessage",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/filteringattributes": "ta_inboxstatus"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "conditions": [
+            {
+              "expression": "@and(equals(triggerOutputs()?['body/ta_inboxstatus'], 710000001), not(empty(triggerOutputs()?['body/_ta_requisition_value'])))"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Init_candidate": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "CandidateId",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Try": {
+          "type": "Scope",
+          "actions": {
+            "Get_requisition": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_requisitions",
+                  "$filter": "ta_requisitionid eq @{triggerOutputs()?['body/_ta_requisition_value']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Find_returning": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_inboxmessages",
+                  "$filter": "@{if(empty(triggerOutputs()?['body/ta_applicantkey']), 'ta_inboxmessageid eq null', concat('ta_applicantkey eq ', '''', replace(coalesce(triggerOutputs()?['body/ta_applicantkey'], ''), '''', ''''''), ''' and _ta_candidate_value ne null and ta_inboxmessageid ne ', triggerOutputs()?['body/ta_inboxmessageid']))}",
+                  "$orderby": "createdon desc",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_requisition": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "If_returning": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@empty(outputs('Find_returning')?['body/value'])",
+                      false
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Use_returning": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "CandidateId",
+                    "value": "@{first(outputs('Find_returning')?['body/value'])?['_ta_candidate_value']}"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_candidate": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord"
+                      },
+                      "parameters": {
+                        "entityName": "ta_candidates",
+                        "item/ta_name": "New candidate",
+                        "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {}
+                  },
+                  "Name_candidate": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "UpdateRecord"
+                      },
+                      "parameters": {
+                        "entityName": "ta_candidates",
+                        "recordId": "@{outputs('Create_candidate')?['body/ta_candidateid']}",
+                        "item/ta_name": "@{outputs('Create_candidate')?['body/ta_candidatecode']}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {
+                      "Create_candidate": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Use_new": {
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "CandidateId",
+                      "value": "@{outputs('Create_candidate')?['body/ta_candidateid']}"
+                    },
+                    "runAfter": {
+                      "Name_candidate": [
+                        "Succeeded"
+                      ]
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Find_returning": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_candidate": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_candidates",
+                  "$filter": "ta_candidateid eq @{variables('CandidateId')}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "If_returning": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Existing_application": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_applications",
+                  "$filter": "_ta_requisition_value eq @{triggerOutputs()?['body/_ta_requisition_value']} and _ta_candidate_value eq @{variables('CandidateId')} and statecode eq 0",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_candidate": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "If_already_applied": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@empty(outputs('Existing_application')?['body/value'])",
+                      false
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Mark_already_applied": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_inboxmessages",
+                      "recordId": "@{triggerOutputs()?['body/ta_inboxmessageid']}",
+                      "item/ta_inboxstatus": 710000005,
+                      "item/ta_candidate@odata.bind": "/ta_candidates(@{variables('CandidateId')})",
+                      "item/ta_application@odata.bind": "/ta_applications(@{first(outputs('Existing_application')?['body/value'])?['ta_applicationid']})",
+                      "item/ta_detail": "@{first(outputs('Get_candidate')?['body/value'])?['ta_candidatecode']} has already applied to @{first(outputs('Get_requisition')?['body/value'])?['ta_requisitioncode']}: nothing added"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_application": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord"
+                      },
+                      "parameters": {
+                        "entityName": "ta_applications",
+                        "item/ta_name": "@{concat(first(outputs('Get_candidate')?['body/value'])?['ta_candidatecode'], ' on ', first(outputs('Get_requisition')?['body/value'])?['ta_requisitioncode'])}",
+                        "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/_ta_requisition_value']})",
+                        "item/ta_candidate@odata.bind": "/ta_candidates(@{variables('CandidateId')})",
+                        "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {}
+                  },
+                  "Create_resume": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord"
+                      },
+                      "parameters": {
+                        "entityName": "ta_resumes",
+                        "item/ta_name": "@{concat(first(outputs('Get_candidate')?['body/value'])?['ta_candidatecode'], ' on ', first(outputs('Get_requisition')?['body/value'])?['ta_requisitioncode'], ' resume')}",
+                        "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/_ta_requisition_value']})",
+                        "item/ta_application@odata.bind": "/ta_applications(@{outputs('Create_application')?['body/ta_applicationid']})",
+                        "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {
+                      "Create_application": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Get_attachment_name": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "ListRecords"
+                      },
+                      "parameters": {
+                        "entityName": "ta_inboxmessages",
+                        "$filter": "ta_inboxmessageid eq @{triggerOutputs()?['body/ta_inboxmessageid']}",
+                        "$select": "ta_attachment_name"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {
+                      "Create_resume": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Download_attachment": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "GetEntityFileImageFieldContent"
+                      },
+                      "parameters": {
+                        "entityName": "ta_inboxmessages",
+                        "recordId": "@{triggerOutputs()?['body/ta_inboxmessageid']}",
+                        "fileImageFieldName": "ta_attachment"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {
+                      "Get_attachment_name": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Upload_resume": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "UpdateEntityFileImageFieldContent"
+                      },
+                      "parameters": {
+                        "entityName": "ta_resumes",
+                        "recordId": "@{outputs('Create_resume')?['body/ta_resumeid']}",
+                        "fileImageFieldName": "ta_originalfile",
+                        "item": "@body('Download_attachment')",
+                        "x-ms-file-name": "@{coalesce(first(outputs('Get_attachment_name')?['body/value'])?['ta_attachment_name'], 'resume.pdf')}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {
+                      "Download_attachment": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Mark_imported": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "UpdateRecord"
+                      },
+                      "parameters": {
+                        "entityName": "ta_inboxmessages",
+                        "recordId": "@{triggerOutputs()?['body/ta_inboxmessageid']}",
+                        "item/ta_inboxstatus": 710000004,
+                        "item/ta_candidate@odata.bind": "/ta_candidates(@{variables('CandidateId')})",
+                        "item/ta_application@odata.bind": "/ta_applications(@{outputs('Create_application')?['body/ta_applicationid']})",
+                        "item/ta_detail": "Added @{first(outputs('Get_candidate')?['body/value'])?['ta_candidatecode']} to @{first(outputs('Get_requisition')?['body/value'])?['ta_requisitioncode']}; the resume is being read at @{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {
+                      "Upload_resume": [
+                        "Succeeded"
+                      ]
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Existing_application": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Init_candidate": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Failed_steps": {
+          "type": "Query",
+          "inputs": {
+            "from": "@result('Try')",
+            "where": "@equals(item()?['status'], 'Failed')"
+          },
+          "runAfter": {
+            "Try": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Failed_messages": {
+          "type": "Select",
+          "inputs": {
+            "from": "@body('Failed_steps')",
+            "select": "@concat(item()?['name'], ': ', coalesce(item()?['error']?['message'], ''), ' ', string(coalesce(item()?['outputs']?['body']?['error']?['message'], '')))"
+          },
+          "runAfter": {
+            "Failed_steps": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Catch": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "UpdateRecord"
+            },
+            "parameters": {
+              "entityName": "ta_inboxmessages",
+              "recordId": "@{triggerOutputs()?['body/ta_inboxmessageid']}",
+              "item/ta_inboxstatus": 710000007,
+              "item/ta_detail": "FAILED at @{utcNow()}: @{take(coalesce(join(body('Failed_messages'), ' | '), ''), 900)}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Failed_messages": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

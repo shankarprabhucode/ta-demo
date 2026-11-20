@@ -1,0 +1,27 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<optionset Name="ta_teamrole" localizedName="Team role" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <OptionSetType>picklist</OptionSetType>
+  <IsGlobal>1</IsGlobal>
+  <IntroducedVersion>1.0.0.0</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <displaynames>
+    <displayname description="Team role" languagecode="1033" />
+  </displaynames>
+  <options>
+    <option value="710000000" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Hiring manager" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000001" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Recruiter" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000002" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Coordinator" languagecode="1033" />
+      </labels>
+    </option>
+  </options>
+</optionset>

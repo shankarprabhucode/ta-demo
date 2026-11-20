@@ -1,0 +1,303 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "Requisition",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The requisition code, such as REQ-1000, or words from its role title",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Find_requisition": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords"
+            },
+            "parameters": {
+              "entityName": "ta_requisitions",
+              "$filter": "ta_requisitioncode eq '@{replace(trim(coalesce(triggerBody()?['text'], '')), '''', '''''')}' or contains(ta_name, '@{replace(trim(coalesce(triggerBody()?['text'], '')), '''', '''''')}')",
+              "$orderby": "createdon desc",
+              "$top": 1
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {}
+        },
+        "If_found": {
+          "type": "If",
+          "expression": {
+            "and": [
+              {
+                "greater": [
+                  "@length(outputs('Find_requisition')?['body/value'])",
+                  0
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "List_criteria_versions": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_criteriaversions",
+                  "$filter": "_ta_requisition_value eq @{first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid']}",
+                  "$orderby": "ta_version desc",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "List_briefs": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_marketbriefs",
+                  "$filter": "_ta_requisition_value eq @{first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid']}",
+                  "$orderby": "ta_version desc",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "List_criteria_versions": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_kits": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_interviewkits",
+                  "$filter": "_ta_requisition_value eq @{first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid']}",
+                  "$orderby": "ta_version desc",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "List_briefs": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_jds": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_jdversions",
+                  "$filter": "_ta_requisition_value eq @{first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid']}",
+                  "$orderby": "ta_version desc",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "List_kits": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_applications": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_applications",
+                  "$filter": "_ta_requisition_value eq @{first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid']}",
+                  "$orderby": "ta_name asc"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "List_jds": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_team": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_hiringteammembers",
+                  "$filter": "_ta_requisition_value eq @{first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid']}",
+                  "$orderby": "ta_teamrole asc"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "List_applications": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Select_team": {
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('List_team')?['body/value']",
+                "select": "@concat(coalesce(item()?['_ta_user_value@OData.Community.Display.V1.FormattedValue'], 'Someone'), ' (', toLower(coalesce(item()?['ta_teamrole@OData.Community.Display.V1.FormattedValue'], 'member')), ')')"
+              },
+              "runAfter": {
+                "List_team": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Select_candidates": {
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('List_applications')?['body/value']",
+                "select": "@concat('- ', coalesce(item()?['_ta_candidate_value@OData.Community.Display.V1.FormattedValue'], item()?['ta_name']), ': ', coalesce(item()?['ta_queue@OData.Community.Display.V1.FormattedValue'], 'no queue'))"
+              },
+              "runAfter": {
+                "Select_team": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Compose_answer": {
+              "type": "Compose",
+              "inputs": "@{concat('**', first(outputs('Find_requisition')?['body/value'])?['ta_requisitioncode'], ' · ', first(outputs('Find_requisition')?['body/value'])?['ta_name'], '**', decodeUriComponent('%0A'), 'Status: ', coalesce(first(outputs('Find_requisition')?['body/value'])?['ta_status@OData.Community.Display.V1.FormattedValue'], 'none'), decodeUriComponent('%0A'), concat('People: ', coalesce(first(outputs('Find_requisition')?['body/value'])?['_ta_hiringmanager_value@OData.Community.Display.V1.FormattedValue'], 'no hiring manager'), ' (primary hiring manager), ', coalesce(first(outputs('Find_requisition')?['body/value'])?['_ta_recruiter_value@OData.Community.Display.V1.FormattedValue'], 'no recruiter'), ' (primary recruiter)', if(empty(body('Select_team')), '', concat(', ', join(body('Select_team'), ', ')))), decodeUriComponent('%0A'), if(empty(outputs('List_criteria_versions')?['body/value']), 'Criteria: none yet', concat('Criteria: v', string(first(outputs('List_criteria_versions')?['body/value'])?['ta_version']), ' ', first(outputs('List_criteria_versions')?['body/value'])?['ta_versionstatus@OData.Community.Display.V1.FormattedValue'])), decodeUriComponent('%0A'), if(empty(outputs('List_briefs')?['body/value']), 'Market brief: none yet', concat('Market brief: v', string(first(outputs('List_briefs')?['body/value'])?['ta_version']), ' ', first(outputs('List_briefs')?['body/value'])?['ta_versionstatus@OData.Community.Display.V1.FormattedValue'])), decodeUriComponent('%0A'), if(empty(outputs('List_kits')?['body/value']), 'Interview kit: none yet', concat('Interview kit: v', string(first(outputs('List_kits')?['body/value'])?['ta_version']), ' ', first(outputs('List_kits')?['body/value'])?['ta_versionstatus@OData.Community.Display.V1.FormattedValue'])), decodeUriComponent('%0A'), 'Candidates (', string(length(body('Select_candidates'))), '):', decodeUriComponent('%0A'), join(body('Select_candidates'), decodeUriComponent('%0A')), decodeUriComponent('%0A'), 'Last run: ', coalesce(first(outputs('Find_requisition')?['body/value'])?['ta_lastrun'], 'nothing yet'), decodeUriComponent('%0A'), 'Open in TA OS: https://apps.powerapps.com/play/e/ce13c0f4-249c-e40d-9157-35833b69c3f5/app/3ff57fb5-360a-4146-b768-128aea681809?reqId=', first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid'])}",
+              "runAfter": {
+                "Select_candidates": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Respond_found": {
+              "type": "Response",
+              "kind": "Skills",
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "answer": "@{outputs('Compose_answer')}"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "title": "answer",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Compose_answer": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Respond_not_found": {
+                "type": "Response",
+                "kind": "Skills",
+                "inputs": {
+                  "statusCode": 200,
+                  "body": {
+                    "answer": "@{concat('No requisition matches \"', trim(coalesce(triggerBody()?['text'], '')), '\". Give a code such as REQ-1000.')}"
+                  },
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "answer": {
+                        "title": "answer",
+                        "x-ms-dynamically-added": true,
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "runAfter": {}
+              }
+            }
+          },
+          "runAfter": {
+            "Find_requisition": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

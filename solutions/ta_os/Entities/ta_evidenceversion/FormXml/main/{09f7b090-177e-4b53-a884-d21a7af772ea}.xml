@@ -1,0 +1,170 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{09f7b090-177e-4b53-a884-d21a7af772ea}</formid>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab name="overview" id="{6673394B-5A10-4666-95D5-E017F151E920}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+          <labels>
+            <label description="Overview" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="overview_0" id="{1885CB02-671D-4B7E-8619-60561E45F079}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Triage" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{6BF921E0-A8EF-492F-B821-B1F53CD24CCC}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Triage queue" languagecode="1033" />
+                        </labels>
+                        <control id="ta_triagequeue" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_triagequeue" disabled="false" />
+                      </cell>
+                      <cell id="{C8C88B09-0D9D-410B-81A5-53EB5DC14F41}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Triage reason" languagecode="1033" />
+                        </labels>
+                        <control id="ta_triagereason" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_triagereason" disabled="false" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+                <section name="overview_1" id="{8C05E2BC-B0CB-4080-9C0E-2EEF9AE71FCE}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Evidence per criterion (quotes checked by the kernel)" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{1F711CF4-3865-4343-9006-B32C365911CF}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Evidence" languagecode="1033" />
+                        </labels>
+                        <control id="grid_ev_items" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{423BFCBC-C36A-482E-A773-BD7811D2D1D7}">
+                          <parameters>
+                            <ViewId>b3bf9713-abd8-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_evidenceversion_evidenceitem_evidenceversion</RelationshipName>
+                            <TargetEntityType>ta_evidenceitem</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>b3bf9713-abd8-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+                <section name="overview_2" id="{F50112B9-357C-4047-968F-0ACF67DD1211}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Source" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{9B21E63D-BDE0-477F-B599-8372EA6BA796}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Criteria version" languagecode="1033" />
+                        </labels>
+                        <control id="ta_criteriaversion" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_criteriaversion" disabled="false" />
+                      </cell>
+                      <cell id="{8732FE1E-9DE9-4ABA-B9C5-18517BA60C95}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Resume" languagecode="1033" />
+                        </labels>
+                        <control id="ta_resume" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_resume" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{C449D514-962E-4A44-8D55-7C203A2579DC}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Requisition" languagecode="1033" />
+                        </labels>
+                        <control id="ta_requisition" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_requisition" disabled="false" />
+                      </cell>
+                      <cell id="{559F7599-131F-48C8-A241-B3A2B8C15D1B}" showlabel="false" userspacer="true">
+                        <labels>
+                          <label description="" languagecode="1033" />
+                        </labels>
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{6B153CEC-6DD7-455D-B5F1-91A22AD61898}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Prompt version" languagecode="1033" />
+                        </labels>
+                        <control id="ta_promptversion" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_promptversion" disabled="false" />
+                      </cell>
+                      <cell id="{17046C1D-AAEE-4735-AB10-3FEF72E4C01F}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Model" languagecode="1033" />
+                        </labels>
+                        <control id="ta_model" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_model" disabled="false" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+      <header id="{000AF7CE-C32A-45D8-93EF-C360DB699082}" celllabelposition="Top" columns="1111" labelwidth="115" celllabelalignment="Left">
+        <rows>
+          <row>
+            <cell id="{F63A6385-0D93-42B6-8075-7483E25AB659}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Application" languagecode="1033" />
+              </labels>
+              <control id="header_ta_application" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_application" disabled="false" />
+            </cell>
+            <cell id="{A983C9E1-980A-41D8-9385-C94D11E71DD1}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Version" languagecode="1033" />
+              </labels>
+              <control id="header_ta_version" classid="{C6D124CA-7EDA-4a60-AEA9-7FB8D318B68F}" datafieldname="ta_version" disabled="false" />
+            </cell>
+            <cell id="{EC64EABF-4CBE-43A1-8805-034C5526CABD}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Triage queue" languagecode="1033" />
+              </labels>
+              <control id="header_ta_triagequeue" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_triagequeue" disabled="false" />
+            </cell>
+            <cell id="{BD2CAB8F-5CA6-4BF0-8FDC-5147B391BEEC}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Verifier version" languagecode="1033" />
+              </labels>
+              <control id="header_ta_verifierversion" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_verifierversion" disabled="false" />
+            </cell>
+          </row>
+        </rows>
+      </header>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="Information" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="A form for this entity." languagecode="1033" />
+    </Descriptions>
+  </systemform>
+</forms>

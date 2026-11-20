@@ -1,0 +1,43 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>0</isdefault>
+    <savedqueryid>{aa625774-a8d8-f111-b1ea-70a8a510fe8d}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_interviewkitid">
+          <cell name="ta_name" width="220" />
+          <cell name="ta_version" width="130" />
+          <cell name="ta_versionstatus" width="130" />
+          <cell name="ta_publishedby" width="130" />
+          <cell name="ta_publishedat" width="130" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_interviewkit">
+          <attribute name="ta_interviewkitid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_version" />
+          <attribute name="ta_versionstatus" />
+          <attribute name="ta_publishedby" />
+          <attribute name="ta_publishedat" />
+          <order attribute="ta_version" descending="true" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="TA OS: interview kits, newest first" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

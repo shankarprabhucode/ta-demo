@@ -1,0 +1,41 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{54c2db4e-3a44-4820-a40f-9826ab6e5c1b}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_candidateid">
+          <cell name="ta_name" width="220" />
+          <cell name="ta_candidatecode" width="130" />
+          <cell name="ta_externalref" width="130" />
+          <cell name="createdon" width="130" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_candidate">
+          <attribute name="ta_candidateid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_candidatecode" />
+          <attribute name="ta_externalref" />
+          <attribute name="createdon" />
+          <order attribute="createdon" descending="true" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Candidates" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

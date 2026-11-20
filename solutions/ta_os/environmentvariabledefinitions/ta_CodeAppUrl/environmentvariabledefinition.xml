@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="ta_CodeAppUrl">
+  <description default="Play URL of the TA OS code app; Teams cards open its screens when set (ADR 0004)">
+    <label description="Play URL of the TA OS code app; Teams cards open its screens when set (ADR 0004)" languagecode="1033" />
+  </description>
+  <displayname default="TA OS code app URL">
+    <label description="TA OS code app URL" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

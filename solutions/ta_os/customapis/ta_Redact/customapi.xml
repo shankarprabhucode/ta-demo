@@ -1,0 +1,18 @@
+<customapi uniquename="ta_Redact">
+  <allowedcustomprocessingsteptype>0</allowedcustomprocessingsteptype>
+  <bindingtype>0</bindingtype>
+  <description default="Redacts a resume's parsed text into Redacted text and Redaction map.">
+    <label description="Redacts a resume's parsed text into Redacted text and Redaction map." languagecode="1033" />
+  </description>
+  <displayname default="ta_Redact">
+    <label description="ta_Redact" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isfunction>0</isfunction>
+  <isprivate>0</isprivate>
+  <name>ta_Redact</name>
+  <plugintypeid>
+    <plugintypeexportkey>f0f425e0-6fd8-f111-b1ea-70a8a510fe8d</plugintypeexportkey>
+  </plugintypeid>
+  <workflowsdkstepenabled>0</workflowsdkstepenabled>
+</customapi>

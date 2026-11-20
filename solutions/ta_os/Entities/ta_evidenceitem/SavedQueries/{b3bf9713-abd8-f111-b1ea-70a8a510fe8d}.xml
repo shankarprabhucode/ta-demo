@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>0</isdefault>
+    <savedqueryid>{b3bf9713-abd8-f111-b1ea-70a8a510fe8d}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_evidenceitemid">
+          <cell name="ta_name" width="220" />
+          <cell name="l_criterion.ta_criteriontype" width="130" />
+          <cell name="ta_verdict" width="130" />
+          <cell name="ta_quoteverified" width="130" />
+          <cell name="ta_quote" width="130" />
+          <cell name="ta_modelverdict" width="130" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_evidenceitem">
+          <attribute name="ta_evidenceitemid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_verdict" />
+          <attribute name="ta_quoteverified" />
+          <attribute name="ta_quote" />
+          <attribute name="ta_modelverdict" />
+          <order attribute="createdon" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+          <link-entity name="ta_criterion" from="ta_criterionid" to="ta_criterion" link-type="outer" alias="l_criterion">
+            <attribute name="ta_criteriontype" />
+          </link-entity>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="TA OS: evidence per criterion" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

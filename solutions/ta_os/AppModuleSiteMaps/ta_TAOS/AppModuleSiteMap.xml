@@ -1,0 +1,93 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<AppModuleSiteMap xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <SiteMapUniqueName>ta_TAOS</SiteMapUniqueName>
+  <EnableCollapsibleGroups>False</EnableCollapsibleGroups>
+  <ShowHome>True</ShowHome>
+  <ShowPinned>True</ShowPinned>
+  <ShowRecents>True</ShowRecents>
+  <SiteMap IntroducedVersion="7.0.0.0">
+    <Area Id="area_taos" ShowGroups="true" IntroducedVersion="7.0.0.0">
+      <Titles>
+        <Title LCID="1033" Title="TA OS" />
+      </Titles>
+      <Group Id="group_work" IntroducedVersion="7.0.0.0">
+        <Titles>
+          <Title LCID="1033" Title="Work" />
+        </Titles>
+        <SubArea Id="sub_requisitions" Entity="ta_requisition">
+          <Titles>
+            <Title LCID="1033" Title="Requisitions" />
+          </Titles>
+        </SubArea>
+        <SubArea Id="sub_applications_to_review" Url="/main.aspx?appid=47c0e776-41d7-f111-b1ea-70a8a510fe8d&amp;pagetype=entitylist&amp;etn=ta_application&amp;viewid=fa98d5df-40db-f111-b1ea-70a8a510fe8d&amp;viewtype=1039">
+          <Titles>
+            <Title LCID="1033" Title="Applications to review" />
+          </Titles>
+        </SubArea>
+        <SubArea Id="sub_candidates" Entity="ta_candidate">
+          <Titles>
+            <Title LCID="1033" Title="Candidates" />
+          </Titles>
+        </SubArea>
+        <SubArea Id="sub_my_scorecards" Url="/main.aspx?appid=47c0e776-41d7-f111-b1ea-70a8a510fe8d&amp;pagetype=entitylist&amp;etn=ta_scorecard&amp;viewid=f3cb4d6d-aed8-f111-b1ea-70a8a510fe8d&amp;viewtype=1039">
+          <Titles>
+            <Title LCID="1033" Title="My scorecards" />
+          </Titles>
+        </SubArea>
+      </Group>
+      <Group Id="group_reference" IntroducedVersion="7.0.0.0">
+        <Titles>
+          <Title LCID="1033" Title="Reference" />
+        </Titles>
+        <SubArea Id="sub_market_fetches" Entity="ta_marketfetch">
+          <Titles>
+            <Title LCID="1033" Title="Market fetches" />
+          </Titles>
+        </SubArea>
+        <SubArea Id="sub_market_data" Entity="ta_marketdatapoint">
+          <Titles>
+            <Title LCID="1033" Title="Market data" />
+          </Titles>
+        </SubArea>
+        <SubArea Id="sub_activity_log" Entity="ta_activitylog">
+          <Titles>
+            <Title LCID="1033" Title="Activity log" />
+          </Titles>
+        </SubArea>
+      </Group>
+      <Group Id="group_inbox" IntroducedVersion="7.0.0.0">
+        <Titles>
+          <Title LCID="1033" Title="Inbox" />
+        </Titles>
+        <SubArea Id="sub_inbox_messages" Entity="ta_inboxmessage">
+          <Titles>
+            <Title LCID="1033" Title="Inbox messages" />
+          </Titles>
+        </SubArea>
+        <SubArea Id="sub_inbox_sources" Entity="ta_inboxsource">
+          <Titles>
+            <Title LCID="1033" Title="Inbox sources" />
+          </Titles>
+        </SubArea>
+      </Group>
+      <Group Id="group_video_interviews" IntroducedVersion="7.0.0.0">
+        <Titles>
+          <Title LCID="1033" Title="Video interviews" />
+        </Titles>
+        <SubArea Id="sub_video_interviews" Entity="ta_videointerview">
+          <Titles>
+            <Title LCID="1033" Title="Video interviews" />
+          </Titles>
+        </SubArea>
+        <SubArea Id="sub_video_answers" Entity="ta_videoanswer">
+          <Titles>
+            <Title LCID="1033" Title="Video answers" />
+          </Titles>
+        </SubArea>
+      </Group>
+    </Area>
+  </SiteMap>
+  <LocalizedNames>
+    <LocalizedName description="TA OS" languagecode="1033" />
+  </LocalizedNames>
+</AppModuleSiteMap>

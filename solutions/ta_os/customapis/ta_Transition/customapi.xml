@@ -1,0 +1,18 @@
+<customapi uniquename="ta_Transition">
+  <allowedcustomprocessingsteptype>0</allowedcustomprocessingsteptype>
+  <bindingtype>0</bindingtype>
+  <description default="The only writer of Requisition status and Candidate queue; checks the allowed transitions and logs each one.">
+    <label description="The only writer of Requisition status and Candidate queue; checks the allowed transitions and logs each one." languagecode="1033" />
+  </description>
+  <displayname default="ta_Transition">
+    <label description="ta_Transition" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isfunction>0</isfunction>
+  <isprivate>0</isprivate>
+  <name>ta_Transition</name>
+  <plugintypeid>
+    <plugintypeexportkey>d34985ec-6fd8-f111-b1ea-70a8a510fe8d</plugintypeexportkey>
+  </plugintypeid>
+  <workflowsdkstepenabled>0</workflowsdkstepenabled>
+</customapi>

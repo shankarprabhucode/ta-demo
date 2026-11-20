@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<optionset Name="ta_requisitionstatus" localizedName="Requisition status" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <OptionSetType>picklist</OptionSetType>
+  <IsGlobal>1</IsGlobal>
+  <IntroducedVersion>1.0.0.0</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <displaynames>
+    <displayname description="Requisition status" languagecode="1033" />
+  </displaynames>
+  <options>
+    <option value="710000000" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Draft" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000001" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Criteria review" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000002" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Criteria locked" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000003" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Screening" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000004" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Interviewing" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000005" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Decision pending" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000006" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Closed" languagecode="1033" />
+      </labels>
+    </option>
+  </options>
+</optionset>

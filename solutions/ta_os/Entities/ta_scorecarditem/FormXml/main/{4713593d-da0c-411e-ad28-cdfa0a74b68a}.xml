@@ -1,0 +1,95 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{4713593d-da0c-411e-ad28-cdfa0a74b68a}</formid>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab verticallayout="true" id="{9712FCD3-158F-4BEB-A9BD-FD9E2348D214}" IsUserDefined="1">
+          <labels>
+            <label description="General" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section showlabel="false" showbar="false" IsUserDefined="0" id="{E75B2882-E4BD-40A6-A0AF-D4E6C6AA2297}">
+                  <labels>
+                    <label description="General" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{CB6C0D7D-2517-48D6-92E7-37273C0EFAF5}">
+                        <labels>
+                          <label description="Name" languagecode="1033" />
+                        </labels>
+                        <control id="ta_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_name" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{41B2C5AE-6E1D-4B57-B07A-F205902B8ED4}">
+                        <labels>
+                          <label description="Owner" languagecode="1033" />
+                        </labels>
+                        <control id="ownerid" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ownerid" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{F27A205B-19D8-4BBD-8B18-D0D2685201D8}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Requisition" languagecode="1033" />
+                        </labels>
+                        <control id="ta_requisition" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_requisition" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{CADA19D7-F9B3-434E-853A-96D9E966D4A9}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Scorecard" languagecode="1033" />
+                        </labels>
+                        <control id="ta_scorecard" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_scorecard" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{CE5E5214-95DE-4BD3-9513-A361E34A69FA}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Criterion" languagecode="1033" />
+                        </labels>
+                        <control id="ta_criterion" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_criterion" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{09E3C40F-A4B4-480E-9408-A5F71CF5FFF8}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Rating" languagecode="1033" />
+                        </labels>
+                        <control id="ta_rating" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_rating" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{D9F3FA1E-F514-4153-9AD0-148FEEAB6234}" showlabel="true" locklevel="0" rowspan="4">
+                        <labels>
+                          <label description="Evidence heard" languagecode="1033" />
+                        </labels>
+                        <control id="ta_evidenceheard" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_evidenceheard" disabled="false" uniqueid="{0DC7FD1F-FFC7-40EE-9298-EFD2E77D107E}" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="Information" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="A form for this entity." languagecode="1033" />
+    </Descriptions>
+  </systemform>
+</forms>

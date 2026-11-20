@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<PluginAssembly FullName="TA.Kernel.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=e7e93d00777976b8" PluginAssemblyId="edf425e0-6fd8-f111-b1ea-70a8a510fe8d" CustomizationLevel="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <IsolationMode>2</IsolationMode>
+  <SourceType>0</SourceType>
+  <IntroducedVersion>1.0.0.0</IntroducedVersion>
+  <FileName>/PluginAssemblies/TAKernelPlugins-EDF425E0-6FD8-F111-B1EA-70A8A510FE8D/TAKernelPlugins.dll</FileName>
+  <PluginTypes>
+    <PluginType AssemblyQualifiedName="TA.Kernel.Plugins.RedactPlugin, TA.Kernel.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=e7e93d00777976b8" PluginTypeId="f0f425e0-6fd8-f111-b1ea-70a8a510fe8d" Name="TA.Kernel.Plugins.RedactPlugin">
+      <FriendlyName>RedactPlugin</FriendlyName>
+    </PluginType>
+    <PluginType AssemblyQualifiedName="TA.Kernel.Plugins.ScreenPlugin, TA.Kernel.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=e7e93d00777976b8" PluginTypeId="871b4fe6-6fd8-f111-b1ea-70a8a510fe8d" Name="TA.Kernel.Plugins.ScreenPlugin">
+      <FriendlyName>ScreenPlugin</FriendlyName>
+    </PluginType>
+    <PluginType AssemblyQualifiedName="TA.Kernel.Plugins.TransitionPlugin, TA.Kernel.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=e7e93d00777976b8" PluginTypeId="d34985ec-6fd8-f111-b1ea-70a8a510fe8d" Name="TA.Kernel.Plugins.TransitionPlugin">
+      <FriendlyName>TransitionPlugin</FriendlyName>
+    </PluginType>
+    <PluginType AssemblyQualifiedName="TA.Kernel.Plugins.VerifyMarketPlugin, TA.Kernel.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=e7e93d00777976b8" PluginTypeId="97f18246-92dc-f111-b1ea-70a8a510fe8d" Name="TA.Kernel.Plugins.VerifyMarketPlugin">
+      <FriendlyName>VerifyMarketPlugin</FriendlyName>
+    </PluginType>
+  </PluginTypes>
+</PluginAssembly>

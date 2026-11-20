@@ -1,4 +1,4 @@
-.PHONY: setup check app-check kernel-test solution-pull solution-push synth evals schemas build-env preflight
+.PHONY: setup check app-check kernel-test solution-pull solution-push solution-check synth evals schemas build-env preflight
 
 VENV := .venv
 PY := $(VENV)/bin/python
@@ -42,8 +42,17 @@ preflight:
 
 solution-pull:
 	pac solution export --name TAOS --path solutions/TAOS.zip --managed false --environment "$(ENV_URL)"
+	cp solutions/ta_os/README.md solutions/README.ta_os.md
 	pac solution unpack --zipfile solutions/TAOS.zip --folder solutions/ta_os --packagetype Unmanaged --allowDelete
+	mv solutions/README.ta_os.md solutions/ta_os/README.md
 	rm solutions/TAOS.zip
+
+# Solution checker on the unpacked source (needs `pac auth` to any environment in the tenant); fails on Critical or High.
+solution-check:
+	pac solution pack --zipfile solutions/TAOS.zip --folder solutions/ta_os --packagetype Unmanaged
+	rm -rf solutions/checker && pac solution check --path solutions/TAOS.zip --outputDirectory solutions/checker --geo $(or $(GEO),Canada)
+	$(PY) scripts/checker_gate.py solutions/checker
+	rm -rf solutions/TAOS.zip solutions/checker
 
 solution-push:
 	pac solution pack --zipfile solutions/TAOS.zip --folder solutions/ta_os --packagetype Unmanaged

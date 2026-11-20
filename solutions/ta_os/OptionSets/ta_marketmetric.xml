@@ -1,0 +1,62 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<optionset Name="ta_marketmetric" localizedName="Market metric" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <OptionSetType>picklist</OptionSetType>
+  <IsGlobal>1</IsGlobal>
+  <IntroducedVersion>1.0.0.0</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <displaynames>
+    <displayname description="Market metric" languagecode="1033" />
+  </displaynames>
+  <options>
+    <option value="710000000" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Candidate pool" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000001" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Median pay" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000002" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Pay p25" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000003" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Pay p75" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000004" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Time to fill" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000005" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Scarcity" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000006" IsHidden="0">
+      <labels>
+        <label description="Average pay" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000007" IsHidden="0">
+      <labels>
+        <label description="Pay range low" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000008" IsHidden="0">
+      <labels>
+        <label description="Pay range high" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000009" IsHidden="0">
+      <labels>
+        <label description="Open roles" languagecode="1033" />
+      </labels>
+    </option>
+  </options>
+</optionset>

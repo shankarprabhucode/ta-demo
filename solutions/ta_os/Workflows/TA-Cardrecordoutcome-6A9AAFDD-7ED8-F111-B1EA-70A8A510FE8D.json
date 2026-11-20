@@ -1,0 +1,904 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_teams": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_teams"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "When_a_row_is_changed": {
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 4,
+              "subscriptionRequest/entityname": "ta_scorecard",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/filteringattributes": "ta_scorecardstatus"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "conditions": [
+            {
+              "expression": "@and(equals(triggerOutputs()?['body/ta_scorecardstatus'], 'Submitted'), not(empty(triggerOutputs()?['body/_ta_application_value'])), not(empty(triggerOutputs()?['body/_ta_interviewkit_value'])))"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Try": {
+          "type": "Scope",
+          "actions": {
+            "List_submitted": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_scorecards",
+                  "$filter": "_ta_application_value eq @{triggerOutputs()?['body/_ta_application_value']} and _ta_interviewkit_value eq @{triggerOutputs()?['body/_ta_interviewkit_value']} and ta_scorecardstatus eq 'Submitted'"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "List_posted": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_activitylogs",
+                  "$filter": "_ta_application_value eq @{triggerOutputs()?['body/_ta_application_value']} and ta_artifactid eq '@{triggerOutputs()?['body/_ta_interviewkit_value']}' and ta_action eq 'OutcomeCardPosted'"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "List_submitted": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "If_panel_complete": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "greaterOrEquals": [
+                      "@length(outputs('List_submitted')?['body/value'])",
+                      2
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@length(outputs('List_posted')?['body/value'])",
+                      0
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Get_requisition": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "parameters": {
+                      "entityName": "ta_requisitions",
+                      "$filter": "ta_requisitionid eq @{triggerOutputs()?['body/_ta_requisition_value']}",
+                      "$top": 1
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Get_recipient": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "parameters": {
+                      "entityName": "systemusers",
+                      "$filter": "systemuserid eq @{coalesce(first(outputs('Get_requisition')?['body/value'])?['_ta_hiringmanager_value'], first(outputs('Get_requisition')?['body/value'])?['_ownerid_value'])}",
+                      "$top": 1
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Get_requisition": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Get_kit": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "parameters": {
+                      "entityName": "ta_interviewkits",
+                      "$filter": "ta_interviewkitid eq @{triggerOutputs()?['body/_ta_interviewkit_value']}",
+                      "$top": 1
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Get_recipient": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Log_posted": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "CreateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_activitylogs",
+                      "item/ta_name": "@{concat('OutcomeCardPosted', ' by card at ', utcNow())}",
+                      "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/_ta_requisition_value']})",
+                      "item/ta_kind": 710000003,
+                      "item/ta_action": "@{'OutcomeCardPosted'}",
+                      "item/ta_artifact": "Outcome",
+                      "item/ta_artifactid": "@{triggerOutputs()?['body/_ta_interviewkit_value']}",
+                      "item/ta_artifactversion": "@first(outputs('Get_kit')?['body/value'])?['ta_version']",
+                      "item/ta_comment": "@{'Outcome card sent'}",
+                      "item/ta_source": 710000001,
+                      "item/ta_occurredat": "@{utcNow()}",
+                      "item/ta_correlationid": "@{first(outputs('Get_requisition')?['body/value'])?['ta_correlationid']}",
+                      "item/ta_application@odata.bind": "/ta_applications(@{triggerOutputs()?['body/_ta_application_value']})"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Get_kit": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "List_markers": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "parameters": {
+                      "entityName": "ta_activitylogs",
+                      "$filter": "_ta_application_value eq @{triggerOutputs()?['body/_ta_application_value']} and ta_artifactid eq '@{triggerOutputs()?['body/_ta_interviewkit_value']}' and ta_action eq 'OutcomeCardPosted'",
+                      "$orderby": "createdon asc,ta_activitylogid asc"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Log_posted": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "If_first_marker": {
+                  "type": "If",
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@first(outputs('List_markers')?['body/value'])?['ta_activitylogid']",
+                          "@outputs('Log_posted')?['body/ta_activitylogid']"
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Compose_card": {
+                      "type": "Compose",
+                      "inputs": {
+                        "type": "AdaptiveCard",
+                        "version": "1.4",
+                        "msteams": {
+                          "width": "Full"
+                        },
+                        "body": [
+                          {
+                            "type": "TextBlock",
+                            "text": "@{first(outputs('Get_requisition')?['body/value'])?['ta_requisitioncode']} · @{first(outputs('Get_requisition')?['body/value'])?['ta_name']}",
+                            "isSubtle": true,
+                            "wrap": true
+                          },
+                          {
+                            "type": "TextBlock",
+                            "text": "Record outcome: @{triggerOutputs()?['body']?['_ta_application_value@OData.Community.Display.V1.FormattedValue']}",
+                            "size": "Large",
+                            "weight": "Bolder",
+                            "wrap": true
+                          },
+                          {
+                            "type": "TextBlock",
+                            "text": "This records your decision for this candidate. It does not close the requisition; that is a separate action in the app.",
+                            "wrap": true,
+                            "spacing": "Small"
+                          },
+                          {
+                            "type": "Input.ChoiceSet",
+                            "id": "decision",
+                            "label": "Decision",
+                            "style": "expanded",
+                            "isRequired": true,
+                            "errorMessage": "Choose a decision",
+                            "choices": [
+                              {
+                                "title": "Proceed",
+                                "value": "Proceed"
+                              },
+                              {
+                                "title": "Hold",
+                                "value": "Hold"
+                              },
+                              {
+                                "title": "Close",
+                                "value": "Close"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "Input.Text",
+                            "id": "reason",
+                            "label": "Reason",
+                            "placeholder": "Required for Close",
+                            "isMultiline": true,
+                            "maxLength": 2000
+                          },
+                          {
+                            "type": "TextBlock",
+                            "text": "@{''}",
+                            "color": "Attention",
+                            "wrap": true
+                          }
+                        ],
+                        "actions": [
+                          {
+                            "type": "Action.Submit",
+                            "title": "Record outcome",
+                            "style": "positive",
+                            "data": {
+                              "cardId": "record-outcome",
+                              "reqId": "@{triggerOutputs()?['body/_ta_requisition_value']}",
+                              "applicationId": "@{triggerOutputs()?['body/_ta_application_value']}",
+                              "artifact": "Outcome",
+                              "artifactId": "@{triggerOutputs()?['body/_ta_interviewkit_value']}",
+                              "version": "@{first(outputs('Get_kit')?['body/value'])?['ta_version']}",
+                              "action": "RecordOutcome",
+                              "correlationId": "@{coalesce(first(outputs('Get_requisition')?['body/value'])?['ta_correlationid'], '')}"
+                            }
+                          },
+                          {
+                            "type": "Action.OpenUrl",
+                            "title": "Open candidate",
+                            "url": "@{concat('https://org9ee5b092.crm3.dynamics.com/main.aspx?appid=47c0e776-41d7-f111-b1ea-70a8a510fe8d&pagetype=entityrecord&etn=ta_application&id=', triggerOutputs()?['body/_ta_application_value'])}"
+                          }
+                        ]
+                      },
+                      "runAfter": {}
+                    },
+                    "Post_card": {
+                      "type": "OpenApiConnectionWebhook",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+                          "connectionName": "shared_teams",
+                          "operationId": "PostCardAndWaitForResponse"
+                        },
+                        "parameters": {
+                          "poster": "Flow bot",
+                          "location": "Chat with Flow bot",
+                          "body/body/recipient/to": "@{first(outputs('Get_recipient')?['body/value'])?['domainname']};",
+                          "body/body/messageBody": "@{string(outputs('Compose_card'))}",
+                          "body/body/updateMessage": "Received. TA OS is recording your decision; if it cannot, you will get a message saying why."
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Compose_card": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Check_click": {
+                      "type": "ParseJson",
+                      "inputs": {
+                        "content": "@body('Post_card')?['data']",
+                        "schema": {
+                          "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself.",
+                          "type": "object",
+                          "required": [
+                            "cardId",
+                            "reqId",
+                            "artifact",
+                            "artifactId",
+                            "version",
+                            "action",
+                            "correlationId"
+                          ],
+                          "properties": {
+                            "cardId": {
+                              "type": "string",
+                              "enum": [
+                                "criteria-review",
+                                "market-brief",
+                                "candidate-evidence",
+                                "kit-ready",
+                                "record-outcome",
+                                "scorecard"
+                              ]
+                            },
+                            "reqId": {
+                              "type": "string",
+                              "minLength": 36,
+                              "maxLength": 36
+                            },
+                            "artifact": {
+                              "type": "string",
+                              "enum": [
+                                "Criteria version",
+                                "JD version",
+                                "Market brief",
+                                "Evidence version",
+                                "Interview kit",
+                                "Scorecard",
+                                "Outcome"
+                              ]
+                            },
+                            "artifactId": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "version": {
+                              "type": [
+                                "string",
+                                "integer"
+                              ]
+                            },
+                            "action": {
+                              "type": "string",
+                              "enum": [
+                                "LockCriteria",
+                                "RequestChanges",
+                                "Acknowledge",
+                                "MoveToInterview",
+                                "PutOnHold",
+                                "Publish",
+                                "RecordOutcome",
+                                "SubmitScorecard"
+                              ]
+                            },
+                            "correlationId": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "applicationId": {
+                              "type": "string",
+                              "maxLength": 36
+                            },
+                            "comment": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "reason": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "decision": {
+                              "type": "string",
+                              "enum": [
+                                "Proceed",
+                                "Hold",
+                                "Close"
+                              ]
+                            },
+                            "leaveOut": {
+                              "type": "string",
+                              "maxLength": 4000,
+                              "description": "Criteria card: comma-separated ids of flagged criteria left out of the lock (all flagged ones are ticked by default)"
+                            },
+                            "overallNotes": {
+                              "type": "string",
+                              "maxLength": 4000,
+                              "description": "Scorecard card: the interviewer's overall notes"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Post_card": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Get_actor": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "ListRecords"
+                        },
+                        "parameters": {
+                          "entityName": "systemusers",
+                          "$filter": "azureactivedirectoryobjectid eq @{body('Post_card')?['responder']?['objectId']}",
+                          "$top": 1
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Check_click": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "If_close_reason": {
+                      "type": "If",
+                      "expression": {
+                        "and": [
+                          {
+                            "equals": [
+                              "@trim(coalesce(body('Post_card')?['data']?['decision'], ''))",
+                              "Close"
+                            ]
+                          },
+                          {
+                            "equals": [
+                              "@empty(trim(coalesce(body('Post_card')?['data']?['reason'], '')))",
+                              true
+                            ]
+                          }
+                        ]
+                      },
+                      "actions": {
+                        "Compose_reason": {
+                          "type": "Compose",
+                          "inputs": {
+                            "type": "AdaptiveCard",
+                            "version": "1.4",
+                            "body": [
+                              {
+                                "type": "TextBlock",
+                                "text": "@{'Your outcome was not recorded'}",
+                                "size": "Large",
+                                "weight": "Bolder",
+                                "color": "Attention",
+                                "wrap": true
+                              },
+                              {
+                                "type": "TextBlock",
+                                "text": "@{'A reason is required, as in TA OS. Nothing moved; record the decision with its reason in TA OS.'}",
+                                "wrap": true
+                              },
+                              {
+                                "type": "TextBlock",
+                                "text": "Nothing was changed. Open TA OS to see where things stand: the requisition's Activity tab lists every decision that was recorded.",
+                                "wrap": true,
+                                "spacing": "Medium"
+                              }
+                            ]
+                          },
+                          "runAfter": {}
+                        },
+                        "Post_reason": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+                              "connectionName": "shared_teams",
+                              "operationId": "PostCardToConversation"
+                            },
+                            "parameters": {
+                              "poster": "Flow bot",
+                              "location": "Chat with Flow bot",
+                              "body/recipient": "@{coalesce(body('Post_card')?['responder']?['userPrincipalName'], body('Post_card')?['responder']?['email'])};",
+                              "body/messageBody": "@{string(outputs('Compose_reason'))}"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {
+                            "Compose_reason": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "List_outcomes": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                "connectionName": "shared_commondataserviceforapps",
+                                "operationId": "ListRecords"
+                              },
+                              "parameters": {
+                                "entityName": "ta_activitylogs",
+                                "$filter": "_ta_application_value eq @{triggerOutputs()?['body/_ta_application_value']} and ta_artifactid eq '@{triggerOutputs()?['body/_ta_interviewkit_value']}' and ta_kind eq 710000002",
+                                "$top": 1
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {}
+                          },
+                          "If_recorded": {
+                            "type": "If",
+                            "expression": {
+                              "and": [
+                                {
+                                  "or": [
+                                    {
+                                      "equals": [
+                                        "@trim(coalesce(body('Post_card')?['data']?['decision'], ''))",
+                                        "Proceed"
+                                      ]
+                                    },
+                                    {
+                                      "equals": [
+                                        "@trim(coalesce(body('Post_card')?['data']?['decision'], ''))",
+                                        "Hold"
+                                      ]
+                                    },
+                                    {
+                                      "equals": [
+                                        "@trim(coalesce(body('Post_card')?['data']?['decision'], ''))",
+                                        "Close"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "equals": [
+                                    "@length(outputs('List_outcomes')?['body/value'])",
+                                    0
+                                  ]
+                                }
+                              ]
+                            },
+                            "actions": {
+                              "Log_outcome": {
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "host": {
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                    "connectionName": "shared_commondataserviceforapps",
+                                    "operationId": "CreateRecord"
+                                  },
+                                  "parameters": {
+                                    "entityName": "ta_activitylogs",
+                                    "item/ta_name": "@{concat(trim(coalesce(body('Post_card')?['data']?['decision'], '')), ' by card at ', utcNow())}",
+                                    "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/_ta_requisition_value']})",
+                                    "item/ta_kind": 710000002,
+                                    "item/ta_action": "@{trim(coalesce(body('Post_card')?['data']?['decision'], ''))}",
+                                    "item/ta_artifact": "Outcome",
+                                    "item/ta_artifactid": "@{triggerOutputs()?['body/_ta_interviewkit_value']}",
+                                    "item/ta_artifactversion": "@first(outputs('Get_kit')?['body/value'])?['ta_version']",
+                                    "item/ta_comment": "@{if(empty(trim(coalesce(body('Post_card')?['data']?['reason'], ''))), '(no comment)', body('Post_card')?['data']?['reason'])}",
+                                    "item/ta_source": 710000001,
+                                    "item/ta_occurredat": "@{utcNow()}",
+                                    "item/ta_correlationid": "@{first(outputs('Get_requisition')?['body/value'])?['ta_correlationid']}",
+                                    "item/ta_actor@odata.bind": "@if(empty(first(outputs('Get_actor')?['body/value'])?['systemuserid']), null, concat('/systemusers(', first(outputs('Get_actor')?['body/value'])?['systemuserid'], ')'))",
+                                    "item/ta_application@odata.bind": "/ta_applications(@{triggerOutputs()?['body/_ta_application_value']})"
+                                  },
+                                  "authentication": "@parameters('$authentication')"
+                                },
+                                "runAfter": {}
+                              }
+                            },
+                            "else": {
+                              "actions": {
+                                "Log_not_recorded": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "host": {
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                      "connectionName": "shared_commondataserviceforapps",
+                                      "operationId": "CreateRecord"
+                                    },
+                                    "parameters": {
+                                      "entityName": "ta_activitylogs",
+                                      "item/ta_name": "Record outcome card FAILED at @{utcNow()}",
+                                      "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/_ta_requisition_value']})",
+                                      "item/ta_kind": 710000004,
+                                      "item/ta_action": "Record outcome card",
+                                      "item/ta_comment": "@{take(coalesce(if(greater(length(outputs('List_outcomes')?['body/value']), 0), 'An outcome was already recorded for this application and kit; nothing changed', concat('Not a decision: \"', trim(coalesce(body('Post_card')?['data']?['decision'], '')), '\"; nothing recorded')), ''), 3900)}",
+                                      "item/ta_source": 710000002,
+                                      "item/ta_occurredat": "@{utcNow()}",
+                                      "item/ta_correlationid": "@{coalesce(triggerOutputs()?['body/ta_correlationid'], workflow()?['run']?['name'])}"
+                                    },
+                                    "authentication": "@parameters('$authentication')"
+                                  },
+                                  "runAfter": {}
+                                },
+                                "Compose_outcome": {
+                                  "type": "Compose",
+                                  "inputs": {
+                                    "type": "AdaptiveCard",
+                                    "version": "1.4",
+                                    "body": [
+                                      {
+                                        "type": "TextBlock",
+                                        "text": "@{'Your outcome was not recorded'}",
+                                        "size": "Large",
+                                        "weight": "Bolder",
+                                        "color": "Attention",
+                                        "wrap": true
+                                      },
+                                      {
+                                        "type": "TextBlock",
+                                        "text": "@{'An outcome was already recorded for this candidate and interview kit.'}",
+                                        "wrap": true
+                                      },
+                                      {
+                                        "type": "TextBlock",
+                                        "text": "Nothing was changed. Open TA OS to see where things stand: the requisition's Activity tab lists every decision that was recorded.",
+                                        "wrap": true,
+                                        "spacing": "Medium"
+                                      }
+                                    ]
+                                  },
+                                  "runAfter": {
+                                    "Log_not_recorded": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                },
+                                "Post_outcome": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "host": {
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+                                      "connectionName": "shared_teams",
+                                      "operationId": "PostCardToConversation"
+                                    },
+                                    "parameters": {
+                                      "poster": "Flow bot",
+                                      "location": "Chat with Flow bot",
+                                      "body/recipient": "@{coalesce(body('Post_card')?['responder']?['userPrincipalName'], body('Post_card')?['responder']?['email'])};",
+                                      "body/messageBody": "@{string(outputs('Compose_outcome'))}"
+                                    },
+                                    "authentication": "@parameters('$authentication')"
+                                  },
+                                  "runAfter": {
+                                    "Compose_outcome": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            "runAfter": {
+                              "List_outcomes": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_actor": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "List_markers": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "List_posted": [
+                  "Succeeded"
+                ]
+              }
+            }
+          }
+        },
+        "Failed_steps": {
+          "type": "Query",
+          "inputs": {
+            "from": "@result('Try')",
+            "where": "@equals(item()?['status'], 'Failed')"
+          },
+          "runAfter": {
+            "Try": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Failed_messages": {
+          "type": "Select",
+          "inputs": {
+            "from": "@body('Failed_steps')",
+            "select": "@concat(item()?['name'], ': ', coalesce(item()?['error']?['message'], ''), ' ', string(coalesce(item()?['outputs']?['body']?['error']?['message'], item()?['outputs']?['errors'], '')))"
+          },
+          "runAfter": {
+            "Failed_steps": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Log_error": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "CreateRecord"
+            },
+            "parameters": {
+              "entityName": "ta_activitylogs",
+              "item/ta_name": "Record outcome card FAILED at @{utcNow()}",
+              "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/_ta_requisition_value']})",
+              "item/ta_kind": 710000004,
+              "item/ta_action": "Record outcome card",
+              "item/ta_comment": "@{take(coalesce(join(body('Failed_messages'), ' | '), ''), 3900)}",
+              "item/ta_source": 710000002,
+              "item/ta_occurredat": "@{utcNow()}",
+              "item/ta_correlationid": "@{coalesce(triggerOutputs()?['body/ta_correlationid'], workflow()?['run']?['name'])}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Failed_messages": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Answered_card": {
+          "type": "Query",
+          "inputs": {
+            "from": "@result('Try')",
+            "where": "@and(equals(item()?['name'], 'Post_card'), equals(item()?['status'], 'Succeeded'))"
+          },
+          "runAfter": {
+            "Log_error": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        },
+        "If_card_answered": {
+          "type": "If",
+          "expression": {
+            "and": [
+              {
+                "greater": [
+                  "@length(body('Answered_card'))",
+                  0
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "Compose_failed": {
+              "type": "Compose",
+              "inputs": {
+                "type": "AdaptiveCard",
+                "version": "1.4",
+                "body": [
+                  {
+                    "type": "TextBlock",
+                    "text": "@{'Your response was not recorded'}",
+                    "size": "Large",
+                    "weight": "Bolder",
+                    "color": "Attention",
+                    "wrap": true
+                  },
+                  {
+                    "type": "TextBlock",
+                    "text": "@{concat('TA OS could not record it: ', take(coalesce(join(body('Failed_messages'), ' | '), ''), 600))}",
+                    "wrap": true
+                  },
+                  {
+                    "type": "TextBlock",
+                    "text": "Nothing was changed. Open TA OS to see where things stand: the requisition's Activity tab lists every decision that was recorded.",
+                    "wrap": true,
+                    "spacing": "Medium"
+                  }
+                ]
+              },
+              "runAfter": {}
+            },
+            "Post_failed": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+                  "connectionName": "shared_teams",
+                  "operationId": "PostCardToConversation"
+                },
+                "parameters": {
+                  "poster": "Flow bot",
+                  "location": "Chat with Flow bot",
+                  "body/recipient": "@{coalesce(body('Post_card')?['responder']?['userPrincipalName'], body('Post_card')?['responder']?['email'])};",
+                  "body/messageBody": "@{string(outputs('Compose_failed'))}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Compose_failed": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Answered_card": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

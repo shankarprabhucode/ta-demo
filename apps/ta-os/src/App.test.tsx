@@ -945,7 +945,7 @@ describe('Inbox', () => {
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('hr.manager1@demo.test')).toBeTruthy();
     const folder = await within(dialog).findByRole('combobox', { name: /Folder/ });
-    await within(dialog).findByRole('option', { name: 'Inbox / Referrals' });
+    await within(dialog).findByRole('option', { name: 'Inbox / Referrals' }, { timeout: 5000 });
     fireEvent.change(folder, { target: { value: 'f-referrals' } });
     // A rule with no text is refused; with text and a requisition it is saved.
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add rule' }));
@@ -971,7 +971,9 @@ describe('Inbox', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Watch a folder' }));
     const again = await screen.findByRole('dialog');
-    await within(again).findByRole('option', { name: 'Inbox / Referrals' });
+    // The mailbox and its folders load after the dialog opens; a busy CI runner can take over a second.
+    expect(await within(again).findByText('hr.manager1@demo.test', {}, { timeout: 5000 })).toBeTruthy();
+    await within(again).findByRole('option', { name: 'Inbox / Referrals' }, { timeout: 5000 });
     fireEvent.change(within(again).getByRole('combobox', { name: /Folder/ }), { target: { value: 'f-referrals' } });
     fireEvent.click(within(again).getByRole('button', { name: 'Watch folder' }));
     expect(within(again).getByRole('alert').textContent).toBe('Inbox / Referrals in hr.manager1@demo.test is already watched.');

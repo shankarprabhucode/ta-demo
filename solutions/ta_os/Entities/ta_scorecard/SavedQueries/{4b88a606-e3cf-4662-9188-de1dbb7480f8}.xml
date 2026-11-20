@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{4b88a606-e3cf-4662-9188-de1dbb7480f8}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_scorecardid">
+          <cell name="ta_name" width="220" />
+          <cell name="ta_application" width="130" />
+          <cell name="ta_interviewer" width="130" />
+          <cell name="ta_scorecardstatus" width="130" />
+          <cell name="ta_submittedat" width="130" />
+          <cell name="ta_interviewkit" width="130" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_scorecard">
+          <attribute name="ta_scorecardid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_application" />
+          <attribute name="ta_interviewer" />
+          <attribute name="ta_scorecardstatus" />
+          <attribute name="ta_submittedat" />
+          <attribute name="ta_interviewkit" />
+          <order attribute="createdon" descending="true" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Scorecards" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

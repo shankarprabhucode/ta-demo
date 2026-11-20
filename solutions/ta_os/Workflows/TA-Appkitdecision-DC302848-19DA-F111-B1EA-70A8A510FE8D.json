@@ -1,0 +1,463 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "interviewKitId": {
+                  "title": "interviewKitId",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The interview kit the screen showed",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "decision": {
+                  "title": "decision",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Publish or RequestChanges",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "comment": {
+                  "title": "comment",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The person's comment; required for RequestChanges",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "actorId": {
+                  "title": "actorId",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "System user id of the person who decided",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "rowVersion": {
+                  "title": "rowVersion",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The kit's row version when the screen read it; empty skips the check",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "interviewKitId",
+                "decision",
+                "actorId"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Init_result": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "result",
+                "type": "string",
+                "value": "refused"
+              }
+            ]
+          }
+        },
+        "Init_message": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "message",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Init_result": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Try": {
+          "type": "Scope",
+          "actions": {
+            "Get_kit": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_interviewkits",
+                  "$filter": "ta_interviewkitid eq @{triggerBody()?['interviewKitId']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Get_requisition": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_requisitions",
+                  "$filter": "ta_requisitionid eq @{first(outputs('Get_kit')?['body/value'])?['_ta_requisition_value']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_kit": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_actor": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "systemusers",
+                  "$filter": "systemuserid eq @{triggerBody()?['actorId']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_requisition": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "If_current": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@first(outputs('Get_kit')?['body/value'])?['ta_versionstatus']",
+                      710000001
+                    ]
+                  },
+                  {
+                    "or": [
+                      {
+                        "equals": [
+                          "@empty(coalesce(triggerBody()?['rowVersion'], ''))",
+                          true
+                        ]
+                      },
+                      {
+                        "equals": [
+                          "@string(first(outputs('Get_kit')?['body/value'])?['versionnumber'])",
+                          "@triggerBody()?['rowVersion']"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Decide": {
+                  "type": "If",
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@triggerBody()?['decision']",
+                          "Publish"
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Publish_kit": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateRecord"
+                        },
+                        "parameters": {
+                          "entityName": "ta_interviewkits",
+                          "recordId": "@{first(outputs('Get_kit')?['body/value'])?['ta_interviewkitid']}",
+                          "item/ta_versionstatus": 710000003,
+                          "item/ta_publishedby@odata.bind": "@if(empty(first(outputs('Get_actor')?['body/value'])?['systemuserid']), null, concat('/systemusers(', first(outputs('Get_actor')?['body/value'])?['systemuserid'], ')'))",
+                          "item/ta_publishedat": "@{utcNow()}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Log_publish": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "CreateRecord"
+                        },
+                        "parameters": {
+                          "entityName": "ta_activitylogs",
+                          "item/ta_name": "@{concat('Publish', ' by app at ', utcNow())}",
+                          "item/ta_requisition@odata.bind": "/ta_requisitions(@{first(outputs('Get_kit')?['body/value'])?['_ta_requisition_value']})",
+                          "item/ta_kind": 710000001,
+                          "item/ta_action": "@{'Publish'}",
+                          "item/ta_artifact": "Interview kit",
+                          "item/ta_artifactid": "@{first(outputs('Get_kit')?['body/value'])?['ta_interviewkitid']}",
+                          "item/ta_artifactversion": "@first(outputs('Get_kit')?['body/value'])?['ta_version']",
+                          "item/ta_comment": "@{if(empty(trim(coalesce(triggerBody()?['comment'], ''))), '(no comment)', triggerBody()?['comment'])}",
+                          "item/ta_source": 710000000,
+                          "item/ta_occurredat": "@{utcNow()}",
+                          "item/ta_correlationid": "@{first(outputs('Get_requisition')?['body/value'])?['ta_correlationid']}",
+                          "item/ta_actor@odata.bind": "@if(empty(first(outputs('Get_actor')?['body/value'])?['systemuserid']), null, concat('/systemusers(', first(outputs('Get_actor')?['body/value'])?['systemuserid'], ')'))"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Publish_kit": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Set_published": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "result",
+                        "value": "ok"
+                      },
+                      "runAfter": {
+                        "Log_publish": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "If_comment": {
+                        "type": "If",
+                        "expression": {
+                          "and": [
+                            {
+                              "equals": [
+                                "@empty(trim(coalesce(triggerBody()?['comment'], '')))",
+                                false
+                              ]
+                            }
+                          ]
+                        },
+                        "actions": {
+                          "Back_to_draft": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                "connectionName": "shared_commondataserviceforapps",
+                                "operationId": "UpdateRecord"
+                              },
+                              "parameters": {
+                                "entityName": "ta_interviewkits",
+                                "recordId": "@{first(outputs('Get_kit')?['body/value'])?['ta_interviewkitid']}",
+                                "item/ta_versionstatus": 710000000
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {}
+                          },
+                          "Log_changes": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                "connectionName": "shared_commondataserviceforapps",
+                                "operationId": "CreateRecord"
+                              },
+                              "parameters": {
+                                "entityName": "ta_activitylogs",
+                                "item/ta_name": "@{concat('RequestChanges', ' by app at ', utcNow())}",
+                                "item/ta_requisition@odata.bind": "/ta_requisitions(@{first(outputs('Get_kit')?['body/value'])?['_ta_requisition_value']})",
+                                "item/ta_kind": 710000001,
+                                "item/ta_action": "@{'RequestChanges'}",
+                                "item/ta_artifact": "Interview kit",
+                                "item/ta_artifactid": "@{first(outputs('Get_kit')?['body/value'])?['ta_interviewkitid']}",
+                                "item/ta_artifactversion": "@first(outputs('Get_kit')?['body/value'])?['ta_version']",
+                                "item/ta_comment": "@{if(empty(trim(coalesce(triggerBody()?['comment'], ''))), '(no comment)', triggerBody()?['comment'])}",
+                                "item/ta_source": 710000000,
+                                "item/ta_occurredat": "@{utcNow()}",
+                                "item/ta_correlationid": "@{first(outputs('Get_requisition')?['body/value'])?['ta_correlationid']}",
+                                "item/ta_actor@odata.bind": "@if(empty(first(outputs('Get_actor')?['body/value'])?['systemuserid']), null, concat('/systemusers(', first(outputs('Get_actor')?['body/value'])?['systemuserid'], ')'))"
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {
+                              "Back_to_draft": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Set_changed": {
+                            "type": "SetVariable",
+                            "inputs": {
+                              "name": "result",
+                              "value": "ok"
+                            },
+                            "runAfter": {
+                              "Log_changes": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "Set_need_comment": {
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "message",
+                                "value": "A comment is required to request changes."
+                              },
+                              "runAfter": {}
+                            }
+                          }
+                        },
+                        "runAfter": {}
+                      }
+                    }
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {
+                  "Set_stale": {
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "message",
+                      "value": "@{concat('Interview kit v', string(first(outputs('Get_kit')?['body/value'])?['ta_version']), ' is no longer Proposed or changed since the screen loaded. Refresh and try again.')}"
+                    },
+                    "runAfter": {}
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_actor": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Init_message": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Log_error": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "CreateRecord"
+            },
+            "parameters": {
+              "entityName": "ta_activitylogs",
+              "item/ta_name": "App kit decision FAILED at @{utcNow()}",
+              "item/ta_requisition@odata.bind": "/ta_requisitions(@{first(outputs('Get_kit')?['body/value'])?['_ta_requisition_value']})",
+              "item/ta_kind": 710000004,
+              "item/ta_action": "App kit decision",
+              "item/ta_comment": "@{take(coalesce(concat('Failed: ', coalesce(variables('message'), ''), ' (see the flow run)'), ''), 3900)}",
+              "item/ta_source": 710000002,
+              "item/ta_occurredat": "@{utcNow()}",
+              "item/ta_correlationid": "@{coalesce(triggerOutputs()?['body/ta_correlationid'], workflow()?['run']?['name'])}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Try": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Respond": {
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{variables('result')}",
+              "message": "@{if(empty(variables('message')), if(equals(variables('result'), 'ok'), 'Done.', 'The decision failed; the Activity log or the flow run says why.'), variables('message'))}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "message": {
+                  "title": "message",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Log_error": [
+              "Succeeded",
+              "Failed",
+              "Skipped"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

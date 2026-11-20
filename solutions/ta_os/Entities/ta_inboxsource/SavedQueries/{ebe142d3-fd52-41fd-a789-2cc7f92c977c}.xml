@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{ebe142d3-fd52-41fd-a789-2cc7f92c977c}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_inboxsourceid">
+          <cell name="ta_name" width="250" />
+          <cell name="ta_recruiter" width="150" />
+          <cell name="ta_mailbox" width="150" />
+          <cell name="ta_folder" width="150" />
+          <cell name="ta_active" width="150" />
+          <cell name="ta_checkedupto" width="150" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_inboxsource">
+          <attribute name="ta_inboxsourceid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_recruiter" />
+          <attribute name="ta_mailbox" />
+          <attribute name="ta_folder" />
+          <attribute name="ta_active" />
+          <attribute name="ta_checkedupto" />
+          <order attribute="ta_name" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Inbox sources" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

@@ -1,0 +1,119 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{4bad7843-e3c6-438b-8493-d8214294a0fd}</formid>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab verticallayout="true" id="{AD76B848-0AD6-47DC-B1E1-C1F1BB11579A}" IsUserDefined="1">
+          <labels>
+            <label description="General" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section showlabel="false" showbar="false" IsUserDefined="0" id="{3CDC1C64-D310-4636-A0A7-F1B153AB6EE3}">
+                  <labels>
+                    <label description="General" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{DB7AAC4D-3589-4AAC-80A1-19FBAC240D93}">
+                        <labels>
+                          <label description="Name" languagecode="1033" />
+                        </labels>
+                        <control id="ta_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_name" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{9C04742E-4D6D-4D7C-9519-709D869EE4E1}">
+                        <labels>
+                          <label description="Owner" languagecode="1033" />
+                        </labels>
+                        <control id="ownerid" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ownerid" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{4AA5A701-BB8A-44AA-9361-5A49A971A181}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Requisition" languagecode="1033" />
+                        </labels>
+                        <control id="ta_requisition" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_requisition" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{DA066879-FA12-4B63-85C4-3025E798F2B0}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Evidence version" languagecode="1033" />
+                        </labels>
+                        <control id="ta_evidenceversion" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_evidenceversion" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{6F54A749-8E29-4966-994D-BE9BD9185A3A}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Criterion" languagecode="1033" />
+                        </labels>
+                        <control id="ta_criterion" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_criterion" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{31AF6865-8A6E-46F5-BAE5-EC309E0D76FF}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Verdict" languagecode="1033" />
+                        </labels>
+                        <control id="ta_verdict" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_verdict" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{A24977C6-D232-4FDA-8BA5-99E71C21A5A4}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Model verdict" languagecode="1033" />
+                        </labels>
+                        <control id="ta_modelverdict" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_modelverdict" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{36A14675-9318-4DDF-8E62-0AADF2EDBD10}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Quote verified" languagecode="1033" />
+                        </labels>
+                        <control id="ta_quoteverified" classid="{B0C6723A-8BFC-4A47-9F01-77A2E57B9E6B}" datafieldname="ta_quoteverified" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{13624DAE-69BE-4052-8F74-255972D9DCDA}" showlabel="true" locklevel="0" rowspan="4">
+                        <labels>
+                          <label description="Quote" languagecode="1033" />
+                        </labels>
+                        <control id="ta_quote" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_quote" disabled="false" uniqueid="{CE15AEFB-405B-4EE8-949B-07877E07548D}" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{C77185AC-B8A8-4192-8036-9DA864972EF5}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Rationale" languagecode="1033" />
+                        </labels>
+                        <control id="ta_rationale" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_rationale" disabled="false" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="Information" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="A form for this entity." languagecode="1033" />
+    </Descriptions>
+  </systemform>
+</forms>

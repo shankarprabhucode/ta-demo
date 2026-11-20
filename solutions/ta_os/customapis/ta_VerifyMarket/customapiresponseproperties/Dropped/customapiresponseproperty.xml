@@ -1,0 +1,11 @@
+<customapiresponseproperty uniquename="Dropped">
+  <description default="Dropped">
+    <label description="Dropped" languagecode="1033" />
+  </description>
+  <displayname default="Dropped">
+    <label description="Dropped" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <name>ta_VerifyMarket.Dropped</name>
+  <type>7</type>
+</customapiresponseproperty>

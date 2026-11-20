@@ -1,0 +1,210 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ImportExportXml version="9.2.26111.138" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26111.138" OrganizationSchemaType="Standard" CRMServerServiceabilityVersion="9.2.26111.00138">
+  <SolutionManifest>
+    <UniqueName>TAOS</UniqueName>
+    <LocalizedNames>
+      <LocalizedName description="TA OS" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions />
+    <Version>1.0.0.0</Version>
+    <Managed>0</Managed>
+    <Publisher>
+      <UniqueName>taos</UniqueName>
+      <LocalizedNames>
+        <LocalizedName description="TA OS" languagecode="1033" />
+      </LocalizedNames>
+      <Descriptions />
+      <EMailAddress xsi:nil="true"></EMailAddress>
+      <SupportingWebsiteUrl xsi:nil="true"></SupportingWebsiteUrl>
+      <CustomizationPrefix>ta</CustomizationPrefix>
+      <CustomizationOptionValuePrefix>71000</CustomizationOptionValuePrefix>
+      <Addresses>
+        <Address>
+          <AddressNumber>1</AddressNumber>
+          <AddressTypeCode>1</AddressTypeCode>
+          <City xsi:nil="true"></City>
+          <County xsi:nil="true"></County>
+          <Country xsi:nil="true"></Country>
+          <Fax xsi:nil="true"></Fax>
+          <FreightTermsCode xsi:nil="true"></FreightTermsCode>
+          <ImportSequenceNumber xsi:nil="true"></ImportSequenceNumber>
+          <Latitude xsi:nil="true"></Latitude>
+          <Line1 xsi:nil="true"></Line1>
+          <Line2 xsi:nil="true"></Line2>
+          <Line3 xsi:nil="true"></Line3>
+          <Longitude xsi:nil="true"></Longitude>
+          <Name xsi:nil="true"></Name>
+          <PostalCode xsi:nil="true"></PostalCode>
+          <PostOfficeBox xsi:nil="true"></PostOfficeBox>
+          <PrimaryContactName xsi:nil="true"></PrimaryContactName>
+          <ShippingMethodCode>1</ShippingMethodCode>
+          <StateOrProvince xsi:nil="true"></StateOrProvince>
+          <Telephone1 xsi:nil="true"></Telephone1>
+          <Telephone2 xsi:nil="true"></Telephone2>
+          <Telephone3 xsi:nil="true"></Telephone3>
+          <TimeZoneRuleVersionNumber xsi:nil="true"></TimeZoneRuleVersionNumber>
+          <UPSZone xsi:nil="true"></UPSZone>
+          <UTCOffset xsi:nil="true"></UTCOffset>
+          <UTCConversionTimeZoneCode xsi:nil="true"></UTCConversionTimeZoneCode>
+        </Address>
+        <Address>
+          <AddressNumber>2</AddressNumber>
+          <AddressTypeCode>1</AddressTypeCode>
+          <City xsi:nil="true"></City>
+          <County xsi:nil="true"></County>
+          <Country xsi:nil="true"></Country>
+          <Fax xsi:nil="true"></Fax>
+          <FreightTermsCode xsi:nil="true"></FreightTermsCode>
+          <ImportSequenceNumber xsi:nil="true"></ImportSequenceNumber>
+          <Latitude xsi:nil="true"></Latitude>
+          <Line1 xsi:nil="true"></Line1>
+          <Line2 xsi:nil="true"></Line2>
+          <Line3 xsi:nil="true"></Line3>
+          <Longitude xsi:nil="true"></Longitude>
+          <Name xsi:nil="true"></Name>
+          <PostalCode xsi:nil="true"></PostalCode>
+          <PostOfficeBox xsi:nil="true"></PostOfficeBox>
+          <PrimaryContactName xsi:nil="true"></PrimaryContactName>
+          <ShippingMethodCode>1</ShippingMethodCode>
+          <StateOrProvince xsi:nil="true"></StateOrProvince>
+          <Telephone1 xsi:nil="true"></Telephone1>
+          <Telephone2 xsi:nil="true"></Telephone2>
+          <Telephone3 xsi:nil="true"></Telephone3>
+          <TimeZoneRuleVersionNumber xsi:nil="true"></TimeZoneRuleVersionNumber>
+          <UPSZone xsi:nil="true"></UPSZone>
+          <UTCOffset xsi:nil="true"></UTCOffset>
+          <UTCConversionTimeZoneCode xsi:nil="true"></UTCConversionTimeZoneCode>
+        </Address>
+      </Addresses>
+    </Publisher>
+    <RootComponents>
+      <RootComponent type="1" schemaName="systemuser" behavior="1" />
+      <RootComponent type="1" schemaName="ta_activitylog" behavior="0" />
+      <RootComponent type="1" schemaName="ta_application" behavior="0" />
+      <RootComponent type="1" schemaName="ta_candidate" behavior="0" />
+      <RootComponent type="1" schemaName="ta_criteriaversion" behavior="0" />
+      <RootComponent type="1" schemaName="ta_criterion" behavior="0" />
+      <RootComponent type="1" schemaName="ta_evidenceitem" behavior="0" />
+      <RootComponent type="1" schemaName="ta_evidenceversion" behavior="0" />
+      <RootComponent type="1" schemaName="ta_hiringteammember" behavior="0" />
+      <RootComponent type="1" schemaName="ta_inboxmessage" behavior="0" />
+      <RootComponent type="1" schemaName="ta_inboxsource" behavior="0" />
+      <RootComponent type="1" schemaName="ta_interviewkit" behavior="0" />
+      <RootComponent type="1" schemaName="ta_jdversion" behavior="0" />
+      <RootComponent type="1" schemaName="ta_kitquestion" behavior="0" />
+      <RootComponent type="1" schemaName="ta_marketbrief" behavior="0" />
+      <RootComponent type="1" schemaName="ta_marketdatapoint" behavior="0" />
+      <RootComponent type="1" schemaName="ta_marketfetch" behavior="0" />
+      <RootComponent type="1" schemaName="ta_marketfinding" behavior="0" />
+      <RootComponent type="1" schemaName="ta_requisition" behavior="0" />
+      <RootComponent type="1" schemaName="ta_resume" behavior="0" />
+      <RootComponent type="1" schemaName="ta_scorecard" behavior="0" />
+      <RootComponent type="1" schemaName="ta_scorecarditem" behavior="0" />
+      <RootComponent type="1" schemaName="ta_videoanswer" behavior="0" />
+      <RootComponent type="1" schemaName="ta_videointerview" behavior="0" />
+      <RootComponent type="29" id="{028bee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{10fceb2d-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{188bee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{27d849b7-98dc-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{28fceb2d-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{33809b27-23da-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{407beb05-addc-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{42b95e8e-20da-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{579aafdd-7ed8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{59d42b63-06d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{5a455fe0-25da-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{621911b1-98dc-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{63334174-c1d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{6667c55f-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{6a9aafdd-7ed8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{6cd42b63-06d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{7ac03432-97db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{7cbe98a3-4ee4-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{846c4f36-89d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{8e012830-d0db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{b08992ff-acdc-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{d4f0d520-25da-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{d701b6d7-7ed8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{d7e21b43-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{d804a7ed-1ae5-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{d8c8138e-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{dc302848-19da-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{e36eeb38-d0db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{ea01b6d7-7ed8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{eb775102-15da-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{eb8aee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="300" schemaName="ta_taos_dac95" behavior="0" />
+      <RootComponent type="401" id="{04e6c5fd-01d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{08e6c5fd-01d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{1cacf33c-92dc-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{1d18e935-92dc-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{3fd965c2-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{91d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{95d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="62" schemaName="ta_TAOS" behavior="0" />
+      <RootComponent type="80" schemaName="ta_TAOS" behavior="0" />
+      <RootComponent type="9" schemaName="ta_actionsource" behavior="0" />
+      <RootComponent type="9" schemaName="ta_confidence" behavior="0" />
+      <RootComponent type="9" schemaName="ta_criterionflag" behavior="0" />
+      <RootComponent type="9" schemaName="ta_criteriontype" behavior="0" />
+      <RootComponent type="9" schemaName="ta_findingcategory" behavior="0" />
+      <RootComponent type="9" schemaName="ta_inboxformat" behavior="0" />
+      <RootComponent type="9" schemaName="ta_inboxstatus" behavior="0" />
+      <RootComponent type="9" schemaName="ta_logkind" behavior="0" />
+      <RootComponent type="9" schemaName="ta_marketmetric" behavior="0" />
+      <RootComponent type="9" schemaName="ta_parsestatus" behavior="0" />
+      <RootComponent type="9" schemaName="ta_questionkind" behavior="0" />
+      <RootComponent type="9" schemaName="ta_queue" behavior="0" />
+      <RootComponent type="9" schemaName="ta_rating" behavior="0" />
+      <RootComponent type="9" schemaName="ta_requestedaction" behavior="0" />
+      <RootComponent type="9" schemaName="ta_requisitionstatus" behavior="0" />
+      <RootComponent type="9" schemaName="ta_teamrole" behavior="0" />
+      <RootComponent type="9" schemaName="ta_verdict" behavior="0" />
+      <RootComponent type="9" schemaName="ta_versionstatus" behavior="0" />
+      <RootComponent type="9" schemaName="ta_videointerviewstatus" behavior="0" />
+      <RootComponent type="91" id="{edf425e0-6fd8-f111-b1ea-70a8a510fe8d}" schemaName="TA.Kernel.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=e7e93d00777976b8" behavior="0" />
+    </RootComponents>
+    <MissingDependencies>
+      <MissingDependency>
+        <Required type="1" schemaName="systemuser" displayName="SystemUser" parentSchemaName="" solution="msdyn_PowerAdminSettingsEmail (2.2.3573.1)" />
+        <Dependent type="1" schemaName="systemuser" displayName="SystemUser" />
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="401" displayName="TextRecognition model" solution="msdyn_AISolutionDefaultTemplates (202608.1.4.1)" id="{86419a67-205a-454f-b6fc-601394f2786d}">
+          <package appName="PowerAI" version="202608.1.4.1">msdyn_AISolutionAnchor (202608.1.4.1)</package>
+        </Required>
+        <Dependent type="29" displayName="TA - Auto read JD file" id="{7ac03432-97db-f111-b1ea-70a8a510fe8d}" />
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="401" displayName="TextRecognition model" solution="msdyn_AISolutionDefaultTemplates (202608.1.4.1)" id="{86419a67-205a-454f-b6fc-601394f2786d}">
+          <package appName="PowerAI" version="202608.1.4.1">msdyn_AISolutionAnchor (202608.1.4.1)</package>
+        </Required>
+        <Dependent type="29" displayName="TA - Parse resume" id="{eb8aee27-41db-f111-b1ea-70a8a510fe8d}" />
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="61" schemaName="accessChecker_icon" displayName="accessChecker_icon" solution="msft_AccessCheckerExtension (1.1.0.6)">
+          <package appName="PowerAppsUnifiedClientExtensionApp Package" version="1.0.0.103">PowerAppsUnifiedClientExtensionApp_Anchor (1.0.0.103)</package>
+        </Required>
+        <Dependent type="80" schemaName="ta_TAOS" displayName="TA OS" />
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="SettingDefinition" displayName="AppChannel" solution="msdyn_AppFrameworkInfraExtensions (1.0.0.28)" id.uniquename="AppChannel">
+          <package appName="PowerAppsAppFramework Package" version="1.0.0.30">PowerAppsAppFramework_Anchor (1.0.0.30)</package>
+        </Required>
+        <Dependent type="AppSetting" displayName="parentappmoduleid.uniquename=ta_TAOS,settingdefinitionid.uniquename=AppChannel" id.parentappmoduleid.uniquename="ta_TAOS" id.settingdefinitionid.uniquename="AppChannel" />
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="SettingDefinition" displayName="FormFillBarUXEnabled" solution="msdyn_FormsInfraSettings (1.0.0.8)" id.uniquename="FormFillBarUXEnabled">
+          <package appName="PowerAppsFormsApp Package" version="1.0.0.5">msdyn_FormsInsightSettings (1.0.0.5)</package>
+        </Required>
+        <Dependent type="AppSetting" displayName="parentappmoduleid.uniquename=ta_TAOS,settingdefinitionid.uniquename=FormFillBarUXEnabled" id.parentappmoduleid.uniquename="ta_TAOS" id.settingdefinitionid.uniquename="FormFillBarUXEnabled" />
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="SettingDefinition" displayName="FormFillFileUploadEnabled" solution="msdyn_FormsInfraSettings (1.0.0.8)" id.uniquename="FormFillFileUploadEnabled">
+          <package appName="PowerAppsFormsApp Package" version="1.0.0.5">msdyn_FormsInsightSettings (1.0.0.5)</package>
+        </Required>
+        <Dependent type="AppSetting" displayName="parentappmoduleid.uniquename=ta_TAOS,settingdefinitionid.uniquename=FormFillFileUploadEnabled" id.parentappmoduleid.uniquename="ta_TAOS" id.settingdefinitionid.uniquename="FormFillFileUploadEnabled" />
+      </MissingDependency>
+    </MissingDependencies>
+  </SolutionManifest>
+</ImportExportXml>

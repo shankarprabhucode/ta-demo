@@ -1,0 +1,85 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{0cacb556-b9d8-f111-b1ea-70a8a510fe8d}</formid>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <FormPresentation>0</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab name="quick" id="{8388976B-71B6-4754-8EF0-18E5A115A573}" verticallayout="true" showlabel="false" expanded="true">
+          <labels>
+            <label description="Quick view" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="quick_section" id="{DC0B6E56-E045-4A2B-9F86-2A34851498DB}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
+                  <labels>
+                    <label description="Quick view" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{603E7A43-3F66-45BB-AA6E-A14D54C189E8}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Version" languagecode="1033" />
+                        </labels>
+                        <control id="ta_version" classid="{C6D124CA-7EDA-4a60-AEA9-7FB8D318B68F}" datafieldname="ta_version" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{69D9DE88-CBBC-4A71-9AAA-8735F9B32E58}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Locked by" languagecode="1033" />
+                        </labels>
+                        <control id="ta_lockedby" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_lockedby" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{1C62EF39-76A0-4F5F-B0B8-32DA655F6446}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Locked at" languagecode="1033" />
+                        </labels>
+                        <control id="ta_lockedat" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="ta_lockedat" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{44F6E061-FB99-414C-961D-A918C7416F1D}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Criteria" languagecode="1033" />
+                        </labels>
+                        <control id="grid_cv_criteria" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{A93D82CD-AFC3-413F-8D37-08E29810EA9C}">
+                          <parameters>
+                            <ViewId>a90941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_criteriaversion_criterion_criteriaversion</RelationshipName>
+                            <TargetEntityType>ta_criterion</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>a90941a7-aad8-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="TA OS: current criteria" languagecode="1033" />
+    </LocalizedNames>
+  </systemform>
+</forms>

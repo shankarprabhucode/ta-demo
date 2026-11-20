@@ -1,0 +1,317 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "title": "Role title",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The role title from the New requisition form",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "level": {
+                  "title": "Level",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Junior, Mid, Senior, Lead or Principal",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "location": {
+                  "title": "Location",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Where the role is based",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "jdText": {
+                  "title": "Job description",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The job description text from the form",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "requester": {
+                  "title": "Requester",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The signed-in user's principal name (System.User.PrincipalName)",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "title",
+                "jdText",
+                "requester"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "If_complete": {
+          "type": "If",
+          "expression": {
+            "and": [
+              {
+                "not": {
+                  "equals": [
+                    "@trim(coalesce(triggerBody()?['title'], ''))",
+                    ""
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "equals": [
+                    "@trim(coalesce(triggerBody()?['jdText'], ''))",
+                    ""
+                  ]
+                }
+              }
+            ]
+          },
+          "actions": {
+            "Compose_correlation": {
+              "type": "Compose",
+              "inputs": "@{guid()}",
+              "runAfter": {}
+            },
+            "Get_requester": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "systemusers",
+                  "$filter": "domainname eq '@{replace(trim(coalesce(triggerBody()?['requester'], '')), '''', '''''')}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Compose_correlation": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Create_requisition": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "CreateRecord"
+                },
+                "parameters": {
+                  "entityName": "ta_requisitions",
+                  "item/ta_name": "@{take(coalesce(trim(coalesce(triggerBody()?['title'], '')), ''), 200)}",
+                  "item/ta_level": "@{take(coalesce(trim(coalesce(triggerBody()?['level'], '')), ''), 50)}",
+                  "item/ta_location": "@{take(coalesce(trim(coalesce(triggerBody()?['location'], '')), ''), 100)}",
+                  "item/ta_openedat": "@{utcNow()}",
+                  "item/ta_hiringmanager@odata.bind": "@if(empty(first(outputs('Get_requester')?['body/value'])?['systemuserid']), null, concat('/systemusers(', first(outputs('Get_requester')?['body/value'])?['systemuserid'], ')'))",
+                  "item/ta_correlationid": "@{outputs('Compose_correlation')}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_requester": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Open_requisition": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "PerformUnboundAction"
+                },
+                "parameters": {
+                  "actionName": "ta_Transition",
+                  "item/Scope": "Requisition",
+                  "item/TargetId": "@{outputs('Create_requisition')?['body/ta_requisitionid']}",
+                  "item/Action": "Open",
+                  "item/ActorId": "@{coalesce(first(outputs('Get_requester')?['body/value'])?['systemuserid'], '')}",
+                  "item/Source": "Card",
+                  "item/Comment": "Opened from the New requisition form in Teams",
+                  "item/CorrelationId": "@{outputs('Compose_correlation')}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Create_requisition": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Create_jd_version": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "CreateRecord"
+                },
+                "parameters": {
+                  "entityName": "ta_jdversions",
+                  "item/ta_name": "@{concat(outputs('Create_requisition')?['body/ta_requisitioncode'], ' JD v1 original')}",
+                  "item/ta_requisition@odata.bind": "/ta_requisitions(@{outputs('Create_requisition')?['body/ta_requisitionid']})",
+                  "item/ta_version": 1,
+                  "item/ta_kind": "Original",
+                  "item/ta_versionstatus": 710000000,
+                  "item/ta_text": "@{take(coalesce(trim(coalesce(triggerBody()?['jdText'], '')), ''), 100000)}",
+                  "item/ta_correlationid": "@{outputs('Compose_correlation')}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Open_requisition": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Set_current_jd": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateRecord"
+                },
+                "parameters": {
+                  "entityName": "ta_requisitions",
+                  "recordId": "@{outputs('Create_requisition')?['body/ta_requisitionid']}",
+                  "item/ta_currentjdversion@odata.bind": "/ta_jdversions(@{outputs('Create_jd_version')?['body/ta_jdversionid']})"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Create_jd_version": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Log_create": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "CreateRecord"
+                },
+                "parameters": {
+                  "entityName": "ta_activitylogs",
+                  "item/ta_name": "@{concat('CreateRequisition ', outputs('Create_requisition')?['body/ta_requisitioncode'], ' at ', utcNow())}",
+                  "item/ta_requisition@odata.bind": "/ta_requisitions(@{outputs('Create_requisition')?['body/ta_requisitionid']})",
+                  "item/ta_kind": 710000001,
+                  "item/ta_action": "CreateRequisition",
+                  "item/ta_artifact": "Requisition",
+                  "item/ta_artifactid": "@{outputs('Create_requisition')?['body/ta_requisitionid']}",
+                  "item/ta_artifactversion": 1,
+                  "item/ta_actor@odata.bind": "@if(empty(first(outputs('Get_requester')?['body/value'])?['systemuserid']), null, concat('/systemusers(', first(outputs('Get_requester')?['body/value'])?['systemuserid'], ')'))",
+                  "item/ta_comment": "Created from the New requisition form in Teams",
+                  "item/ta_source": 710000001,
+                  "item/ta_occurredat": "@{utcNow()}",
+                  "item/ta_correlationid": "@{outputs('Compose_correlation')}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Set_current_jd": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Respond_created": {
+              "type": "Response",
+              "kind": "Skills",
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "answer": "@{concat('Created **', outputs('Create_requisition')?['body/ta_requisitioncode'], ' · ', trim(coalesce(triggerBody()?['title'], '')), '** with you as hiring manager and JD v1. ', 'Next: open it and choose Extract criteria.', decodeUriComponent('%0A'), 'Open in TA OS: https://apps.powerapps.com/play/e/ce13c0f4-249c-e40d-9157-35833b69c3f5/app/3ff57fb5-360a-4146-b768-128aea681809?reqId=', outputs('Create_requisition')?['body/ta_requisitionid'])}"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "title": "answer",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Log_create": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Respond_missing": {
+                "type": "Response",
+                "kind": "Skills",
+                "inputs": {
+                  "statusCode": 200,
+                  "body": {
+                    "answer": "@{concat('The requisition was not created. Missing: ', if(empty(trim(coalesce(triggerBody()?['title'], ''))), 'role title ', ''), if(empty(trim(coalesce(triggerBody()?['jdText'], ''))), 'job description', ''), '.')}"
+                  },
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "answer": {
+                        "title": "answer",
+                        "x-ms-dynamically-added": true,
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "runAfter": {}
+              }
+            }
+          },
+          "runAfter": {}
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

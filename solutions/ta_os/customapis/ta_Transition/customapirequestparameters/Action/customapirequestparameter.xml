@@ -1,0 +1,12 @@
+<customapirequestparameter uniquename="Action">
+  <description default="Action">
+    <label description="Action" languagecode="1033" />
+  </description>
+  <displayname default="Action">
+    <label description="Action" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isoptional>0</isoptional>
+  <name>ta_Transition.Action</name>
+  <type>10</type>
+</customapirequestparameter>

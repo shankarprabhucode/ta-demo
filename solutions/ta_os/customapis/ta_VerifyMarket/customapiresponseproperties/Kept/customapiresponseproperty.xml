@@ -1,0 +1,11 @@
+<customapiresponseproperty uniquename="Kept">
+  <description default="Kept">
+    <label description="Kept" languagecode="1033" />
+  </description>
+  <displayname default="Kept">
+    <label description="Kept" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <name>ta_VerifyMarket.Kept</name>
+  <type>7</type>
+</customapiresponseproperty>

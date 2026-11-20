@@ -1,0 +1,869 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "When_a_row_is_modified": {
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 3,
+              "subscriptionRequest/entityname": "ta_requisition",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/filteringattributes": "ta_requestedaction"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "conditions": [
+            {
+              "expression": "@equals(triggerOutputs()?['body/ta_requestedaction'], 710000001)"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Try": {
+          "type": "Scope",
+          "actions": {
+            "List_criteria_versions": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_criteriaversions",
+                  "$filter": "_ta_requisition_value eq @{triggerOutputs()?['body/ta_requisitionid']}",
+                  "$orderby": "ta_version desc",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "List_criteria": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_criterions",
+                  "$filter": "_ta_criteriaversion_value eq @{coalesce(first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid'], '00000000-0000-0000-0000-000000000000')} and ta_includedinlock eq true and ta_criteriontype eq 710000000",
+                  "$orderby": "ta_ordinal asc"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "List_criteria_versions": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Select_criteria_names": {
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('List_criteria')?['body/value']",
+                "select": "@item()?['ta_name']"
+              },
+              "runAfter": {
+                "List_criteria": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Compose_built_query": {
+              "type": "Compose",
+              "inputs": {
+                "role": "@triggerOutputs()?['body/ta_name']",
+                "level": "@triggerOutputs()?['body/ta_level']",
+                "location": "@triggerOutputs()?['body/ta_location']",
+                "must_have_skills": "@body('Select_criteria_names')"
+              },
+              "runAfter": {
+                "Select_criteria_names": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_new_fetches": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_marketfetches",
+                  "$filter": "_ta_requisition_value eq @{triggerOutputs()?['body/ta_requisitionid']} and ta_kept eq null and ta_researchtext ne null",
+                  "$orderby": "createdon desc",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Compose_built_query": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "If_no_research": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@empty(outputs('List_new_fetches')?['body/value'])",
+                      true
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Explain_If_no_research": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_requisitions",
+                      "recordId": "@{triggerOutputs()?['body/ta_requisitionid']}",
+                      "item/ta_requestedaction": null,
+                      "item/ta_lastrun": "Build market brief: no answered web research to check yet. A Refetch still waiting for the assistant is built when its answer arrives; or ask TA OS assistant in Teams: Fetch market data for @{triggerOutputs()?['body/ta_requisitioncode']} at @{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Stop_If_no_research": {
+                  "type": "Terminate",
+                  "inputs": {
+                    "runStatus": "Cancelled"
+                  },
+                  "runAfter": {
+                    "Explain_If_no_research": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "List_new_fetches": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Compose_query": {
+              "type": "Compose",
+              "inputs": "@if(and(not(empty(coalesce(first(outputs('List_new_fetches')?['body/value'])?['ta_query'], ''))), less(length(first(outputs('List_new_fetches')?['body/value'])?['ta_query']), 1000)), json(first(outputs('List_new_fetches')?['body/value'])?['ta_query']), outputs('Compose_built_query'))",
+              "runAfter": {
+                "If_no_research": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Compose_reply": {
+              "type": "Compose",
+              "inputs": "@{first(outputs('List_new_fetches')?['body/value'])?['ta_researchtext']}",
+              "runAfter": {
+                "Compose_query": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Run_fetch_prompt": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "aibuilderpredict_customprompt"
+                },
+                "parameters": {
+                  "recordId": "1cacf33c-92dc-f111-b1ea-70a8a510fe8d",
+                  "item/requestv2/query_json": "@{string(outputs('Compose_query'))}",
+                  "item/requestv2/research_text": "@{outputs('Compose_reply')}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "metadata": {
+                "flowSystemMetadata": {
+                  "portalOperationApiDisplayNameOverride": "AI Builder",
+                  "portalOperationIconOverride": "https://content.powerapps.com/resource/makerx/static/pauto/images/designeroperations/aiBuilderNew.51dbdb6b.png",
+                  "portalOperationBrandColorOverride": "#0A76C4",
+                  "portalOperationApiTierOverride": "Standard",
+                  "portalOperationGroup": "aibuilder"
+                }
+              },
+              "runAfter": {
+                "Compose_reply": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Parse_fetch": {
+              "type": "ParseJson",
+              "inputs": {
+                "content": "@json(outputs('Run_fetch_prompt')?['body/responsev2/predictionOutput/text'])",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "datapoints"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "datapoints": {
+                      "type": "array",
+                      "maxItems": 40,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "metric",
+                          "value",
+                          "unit",
+                          "currency",
+                          "skill",
+                          "location",
+                          "source_name",
+                          "source_url",
+                          "source_date",
+                          "quote"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "metric": {
+                            "type": "string",
+                            "enum": [
+                              "Median pay",
+                              "Average pay",
+                              "Pay p25",
+                              "Pay p75",
+                              "Pay range low",
+                              "Pay range high",
+                              "Open roles",
+                              "Candidate pool",
+                              "Time to fill",
+                              "Scarcity"
+                            ]
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "unit": {
+                            "type": "string",
+                            "maxLength": 50
+                          },
+                          "currency": {
+                            "type": "string",
+                            "maxLength": 3
+                          },
+                          "skill": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "location": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "source_name": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "source_url": {
+                            "type": "string",
+                            "maxLength": 1000
+                          },
+                          "source_date": {
+                            "type": "string",
+                            "maxLength": 10
+                          },
+                          "quote": {
+                            "type": "string",
+                            "maxLength": 2000
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Run_fetch_prompt": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Update_fetch": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateRecord"
+                },
+                "parameters": {
+                  "entityName": "ta_marketfetches",
+                  "recordId": "@{first(outputs('List_new_fetches')?['body/value'])?['ta_marketfetchid']}",
+                  "item/ta_extracted": "@{take(coalesce(string(body('Parse_fetch')), ''), 100000)}",
+                  "item/ta_promptversion": "TA Market fetch v1",
+                  "item/ta_model": "AI Builder GPT"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Parse_fetch": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Verify_market": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "PerformUnboundAction"
+                },
+                "parameters": {
+                  "actionName": "ta_VerifyMarket",
+                  "item/MarketFetchId": "@{first(outputs('List_new_fetches')?['body/value'])?['ta_marketfetchid']}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Update_fetch": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "If_nothing_verified": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@equals(int(coalesce(outputs('Verify_market')?['body/Kept'], 0)), 0)",
+                      true
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Explain_If_nothing_verified": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_requisitions",
+                      "recordId": "@{triggerOutputs()?['body/ta_requisitionid']}",
+                      "item/ta_requestedaction": null,
+                      "item/ta_lastrun": "Build market brief: @{if(equals(int(coalesce(outputs('Verify_market')?['body/Dropped'], 0)), 0), concat('the agent gave no figures: ', take(outputs('Compose_reply'), 300)), 'no figure from the web research could be verified against its source (see the market fetch''s Dropped reasons)')}; no brief written at @{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Stop_If_nothing_verified": {
+                  "type": "Terminate",
+                  "inputs": {
+                    "runStatus": "Cancelled"
+                  },
+                  "runAfter": {
+                    "Explain_If_nothing_verified": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Verify_market": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_data_points": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_marketdatapoints",
+                  "$filter": "_ta_marketfetch_value eq @{first(outputs('List_new_fetches')?['body/value'])?['ta_marketfetchid']}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "If_nothing_verified": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Select_data_points": {
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('List_data_points')?['body/value']",
+                "select": {
+                  "id": "@item()?['ta_marketdatapointid']",
+                  "metric": "@item()?['ta_metric@OData.Community.Display.V1.FormattedValue']",
+                  "value": "@item()?['ta_value']",
+                  "unit": "@item()?['ta_unit']",
+                  "currency": "@item()?['ta_currency']",
+                  "skill": "@item()?['ta_skill']",
+                  "location": "@item()?['ta_location']",
+                  "source": "@item()?['ta_sourcename']",
+                  "as_of": "@item()?['ta_asof']"
+                }
+              },
+              "runAfter": {
+                "List_data_points": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Run_prompt": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "aibuilderpredict_customprompt"
+                },
+                "parameters": {
+                  "recordId": "1d18e935-92dc-f111-b1ea-70a8a510fe8d",
+                  "item/requestv2/query_json": "@{string(outputs('Compose_query'))}",
+                  "item/requestv2/datapoints_json": "@{string(body('Select_data_points'))}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "metadata": {
+                "flowSystemMetadata": {
+                  "portalOperationApiDisplayNameOverride": "AI Builder",
+                  "portalOperationIconOverride": "https://content.powerapps.com/resource/makerx/static/pauto/images/designeroperations/aiBuilderNew.51dbdb6b.png",
+                  "portalOperationBrandColorOverride": "#0A76C4",
+                  "portalOperationApiTierOverride": "Standard",
+                  "portalOperationGroup": "aibuilder"
+                }
+              },
+              "runAfter": {
+                "Select_data_points": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Parse_findings": {
+              "type": "ParseJson",
+              "inputs": {
+                "content": "@json(outputs('Run_prompt')?['body/responsev2/predictionOutput/text'])",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "findings"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "findings": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "text",
+                          "category",
+                          "confidence",
+                          "datapoint_id"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 400
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "availability",
+                              "pay",
+                              "scarce_skills"
+                            ]
+                          },
+                          "confidence": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "datapoint_id": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Run_prompt": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_briefs": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_marketbriefs",
+                  "$filter": "_ta_requisition_value eq @{triggerOutputs()?['body/ta_requisitionid']}",
+                  "$orderby": "ta_version desc",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Parse_findings": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Compose_version": {
+              "type": "Compose",
+              "inputs": "@add(coalesce(first(outputs('List_briefs')?['body/value'])?['ta_version'], 0), 1)",
+              "runAfter": {
+                "List_briefs": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Create_brief": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "CreateRecord"
+                },
+                "parameters": {
+                  "entityName": "ta_marketbriefs",
+                  "item/ta_name": "@{triggerOutputs()?['body/ta_requisitioncode']} market brief v@{outputs('Compose_version')}",
+                  "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/ta_requisitionid']})",
+                  "item/ta_criteriaversion@odata.bind": "@if(empty(first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid']), null, concat('/ta_criteriaversions(', first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid'], ')'))",
+                  "item/ta_marketfetch@odata.bind": "/ta_marketfetches(@{first(outputs('List_new_fetches')?['body/value'])?['ta_marketfetchid']})",
+                  "item/ta_version": "@outputs('Compose_version')",
+                  "item/ta_versionstatus": 710000000,
+                  "item/ta_querysummary": "@{take(coalesce(string(outputs('Compose_query')), ''), 1000)}",
+                  "item/ta_promptversion": "TA Market brief v2",
+                  "item/ta_model": "AI Builder GPT",
+                  "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Compose_version": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "For_each_finding": {
+              "type": "Foreach",
+              "foreach": "@body('Parse_findings')?['findings']",
+              "actions": {
+                "Filter_data_point": {
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('List_data_points')?['body/value']",
+                    "where": "@equals(item()?['ta_marketdatapointid'], items('For_each_finding')?['datapoint_id'])"
+                  },
+                  "runAfter": {}
+                },
+                "If_data_point_found": {
+                  "type": "If",
+                  "expression": {
+                    "and": [
+                      {
+                        "greater": [
+                          "@length(body('Filter_data_point'))",
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Create_finding": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "CreateRecord"
+                        },
+                        "parameters": {
+                          "entityName": "ta_marketfindings",
+                          "item/ta_name": "@{take(coalesce(items('For_each_finding')?['text'], ''), 400)}",
+                          "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/ta_requisitionid']})",
+                          "item/ta_marketbrief@odata.bind": "/ta_marketbriefs(@{outputs('Create_brief')?['body/ta_marketbriefid']})",
+                          "item/ta_category": "@if(equals(items('For_each_finding')?['category'],'availability'),710000000,if(equals(items('For_each_finding')?['category'],'pay'),710000001,if(equals(items('For_each_finding')?['category'],'scarce_skills'),710000002,710000001)))",
+                          "item/ta_confidence": "@if(equals(items('For_each_finding')?['confidence'],'high'),710000000,if(equals(items('For_each_finding')?['confidence'],'medium'),710000001,if(equals(items('For_each_finding')?['confidence'],'low'),710000002,710000002)))",
+                          "item/ta_sourcedatapoint@odata.bind": "/ta_marketdatapoints(@{first(body('Filter_data_point'))?['ta_marketdatapointid']})",
+                          "item/ta_citation": "@{take(coalesce(concat(coalesce(first(body('Filter_data_point'))?['ta_sourcename'], ''), ' ', coalesce(first(body('Filter_data_point'))?['ta_sourceurl'], '')), ''), 300)}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Filter_data_point": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "runAfter": {
+                "Create_brief": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_open_versions": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_marketbriefs",
+                  "$filter": "_ta_requisition_value eq @{triggerOutputs()?['body/ta_requisitionid']} and ta_marketbriefid ne @{outputs('Create_brief')?['body/ta_marketbriefid']} and (ta_versionstatus eq 710000001 or ta_versionstatus eq 710000000)"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "For_each_finding": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "For_each_open_version": {
+              "type": "Foreach",
+              "foreach": "@outputs('List_open_versions')?['body/value']",
+              "actions": {
+                "Supersede_version": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_marketbriefs",
+                      "recordId": "@{items('For_each_open_version')?['ta_marketbriefid']}",
+                      "item/ta_versionstatus": 710000006
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "runAfter": {
+                "List_open_versions": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Mark_proposed": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateRecord"
+                },
+                "parameters": {
+                  "entityName": "ta_marketbriefs",
+                  "recordId": "@{outputs('Create_brief')?['body/ta_marketbriefid']}",
+                  "item/ta_versionstatus": 710000001
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "For_each_open_version": [
+                  "Succeeded"
+                ]
+              }
+            }
+          }
+        },
+        "Finish": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "UpdateRecord"
+            },
+            "parameters": {
+              "entityName": "ta_requisitions",
+              "recordId": "@{triggerOutputs()?['body/ta_requisitionid']}",
+              "item/ta_requestedaction": null,
+              "item/ta_lastrun": "Build market brief: market brief v@{outputs('Compose_version')} with @{length(body('Parse_findings')?['findings'])} findings from @{outputs('Verify_market')?['body/Kept']} verified web figures (@{outputs('Verify_market')?['body/Dropped']} dropped) at @{utcNow()}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Try": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Failed_steps": {
+          "type": "Query",
+          "inputs": {
+            "from": "@result('Try')",
+            "where": "@equals(item()?['status'], 'Failed')"
+          },
+          "runAfter": {
+            "Try": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Failed_messages": {
+          "type": "Select",
+          "inputs": {
+            "from": "@body('Failed_steps')",
+            "select": "@concat(item()?['name'], ': ', coalesce(item()?['error']?['message'], ''), ' ', string(coalesce(item()?['outputs']?['body']?['error']?['message'], item()?['outputs']?['errors'], item()?['outputs']?['body']?['errors'], '')))"
+          },
+          "runAfter": {
+            "Failed_steps": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Catch": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "UpdateRecord"
+            },
+            "parameters": {
+              "entityName": "ta_requisitions",
+              "recordId": "@{triggerOutputs()?['body/ta_requisitionid']}",
+              "item/ta_requestedaction": null,
+              "item/ta_lastrun": "Build market brief FAILED at @{utcNow()}: @{take(coalesce(join(body('Failed_messages'), ' | '), ''), 3500)}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Failed_messages": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Log_error": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "CreateRecord"
+            },
+            "parameters": {
+              "entityName": "ta_activitylogs",
+              "item/ta_name": "Build market brief FAILED at @{utcNow()}",
+              "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/ta_requisitionid']})",
+              "item/ta_kind": 710000004,
+              "item/ta_action": "Build market brief",
+              "item/ta_comment": "@{take(coalesce(join(body('Failed_messages'), ' | '), ''), 3500)}",
+              "item/ta_source": 710000002,
+              "item/ta_occurredat": "@{utcNow()}",
+              "item/ta_correlationid": "@{coalesce(triggerOutputs()?['body/ta_correlationid'], workflow()?['run']?['name'])}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Failed_messages": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

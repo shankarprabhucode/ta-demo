@@ -1,0 +1,11 @@
+<customapiresponseproperty uniquename="PlaceholderCount">
+  <description default="PlaceholderCount">
+    <label description="PlaceholderCount" languagecode="1033" />
+  </description>
+  <displayname default="PlaceholderCount">
+    <label description="PlaceholderCount" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <name>ta_Redact.PlaceholderCount</name>
+  <type>7</type>
+</customapiresponseproperty>

@@ -1,0 +1,49 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{b0f2ce96-df5a-46dd-8882-3e857bb5b554}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_activitylogid">
+          <cell name="ta_name" width="250" />
+          <cell name="ta_occurredat" width="150" />
+          <cell name="ta_kind" width="150" />
+          <cell name="ta_action" width="150" />
+          <cell name="ta_fromvalue" width="150" />
+          <cell name="ta_tovalue" width="150" />
+          <cell name="ta_actor" width="150" />
+          <cell name="ta_requisition" width="150" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_activitylog">
+          <attribute name="ta_activitylogid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_occurredat" />
+          <attribute name="ta_kind" />
+          <attribute name="ta_action" />
+          <attribute name="ta_fromvalue" />
+          <attribute name="ta_tovalue" />
+          <attribute name="ta_actor" />
+          <attribute name="ta_requisition" />
+          <order attribute="ta_name" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Activity logs" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

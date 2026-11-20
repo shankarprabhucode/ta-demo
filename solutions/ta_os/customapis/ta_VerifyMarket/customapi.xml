@@ -1,0 +1,18 @@
+<customapi uniquename="ta_VerifyMarket">
+  <allowedcustomprocessingsteptype>0</allowedcustomprocessingsteptype>
+  <bindingtype>0</bindingtype>
+  <description default="Keeps each web market figure whose quote, value and source link are in the agent's reply (ADR 0008).">
+    <label description="Keeps each web market figure whose quote, value and source link are in the agent's reply (ADR 0008)." languagecode="1033" />
+  </description>
+  <displayname default="ta_VerifyMarket">
+    <label description="ta_VerifyMarket" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isfunction>0</isfunction>
+  <isprivate>0</isprivate>
+  <name>ta_VerifyMarket</name>
+  <plugintypeid>
+    <plugintypeexportkey>97f18246-92dc-f111-b1ea-70a8a510fe8d</plugintypeexportkey>
+  </plugintypeid>
+  <workflowsdkstepenabled>0</workflowsdkstepenabled>
+</customapi>

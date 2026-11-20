@@ -1,0 +1,12 @@
+<customapirequestparameter uniquename="MarketFetchId">
+  <description default="MarketFetchId">
+    <label description="MarketFetchId" languagecode="1033" />
+  </description>
+  <displayname default="MarketFetchId">
+    <label description="MarketFetchId" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isoptional>0</isoptional>
+  <name>ta_VerifyMarket.MarketFetchId</name>
+  <type>10</type>
+</customapirequestparameter>

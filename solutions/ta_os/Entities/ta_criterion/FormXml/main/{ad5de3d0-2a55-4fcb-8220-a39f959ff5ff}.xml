@@ -1,0 +1,135 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{ad5de3d0-2a55-4fcb-8220-a39f959ff5ff}</formid>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab verticallayout="true" id="{ECD1B1F5-25FC-4ED7-AFE8-C3F10FADC592}" IsUserDefined="1">
+          <labels>
+            <label description="General" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section showlabel="false" showbar="false" IsUserDefined="0" id="{EE692EEA-C6AC-4631-A50B-247A40F81878}">
+                  <labels>
+                    <label description="General" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{8DA0005E-B818-4080-878B-C1D5FC29FD90}">
+                        <labels>
+                          <label description="Name" languagecode="1033" />
+                        </labels>
+                        <control id="ta_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_name" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{C265D776-2781-4A9C-B25A-1F20EA46B1DA}">
+                        <labels>
+                          <label description="Owner" languagecode="1033" />
+                        </labels>
+                        <control id="ownerid" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ownerid" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{BF57C0DA-42EA-4CC7-BEBA-FBEEC49A68AB}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Requisition" languagecode="1033" />
+                        </labels>
+                        <control id="ta_requisition" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_requisition" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{E2A2D39E-BD51-4F28-B879-04E243CE493D}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Criteria version" languagecode="1033" />
+                        </labels>
+                        <control id="ta_criteriaversion" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_criteriaversion" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{130FE40A-0C93-471A-B420-F55DB3BC93B2}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Ordinal" languagecode="1033" />
+                        </labels>
+                        <control id="ta_ordinal" classid="{C6D124CA-7EDA-4a60-AEA9-7FB8D318B68F}" datafieldname="ta_ordinal" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{83C81346-72D5-4F39-857F-4190F2469BBB}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Criterion type" languagecode="1033" />
+                        </labels>
+                        <control id="ta_criteriontype" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_criteriontype" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{5A2C7EEB-75F7-43CD-AA79-53E2F999E95E}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Included in lock" languagecode="1033" />
+                        </labels>
+                        <control id="ta_includedinlock" classid="{B0C6723A-8BFC-4A47-9F01-77A2E57B9E6B}" datafieldname="ta_includedinlock" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{083DF2BA-3520-433C-8C89-E60FD8FDC5E8}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Flag" languagecode="1033" />
+                        </labels>
+                        <control id="ta_flag" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_flag" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{C95ACBDE-E078-48AB-8F13-1D165BF611AE}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Flag reason" languagecode="1033" />
+                        </labels>
+                        <control id="ta_flagreason" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_flagreason" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{226370A3-C2E5-4EF2-9A7D-FA3AD17B7352}" showlabel="true" locklevel="0" rowspan="4">
+                        <labels>
+                          <label description="Definition" languagecode="1033" />
+                        </labels>
+                        <control id="ta_definition" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_definition" disabled="false" uniqueid="{8F8CFF71-9718-4A2D-94A0-CC6BD44DD566}" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{F2C5FB3A-552C-4788-B78F-A10C71023742}" showlabel="true" locklevel="0" rowspan="4">
+                        <labels>
+                          <label description="Evidence rule" languagecode="1033" />
+                        </labels>
+                        <control id="ta_evidencerule" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_evidencerule" disabled="false" uniqueid="{04420520-1859-4926-8E69-C1EB86F8666E}" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{510344E7-A1F8-4BB5-92D2-AF612C537DB7}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Source quote" languagecode="1033" />
+                        </labels>
+                        <control id="ta_sourcequote" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_sourcequote" disabled="false" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="Information" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="A form for this entity." languagecode="1033" />
+    </Descriptions>
+  </systemform>
+</forms>

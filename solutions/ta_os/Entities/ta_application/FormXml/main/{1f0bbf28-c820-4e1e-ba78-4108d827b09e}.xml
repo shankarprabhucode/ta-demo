@@ -1,0 +1,401 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{1f0bbf28-c820-4e1e-ba78-4108d827b09e}</formid>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab name="overview" id="{B6C1A077-B606-49E9-A3E4-E571FD0CBA76}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+          <labels>
+            <label description="Overview" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="overview_0" id="{C5CEE9E9-E5BC-42F8-B475-FDA6935AEB94}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Screening" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{D3198447-565B-4FDE-9C7C-E3BC823CE17B}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Application" languagecode="1033" />
+                        </labels>
+                        <control id="ta_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_name" disabled="false" />
+                      </cell>
+                      <cell id="{FFD72771-FCDB-4E44-AA02-5B9CC1988387}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Queue" languagecode="1033" />
+                        </labels>
+                        <control id="ta_queue" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_queue" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{2BEC4D88-FFE9-4EBB-A925-BCA2D26BDF89}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Candidate" languagecode="1033" />
+                        </labels>
+                        <control id="ta_candidate" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_candidate" disabled="false" />
+                      </cell>
+                      <cell id="{7215BDBB-D588-41DC-A42A-25276D101700}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Requisition" languagecode="1033" />
+                        </labels>
+                        <control id="ta_requisition" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_requisition" disabled="false" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+                <section name="overview_1" id="{35E29CA3-09B2-4A2A-AE08-DB940D623809}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Latest resume (redacted: what the AI reads)" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{126A1361-09FC-4FBC-96D7-B3B404CED101}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Current resume" languagecode="1033" />
+                        </labels>
+                        <control id="ta_currentresume" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_currentresume" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{229B61EF-3EC1-4235-8B05-0FC7BD11FEDF}" showlabel="false" rowspan="1" colspan="1">
+                        <labels>
+                          <label description="TA OS: latest resume" languagecode="1033" />
+                        </labels>
+                        <control id="qv_resume_latest" classid="{5C5600E0-1D6E-4205-A272-BEC85CA58F18}" datafieldname="ta_currentresume" uniqueid="{E78CC0C5-DB80-4DEF-A5DD-2E514DE4AF36}" disabled="true">
+                          <parameters>
+                            <QuickForms>&lt;QuickFormIds&gt;&lt;QuickFormId entityname="ta_resume"&gt;d796f674-d0d8-f111-b1ea-70a8a510fe8d&lt;/QuickFormId&gt;&lt;/QuickFormIds&gt;</QuickForms>
+                            <ControlMode>Edit</ControlMode>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+                <section name="overview_2" id="{641092A3-D868-4EFC-8425-8D0CEEE9EE03}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Criteria in use (locked)" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{7C1909C3-6071-41D6-B128-276A5E2785D5}" showlabel="false" rowspan="1" colspan="1">
+                        <labels>
+                          <label description="TA OS: criteria in use" languagecode="1033" />
+                        </labels>
+                        <control id="qv_criteria_in_use" classid="{5C5600E0-1D6E-4205-A272-BEC85CA58F18}" datafieldname="ta_requisition" uniqueid="{793A5CB8-5619-476F-9B09-F0386C137020}" disabled="true">
+                          <parameters>
+                            <QuickForms>&lt;QuickFormIds&gt;&lt;QuickFormId entityname="ta_requisition"&gt;df96f674-d0d8-f111-b1ea-70a8a510fe8d&lt;/QuickFormId&gt;&lt;/QuickFormIds&gt;</QuickForms>
+                            <ControlMode>Edit</ControlMode>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+                <section name="overview_3" id="{2D95A25B-FB6B-4AF1-8FFB-AB239DCEDCA8}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Matching on the latest evidence" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{8D444BCE-FD58-4F41-B77D-969CCC7A5F46}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Current evidence" languagecode="1033" />
+                        </labels>
+                        <control id="ta_currentevidenceversion" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_currentevidenceversion" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{801EB2F1-F452-4F0A-A796-A4A7BC1856F0}" showlabel="false" rowspan="1" colspan="1">
+                        <labels>
+                          <label description="TA OS: latest matching" languagecode="1033" />
+                        </labels>
+                        <control id="qv_evidence_latest" classid="{5C5600E0-1D6E-4205-A272-BEC85CA58F18}" datafieldname="ta_currentevidenceversion" uniqueid="{2627134D-9D89-4A70-AE01-23A492905888}" disabled="true">
+                          <parameters>
+                            <QuickForms>&lt;QuickFormIds&gt;&lt;QuickFormId entityname="ta_evidenceversion"&gt;e796f674-d0d8-f111-b1ea-70a8a510fe8d&lt;/QuickFormId&gt;&lt;/QuickFormIds&gt;</QuickForms>
+                            <ControlMode>Edit</ControlMode>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+                <section name="overview_4" id="{6FB66AB5-6032-4DA6-A00B-DBA2E05DC907}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Evidence versions" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{B9FEFE4E-D3F0-4B19-80F7-CA6A58B04D27}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Evidence versions" languagecode="1033" />
+                        </labels>
+                        <control id="grid_app_evidence" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{8B94A0D5-F329-4B7F-9650-F596A146DAA7}">
+                          <parameters>
+                            <ViewId>a10941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_application_evidenceversion_application</RelationshipName>
+                            <TargetEntityType>ta_evidenceversion</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>a10941a7-aad8-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+        <tab name="resume" id="{DA1D9631-FF14-46A3-B688-2135F781C75E}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+          <labels>
+            <label description="Resume" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="resume_0" id="{91A4DF40-8A47-4D23-80A4-FCB1BAEF00FF}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Resumes" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{61B64D53-A8AB-401D-9A62-20F8B7679C46}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Resumes" languagecode="1033" />
+                        </labels>
+                        <control id="grid_app_resumes" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{515AEE56-974B-4467-AC71-512E7063772B}">
+                          <parameters>
+                            <ViewId>a30941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_application_resume_application</RelationshipName>
+                            <TargetEntityType>ta_resume</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>a30941a7-aad8-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+        <tab name="interviews" id="{E7F80FE2-B393-462D-A58C-CDCE0B0AD356}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+          <labels>
+            <label description="Interviews" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="interviews_0" id="{7B46BCDD-28B4-449B-A46C-23493829B79C}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Probes for this application" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{26B5E85C-290E-423E-866D-A9F1FF322A29}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Probes" languagecode="1033" />
+                        </labels>
+                        <control id="grid_app_probes" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{09CF40BC-29A4-4174-9BFB-D9CD7B0A5C83}">
+                          <parameters>
+                            <ViewId>a50941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_application_kitquestion_application</RelationshipName>
+                            <TargetEntityType>ta_kitquestion</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>a50941a7-aad8-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+                <section name="interviews_1" id="{0D0D188E-9AC1-4922-AA47-581BFDFD8FB7}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Scorecards" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{57E49C77-01BF-436B-B31F-956589F6BD32}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Scorecards" languagecode="1033" />
+                        </labels>
+                        <control id="grid_app_scorecards" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{864A7492-3546-4D27-800C-4E149144259C}">
+                          <parameters>
+                            <ViewId>a70941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_application_scorecard_application</RelationshipName>
+                            <TargetEntityType>ta_scorecard</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>a70941a7-aad8-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+        <tab name="activity" id="{27F752B5-BE2F-46D6-AAE3-E4D7667E4EE5}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+          <labels>
+            <label description="Activity" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="activity_0" id="{CCDCC951-BB88-4B8E-B2BE-EB7D299E8461}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Activity log" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{B206F0BB-C529-412C-A429-3E850CF1EB1F}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Activity log" languagecode="1033" />
+                        </labels>
+                        <control id="grid_req_activity" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{3EBCB916-CA00-4579-8E04-BEC4DBE45690}">
+                          <parameters>
+                            <ViewId>ae625774-a8d8-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_application_activitylog_application</RelationshipName>
+                            <TargetEntityType>ta_activitylog</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>ae625774-a8d8-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+      <header id="{79E445E0-CC35-49A9-AB97-EF2BAD9403EB}" celllabelposition="Top" columns="1111" labelwidth="115" celllabelalignment="Left">
+        <rows>
+          <row>
+            <cell id="{9DD5B29C-228E-4D8E-8EED-06D08AB39E99}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Candidate" languagecode="1033" />
+              </labels>
+              <control id="header_ta_candidate" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_candidate" disabled="false" />
+            </cell>
+            <cell id="{59D64468-385E-4625-856A-425C158A5215}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Requisition" languagecode="1033" />
+              </labels>
+              <control id="header_ta_requisition" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_requisition" disabled="false" />
+            </cell>
+            <cell id="{2B60ECF6-809A-4B25-A60A-C474D639306F}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Queue" languagecode="1033" />
+              </labels>
+              <control id="header_ta_queue" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_queue" disabled="false" />
+            </cell>
+            <cell id="{63F0073B-C109-4C1B-B15C-5864CC49A068}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Current evidence" languagecode="1033" />
+              </labels>
+              <control id="header_ta_currentevidenceversion" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_currentevidenceversion" disabled="false" />
+            </cell>
+          </row>
+        </rows>
+      </header>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="Information" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="A form for this entity." languagecode="1033" />
+    </Descriptions>
+  </systemform>
+</forms>

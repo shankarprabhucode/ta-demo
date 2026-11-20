@@ -1,0 +1,110 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{5f7fa1b8-cad2-4f1c-8653-5c4944625d6d}</formid>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab name="overview" id="{BE245082-2DAF-4DBC-A7E5-3C5D222FA4BA}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+          <labels>
+            <label description="Overview" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="overview_0" id="{94EDB53F-45E7-4A10-A0C1-A1E891B54E0D}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Candidate" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{BA37E571-DAD2-4E5A-83FD-4BE6DAE75527}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Candidate" languagecode="1033" />
+                        </labels>
+                        <control id="ta_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_name" disabled="false" />
+                      </cell>
+                      <cell id="{71552D8C-37DA-4C13-80A7-4338007AF1FA}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="External ref" languagecode="1033" />
+                        </labels>
+                        <control id="ta_externalref" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_externalref" disabled="false" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+                <section name="overview_1" id="{60A98095-1AD1-452D-9C87-C2A14E0353AE}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Applications" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{456DBC11-9F2D-4FD2-A7DE-A3A9AD96D9EE}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Applications" languagecode="1033" />
+                        </labels>
+                        <control id="grid_cand_applications" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{4BAA9796-B20B-4352-AF5D-15E65A7FFAA6}">
+                          <parameters>
+                            <ViewId>f898d5df-40db-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_candidate_application_candidate</RelationshipName>
+                            <TargetEntityType>ta_application</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>f898d5df-40db-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+      <header id="{81893A0F-D048-401D-8DE7-3E2B673F21B3}" celllabelposition="Top" columns="11" labelwidth="115" celllabelalignment="Left">
+        <rows>
+          <row>
+            <cell id="{22EC960C-68CE-42D5-8FF8-37C608F75D5E}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Candidate code" languagecode="1033" />
+              </labels>
+              <control id="header_ta_candidatecode" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_candidatecode" disabled="false" />
+            </cell>
+            <cell id="{BCC93BFF-96E9-4177-99FB-E4499CE50892}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="External ref" languagecode="1033" />
+              </labels>
+              <control id="header_ta_externalref" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_externalref" disabled="false" />
+            </cell>
+          </row>
+        </rows>
+      </header>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="Information" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="A form for this entity." languagecode="1033" />
+    </Descriptions>
+  </systemform>
+</forms>

@@ -1,0 +1,52 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{d796f674-d0d8-f111-b1ea-70a8a510fe8d}</formid>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <FormPresentation>0</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab name="quick" id="{881AD07C-02EF-4238-866C-9AB3B74E555A}" verticallayout="true" showlabel="false" expanded="true">
+          <labels>
+            <label description="Quick view" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="quick_section" id="{84F74B62-A1B4-491F-BE91-7775492229C4}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
+                  <labels>
+                    <label description="Quick view" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{2493234B-1190-4362-BEC9-B79E735F92DB}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Parse status" languagecode="1033" />
+                        </labels>
+                        <control id="ta_parsestatus" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_parsestatus" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{8395C6ED-2EDF-4634-8EA8-9933AA60C1E1}" showlabel="true" locklevel="0" rowspan="15">
+                        <labels>
+                          <label description="Redacted text" languagecode="1033" />
+                        </labels>
+                        <control id="ta_redactedtext" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_redactedtext" disabled="false" uniqueid="{0379E2E3-327C-4EF7-A82E-6538798B347F}" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="TA OS: latest resume" languagecode="1033" />
+    </LocalizedNames>
+  </systemform>
+</forms>

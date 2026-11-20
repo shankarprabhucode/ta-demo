@@ -1,0 +1,18 @@
+<customapi uniquename="ta_Screen">
+  <allowedcustomprocessingsteptype>0</allowedcustomprocessingsteptype>
+  <bindingtype>0</bindingtype>
+  <description default="Verifies every quote of an evidence version, sets final verdicts and triages the candidate.">
+    <label description="Verifies every quote of an evidence version, sets final verdicts and triages the candidate." languagecode="1033" />
+  </description>
+  <displayname default="ta_Screen">
+    <label description="ta_Screen" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isfunction>0</isfunction>
+  <isprivate>0</isprivate>
+  <name>ta_Screen</name>
+  <plugintypeid>
+    <plugintypeexportkey>871b4fe6-6fd8-f111-b1ea-70a8a510fe8d</plugintypeexportkey>
+  </plugintypeid>
+  <workflowsdkstepenabled>0</workflowsdkstepenabled>
+</customapi>

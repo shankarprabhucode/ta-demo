@@ -1,0 +1,347 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "marketBriefId": {
+                  "title": "marketBriefId",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The market brief the screen showed",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "comment": {
+                  "title": "comment",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Optional comment",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "actorId": {
+                  "title": "actorId",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "System user id of the person who acknowledged",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "rowVersion": {
+                  "title": "rowVersion",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The brief's row version when the screen read it; empty skips the check",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "marketBriefId",
+                "actorId"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Init_result": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "result",
+                "type": "string",
+                "value": "refused"
+              }
+            ]
+          }
+        },
+        "Init_message": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "message",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Init_result": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Try": {
+          "type": "Scope",
+          "actions": {
+            "Get_brief": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_marketbriefs",
+                  "$filter": "ta_marketbriefid eq @{triggerBody()?['marketBriefId']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Get_requisition": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_requisitions",
+                  "$filter": "ta_requisitionid eq @{first(outputs('Get_brief')?['body/value'])?['_ta_requisition_value']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_brief": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_actor": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "systemusers",
+                  "$filter": "systemuserid eq @{triggerBody()?['actorId']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_requisition": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "If_current": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@first(outputs('Get_brief')?['body/value'])?['ta_versionstatus']",
+                      710000001
+                    ]
+                  },
+                  {
+                    "or": [
+                      {
+                        "equals": [
+                          "@empty(coalesce(triggerBody()?['rowVersion'], ''))",
+                          true
+                        ]
+                      },
+                      {
+                        "equals": [
+                          "@string(first(outputs('Get_brief')?['body/value'])?['versionnumber'])",
+                          "@triggerBody()?['rowVersion']"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Acknowledge_brief": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_marketbriefs",
+                      "recordId": "@{first(outputs('Get_brief')?['body/value'])?['ta_marketbriefid']}",
+                      "item/ta_versionstatus": 710000005,
+                      "item/ta_acknowledgedby@odata.bind": "@if(empty(first(outputs('Get_actor')?['body/value'])?['systemuserid']), null, concat('/systemusers(', first(outputs('Get_actor')?['body/value'])?['systemuserid'], ')'))",
+                      "item/ta_acknowledgedat": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Log_acknowledge": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "CreateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_activitylogs",
+                      "item/ta_name": "@{concat('Acknowledge', ' by app at ', utcNow())}",
+                      "item/ta_requisition@odata.bind": "/ta_requisitions(@{first(outputs('Get_brief')?['body/value'])?['_ta_requisition_value']})",
+                      "item/ta_kind": 710000001,
+                      "item/ta_action": "@{'Acknowledge'}",
+                      "item/ta_artifact": "Market brief",
+                      "item/ta_artifactid": "@{first(outputs('Get_brief')?['body/value'])?['ta_marketbriefid']}",
+                      "item/ta_artifactversion": "@first(outputs('Get_brief')?['body/value'])?['ta_version']",
+                      "item/ta_comment": "@{if(empty(trim(coalesce(triggerBody()?['comment'], ''))), 'Brief acknowledged', triggerBody()?['comment'])}",
+                      "item/ta_source": 710000000,
+                      "item/ta_occurredat": "@{utcNow()}",
+                      "item/ta_correlationid": "@{first(outputs('Get_requisition')?['body/value'])?['ta_correlationid']}",
+                      "item/ta_actor@odata.bind": "@if(empty(first(outputs('Get_actor')?['body/value'])?['systemuserid']), null, concat('/systemusers(', first(outputs('Get_actor')?['body/value'])?['systemuserid'], ')'))"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Acknowledge_brief": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Set_acknowledged": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "result",
+                    "value": "ok"
+                  },
+                  "runAfter": {
+                    "Log_acknowledge": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Set_stale": {
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "message",
+                      "value": "@{concat('Market brief v', string(first(outputs('Get_brief')?['body/value'])?['ta_version']), ' is no longer Proposed or changed since the screen loaded. Refresh and try again.')}"
+                    },
+                    "runAfter": {}
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_actor": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Init_message": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Log_error": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "CreateRecord"
+            },
+            "parameters": {
+              "entityName": "ta_activitylogs",
+              "item/ta_name": "App brief acknowledge FAILED at @{utcNow()}",
+              "item/ta_requisition@odata.bind": "/ta_requisitions(@{first(outputs('Get_brief')?['body/value'])?['_ta_requisition_value']})",
+              "item/ta_kind": 710000004,
+              "item/ta_action": "App brief acknowledge",
+              "item/ta_comment": "@{take(coalesce(concat('Failed: ', coalesce(variables('message'), ''), ' (see the flow run)'), ''), 3900)}",
+              "item/ta_source": 710000002,
+              "item/ta_occurredat": "@{utcNow()}",
+              "item/ta_correlationid": "@{coalesce(triggerOutputs()?['body/ta_correlationid'], workflow()?['run']?['name'])}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Try": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Respond": {
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{variables('result')}",
+              "message": "@{if(empty(variables('message')), if(equals(variables('result'), 'ok'), 'Done.', 'The decision failed; the Activity log or the flow run says why.'), variables('message'))}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "message": {
+                  "title": "message",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Log_error": [
+              "Succeeded",
+              "Failed",
+              "Skipped"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

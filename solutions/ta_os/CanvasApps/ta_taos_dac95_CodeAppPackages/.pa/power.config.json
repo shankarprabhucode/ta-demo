@@ -1,0 +1,219 @@
+{
+  "version": "1.0",
+  "appId": "3ff57fb5-360a-4146-b768-128aea681809",
+  "appDisplayName": "TA OS",
+  "region": "prod",
+  "appType": "CodeApp",
+  "environmentId": "ce13c0f4-249c-e40d-9157-35833b69c3f5",
+  "description": "TA team screens (ADR 0004)",
+  "buildPath": "./dist",
+  "buildEntryPoint": "index.html",
+  "localAppUrl": "http://localhost:3000",
+  "logoPath": "Default",
+  "connectionReferences": {
+    "d8dc43a6-c951-4c40-8461-3c47377faaa3": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appcriteriadecision"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "eb775102-15da-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App criteria decision",
+        "workflowName": "36232e0b-48e7-bb98-01db-de10a5ae6066"
+      }
+    },
+    "65bb4d40-c131-44cf-81f7-943fcb301bbd": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appkitdecision"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "dc302848-19da-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App kit decision",
+        "workflowName": "7df8af1c-4579-8427-9031-37a0ecf72fda"
+      }
+    },
+    "82bf2c5d-b1fd-42af-b505-d91944e03d8f": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appbriefacknowledge"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "33809b27-23da-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App brief acknowledge",
+        "workflowName": "46325f8d-cc82-38df-f224-8f1d3c3814aa"
+      }
+    },
+    "b46eba1b-83fc-4326-8144-dc08b0f968f5": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appjddecision"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "5a455fe0-25da-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App JD decision",
+        "workflowName": "7bdcfe7c-2a5a-2483-21f7-da7aa5b7bc85"
+      }
+    },
+    "03d939c6-cb6d-492d-ab44-436e90f5f50d": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_apprecordoutcome"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "6667c55f-41db-f111-b1ea-70a8a510fe8d",
+        "workflowDisplayName": "TA - App record outcome",
+        "workflowName": "e6e3b944-9b2a-4ce3-2871-54170eba62b1"
+      }
+    },
+    "4faabba5-f410-4e29-94c6-892e3147d440": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_office365",
+      "displayName": "Office 365 Outlook",
+      "dataSources": [
+        "office365"
+      ],
+      "authenticationType": "oauthDelegated",
+      "dataSets": {}
+    }
+  },
+  "databaseReferences": {
+    "default.cds": {
+      "dataSources": {
+        "requisitions": {
+          "entitySetName": "ta_requisitions",
+          "logicalName": "ta_requisition",
+          "isHidden": false
+        },
+        "evidenceversions": {
+          "entitySetName": "ta_evidenceversions",
+          "logicalName": "ta_evidenceversion",
+          "isHidden": false
+        },
+        "evidenceitems": {
+          "entitySetName": "ta_evidenceitems",
+          "logicalName": "ta_evidenceitem",
+          "isHidden": false
+        },
+        "criterions": {
+          "entitySetName": "ta_criterions",
+          "logicalName": "ta_criterion",
+          "isHidden": false
+        },
+        "environment_39a902ba": {
+          "entitySetName": "Environment",
+          "logicalName": "environment_39a902ba",
+          "isHidden": false
+        },
+        "activitylogs": {
+          "entitySetName": "ta_activitylogs",
+          "logicalName": "ta_activitylog",
+          "isHidden": false
+        },
+        "jdversions": {
+          "entitySetName": "ta_jdversions",
+          "logicalName": "ta_jdversion",
+          "isHidden": false
+        },
+        "criteriaversions": {
+          "entitySetName": "ta_criteriaversions",
+          "logicalName": "ta_criteriaversion",
+          "isHidden": false
+        },
+        "marketbriefs": {
+          "entitySetName": "ta_marketbriefs",
+          "logicalName": "ta_marketbrief",
+          "isHidden": false
+        },
+        "interviewkits": {
+          "entitySetName": "ta_interviewkits",
+          "logicalName": "ta_interviewkit",
+          "isHidden": false
+        },
+        "users": {
+          "entitySetName": "systemusers",
+          "logicalName": "systemuser",
+          "isHidden": false
+        },
+        "scorecards": {
+          "entitySetName": "ta_scorecards",
+          "logicalName": "ta_scorecard",
+          "isHidden": false
+        },
+        "scorecarditems": {
+          "entitySetName": "ta_scorecarditems",
+          "logicalName": "ta_scorecarditem",
+          "isHidden": false
+        },
+        "kitquestions": {
+          "entitySetName": "ta_kitquestions",
+          "logicalName": "ta_kitquestion",
+          "isHidden": false
+        },
+        "marketfindings": {
+          "entitySetName": "ta_marketfindings",
+          "logicalName": "ta_marketfinding",
+          "isHidden": false
+        },
+        "marketdatapoints": {
+          "entitySetName": "ta_marketdatapoints",
+          "logicalName": "ta_marketdatapoint",
+          "isHidden": false
+        },
+        "candidates": {
+          "entitySetName": "ta_candidates",
+          "logicalName": "ta_candidate",
+          "isHidden": false
+        },
+        "applications": {
+          "entitySetName": "ta_applications",
+          "logicalName": "ta_application",
+          "isHidden": false
+        },
+        "resumes": {
+          "entitySetName": "ta_resumes",
+          "logicalName": "ta_resume",
+          "isHidden": false
+        },
+        "hiringteammembers": {
+          "entitySetName": "ta_hiringteammembers",
+          "logicalName": "ta_hiringteammember",
+          "isHidden": false
+        },
+        "inboxsources": {
+          "entitySetName": "ta_inboxsources",
+          "logicalName": "ta_inboxsource",
+          "isHidden": false
+        },
+        "inboxmessages": {
+          "entitySetName": "ta_inboxmessages",
+          "logicalName": "ta_inboxmessage",
+          "isHidden": false
+        },
+        "videointerviews": {
+          "entitySetName": "ta_videointerviews",
+          "logicalName": "ta_videointerview",
+          "isHidden": false
+        },
+        "videoanswers": {
+          "entitySetName": "ta_videoanswers",
+          "logicalName": "ta_videoanswer",
+          "isHidden": false
+        },
+        "marketfetches": {
+          "entitySetName": "ta_marketfetches",
+          "logicalName": "ta_marketfetch",
+          "isHidden": false
+        }
+      },
+      "environmentVariableName": ""
+    }
+  },
+  "appSettings": {
+    "showHeader": false
+  }
+}

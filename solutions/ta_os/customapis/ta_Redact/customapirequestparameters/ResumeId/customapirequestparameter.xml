@@ -1,0 +1,12 @@
+<customapirequestparameter uniquename="ResumeId">
+  <description default="ResumeId">
+    <label description="ResumeId" languagecode="1033" />
+  </description>
+  <displayname default="ResumeId">
+    <label description="ResumeId" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isoptional>0</isoptional>
+  <name>ta_Redact.ResumeId</name>
+  <type>10</type>
+</customapirequestparameter>

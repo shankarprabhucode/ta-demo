@@ -1,0 +1,69 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{df96f674-d0d8-f111-b1ea-70a8a510fe8d}</formid>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <FormPresentation>0</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab name="quick" id="{0F8AA9F5-FCFD-4463-83ED-A7A1795AB9FF}" verticallayout="true" showlabel="false" expanded="true">
+          <labels>
+            <label description="Quick view" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="quick_section" id="{0C780D66-787C-4CDA-A7D6-2A0CDCBF9CDF}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
+                  <labels>
+                    <label description="Quick view" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{D519227A-3BDD-4F49-99E8-5B60FAD7D1C1}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Current criteria version" languagecode="1033" />
+                        </labels>
+                        <control id="ta_currentcriteriaversion" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_currentcriteriaversion" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{C7569A4B-0A87-489A-A756-A7A1E3788B06}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Criteria in use" languagecode="1033" />
+                        </labels>
+                        <control id="grid_criteria_in_use" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{BE728E85-3D43-482E-B3EE-436FC82D799C}">
+                          <parameters>
+                            <ViewId>cf96f674-d0d8-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_requisition_criterion_requisition</RelationshipName>
+                            <TargetEntityType>ta_criterion</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>cf96f674-d0d8-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="TA OS: criteria in use" languagecode="1033" />
+    </LocalizedNames>
+  </systemform>
+</forms>

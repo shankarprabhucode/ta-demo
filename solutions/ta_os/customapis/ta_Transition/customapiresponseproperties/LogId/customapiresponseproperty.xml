@@ -1,0 +1,11 @@
+<customapiresponseproperty uniquename="LogId">
+  <description default="LogId">
+    <label description="LogId" languagecode="1033" />
+  </description>
+  <displayname default="LogId">
+    <label description="LogId" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <name>ta_Transition.LogId</name>
+  <type>10</type>
+</customapiresponseproperty>

@@ -177,6 +177,17 @@ def run(dv: Dataverse) -> None:
         print("sitemap created")
         new_components = [{"@odata.type": "Microsoft.Dynamics.CRM.sitemap", "sitemapid": sitemap_id}]
 
+    # The sitemap must be in the solution as well as in the app, or the exported solution fails to import elsewhere
+    # (solution checker: meta-include-missingunmanageddependencies). Adding a component already there is a no-op.
+    for sid in sitemap_ids or [c["sitemapid"] for c in new_components]:
+        dv.call(
+            "POST",
+            "AddSolutionComponent",
+            {"ComponentId": sid, "ComponentType": COMPONENT_SITEMAP, "SolutionUniqueName": dv.solution, "AddRequiredComponents": False},
+            in_solution=False,
+        )
+    print("sitemap in solution")
+
     present_entities = {c["objectid"].lower() for c in present if c["componenttype"] == COMPONENT_ENTITY}
     added = 0
     for table in TABLES:

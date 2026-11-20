@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>0</isdefault>
+    <savedqueryid>{cf96f674-d0d8-f111-b1ea-70a8a510fe8d}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_criterionid">
+          <cell name="ta_name" width="220" />
+          <cell name="ta_ordinal" width="130" />
+          <cell name="ta_criteriontype" width="130" />
+          <cell name="ta_definition" width="130" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_criterion">
+          <attribute name="ta_criterionid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_ordinal" />
+          <attribute name="ta_criteriontype" />
+          <attribute name="ta_definition" />
+          <order attribute="ta_ordinal" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+            <condition attribute="ta_includedinlock" operator="eq" value="1" />
+          </filter>
+          <link-entity name="ta_criteriaversion" from="ta_criteriaversionid" to="ta_criteriaversion" link-type="inner" alias="cur_cv">
+            <link-entity name="ta_requisition" from="ta_currentcriteriaversion" to="ta_criteriaversionid" link-type="inner" alias="cur_req" />
+          </link-entity>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="TA OS: criteria in use (current locked version)" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

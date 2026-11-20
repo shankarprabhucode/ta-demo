@@ -1,0 +1,152 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{ed049d33-582a-4ef5-9dab-8189f8cd5ce6}</formid>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab name="overview" id="{9BDA2AC5-C47A-459D-9910-6CE6D88304F6}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+          <labels>
+            <label description="Overview" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="overview_0" id="{7F7DE13B-1E68-4A27-ABE8-B5A477DE896F}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Ratings, one per criterion" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{017B0B3F-2213-459A-91FF-425F6EF4C1A9}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                        <labels>
+                          <label description="Ratings" languagecode="1033" />
+                        </labels>
+                        <control id="grid_card_ratings" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{2821C6A1-CFC9-4165-9524-6FB86E4F8B08}">
+                          <parameters>
+                            <ViewId>afbf9713-abd8-f111-b1ea-70a8a510fe8d</ViewId>
+                            <IsUserView>false</IsUserView>
+                            <RelationshipName>ta_scorecard_scorecarditem_scorecard</RelationshipName>
+                            <TargetEntityType>ta_scorecarditem</TargetEntityType>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <ViewIds>afbf9713-abd8-f111-b1ea-70a8a510fe8d</ViewIds>
+                            <EnableJumpBar>false</EnableJumpBar>
+                            <ChartGridMode>Grid</ChartGridMode>
+                            <VisualizationId />
+                            <IsUserChart>false</IsUserChart>
+                            <EnableChartPicker>false</EnableChartPicker>
+                            <RecordsPerPage>25</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+                <section name="overview_1" id="{3133EF94-57C9-48A1-BD33-0F0461055ED5}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Overall notes" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{1A7AE750-004F-474A-95B4-D5DC4B432723}" showlabel="true" locklevel="0" rowspan="3">
+                        <labels>
+                          <label description="Overall notes" languagecode="1033" />
+                        </labels>
+                        <control id="ta_overallnotes" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_overallnotes" disabled="false" uniqueid="{B0E6666F-3345-4E96-9345-78069B8B47EB}" />
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+                <section name="overview_2" id="{E02CEA2A-5784-4A5D-8E5B-1B299A6C292A}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                  <labels>
+                    <label description="Interview" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{EAB2BE81-4025-4064-9274-B99117A23D98}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Interview kit" languagecode="1033" />
+                        </labels>
+                        <control id="ta_interviewkit" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_interviewkit" disabled="false" />
+                      </cell>
+                      <cell id="{D73C33C7-658A-4350-969F-CF9854BFC60F}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Requisition" languagecode="1033" />
+                        </labels>
+                        <control id="ta_requisition" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_requisition" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{0A0CA9E8-45B8-4A88-A430-7340FDDEDD8F}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Due at" languagecode="1033" />
+                        </labels>
+                        <control id="ta_dueat" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="ta_dueat" disabled="false" />
+                      </cell>
+                      <cell id="{4E3FC8E2-E234-4503-B776-4CCC2080DBD3}" showlabel="false" userspacer="true">
+                        <labels>
+                          <label description="" languagecode="1033" />
+                        </labels>
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+      <header id="{A33C8B6C-E326-442C-AC7D-3ADBD395CCF0}" celllabelposition="Top" columns="1111" labelwidth="115" celllabelalignment="Left">
+        <rows>
+          <row>
+            <cell id="{497FEF02-A42A-47DC-927D-0A27A6F0299A}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Application" languagecode="1033" />
+              </labels>
+              <control id="header_ta_application" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_application" disabled="false" />
+            </cell>
+            <cell id="{8AA6F658-BD54-48F2-9768-FB4FE4A02492}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Interviewer" languagecode="1033" />
+              </labels>
+              <control id="header_ta_interviewer" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_interviewer" disabled="false" />
+            </cell>
+            <cell id="{05237D72-BC64-4A56-8674-8E4A1A353D2B}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Scorecard status" languagecode="1033" />
+              </labels>
+              <control id="header_ta_scorecardstatus" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_scorecardstatus" disabled="false" />
+            </cell>
+            <cell id="{6B101A06-D34B-47ED-8BED-8410A47E7D48}" showlabel="true" locklevel="0">
+              <labels>
+                <label description="Submitted at" languagecode="1033" />
+              </labels>
+              <control id="header_ta_submittedat" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="ta_submittedat" disabled="false" />
+            </cell>
+          </row>
+        </rows>
+      </header>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="Information" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="A form for this entity." languagecode="1033" />
+    </Descriptions>
+  </systemform>
+</forms>
