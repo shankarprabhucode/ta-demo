@@ -23,10 +23,10 @@ a README with the role title, level and location to type and the queue each resu
 |---|---|
 | Job description to paste into the requisition's first JD version | `evals/synthetic/output/jds/REQ-0003-aws-connect-engineer.md` |
 | Resumes to upload (candidate > Resume tab > New Resume, Save, then Original file: parsing starts by itself) | `evals/synthetic/output/resumes/C-0013.pdf` to `C-0018.pdf` |
-| Market data for the brief | loaded by step 5 (role "AWS Connect Engineer", level Senior; Toronto, London, Bengaluru) |
+| Market data for the brief | live web research (ADR 0008): ask the TA OS assistant in Teams `Fetch market data for <code>` |
 
-Set the requisition's **Role title** to `AWS Connect Engineer` and **Level** to `Senior`: the market brief looks up
-data by exactly those two values.
+Set the requisition's **Role title** to `AWS Connect Engineer`, **Level** to `Senior` and a location: the web research
+query is built from those and the must-have names, nothing else.
 
 What the JD should produce after **Extract criteria**: four must-haves (Amazon Connect contact flows, Lambda
 integrations, infrastructure as code, CTI with a CRM), two nice-to-haves (Lex bots, Contact Lens), and two flagged
@@ -47,7 +47,7 @@ What each resume is designed to produce after **Run matching** (the kernel count
 The AI reads the resumes, so a run can differ by a criterion; the kernel's quote check and triage rules are exact.
 
 Suggested demo sequence on a new requisition: paste the JD into a new JD version and save (Extract criteria starts by
-itself), lock on the Teams card (flagged lines left out), Build market brief and acknowledge it, add C-0013 to C-0018
+itself), lock on the Teams card (flagged lines left out), ask the assistant to fetch market data and acknowledge the brief, add C-0013 to C-0018
 and parse them, Run matching, move C-0013 and C-0015 to Interview from their cards, Build interview kit and publish it.
 
 ## The prepared demo role: Senior data engineer (REQ-0001)

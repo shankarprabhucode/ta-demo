@@ -240,6 +240,14 @@ describe('Requisition candidates', () => {
     await waitFor(() => expect(within(after).queryByRole('row', { name: 'C-0004' })).toBeNull());
   });
 
+  it('starts each candidate clean: a reason typed for one does not carry to the next', async () => {
+    const record = await openCandidate('C-0001', 'Screening');
+    fireEvent.change(within(record).getByLabelText(/Reason/), { target: { value: 'Strong Spark evidence' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next candidate' }));
+    const next = await screen.findByRole('region', { name: 'Candidate C-0002' });
+    expect((within(next).getByLabelText(/Reason/) as HTMLInputElement).value).toBe('');
+  });
+
   it('uploads a newer resume for an application', async () => {
     const list = await openCandidates();
     fireEvent.click(within(list).getByRole('button', { name: 'C-0002' }));

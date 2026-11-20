@@ -31,10 +31,10 @@ make build-env ENV_URL=https://<org>.crm.dynamics.com ACCOUNT=you@tenant.onmicro
 ```
 
 Order: **0** pre-flight (changes nothing; every ACTION line is something from part A still missing) > 1 choices > 2
-tables > 3 views and forms > 4 app > 5 market data > 6 prompts > **9** kernel > 7 button flows > **10** agent tools >
+tables > 3 views and forms > 4 app > 6 prompts > **9** kernel > 7 button flows > **10** agent tools >
 **11** card flows > 8 demo data. Add `DEMO=1` to the make line to bring the demo requisition to "ready to present"
-(criteria locked with the flagged ones left out, brief acknowledged, two candidates in Interview, kit published,
-scorecards), each seeded decision logged as demo data. Without it, those decisions are clicks for the presenter.
+(criteria locked with the flagged ones left out, brief acknowledged if web research was fetched first, two
+candidates in Interview, kit published, scorecards), each seeded decision logged as demo data. Without it, those decisions are clicks for the presenter.
 
 If a step stops: fix what it names, then `make build-env ... FROM=<step>`.
 

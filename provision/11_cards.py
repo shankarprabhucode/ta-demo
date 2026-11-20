@@ -156,7 +156,10 @@ def card(name: str, values: dict[str, str], raw: frozenset[str] = frozenset()) -
     return filled
 
 
-def post_card(recipient_upn: str, update_message: str = "Thanks. Your decision is recorded in TA OS.") -> dict:
+RECEIVED = "Received. TA OS is recording your decision; if it cannot, you will get a message saying why."
+
+
+def post_card(recipient_upn: str, update_message: str = RECEIVED) -> dict:
     return {
         "type": "OpenApiConnectionWebhook",
         "inputs": {
@@ -188,6 +191,21 @@ def post_notice(recipient_upn: str, compose_step: str = "Compose_card") -> dict:
             "authentication": "@parameters('$authentication')",
         },
     }
+
+
+RESPONDER = "coalesce(body('Post_card')?['responder']?['userPrincipalName'], body('Post_card')?['responder']?['email'])"
+
+
+def not_recorded(name: str, what: str, why_expr: str) -> list[tuple[str, dict]]:
+    """Tell the person who clicked a card that their click changed nothing, and why (cards/not-recorded.json). The
+    card itself only says "Received": Teams shows that text before the flow knows the outcome."""
+    return [
+        (f"Compose_{name}", compose(card("not-recorded", {"what": f"'{what}'", "why": why_expr}))),
+        (f"Post_{name}", post_notice(RESPONDER, f"Compose_{name}")),
+    ]
+
+
+STALE = "'This card is out of date: the item changed after it was sent (a newer version, or a decision made in TA OS).'"
 
 
 def people_steps(req_id: str, who: str) -> list[tuple[str, dict]]:
@@ -279,6 +297,22 @@ def with_catch(try_actions: list[tuple[str, dict]], title: str, req_id: str) -> 
         "Log_error": {
             **error_row(req_id, f"{title} card", "join(body('Failed_messages'), ' | ')"),
             "runAfter": {"Failed_messages": ["Succeeded"]},
+        },
+        # A card was answered before the failure (for example ta_Transition refused): its "Received" is not the end.
+        "Answered_card": {
+            **filter_array("@result('Try')", "@and(equals(item()?['name'], 'Post_card'), equals(item()?['status'], 'Succeeded'))"),
+            "runAfter": {"Log_error": ["Succeeded", "Failed"]},
+        },
+        "If_card_answered": {
+            **condition(
+                {"and": [{"greater": ["@length(body('Answered_card'))", 0]}]},
+                not_recorded(
+                    "failed",
+                    "Your response was not recorded",
+                    "concat('TA OS could not record it: ', " + F.truncate("join(body('Failed_messages'), ' | ')", 600) + ")",
+                ),
+            ),
+            "runAfter": {"Answered_card": ["Succeeded"]},
         },
     }
 
@@ -491,6 +525,7 @@ def flow_criteria_review(app_url: str, code_app: str | None = None) -> dict:
                         },
                     )
                 ],
+                not_recorded("stale", "Your decision was not recorded", STALE),
             ),
         ),
     ]
@@ -998,7 +1033,9 @@ def flow_market_brief(app_url: str, code_app: str | None = None) -> dict:
         (
             "If_still_proposed",
             condition(
-                {"and": [{"equals": [f"@{first('Get_brief_now', 'ta_versionstatus')}", v("Version status", "Proposed")]}]}, acknowledge
+                {"and": [{"equals": [f"@{first('Get_brief_now', 'ta_versionstatus')}", v("Version status", "Proposed")]}]},
+                acknowledge,
+                not_recorded("stale", "Your decision was not recorded", STALE),
             ),
         ),
     ]
@@ -1059,6 +1096,7 @@ def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
                     ]
                 },
                 [("If_interview", condition(is_action("MoveToInterview"), move("MoveToInterview"), move("PutOnHold")))],
+                not_recorded("stale", "Your decision was not recorded", STALE),
             ),
         ),
     ]
@@ -1094,7 +1132,8 @@ def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
     cid = f"{crit}?['ta_criterionid']"
     is_must = f"equals({crit}?['ta_criteriontype'], {must_have})"
     lines = "body('Select_lines')"
-    meets = "first(body('Filter_questions'))?['ta_rubricmeets']"
+    # The rubric is on the kit's questions; probes have none, and can sort first (both number from 1).
+    meets = "first(body('Filter_kit_questions'))?['ta_rubricmeets']"
     block = {
         "type": "Container",
         "separator": True,
@@ -1161,6 +1200,7 @@ def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
                 f"@and(equals(item()?['_ta_criterion_value'], {cid}), or(not(equals(item()?['ta_kind'], {probe})), equals(item()?['_ta_application_value'], {app_id})))",
             ),
         ),
+        ("Filter_kit_questions", filter_array("@body('Filter_questions')", f"@not(equals(item()?['ta_kind'], {probe}))")),
         (
             "Select_lines",
             select(
@@ -1379,6 +1419,7 @@ def flow_kit_ready(app_url: str, code_app: str | None = None) -> dict:
             condition(
                 {"and": [{"equals": [f"@{first('Get_kit_now', 'ta_versionstatus')}", v("Version status", "Proposed")]}]},
                 [("If_publish", condition(is_action("Publish"), publish, changes))],
+                not_recorded("stale", "Your decision was not recorded", STALE),
             ),
         ),
     ]
@@ -1416,7 +1457,17 @@ def outcome_steps(
                             f"'An outcome was already recorded for this application and kit; nothing changed', "
                             f"concat('Not a decision: \"', {decision}, '\"; nothing recorded'))",
                         ),
-                    )
+                    ),
+                    # The app shows its own message; a card's clicker is told here.
+                    *(
+                        not_recorded(
+                            "outcome",
+                            "Your outcome was not recorded",
+                            "'An outcome was already recorded for this candidate and interview kit.'",
+                        )
+                        if source == "Card"
+                        else []
+                    ),
                 ],
             ),
         ),

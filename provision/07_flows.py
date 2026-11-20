@@ -776,14 +776,19 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
         ("Select_criteria_names", select("@outputs('List_criteria')?['body/value']", "@item()?['ta_name']")),
         ("Compose_query", compose(query)),
         # The newest research the assistant saved that has not been checked yet (Kept is set by ta_VerifyMarket).
-        ("List_new_fetches", list_rows("ta_marketfetches", f"_ta_requisition_value eq {REQ} and ta_kept eq null", "createdon desc", 1)),
+        (
+            "List_new_fetches",
+            list_rows(
+                "ta_marketfetches", f"_ta_requisition_value eq {REQ} and ta_kept eq null and ta_researchtext ne null", "createdon desc", 1
+            ),
+        ),
         stop_if(
             "If_no_research",
             "@empty(outputs('List_new_fetches')?['body/value'])",
             "ta_requisitions",
             REQ,
             "Build market brief",
-            f"no new web research to check. Ask TA OS assistant in Teams: Fetch market data for {REQ_CODE}",
+            f"no answered web research to check yet. A Refetch still waiting for the assistant is built when its answer arrives; or ask TA OS assistant in Teams: Fetch market data for {REQ_CODE}",
         ),
         ("Compose_reply", compose(f"@{{{NEW_FETCH}?['ta_researchtext']}}")),
         (

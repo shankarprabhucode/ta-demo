@@ -219,6 +219,8 @@ export function Candidates({
         {!home && !error && <Spinner label="Loading candidates" />}
         {home && chosen && (
           <CandidatePage
+            // One page per candidate: Next starts clean (no reason, decision, message or "show ratings anyway" carried over).
+            key={chosen.id}
             data={data}
             requisitionId={requisitionId}
             actorId={actorId}

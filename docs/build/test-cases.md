@@ -58,7 +58,7 @@ Tick each one. Where a test fails, note what you saw next to it.
 ## T6. Interview and outcome (steps 5 and 6, when built)
 
 - [ ] Start interviews: a kit with one question and four rubric lines per criterion, and probes only for candidates with Partly met or Unclear items.
-- [ ] Two interviewers each fill a scorecard; neither can see the other's until both are submitted.
+- [ ] Two interviewers each fill a scorecard. Before submitting, each is asked to submit their own first and sees the others' ratings only if they choose "Show ratings anyway"; on Next candidate that choice resets.
 - [ ] Scorecard in Teams (ADR 0009): add an interviewer on a candidate. They get a Scorecard card in Teams with one block per criterion, must-haves first. Submitting without a must-have rating is stopped by Teams; a nice-to-have rated without evidence gets a "not saved" message and nothing is written. A complete submit shows the scorecard Submitted in TA OS, with every rating and evidence, and an Activity log Decision row by that interviewer.
 - [ ] Submit a scorecard in TA OS, then submit its Teams card: the card's ratings are not saved and the interviewer is told it was already submitted.
 - [ ] The side-by-side page lists ratings per criterion with no total or average.

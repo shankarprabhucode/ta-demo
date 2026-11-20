@@ -408,15 +408,26 @@ def ensure_demo_state(dv: Dataverse, req_id: str) -> None:
     brief_columns = "ta_marketbriefid,ta_version,ta_versionstatus,_ta_criteriaversion_value"
     brief = latest(dv, "ta_marketbriefs", req_id, brief_columns)
     # Rebuilt for new criteria, or when the newest is a Draft (half-built, or sent back by a person): never approve a Draft.
-    if (
+    stale = (
         brief is None
         or brief.get("_ta_criteriaversion_value") != cv["ta_criteriaversionid"]
         or STATUS.get(brief["ta_versionstatus"]) == "Draft"
-    ):
+    )
+    # The brief is built from web research someone asked for (ADR 0008); without an answered fetch there is nothing to
+    # build, and the rest of the demo (matching, interviews) does not need a brief.
+    answered = dv.first(
+        f"ta_marketfetches?$select=ta_marketfetchid&$filter=_ta_requisition_value eq {req_id} and ta_kept eq null and ta_researchtext ne null"
+    )
+    if stale and answered:
         click(dv, req_id, "Build market brief")
         time.sleep(15)
         brief = latest(dv, "ta_marketbriefs", req_id, brief_columns)
-    if STATUS.get(brief["ta_versionstatus"]) == "Proposed":
+    elif stale:
+        print(
+            "demo state           market brief skipped: no web research yet. Ask the TA OS assistant in Teams "
+            "'Fetch market data for <code>' (or Refetch on the Market tab), then rerun with FROM=8"
+        )
+    if brief is not None and STATUS.get(brief["ta_versionstatus"]) == "Proposed":
         dv.update(
             "ta_marketbriefs",
             brief["ta_marketbriefid"],
