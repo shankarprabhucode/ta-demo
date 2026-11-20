@@ -224,11 +224,31 @@ def ensure_keys(dv: Dataverse) -> None:
             print(f"  key           {display}: {' + '.join(columns)}")
 
 
+def ensure_auditing(dv: Dataverse) -> None:
+    """Dataverse auditing on the environment and on every case-file table (CLAUDE.md, Telemetry). The Activity log is
+    the demo's audit trail; auditing records who changed which column, including changes made outside the flows."""
+    org = dv.first("organizations?$select=organizationid,isauditenabled")
+    if org and not org.get("isauditenabled"):
+        dv.update("organizations", org["organizationid"], {"isauditenabled": True})
+        print("auditing        turned on for the environment")
+    for display in TABLES:
+        path = f"EntityDefinitions(LogicalName='{logical(display)}')"
+        current = dv.get(path)
+        if not current or (current.get("IsAuditEnabled") or {}).get("Value"):
+            continue
+        full = {k: v for k, v in current.items() if not k.startswith("@odata.")}
+        full["@odata.type"] = "Microsoft.Dynamics.CRM.EntityMetadata"
+        full["IsAuditEnabled"] = {**full["IsAuditEnabled"], "Value": True}
+        dv.call("PUT", path, full, headers={"MSCRM.MergeLabels": "true"})
+        print(f"  auditing      {display}")
+
+
 def run(dv: Dataverse) -> None:
     ids = choice_ids(dv)
     ensure_tables(dv, ids)
     ensure_relationships(dv)
     ensure_keys(dv)
+    ensure_auditing(dv)
     print("publishing...")
     dv.publish_all()
 

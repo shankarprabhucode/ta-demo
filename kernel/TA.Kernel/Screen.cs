@@ -145,4 +145,11 @@ public static class Screen
 
         return new ScreenResult(results, Transitions.Queue.Unclear, "Unclear: at least one must-have unclear");
     }
+
+    /// <summary>
+    /// Whether evidence version <paramref name="version"/> may become the application's current one: only when no
+    /// version is current yet or the current one is not newer. A retried or late run on older evidence never replaces
+    /// newer evidence, nor moves the queue.
+    /// </summary>
+    public static bool MayBecomeCurrent(int version, int? currentVersion) => currentVersion is null || version >= currentVersion.Value;
 }

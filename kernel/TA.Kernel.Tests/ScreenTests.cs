@@ -101,7 +101,17 @@ public class ScreenTests
     [Fact]
     public void Reason_names_the_rule_that_fired()
     {
-        var result = Screen.Run(Resume, true, new List<EvidenceInput> { Must("spark", Verdict.PartlyMet, "Spark pipelines") });
+        var result = Screen.Run(Resume, true, new List<EvidenceInput> { Must("spark", Verdict.PartlyMet, "building Spark pipelines") });
         Assert.StartsWith("Mixed", result.Reason, System.StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1, null, true)]
+    [InlineData(2, 1, true)]
+    [InlineData(2, 2, true)]
+    [InlineData(1, 2, false)]
+    public void Older_evidence_never_replaces_newer(int version, int? current, bool expected)
+    {
+        Assert.Equal(expected, Screen.MayBecomeCurrent(version, current));
     }
 }

@@ -1,0 +1,13 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "body": [
+    { "type": "TextBlock", "text": "${reqCode} · ${roleTitle}", "isSubtle": true, "wrap": true },
+    { "type": "TextBlock", "text": "Reminder: ${what}", "size": "Large", "weight": "Bolder", "wrap": true },
+    { "type": "TextBlock", "text": "Waiting for you since ${since}.", "wrap": true }
+  ],
+  "actions": [
+    { "type": "Action.OpenUrl", "title": "Open in TA OS", "url": "${url}" }
+  ]
+}

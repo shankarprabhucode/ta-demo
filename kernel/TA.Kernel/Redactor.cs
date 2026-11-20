@@ -38,11 +38,47 @@ public static class Redactor
     // "221B Baker Street". Case-sensitive and no sentence breaks inside, so "6 engineers to drive", "30 percent along the
     // way" and "3 AWS Lambda Migrations. Drive cost down" are left alone. The whole line goes, as the city usually follows.
     private static readonly Regex Address = new(
-        @"^.*\b\d{1,5}[A-Za-z]?[ \t]+(?:[A-Z][A-Za-z'\-]*[ \t]+){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Drive|Dr|Lane|Ln|Boulevard|Blvd|Way|Place|Court|Crescent|Marg|Nagar)\b\.?.*$",
+        @"^.*\b\d{1,5}[A-Za-z]?[ \t]+(?:[A-Z][A-Za-z'\-]*[ \t]+){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Drive|Dr|Lane|Ln|Boulevard|Blvd|Way|Place|Court|Crescent|Terrace|Parkway|Close|Square|Highway|Marg|Nagar)\b\.?.*$",
         RegexOptions.Compiled | RegexOptions.Multiline);
+
+    // A short line holding a postcode: Canadian "M5V 2T6", UK "SW1A 1AA", or a US state and ZIP "TX 78701". The whole
+    // line goes, as the city sits beside it. Case-sensitive; experience lines are rarely this short.
+    private static readonly Regex Postcode = new(
+        @"^[^\n]{0,50}\b(?:[A-Z]\d[A-Z][ \t]?\d[A-Z]\d|[A-Z]{1,2}\d[A-Z\d]?[ \t]\d[A-Z]{2}|[A-Z]{2}[ \t]\d{5}(?:-\d{4})?)\b[^\n]{0,30}$",
+        RegexOptions.Compiled | RegexOptions.Multiline);
+
+    // Labelled lines: "Address: …", "Mobile: 555-0134", "Age: 34". The label says what the value is, so the length and
+    // shape rules above do not apply.
+    private static readonly Regex AddressLine = new(@"^[ \t]*(?:home[ \t]+)?address[ \t]*[:\-][^\n]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Multiline);
+    private static readonly Regex PhoneLine = new(@"(?<=^[ \t]*(?:phone|mobile|mob|cell|tel|telephone|whatsapp)\.?[ \t]*[:\-][ \t]*)\+?[\d(][\d \t().\-]{5,}\d(?:[ \t]*(?:ext|x)\.?[ \t]*\d+)?", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Multiline);
     private static readonly Regex DigitGroup = new(@"\d+", RegexOptions.Compiled);
-    private static readonly Regex DateOfBirth = new(@"^.*\b(date of birth|dob|born on|born)\b.*$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Multiline);
-    private static readonly Regex NameLine = new(@"^(?:[A-Z][a-zA-Z'\-]+)(?:\s+[A-Z][a-zA-Z'\-]+){1,3}$", RegexOptions.Compiled);
+    private static readonly Regex DateOfBirth = new(
+        @"^.*(?:\b(?:date of birth|birth date|birthdate|dob|born on|born)\b|\bd\.o\.b\b\.?|^[ \t]*age[ \t]*:).*$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Multiline);
+
+    // A name: two to four capitalised words (any script, any case), with lowercase particles ("de la", "van") and
+    // initials ("L.") between them.
+    private static readonly Regex NameLine = new(
+        @"^\p{Lu}[\p{L}'’\-]+(?:\s+(?:(?:de|da|del|della|di|du|la|le|van|von|der|den|bin|al|el)\s+)*(?:\p{Lu}\.|\p{Lu}[\p{L}'’\-]+)){1,3}$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex Honorific = new(@"^(?:dr|mr|mrs|ms|miss|prof)\.?\s+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex NameLabel = new(@"^(?:full\s+)?name\s*[:\-]\s*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    // Words that make a line a title, heading or role rather than a name. A line holding any of them is never the name,
+    // so they are never redacted as name parts either.
+    private static readonly HashSet<string> NotNameWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "resume", "résumé", "curriculum", "vitae", "cv", "profile", "summary", "professional", "experience", "education",
+        "skills", "contact", "objective", "references", "career", "personal", "details", "about", "work", "history",
+        "senior", "junior", "lead", "principal", "staff", "chief", "head", "associate", "assistant", "intern", "trainee",
+        "engineer", "engineering", "developer", "architect", "manager", "analyst", "consultant", "scientist", "designer",
+        "director", "specialist", "administrator", "officer", "owner", "coordinator", "recruiter", "partner", "executive",
+        "software", "data", "cloud", "product", "project", "program", "programme", "solutions", "solution", "technical",
+        "full", "stack", "devops", "platform", "security", "network", "systems", "business", "marketing", "sales", "test",
+        "quality", "support", "operations", "infrastructure", "contact", "center", "centre", "aws", "azure", "amazon",
+        "connect", "java", "python", "frontend", "backend", "mobile", "web", "applications", "application", "services",
+    };
 
     public static RedactionResult Redact(string parsedText, IEnumerable<string>? knownNames = null)
     {
@@ -53,8 +89,11 @@ public static class Redactor
         var header = FindHeaderName(text);
         text = Replace(text, Email, "EMAIL", map);
         text = Replace(text, Url, "LINK", map);
+        text = Replace(text, PhoneLine, "PHONE", map);
         text = Replace(text, Phone, "PHONE", map, PhoneLike);
+        text = Replace(text, AddressLine, "ADDRESS", map);
         text = Replace(text, Address, "ADDRESS", map);
+        text = Replace(text, Postcode, "ADDRESS", map);
         text = Replace(text, DateOfBirth, "DOB", map);
 
         // Then the candidate's name: the full name, and each part on its own ("Jovlin enjoys", "Mr Thorne").
@@ -68,7 +107,7 @@ public static class Redactor
         {
             var placeholder = Add(map, "NAME", name);
             text = Regex.Replace(text, @"\b" + Regex.Escape(name) + @"\b", placeholder, RegexOptions.IgnoreCase);
-            foreach (var part in name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Where(p => p.Length >= 3))
+            foreach (var part in name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Where(p => p.Length >= 3 && !NotNameWords.Contains(p)))
             {
                 text = Regex.Replace(text, @"\b" + Regex.Escape(part) + @"\b", placeholder, RegexOptions.IgnoreCase);
             }
@@ -120,19 +159,39 @@ public static class Redactor
         return placeholder;
     }
 
+    /// <summary>
+    /// The candidate's name from the top of the resume: the first of the first six non-empty lines that reads as a name
+    /// once a "Name:" label, an honorific, credentials after a comma and anything after a "|" are set aside. Title and
+    /// heading lines ("Senior Software Engineer", "Curriculum Vitae") are skipped; a section heading ends the search.
+    /// </summary>
     private static string? FindHeaderName(string text)
     {
-        foreach (var raw in text.Split('\n').Take(5))
+        foreach (var raw in text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(6))
         {
-            var line = raw.Trim();
-            if (line.Length == 0)
+            var line = NameLabel.Replace(raw, string.Empty);
+            line = line.Split('|')[0];
+            line = line.Split(',')[0];
+            line = Honorific.Replace(line.Trim(), string.Empty).Trim();
+            if (NameLine.IsMatch(line) && !line.Split(' ').Any(w => NotNameWords.Contains(w)))
             {
-                continue;
+                return line;
             }
 
-            return NameLine.IsMatch(line) ? line : null;
+            if (IsSectionHeading(raw))
+            {
+                return null;
+            }
         }
 
         return null;
+    }
+
+    private static bool IsSectionHeading(string line)
+    {
+        var first = line.TrimEnd(':').Split(' ')[0];
+        return line.Split(' ').Length <= 3 && (first.Equals("summary", StringComparison.OrdinalIgnoreCase)
+            || first.Equals("experience", StringComparison.OrdinalIgnoreCase)
+            || first.Equals("education", StringComparison.OrdinalIgnoreCase)
+            || first.Equals("skills", StringComparison.OrdinalIgnoreCase));
     }
 }

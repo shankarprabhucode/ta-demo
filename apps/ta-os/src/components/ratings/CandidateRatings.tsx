@@ -308,6 +308,11 @@ export function CandidateRatings({
                               <Text weight="semibold">{row.criterion}</Text>
                               <span>
                                 <PriorityChip mustHave={row.mustHave} size="small" />
+                                {row.onlyOnKit !== undefined && (
+                                  <Chip kind="partly" size="small">
+                                    Kit v{row.onlyOnKit} only
+                                  </Chip>
+                                )}
                               </span>
                             </div>
                           </td>

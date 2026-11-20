@@ -30,9 +30,9 @@ make.powerapps.com under the gear icon > Session details > Instance url.
 | 5 | (removed) | The synthetic market dataset went with ADR 0008: market data now comes from live web research when Build market brief runs | | |
 | 6 | `06_prompts.py` | 6 AI Builder prompts, published, JSON output from `schemas/` | `prompts/*.v1.md` | |
 | 9 | `09_kernel.py` | kernel plugin assembly (signed) and the Custom APIs `ta_Redact`, `ta_Screen`, `ta_Transition`; runs before step 7 | `kernel/` | the .NET 8 SDK on the machine (`brew install dotnet@8`) |
-| 7 | `07_flows.py` | 5 button flows and the Dataverse connection reference (assigned automatically) | `flows/README.md` | a Microsoft Dataverse connection; the connector policy allowing "Perform an unbound action" |
+| 7 | `07_flows.py` | 11 button flows and the Dataverse connection reference (assigned automatically) | `flows/README.md` | a Microsoft Dataverse connection; the connector policy allowing "Perform an unbound action" |
 | 10 | `10_agent.py` | 5 agent tools as Copilot Studio flows: requisition summary, pending decisions, create requisition, market research request, save market research (ADR 0008) | `cards/new-requisition.json` | the agent itself, by hand (`docs/build/05-teams-agent-cards.md`) |
-| 11 | `11_cards.py` | 5 decision card flows, the Teams connection reference (assigned automatically) and the `ta_CodeAppUrl` environment variable | `cards/*.json` | a Microsoft Teams connection; the code app pushed (`docs/build/07-code-app.md`) for the candidate card to open it |
+| 11 | `11_cards.py` | 6 card flows, the daily reminders, 5 app flows, the Teams connection reference (assigned automatically) and the `ta_CodeAppUrl` environment variable | `cards/*.json` | a Microsoft Teams connection; the code app pushed (`docs/build/07-code-app.md`) for the candidate card to open it |
 | 12 | `12_inbox.py` | Inbox intake (ADR 0007): `TA - Inbox intake` (every 5 minutes) and `TA - Inbox import`, and the Outlook connection reference `ta_outlook` (assigned automatically) | `docs/adr/0007-inbox-intake.md` | an Office 365 Outlook connection, signed in as the intake account |
 | 8 | `08_demo_data.py` | demo requisition (opened by `ta_Transition`), JD v1, candidates and their applications with resumes; after matching and a kit, two candidates in Interview and synthetic scorecards. `--demo-state` also runs the AI buttons and seeds the decisions in between (logged as demo data) | `evals/synthetic/output` | without `--demo-state`: the clicks, then rerun step 8 for scorecards |
 | | `build_env.py` | runs 0-6, 9, 7, 10, 11, 12, 8 in order, skips what needs a hand first, prints what is left | | |
@@ -51,7 +51,7 @@ prints what is in the environment when something needs adjusting.
 
 ## Deliberate shortcuts in the generated flows (POC)
 
-- Card comments are optional; the repost-with-validation loop in `cards/README.md` is not built.
+- Card comments are optional, except the reason for moving a candidate or closing an outcome; a click without it gets the not-recorded notice. Cards are not reposted.
 - A Status or Queue edited directly in the app bypasses `ta_Transition`; decisions made on cards do not (ADR 0002).
 - Demo resumes are seeded already parsed and redacted from the synthetic manifest (`Redaction version = seed-manifest`);
   resumes parsed by the flow are redacted by `ta_Redact` (`Redaction version = kernel-…`).

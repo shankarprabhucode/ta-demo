@@ -57,6 +57,19 @@ public sealed class TransitionPlugin : IPlugin
             return;
         }
 
+        try
+        {
+            Transitions.CheckActor(action, actorId.HasValue);
+            if (scope == Scope.Requisition && action == "LockCriteria")
+            {
+                Transitions.CheckLock(IsLocked(LatestCriteriaVersion(service, targetId)));
+            }
+        }
+        catch (TransitionNotAllowedException ex)
+        {
+            throw new InvalidPluginExecutionException(ex.Message, ex);
+        }
+
         var outcome = Apply(service, scope, targetId, action, requestedTo, actorId, source, comment, correlationId);
 
         context.OutputParameters["From"] = outcome.From;
@@ -79,8 +92,7 @@ public sealed class TransitionPlugin : IPlugin
 
         // The person who locked the latest criteria version is the actor of LockCriteria; the flow only records it.
         var latest = LatestCriteriaVersion(service, requisitionId);
-        var lockedStatus = latest?.GetAttributeValue<OptionSetValue>("ta_versionstatus");
-        var criteriaLocked = lockedStatus is not null && Choices.Label(Choices.VersionStatus, lockedStatus.Value) == "Locked";
+        var criteriaLocked = IsLocked(latest);
 
         IReadOnlyList<string> path;
         try
@@ -105,11 +117,26 @@ public sealed class TransitionPlugin : IPlugin
         {
             var isLock = step == "LockCriteria";
             var stepActor = isLock ? latest?.GetAttributeValue<EntityReference>("ta_lockedby")?.Id ?? actorId : actorId;
+            try
+            {
+                Transitions.CheckActor(step, stepActor.HasValue);
+            }
+            catch (TransitionNotAllowedException ex)
+            {
+                throw new InvalidPluginExecutionException(ex.Message, ex);
+            }
+
             var stepComment = isLock ? $"Criteria v{latest?.GetAttributeValue<int>("ta_version")} was locked by a person in the app." : comment;
             logId = Apply(service, Scope.Requisition, requisitionId, step, null, stepActor, source, stepComment, correlationId).LogId;
         }
 
         return new Outcome(from, path.Count == 0 ? from : target, logId);
+    }
+
+    private static bool IsLocked(Entity? version)
+    {
+        var status = version?.GetAttributeValue<OptionSetValue>("ta_versionstatus");
+        return status is not null && Choices.Label(Choices.VersionStatus, status.Value) == "Locked";
     }
 
     private static Entity? LatestCriteriaVersion(IOrganizationService service, Guid requisitionId)

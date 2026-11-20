@@ -99,6 +99,34 @@ describe('scorecards on an older kit', () => {
   it('counts it among the expected scorecards', () => {
     expect(ratingsCandidates(withOld()).find((c) => c.id === 'c1')).toMatchObject({ submitted: 2, expected: 4 });
   });
+
+  const submittedOld = (): RatingsData => {
+    const d = withOld();
+    d.scorecards[3] = { ...d.scorecards[3], submitted: true, submittedAt: '2026-11-06' };
+    d.criteria.push({ id: 'k1old', criteriaVersionId: 'cv1', text: 'kubernetes ', mustHave: true, ordinal: 1, includedInLock: true });
+    d.items.push(
+      { scorecardId: 's4', criterionId: 'k1old', rating: '3 Meets', evidenceHeard: 'Ran prod clusters' },
+      { scorecardId: 's4', criterionId: 'old', rating: '2 Partly meets', evidenceHeard: 'Some' },
+    );
+    return d;
+  };
+
+  it('shows a submitted older-kit rating on the same-named criterion of the shown kit', () => {
+    const grid = buildGrid(submittedOld(), 'c1');
+    const col = grid.columns.findIndex((c) => c.interviewer === 'Panel 4');
+    const kube = grid.rows.find((r) => r.criterion === 'Kubernetes')!;
+    expect(kube.cells[col]).toEqual({ rating: '3 Meets', evidenceHeard: 'Ran prod clusters' });
+  });
+
+  it('adds a row, flagged with its kit, for an older-kit criterion the shown kit does not have', () => {
+    const grid = buildGrid(submittedOld(), 'c1');
+    const col = grid.columns.findIndex((c) => c.interviewer === 'Panel 4');
+    const extra = grid.rows.find((r) => r.criterion === 'Old criterion')!;
+    expect(extra).toMatchObject({ onlyOnKit: 1, mustHave: true });
+    expect(extra.cells[col]).toEqual({ rating: '2 Partly meets', evidenceHeard: 'Some' });
+    expect(extra.cells.filter((c) => c?.rating)).toHaveLength(1);
+    expect(grid.rows.filter((r) => r.onlyOnKit === undefined).map((r) => r.criterion)).toEqual(['Kubernetes', 'Terraform', 'Go']);
+  });
 });
 
 describe('recordOutcome', () => {

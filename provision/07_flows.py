@@ -303,8 +303,16 @@ def next_version(list_action: str) -> str:
     return f"@add(coalesce({first(list_action, 'ta_version')}, 0), 1)"
 
 
-def finish(entity_set: str, record_id: str, title: str, summary_expr: str, extra: dict | None = None) -> list[tuple[str, dict]]:
-    """Last step on success and the catch step on failure, both clearing the call to action."""
+def finish(
+    entity_set: str, record_id: str, title: str, summary_expr: str, extra: dict | None = None, req_expr: str | None = None
+) -> list[tuple[str, dict]]:
+    """Last step on success and the catch steps on failure, both clearing the call to action. A failure also writes an
+    Activity log row of kind Error on the requisition (req_expr, a bare expression; the record itself when it is one),
+    so it shows on the case file and not only in Last run."""
+    if req_expr is None:
+        if entity_set != "ta_requisitions":
+            raise ValueError(f"finish on {entity_set} needs req_expr")
+        req_expr = record_id.removeprefix("@{").removesuffix("}")
     ok = {"ta_requestedaction": None, "ta_lastrun": f"{title}: {summary_expr} at {NOW}", **(extra or {})}
     # Only the failed steps, each as "<step>: <error> <details>", so Last run shows the cause, not every step's output.
     message = (
@@ -321,6 +329,25 @@ def finish(entity_set: str, record_id: str, title: str, summary_expr: str, extra
         ),
         ("Failed_messages", {**select("@body('Failed_steps')", message), "runAfter": {"Failed_steps": ["Succeeded"]}}),
         ("Catch", {**update_row(entity_set, record_id, err), "runAfter": {"Failed_messages": ["Succeeded"]}}),
+        (
+            "Log_error",
+            {
+                **create_row(
+                    "ta_activitylogs",
+                    {
+                        "ta_name": f"{title} FAILED at {NOW}",
+                        "ta_requisition@odata.bind": f"/ta_requisitions(@{{{req_expr}}})",
+                        "ta_kind": v("Log kind", "Error"),
+                        "ta_action": title,
+                        "ta_comment": f"@{{{err_expr}}}",
+                        "ta_source": v("Action source", "Flow"),
+                        "ta_occurredat": NOW,
+                        "ta_correlationid": "@{coalesce(triggerOutputs()?['body/ta_correlationid'], workflow()?['run']?['name'])}",
+                    },
+                ),
+                "runAfter": {"Failed_messages": ["Succeeded"]},
+            },
+        ),
     ]
 
 
@@ -774,7 +801,7 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
     try_actions = [
         *latest_criteria(must_have_only=True),
         ("Select_criteria_names", select("@outputs('List_criteria')?['body/value']", "@item()?['ta_name']")),
-        ("Compose_query", compose(query)),
+        ("Compose_built_query", compose(query)),
         # The newest research the assistant saved that has not been checked yet (Kept is set by ta_VerifyMarket).
         (
             "List_new_fetches",
@@ -789,6 +816,15 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
             REQ,
             "Build market brief",
             f"no answered web research to check yet. A Refetch still waiting for the assistant is built when its answer arrives; or ask TA OS assistant in Teams: Fetch market data for {REQ_CODE}",
+        ),
+        # The query the research answered, as stored on its fetch (rule 8); built again only for a fetch saved without
+        # one, or one cut at the column's 1000 characters.
+        (
+            "Compose_query",
+            compose(
+                f"@if(and(not(empty(coalesce({NEW_FETCH}?['ta_query'], ''))), less(length({NEW_FETCH}?['ta_query']), 1000)), "
+                f"json({NEW_FETCH}?['ta_query']), outputs('Compose_built_query'))"
+            ),
         ),
         ("Compose_reply", compose(f"@{{{NEW_FETCH}?['ta_researchtext']}}")),
         (
@@ -1039,7 +1075,7 @@ def flow_parse_resume(ocr_model_id: str) -> dict:
         "@{outputs('Redact')?['body/PlaceholderCount']} items (@{outputs('Redact')?['body/ParseStatus']})"
     )
     actions = {"Try": scope(try_actions)}
-    actions.update(dict(finish("ta_resumes", resume, "Parse resume", summary)))
+    actions.update(dict(finish("ta_resumes", resume, "Parse resume", summary, req_expr="triggerOutputs()?['body/_ta_requisition_value']")))
     return definition(row_trigger("ta_resume", "ta_requestedaction", "Parse resume"), actions)
 
 
@@ -1092,7 +1128,7 @@ def flow_auto_parse() -> dict:
         ),
     ]
     actions = {"Try": scope(steps)}
-    actions.update(dict(finish("ta_resumes", f"@{{{resume}}}", "Parse resume (automatic)", "")[1:]))
+    actions.update(dict(finish("ta_resumes", f"@{{{resume}}}", "Parse resume (automatic)", "", req_expr=req)[1:]))
     return definition(trigger, actions)
 
 

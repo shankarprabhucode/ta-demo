@@ -17,7 +17,7 @@
     { "type": "TextBlock", "text": "Evidence per criterion", "weight": "Bolder", "spacing": "Medium" },
     { "type": "TextBlock", "text": "${evidenceText}", "wrap": true },
     { "type": "TextBlock", "text": "Quotes are verbatim from the redacted resume and were checked in code (✓). A quote that could not be found is shown as Unclear. Nice-to-have verdicts are shown but do not affect the queue.", "wrap": true, "isSubtle": true, "spacing": "Medium" },
-    { "type": "Input.Text", "id": "reason", "placeholder": "Reason (required for Put on hold)", "isMultiline": true, "maxLength": 1000 },
+    { "type": "Input.Text", "id": "reason", "placeholder": "Reason (required)", "isMultiline": true, "maxLength": 1000 },
     { "type": "TextBlock", "text": "${validationMessage}", "color": "Attention", "wrap": true }
   ],
   "actions": [

@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install ruff jsonschema pyyaml
-      - run: ruff check evals scripts
-      - run: ruff format --check evals scripts
+      - run: ruff check evals scripts provision
+      - run: ruff format --check evals scripts provision
       - run: python scripts/validate_schemas.py
       - run: python evals/synthetic/generate.py --out /tmp/synth && test -f /tmp/synth/manifest.json

@@ -35,23 +35,26 @@ Shape of every flow:
   or Draft criteria versions Superseded. The kit binds only criterion, evidence and gap ids it gave the prompt.
 - **Finish:** writes a one-line summary to `Last run` and clears `Requested action`. Flows never write `Status` or
   `Queue`.
-- **Catch:** on any failure writes the error to `Last run` and clears `Requested action`, so the person sees what
-  happened on the row itself and can click again.
+- **Catch:** on any failure writes the error to `Last run`, clears `Requested action` and writes an Activity log row of
+  kind Error on the requisition, so the person sees what happened on the row and on the case file, and can click again.
 
 Versions: each flow reads the highest existing version number and writes the next one. The first click creates v1.
 
-## Human decisions (in the app, POC)
+## Human decisions
 
-- **Lock criteria:** the hiring manager reviews the proposed criteria, unticks `Included in lock` where needed, and
-  sets the criteria version's `Version status` to Locked.
-- **Acknowledge brief:** the recruiter sets the market brief to Acknowledged.
-- **Move to interview:** the recruiter sets the application `Queue` to Interview (or Hold with a comment in the
-  Activity log).
-- **Publish kit:** the hiring manager sets the kit to Published.
-- **Scorecards and outcome:** created in the app; filled in on the Teams scorecard card or in the app (ADR 0009); outcomes are Activity log rows of kind Outcome.
+Every decision is made by a person on its Teams card (step 11) or the same page in TA OS, never by editing a row:
+lock criteria, approve the optimized JD (app only), acknowledge the brief, move a candidate to Interview or Hold,
+publish the kit, submit a scorecard, record the outcome. The card and app flows run the same steps; status and queue
+change only through `ta_Transition`, which refuses a decision without the person (ActorId) and a lock without a locked
+criteria version. Each card click is checked against `schemas/card-payload.json` (Parse JSON). A click that cannot be
+recorded (the item moved on, the kernel refused, a required reason is missing, the payload does not match) changes
+nothing and the clicker gets `cards/not-recorded.json` saying why.
 
-The Teams cards in `cards/` are not generated in the POC; `docs/build/03-first-ai-flow.md` shows how to add the
-criteria-review card to the Extract criteria flow by hand.
+## Daily reminders
+
+| Flow | Trigger | Does |
+|---|---|---|
+| `TA - Daily reminders` (step 11) | Every day at 8:00 Eastern | For each Proposed criteria version, optimized JD and interview kit (to the primary hiring manager), Proposed market brief (to the primary recruiter) and Pending scorecard (to its interviewer) on a requisition that is not Closed: one `cards/reminder.json` notice in the Flow bot chat and a Reminder row in the Activity log. One kind failing does not stop the others. Outcomes are not chased; their card stays in the chat. |
 
 ## Scorecard card (ADR 0009)
 
@@ -73,7 +76,7 @@ It replaces `TA - Notify scorecard assigned` (a link-only notice), which step 11
 
 ## Kernel
 
-The flows call the three Custom APIs from step 9 with the Dataverse action **Perform an unbound action**. Power
+The flows call the four Custom APIs from step 9 (`ta_Redact`, `ta_Screen`, `ta_Transition`, `ta_VerifyMarket`) with the Dataverse action **Perform an unbound action**. Power
 Automate refuses to save a flow that calls a missing Custom API, so step 7 stops until step 9 has run.
 
 Re-running matching: `ta_Screen` retriages an application in an automatic queue (Strong evidence, Mixed, Unclear, Needs

@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Adaptive Card action payload",
+  "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself.",
   "type": "object",
   "required": [
     "cardId",
@@ -96,17 +97,6 @@
       "type": "string",
       "maxLength": 4000,
       "description": "Scorecard card: the interviewer's overall notes"
-    }
-  },
-  "patternProperties": {
-    "^rating_[0-9a-f-]{36}$": {
-      "type": "string",
-      "description": "Scorecard card: the Rating choice value for that criterion id, or empty"
-    },
-    "^evidence_[0-9a-f-]{36}$": {
-      "type": "string",
-      "maxLength": 2000,
-      "description": "Scorecard card: the evidence heard for that criterion id"
     }
   }
 }

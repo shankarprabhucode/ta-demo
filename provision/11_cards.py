@@ -18,8 +18,9 @@ queue moves, ta_Transition. A card whose artifact has moved on since it was post
 The recruiter is the requisition's Recruiter, else its Hiring manager, else its owner; the hiring manager likewise
 falls back to the owner. Cards name candidates by code only and never total or rank anything.
 
-POC shortcut: a comment or reason the card asks for is optional; an empty one is logged as "(no comment)". The
-README's repost-with-validationMessage loop is not built.
+A card's comment is optional and logged as "(no comment)" when empty, except where TA OS requires one: moving a candidate
+(Move to interview, Put on hold) and closing an outcome need a reason; without it nothing changes and the clicker gets
+the not-recorded notice. The README's repost-with-validationMessage loop is not built.
 
 Connections: the flows use the Dataverse reference from step 7 and a Teams reference, ta_teams, created here. A person
 creates a Microsoft Teams connection once and assigns it to "TA OS Teams" in the solution; until then the flows are
@@ -205,6 +206,8 @@ def not_recorded(name: str, what: str, why_expr: str) -> list[tuple[str, dict]]:
     ]
 
 
+NO_REASON = "'A reason is required, as in TA OS. Nothing moved; record the decision with its reason in TA OS.'"
+
 STALE = "'This card is out of date: the item changed after it was sent (a newer version, or a decision made in TA OS).'"
 
 
@@ -218,9 +221,19 @@ def people_steps(req_id: str, who: str) -> list[tuple[str, dict]]:
     ]
 
 
+def check_click() -> dict:
+    """Parse JSON of the click against schemas/card-payload.json, verbatim. A click that does not match fails the run, and
+    the clicker gets the not-recorded notice from with_catch."""
+    schema = json.loads((F.SCHEMAS / "card-payload.json").read_text())
+    schema.pop("$schema", None)
+    schema.pop("title", None)
+    return {"type": "ParseJson", "inputs": {"content": f"@{CLICK}", "schema": schema}}
+
+
 def after_click() -> list[tuple[str, dict]]:
     return [
         ("Post_card", post_card("first(outputs('Get_recipient')?['body/value'])?['domainname']")),
+        ("Check_click", check_click()),
         ("Get_actor", list_rows("systemusers", "azureactivedirectoryobjectid eq @{body('Post_card')?['responder']?['objectId']}", None, 1)),
     ]
 
@@ -332,6 +345,7 @@ def error_row(req_id: str, title: str, message_expr: str) -> dict:
             "ta_comment": "@{" + F.truncate(message_expr, 3900) + "}",
             "ta_source": v("Action source", "Flow"),
             "ta_occurredat": "@{utcNow()}",
+            "ta_correlationid": "@{coalesce(triggerOutputs()?['body/ta_correlationid'], workflow()?['run']?['name'])}",
         },
     )
 
@@ -427,7 +441,7 @@ def lock_steps(
             **update_row(
                 "ta_criteriaversions",
                 f"@{{{cv_id}}}",
-                {"ta_versionstatus": v("Version status", "Draft"), "ta_lockedat": None},
+                {"ta_versionstatus": v("Version status", "Draft"), "ta_lockedat": None, "ta_lockedby@odata.bind": None},
             ),
             "runAfter": {"Advance_status": ["Failed"]},
         },
@@ -1064,13 +1078,25 @@ def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
     }
 
     def move(action: str) -> list[tuple[str, dict]]:
-        # The kernel moves the queue first; the decision is logged only if it accepted the move.
-        return [
+        # The kernel moves the queue first; the decision is logged only if it accepted the move. A move needs a reason,
+        # as in the app; without one nothing moves and the clicker is told.
+        no_reason = {"and": [{"equals": [f"@empty(trim(coalesce({CLICK}?['reason'], '')))", True]}]}
+        steps = [
             (f"Transition_{action}", transition("Application", app_id, action, None, comment_of("reason"))),
             (
                 f"Log_{action}",
                 log_row(req_id, "Decision", f"'{action}'", "Evidence version", ev_id, version, comment_of("reason"), app_id),
             ),
+        ]
+        return [
+            (
+                f"If_{action}_reason",
+                condition(
+                    no_reason,
+                    not_recorded(f"reason_{action}", "Your decision was not recorded", NO_REASON),
+                    steps,
+                ),
+            )
         ]
 
     screened = "or(" + ", ".join(f"equals({T('ta_queue')}, {v('Queue', q)})" for q in SCREENED) + ")"
@@ -1332,6 +1358,7 @@ def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
                 f"{interviewer}?['domainname']", "Received. TA OS is saving your scorecard; if anything is missing, you will get a message."
             ),
         ),
+        ("Check_click", check_click()),
         ("Get_actor", list_rows("systemusers", "azureactivedirectoryobjectid eq @{body('Post_card')?['responder']?['objectId']}", None, 1)),
         ("Get_scorecard_now", list_rows("ta_scorecards", f"ta_scorecardid eq @{{{card_id}}}", None, 1)),
         ("Select_problems", select("@outputs('List_criteria')?['body/value']", problem)),
@@ -1490,7 +1517,14 @@ def flow_record_outcome(app_url: str) -> dict:
     post = [
         ("Compose_card", compose(card("record-outcome", values))),
         *after_click(),
-        *outcome_steps(req_id, app_id, kit_id, kit_version, decision, comment_of("reason"), "Card"),
+        (
+            "If_close_reason",
+            condition(
+                {"and": [{"equals": [f"@{decision}", "Close"]}, {"equals": [f"@empty(trim(coalesce({CLICK}?['reason'], '')))", True]}]},
+                not_recorded("reason", "Your outcome was not recorded", NO_REASON),
+                outcome_steps(req_id, app_id, kit_id, kit_version, decision, comment_of("reason"), "Card"),
+            ),
+        ),
     ]
     # One outcome card per application and kit, without queueing runs (each waits for days on its card): a run writes a
     # marker row, then posts only if its marker is the earliest. Two scorecards submitted together, or a re-submitted
@@ -1624,6 +1658,98 @@ def code_app_setting(dv: Dataverse, new_url: str | None) -> str | None:
     return url or None
 
 
+# What the daily reminder looks for: (key, table, filter, who, what). who is "manager", "recruiter" or "interviewer".
+PROPOSED = f"ta_versionstatus eq {v('Version status', 'Proposed')}"
+PENDING = [
+    ("criteria", "ta_criteriaversions", PROPOSED, "manager", "criteria v{n} to lock or send back"),
+    ("jd", "ta_jdversions", PROPOSED, "manager", "optimized JD v{n} to approve"),
+    ("brief", "ta_marketbriefs", PROPOSED, "recruiter", "market brief v{n} to acknowledge"),
+    ("kit", "ta_interviewkits", PROPOSED, "manager", "interview kit v{n} to publish"),
+    ("scorecard", "ta_scorecards", "ta_scorecardstatus eq 'Pending'", "interviewer", "your scorecard to submit"),
+]
+REMINDER_HOUR = 8
+REMINDER_ZONE = "Eastern Standard Time"
+
+
+def flow_daily_reminders(app_url: str, code_app: str | None = None) -> dict:
+    """Once a day, one Teams notice per pending decision to the person it waits on (CLAUDE.md, Supervisor; ADR 0006:
+    the primary hiring manager or recruiter, or the scorecard's interviewer), and a Reminder row in the Activity log.
+    Requisitions that are Closed are skipped. Outcomes are not chased: the outcome card stays in the chat."""
+    branches = []
+    for key, table, filter_, who, what in PENDING:
+        each = f"items('For_each_{key}')"
+        req = f"first(outputs('Get_requisition_{key}')?['body/value'])"
+        manager = f"coalesce({req}?['_ta_hiringmanager_value'], {req}?['_ownerid_value'])"
+        person = {
+            "manager": manager,
+            "recruiter": f"coalesce({req}?['_ta_recruiter_value'], {manager})",
+            "interviewer": f"{each}?['_ta_interviewer_value']",
+        }[who]
+        req_id = f"{each}?['_ta_requisition_value']"
+        url = f"concat('{code_app}?reqId=', {req_id})" if code_app else record_url(app_url, "ta_requisition", req_id)
+        text = what.replace("{n}", "', string(" + each + "?['ta_version']), '")
+        values = {
+            "reqCode": f"{req}?['ta_requisitioncode']",
+            "roleTitle": f"{req}?['ta_name']",
+            "what": f"concat('{text}')",
+            "since": f"formatDateTime({each}?['modifiedon'], 'd MMM')",
+            "url": url,
+        }
+        recipient = f"first(outputs('Get_recipient_{key}')?['body/value'])?['domainname']"
+        remind = [
+            ("Get_recipient_" + key, list_rows("systemusers", f"systemuserid eq @{{{person}}}", None, 1)),
+            ("Compose_" + key, compose(card("reminder", values))),
+            ("Post_" + key, post_notice(recipient, "Compose_" + key)),
+            (
+                "Log_" + key,
+                create_row(
+                    "ta_activitylogs",
+                    {
+                        "ta_name": f"@{{concat('Reminder: ', {values['what']})}}",
+                        "ta_requisition@odata.bind": f"/ta_requisitions(@{{{req_id}}})",
+                        "ta_kind": v("Log kind", "Reminder"),
+                        "ta_action": "Reminder",
+                        "ta_comment": f"@{{concat('Sent to ', {recipient})}}",
+                        "ta_source": v("Action source", "Flow"),
+                        "ta_occurredat": "@{utcNow()}",
+                        "ta_correlationid": f"@{{coalesce({req}?['ta_correlationid'], workflow()?['run']?['name'])}}",
+                    },
+                ),
+            ),
+        ]
+        open_req = {
+            "and": [
+                {"not": {"equals": [f"@{req}?['ta_status']", v("Requisition status", "Closed")]}},
+                {"not": {"equals": [f"@empty({person})", True]}},
+            ]
+        }
+        branches += [
+            ("List_" + key, list_rows(table, filter_)),
+            (
+                "For_each_" + key,
+                F.foreach(
+                    f"@outputs('List_{key}')?['body/value']",
+                    [
+                        ("Get_requisition_" + key, list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+                        ("If_open_" + key, condition(open_req, remind)),
+                    ],
+                ),
+            ),
+        ]
+    trigger = {
+        "type": "Recurrence",
+        "recurrence": {"frequency": "Day", "interval": 1, "schedule": {"hours": [str(REMINDER_HOUR)]}, "timeZone": REMINDER_ZONE},
+    }
+    actions = F.seq(branches)
+    # One person's failed notice does not stop the reminders of the other kinds.
+    for key, *_ in PENDING[1:]:
+        prev = next(iter(actions["List_" + key]["runAfter"]))
+        actions["List_" + key]["runAfter"] = {prev: ["Succeeded", "Failed"]}
+    defn = definition(trigger, actions)
+    defn["triggers"] = {"Every_morning": defn["triggers"].pop("When_a_row_is_changed")}
+    return defn
+
+
 def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str, dict]]:
     return [
         (
@@ -1651,6 +1777,11 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
             "TA - Card record outcome",
             f"{OUTCOME_AFTER} scorecards submitted -> card to the hiring manager: record the outcome",
             flow_record_outcome(app_url),
+        ),
+        (
+            "TA - Daily reminders",
+            f"Every day at {REMINDER_HOUR}:00 ({REMINDER_ZONE}) -> a reminder to each person a decision waits on",
+            flow_daily_reminders(app_url, code_app),
         ),
     ]
 
@@ -1723,7 +1854,7 @@ def main() -> None:
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
     print(
-        "6 card flows: criteria review, market brief, candidate evidence, kit ready, scorecard, record outcome; 5 app flows: criteria decision, record outcome, kit decision, brief acknowledge, JD decision"
+        "6 card flows: criteria review, market brief, candidate evidence, kit ready, scorecard, record outcome; the daily reminders; 5 app flows: criteria decision, record outcome, kit decision, brief acknowledge, JD decision"
     )
     if args.write_only:
         for name, description, build in APP_FLOWS:

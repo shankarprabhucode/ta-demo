@@ -159,6 +159,30 @@ public static class Transitions
         return requestedTo;
     }
 
+    /// <summary>Actions that record a person's decision. ta_Transition refuses them without an actor (rule 3).</summary>
+    public static readonly IReadOnlyList<string> HumanActions = new[]
+    {
+        "LockCriteria", "RequestChanges", "MoveToInterview", "PutOnHold", "ReturnToReview", "CloseRequisition", "MarkReviewed",
+    };
+
+    /// <summary>Throws when <paramref name="action"/> is a person's decision and no person is named.</summary>
+    public static void CheckActor(string action, bool hasActor)
+    {
+        if (!hasActor && HumanActions.Contains(action, StringComparer.Ordinal))
+        {
+            throw new TransitionNotAllowedException($"{action} records a person's decision and needs the person (ActorId).");
+        }
+    }
+
+    /// <summary>LockCriteria only records a lock a person made: the latest criteria version must already be Locked.</summary>
+    public static void CheckLock(bool criteriaLocked)
+    {
+        if (!criteriaLocked)
+        {
+            throw new TransitionNotAllowedException("The criteria are not locked yet: lock the latest criteria version first.");
+        }
+    }
+
     /// <summary>
     /// Invite's preconditions beyond the video interview's own status: only a shortlisted application (Interview queue)
     /// on a requisition that is interviewing. Throws <see cref="TransitionNotAllowedException"/> otherwise.

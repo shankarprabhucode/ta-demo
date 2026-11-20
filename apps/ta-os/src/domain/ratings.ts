@@ -64,6 +64,8 @@ export interface GridRow {
   cells: (GridCell | null)[];
   /** Submitted ratings two or more levels apart: a prompt for the panel to talk, not a figure. */
   discuss: boolean;
+  /** Set on a criterion only an older kit's scorecard rated: that kit's version. */
+  onlyOnKit?: number;
 }
 
 export interface Grid {
@@ -91,14 +93,31 @@ export function buildGrid(data: RatingsData, applicationId: string): Grid {
   const criteria = data.criteria
     .filter((c) => kit?.criteriaVersionId && c.criteriaVersionId === kit.criteriaVersionId && c.includedInLock)
     .sort((a, b) => Number(b.mustHave) - Number(a.mustHave) || a.ordinal - b.ordinal);
-  const rows = criteria.map((c) => {
+  // A scorecard on another kit rated that kit's criteria: its rating shows on the shown kit's criterion of the same
+  // name, and a criterion the shown kit lacks gets a row of its own, so a submitted rating is never hidden.
+  const byId = new Map(data.criteria.map((c) => [c.id, c]));
+  const key = (text: string) => text.trim().toLowerCase();
+  const itemFor = (scorecardId: string, criterionId: string, text: string) =>
+    data.items.find((i) => i.scorecardId === scorecardId && i.criterionId === criterionId) ??
+    data.items.find((i) => i.scorecardId === scorecardId && i.criterionId !== criterionId && key((i.criterionId && byId.get(i.criterionId)?.text) || '') === key(text));
+  const row = (criterionId: string, text: string, mustHave: boolean, onlyOnKit?: number): GridRow => {
     const cells = cards.map((s) => {
       if (!s.submitted) return null;
-      const item = data.items.find((i) => i.scorecardId === s.id && i.criterionId === c.id);
+      const item = itemFor(s.id, criterionId, text);
       return item ? { rating: item.rating, evidenceHeard: item.evidenceHeard } : { rating: null, evidenceHeard: null };
     });
-    return { criterionId: c.id, criterion: c.text, mustHave: c.mustHave, cells, discuss: apart(cells.map((x) => x?.rating ?? null)) };
-  });
+    return { criterionId, criterion: text, mustHave, cells, discuss: apart(cells.map((x) => x?.rating ?? null)), ...(onlyOnKit === undefined ? {} : { onlyOnKit }) };
+  };
+  const rows = criteria.map((c) => row(c.id, c.text, c.mustHave));
+  const shown = new Set(criteria.map((c) => key(c.text)));
+  for (const s of cards.filter((x) => x.submitted && kit && x.kitId !== kit.id)) {
+    for (const item of data.items.filter((i) => i.scorecardId === s.id)) {
+      const c = item.criterionId ? byId.get(item.criterionId) : undefined;
+      if (!c || shown.has(key(c.text))) continue;
+      shown.add(key(c.text));
+      rows.push(row(c.id, c.text, c.mustHave, s.kitId ? kits.get(s.kitId)?.version : undefined));
+    }
+  }
   return { kit, columns, rows };
 }
 

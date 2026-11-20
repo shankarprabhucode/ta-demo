@@ -41,7 +41,7 @@ Every `Action.Submit` carries `cardId`, `reqId`, `artifact`, `artifactId`, `vers
 | `SubmitScorecard` | Scorecard items (rating, evidence), notes, status Submitted; Activity log Decision |
 | `RecordOutcome` | Activity log Outcome with decision and reason |
 
-If a required comment or reason is missing, the flow reposts the card with `validationMessage` filled and waits again.
+If a required reason is missing (moving a candidate, closing an outcome), nothing changes and the flow sends `not-recorded.json` saying why; the card is not reposted. `reminder.json` is the daily reminder notice (`TA - Daily reminders`).
 
 ## Rendering rules
 

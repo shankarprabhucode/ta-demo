@@ -89,6 +89,9 @@ public static class MarketVerifier
     // A number with optional thousands separators and decimals, then an optional k/M (not the start of a word) or %.
     private static readonly Regex Number = new(@"(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(?:([kKmM])(?![A-Za-z])|(%))?", RegexOptions.Compiled);
 
+    // A web address in the reply, up to whitespace or a closing bracket or quote.
+    private static readonly Regex Link = new(@"https?://[^\s<>""')\]|]+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     public static IReadOnlyList<MarketCheck> Verify(string reply, IEnumerable<MarketPointCandidate> points)
     {
         var text = QuoteVerifier.Normalize(reply ?? string.Empty);
@@ -182,7 +185,8 @@ public static class MarketVerifier
             return "source link is not a web address";
         }
 
-        return lower.Contains(url) ? null : "source link not in the agent's reply";
+        // The whole link, not a prefix of a longer one: "https://example.com" is not "https://example.com/salaries".
+        return Link.Matches(lower).Cast<Match>().Any(m => Url(m.Value) == url) ? null : "source link not in the agent's reply";
     }
 
     /// <summary>Within half a percent: the same figure, however the source rounded or wrote it.</summary>

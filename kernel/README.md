@@ -5,7 +5,7 @@ Three projects, one solution.
 | Project | Target | What |
 |---|---|---|
 | `TA.Kernel` | netstandard2.0 | Pure logic, no Dataverse reference: `Transitions`, `QuoteVerifier`, `Screen`, `Redactor` |
-| `TA.Kernel.Plugins` | net462 | Thin `IPlugin` wrappers for the three Custom APIs; the kernel source is compiled in, so it is one DLL |
+| `TA.Kernel.Plugins` | net462 | Thin `IPlugin` wrappers for the four Custom APIs; the kernel source is compiled in, so it is one DLL |
 | `TA.Kernel.Tests` | net8.0 | xUnit tests, plus the redaction recall test over `evals/synthetic/output` |
 
 ```

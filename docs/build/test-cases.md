@@ -33,7 +33,10 @@ Tick each one. Where a test fails, note what you saw next to it.
 - [ ] Criteria versions subgrid shows `REQ-0001 criteria v1`, status Proposed, with one Criterion row per item, types and flags filled.
 - [ ] Activity log has a Transition row `SubmitCriteria`, Draft → Criteria review, Source Flow.
 - [ ] The hiring manager's Teams chat with Flow bot shows the criteria-review card: requisition code, counts, must-have and nice-to-have lists, flagged section with two entries.
-- [ ] Click **Request changes** with an empty comment: the card is reposted with "comment required" (if you built the validation) or the flow logs the decision with an empty comment (if not). Note which.
+- [ ] Click **Request changes** with an empty comment: the decision is logged with "(no comment)".
+- [ ] On a candidate card, click **Move to interview** or **Put on hold** with no reason: the queue does not change and the Flow bot sends "Your decision was not recorded" asking for a reason.
+- [ ] Click a card whose item already moved on (an older criteria card after a new version): it says "Received", then the Flow bot sends "Your decision was not recorded" with the reason.
+- [ ] Next morning after 8:00 Eastern, each person with a pending decision has a reminder in the Flow bot chat and the requisition's Activity tab shows a Reminder row.
 - [ ] Click **Request changes** with a comment: status goes back to Draft; Activity log has a Decision row `RequestChanges` with the comment.
 - [ ] Edit one criterion in the app (fix the "digital native" text, or untick Included in lock), add a fresh JD version row to re-run, then click **Lock criteria** on the new card.
 - [ ] Status is Criteria locked, criteria version is Locked, Requisition's Current criteria version points to it, Activity log has `LockCriteria`.

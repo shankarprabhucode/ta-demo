@@ -76,6 +76,16 @@ public class MarketVerifierTests
         Assert.Equal("source link is not a web address", One(Point(url: "salaries.example.com/data-engineer-toronto")).Reason);
     }
 
+    [Theory]
+    [InlineData("https://salaries.example.com")]
+    [InlineData("https://salaries.example.com/data-engineer")]
+    [InlineData("https://jobs.example.org/report")]
+    [InlineData("https://example.com")]
+    public void Drops_a_link_that_is_only_part_of_a_link_in_the_reply(string url)
+    {
+        Assert.Equal("source link not in the agent's reply", One(Point(url: url)).Reason);
+    }
+
     [Fact]
     public void Accepts_a_link_with_a_trailing_slash_or_different_letter_case()
     {

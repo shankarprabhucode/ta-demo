@@ -61,8 +61,20 @@ public sealed class ScreenPlugin : IPlugin
         versionUpdate["ta_verifierversion"] = KernelVersion.Value;
         service.Update(versionUpdate);
 
-        var application = service.Retrieve("ta_application", applicationRef.Id, new ColumnSet("ta_queue"));
+        var application = service.Retrieve("ta_application", applicationRef.Id, new ColumnSet("ta_queue", "ta_currentevidenceversion"));
         var currentQueue = application.GetAttributeValue<OptionSetValue>("ta_queue") is { } q ? Choices.Label(Choices.Queue, q.Value) : string.Empty;
+
+        // A retried or late run on older evidence leaves the newer current version and its queue alone.
+        var current = application.GetAttributeValue<EntityReference>("ta_currentevidenceversion");
+        var currentVersion = current is null || current.Id == versionId
+            ? (int?)null
+            : service.Retrieve("ta_evidenceversion", current.Id, new ColumnSet("ta_version")).GetAttributeValue<int>("ta_version");
+        if (!Screen.MayBecomeCurrent(version.GetAttributeValue<int>("ta_version"), currentVersion))
+        {
+            context.OutputParameters["Queue"] = currentQueue;
+            context.OutputParameters["Reason"] = $"{result.Reason}; not applied: evidence v{currentVersion} is newer and stays current";
+            return;
+        }
 
         var applicationUpdate = new Entity("ta_application", applicationRef.Id);
         applicationUpdate["ta_currentevidenceversion"] = new EntityReference("ta_evidenceversion", versionId);

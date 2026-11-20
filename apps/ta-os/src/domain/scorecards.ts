@@ -32,6 +32,22 @@ export function initialEntries(sections: ScorecardSection[], saved: ScorecardEnt
   );
 }
 
+/**
+ * The entries after a reload that follows a save. Rows come from the server (they carry the item ids a later save
+ * updates), except an entry the person changed while the save ran: that keeps what they typed, with the server's id.
+ * `sent` is what the save wrote; null when the reload follows no save of this scorecard.
+ */
+export function mergeAfterSave(server: ScorecardEntry[], local: ScorecardEntry[], sent: ScorecardEntry[] | null): ScorecardEntry[] {
+  if (!sent) return server;
+  return server.map((s) => {
+    const mine = local.find((e) => e.criterionId === s.criterionId);
+    const wrote = sent.find((e) => e.criterionId === s.criterionId);
+    if (!mine) return s;
+    const changed = !wrote || mine.rating !== wrote.rating || mine.evidenceHeard !== wrote.evidenceHeard;
+    return changed ? { ...mine, itemId: s.itemId ?? mine.itemId } : s;
+  });
+}
+
 /** What stops a submit: an unrated must-have, or a rating without the evidence heard. Empty means it may be submitted. */
 export function submitProblems(sections: ScorecardSection[], entries: ScorecardEntry[]): string[] {
   const problems: string[] = [];

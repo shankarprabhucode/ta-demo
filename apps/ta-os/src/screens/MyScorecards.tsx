@@ -18,7 +18,7 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DecisionBar } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import { Chip, PriorityChip, type ChipKind } from '../components/ui/Chip';
@@ -28,7 +28,7 @@ import type { Rating, Rubric, ScorecardContent, ScorecardDetail, ScorecardEntry,
 import { RATINGS } from '../data/types';
 import { RATING_WORD, formatDue, formatWhen } from '../domain/format';
 import { shortLabel } from '../domain/screening';
-import { initialEntries, saveScorecard, scorecardSections, submitProblems } from '../domain/scorecards';
+import { initialEntries, mergeAfterSave, saveScorecard, scorecardSections, submitProblems } from '../domain/scorecards';
 
 const useStyles = makeStyles({
   head: { display: 'flex', alignItems: 'flex-end', gap: tokens.spacingHorizontalL, flexWrap: 'wrap' },
@@ -106,6 +106,8 @@ export function MyScorecards({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
+  // What the last save wrote, so the reload after it keeps anything typed while it ran.
+  const sent = useRef<{ cardId: string; entries: ScorecardEntry[]; notes: string } | null>(null);
 
   useEffect(() => {
     if (!actorId) return;
@@ -134,8 +136,11 @@ export function MyScorecards({
       .then((c) => {
         if (cancelled) return;
         setContent(c);
-        setEntries(initialEntries(scorecardSections(c, card.applicationId), c.entries));
-        setNotes(card.overallNotes ?? '');
+        const wrote = sent.current?.cardId === card.id ? sent.current : null;
+        sent.current = null;
+        const server = initialEntries(scorecardSections(c, card.applicationId), c.entries);
+        setEntries((local) => mergeAfterSave(server, local, wrote?.entries ?? null));
+        setNotes((local) => (wrote && local !== wrote.notes ? local : (card.overallNotes ?? '')));
       })
       .catch((e: unknown) => !cancelled && setMessage({ intent: 'error', text: errorText(e) }));
     return () => {
@@ -171,12 +176,14 @@ export function MyScorecards({
     setBusy(true);
     setMessage(null);
     try {
+      sent.current = { cardId: card.id, entries, notes };
       await saveScorecard(data, { requisitionId, card, sections, entries, overallNotes: notes, submit });
       setMessage({ intent: 'success', text: submit ? `Scorecard for ${card.candidateCode} submitted.` : 'Draft saved.' });
       if (!submit) setSavedAt(new Date().toISOString());
       setConfirming(false);
       setLoads((n) => n + 1);
     } catch (e) {
+      sent.current = null;
       setConfirming(false);
       setMessage({ intent: 'error', text: errorText(e) });
     } finally {

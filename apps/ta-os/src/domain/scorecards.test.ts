@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { KitQuestionRow, ScorecardContent, ScorecardDataSource, ScorecardDetail, ScorecardRow } from '../data/types';
+import type { KitQuestionRow, ScorecardContent, ScorecardDataSource, ScorecardDetail, ScorecardEntry, ScorecardRow } from '../data/types';
 import {
+  mergeAfterSave,
   AssignRefusedError,
   canRemove,
   checkAssign,
@@ -139,5 +140,30 @@ describe('assigning interviewers', () => {
   it('removes only pending scorecards', () => {
     expect(canRemove(existing[0])).toBe(false);
     expect(canRemove(existing[1])).toBe(true);
+  });
+});
+
+describe('mergeAfterSave', () => {
+  const e = (criterionId: string, itemId: string | null, rating: ScorecardEntry['rating'], evidenceHeard: string): ScorecardEntry => ({
+    criterionId,
+    itemId,
+    rating,
+    evidenceHeard,
+  });
+
+  it('takes the server rows, with their new item ids, when nothing changed during the save', () => {
+    const sent = [e('k1', null, '3 Meets', 'Ran clusters')];
+    expect(mergeAfterSave([e('k1', 'i1', '3 Meets', 'Ran clusters')], sent, sent)).toEqual([e('k1', 'i1', '3 Meets', 'Ran clusters')]);
+  });
+
+  it('keeps what the person typed while the save ran, with the server id', () => {
+    const sent = [e('k1', null, '3 Meets', 'Ran'), e('k2', null, null, '')];
+    const local = [e('k1', null, '3 Meets', 'Ran clusters in prod'), e('k2', null, '2 Partly meets', '')];
+    const server = [e('k1', 'i1', '3 Meets', 'Ran'), e('k2', null, null, '')];
+    expect(mergeAfterSave(server, local, sent)).toEqual([e('k1', 'i1', '3 Meets', 'Ran clusters in prod'), e('k2', null, '2 Partly meets', '')]);
+  });
+
+  it('takes the server rows on a reload that follows no save', () => {
+    expect(mergeAfterSave([e('k1', 'i1', '4 Exceeds', 'x')], [e('k1', null, null, '')], null)).toEqual([e('k1', 'i1', '4 Exceeds', 'x')]);
   });
 });
