@@ -44,6 +44,7 @@ blocks the Dataverse action flows use to call Custom APIs until it is allowed fo
   sixth decision card: it carries no submit action, and ratings are entered only in the app. Filling the scorecard on
   the card was considered and rejected: no drafts, the rubric would be cut to fit the card size limit, the
   evidence-for-every-rating rule could not be checked on the card, and the rating rules would exist in two places.
+  Superseded 2026-11-19 by ADR 0009: interviewers now fill the scorecard on a Teams card.
 - **Connector policy.** The environment's own Advanced Connector Policy allows Dataverse "Perform an unbound action"
   and "Perform a bound action". The environment is kept out of the Microsoft-managed Default Environment Group.
 

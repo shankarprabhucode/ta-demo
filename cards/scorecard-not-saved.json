@@ -4,15 +4,9 @@
   "version": "1.4",
   "body": [
     { "type": "TextBlock", "text": "${reqCode} · ${roleTitle}", "isSubtle": true, "wrap": true },
-    { "type": "TextBlock", "text": "You are on the interview panel for ${candidateCode}", "size": "Large", "weight": "Bolder", "wrap": true },
-    {
-      "type": "FactSet",
-      "facts": [
-        { "title": "Interview kit", "value": "v${kitVersion}" },
-        { "title": "Scorecard due", "value": "${dueText}" }
-      ]
-    },
-    { "type": "TextBlock", "text": "After the interview, rate each criterion against the kit's rubric and note the evidence you heard. Your ratings stay your own until you submit.", "wrap": true, "spacing": "Medium" }
+    { "type": "TextBlock", "text": "Your scorecard for ${candidateCode} was not saved", "size": "Large", "weight": "Bolder", "color": "Attention", "wrap": true },
+    { "type": "TextBlock", "text": "${problems}", "wrap": true },
+    { "type": "TextBlock", "text": "Nothing was written. Open the scorecard in TA OS to finish it; your ratings there are still your own until you submit.", "wrap": true, "spacing": "Medium" }
   ],
   "actions": [
     { "type": "Action.OpenUrl", "title": "Open my scorecard", "url": "${scorecardUrl}" }

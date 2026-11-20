@@ -115,6 +115,7 @@ With the card flows on, click through REQ-1000 in the app:
 | Build market brief | Market brief v<N> | Acknowledge | brief Acknowledged |
 | Run matching | one evidence card per screened candidate | Move to interview / Put on hold | candidate queue; Decision + Transition rows |
 | Build interview kit | Interview kit v<N> drafted | Publish kit | kit Published |
-| (two scorecards submitted) | Record outcome | Proceed / Hold / Close | Activity log Outcome row |
+| Add an interviewer on a candidate's Ratings tab | Scorecard for C-<code> (to the interviewer) | Rate each criterion, add evidence, Submit scorecard | scorecard Submitted; Activity log Decision row |
+| (two scorecards submitted, on the card or in the app) | Record outcome | Proceed / Hold / Close | Activity log Outcome row |
 
 A card clicked after its artifact moved on (locked in the app, newer evidence) changes nothing.

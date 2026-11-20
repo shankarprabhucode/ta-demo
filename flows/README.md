@@ -48,16 +48,18 @@ Versions: each flow reads the highest existing version number and writes the nex
 - **Move to interview:** the recruiter sets the application `Queue` to Interview (or Hold with a comment in the
   Activity log).
 - **Publish kit:** the hiring manager sets the kit to Published.
-- **Scorecards and outcome:** created and filled in the app; outcomes are Activity log rows of kind Outcome.
+- **Scorecards and outcome:** created in the app; filled in on the Teams scorecard card or in the app (ADR 0009); outcomes are Activity log rows of kind Outcome.
 
 The Teams cards in `cards/` are not generated in the POC; `docs/build/03-first-ai-flow.md` shows how to add the
 criteria-review card to the Extract criteria flow by hand.
 
-## Notices
+## Scorecard card (ADR 0009)
 
 | Flow | Trigger | Does |
 |---|---|---|
-| `TA - Notify scorecard assigned` (step 11) | Scorecard created with Scorecard status Pending and an interviewer | Posts `cards/scorecard-assigned.json` to the interviewer (Flow bot, no wait) with a link to the scorecard on My scorecards. Writes nothing; a failure is an Error row on the requisition. |
+| `TA - Card scorecard` (step 11) | Scorecard created (or set back) with Scorecard status Pending and an interviewer | Posts `cards/scorecard.json` to the interviewer and waits: one block per criterion of the kit's criteria version (rubric meets line, questions and this candidate's probes behind a toggle, Rating, Evidence heard), then Overall notes. On submit it re-reads the scorecard: if it is no longer Pending with the same interviewer, or a must-have is unrated, or a rating has no evidence, it writes nothing and posts `cards/scorecard-not-saved.json` naming why. Otherwise it creates or updates one Scorecard item per criterion, sets Overall notes, Submitted and Submitted at, and logs a Decision row (`SubmitScorecard`, source Card, actor = the responder). Submitted fires `TA - Card record outcome`. Idempotency key: the scorecard id and its Pending status. The two rules are also in the app (`apps/ta-os/src/domain/scorecards.ts`, `submitProblems`): change both together. A failure is an Error row on the requisition. |
+
+It replaces `TA - Notify scorecard assigned` (a link-only notice), which step 11 turns off.
 
 ## Called by the code app
 

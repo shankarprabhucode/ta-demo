@@ -1,4 +1,4 @@
-"""Step 11: the five decision cards, one Power Automate flow each, posted in Teams by the Flow bot.
+"""Step 11: the six Teams cards, one Power Automate flow each, posted by the Flow bot: five decisions and the scorecard.
 
 Each flow fires on a Dataverse change, posts the card from cards/<name>.json ("Post adaptive card and wait for a
 response", Chat with Flow bot) to one person, and on the click records the decision: an Activity log row of kind
@@ -11,6 +11,8 @@ queue moves, ta_Transition. A card whose artifact has moved on since it was post
   market-brief         market brief becomes Proposed                     recruiter     Acknowledge (brief Acknowledged)
   candidate-evidence   ta_Screen puts an application in a screened queue recruiter     Move to interview | Put on hold
   kit-ready            interview kit becomes Proposed                    hiring mgr    Publish | Request changes
+  scorecard            a pending scorecard with an interviewer           interviewer   Submit scorecard (ratings, evidence,
+                                                                                       notes; ADR 0009)
   record-outcome       an application's OUTCOME_AFTER-th scorecard is in hiring mgr    Proceed | Hold | Close (Outcome row)
 
 The recruiter is the requisition's Recruiter, else its Hiring manager, else its owner; the hiring manager likewise
@@ -33,8 +35,8 @@ The candidate card's Open button goes to the screening screen of the TA OS code 
 open when the environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the application form in the
 model-driven app.
 Likewise the criteria card's Edit button, the kit card's and the brief card's Open buttons open the code app's
-Criteria, Interview kit and Market screens, and the scorecard notice ("TA - Notify scorecard assigned", a card without a decision, posted when a
-pending scorecard is created) opens the interviewer's scorecard on My scorecards.
+Criteria, Interview kit and Market screens, and the scorecard card's Open in TA OS opens the interviewer's scorecard on
+My scorecards, where drafts are. "TA - Notify scorecard assigned", the link-only notice it replaces, is turned off.
 `--code-app-url <url>` stores it (the URL `pa app push` prints, without its query string).
 
 Usage: python provision/11_cards.py --env-url https://<org>.crm.dynamics.com [--write-only] [--code-app-url <url>]
@@ -154,7 +156,7 @@ def card(name: str, values: dict[str, str], raw: frozenset[str] = frozenset()) -
     return filled
 
 
-def post_card(recipient_upn: str) -> dict:
+def post_card(recipient_upn: str, update_message: str = "Thanks. Your decision is recorded in TA OS.") -> dict:
     return {
         "type": "OpenApiConnectionWebhook",
         "inputs": {
@@ -164,14 +166,14 @@ def post_card(recipient_upn: str) -> dict:
                 "location": "Chat with Flow bot",
                 "body/body/recipient/to": f"@{{{recipient_upn}}};",
                 "body/body/messageBody": "@{string(outputs('Compose_card'))}",
-                "body/body/updateMessage": "Thanks. Your decision is recorded in TA OS.",
+                "body/body/updateMessage": update_message,
             },
             "authentication": "@parameters('$authentication')",
         },
     }
 
 
-def post_notice(recipient_upn: str) -> dict:
+def post_notice(recipient_upn: str, compose_step: str = "Compose_card") -> dict:
     """Post a card to one person without waiting: a notice with a link, not a decision."""
     return {
         "type": "OpenApiConnection",
@@ -181,7 +183,7 @@ def post_notice(recipient_upn: str) -> dict:
                 "poster": "Flow bot",
                 "location": "Chat with Flow bot",
                 "body/recipient": f"@{{{recipient_upn}}};",
-                "body/messageBody": "@{string(outputs('Compose_card'))}",
+                "body/messageBody": f"@{{string(outputs('{compose_step}'))}}",
             },
             "authentication": "@parameters('$authentication')",
         },
@@ -1064,38 +1066,260 @@ def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
     return definition(trigger, with_catch(try_actions, "Candidate evidence", req_id))
 
 
-def flow_scorecard_assigned(app_url: str, code_app: str | None = None) -> dict:
-    """A new pending scorecard: a Teams notice to its interviewer with a link to the scorecard in TA OS. Assigned from
-    the app's Ratings tab or the back office alike. The interviewer rates in the app, where drafts, the full rubric and
-    the evidence rule are; the card carries no ratings."""
-    req_id, card_id = T("_ta_requisition_value"), T("ta_scorecardid")
+RATINGS = ["1 Below bar", "2 Partly meets", "3 Meets", "4 Exceeds"]
+
+
+def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
+    """A new pending scorecard: the scorecard card to its interviewer, filled in and submitted on the card (ADR 0009).
+
+    One block per criterion of the kit's criteria version, must-haves first: the criterion, the rubric's meets line,
+    the kit's questions and this candidate's probes behind a toggle, a rating and the evidence heard. On submit it
+    writes nothing unless the scorecard is still Pending with the same interviewer and the app's two rules hold
+    (domain/scorecards.ts submitProblems: every must-have rated, every rating with its evidence); otherwise it posts the
+    interviewer cards/scorecard-not-saved.json. Then one item per criterion (created, or updated over an app draft),
+    the notes, status Submitted and a Decision row. Submitted fires the outcome card, as a submit in the app does."""
+    req_id, card_id, app_id = T("_ta_requisition_value"), T("ta_scorecardid"), T("_ta_application_value")
     kit = "first(outputs('Get_kit')?['body/value'])"
+    kit_version = f"{kit}?['ta_version']"
     interviewer = "first(outputs('Get_interviewer')?['body/value'])"
+    now = "first(outputs('Get_scorecard_now')?['body/value'])"
     url = (
         f"concat('{code_app}?page=scorecards&reqId=', {req_id}, '&scorecardId=', {card_id})"
         if code_app
         else record_url(app_url, "ta_scorecard", card_id)
     )
+    must_have = v("Criterion type", "Must have")
+    probe = v("Question kind", "Probe")
+    crit = "items('For_each_criterion')"
+    cid = f"{crit}?['ta_criterionid']"
+    is_must = f"equals({crit}?['ta_criteriontype'], {must_have})"
+    lines = "body('Select_lines')"
+    meets = "first(body('Filter_questions'))?['ta_rubricmeets']"
+    block = {
+        "type": "Container",
+        "separator": True,
+        "spacing": "Large",
+        "items": [
+            {
+                "type": "TextBlock",
+                "wrap": True,
+                "weight": "Bolder",
+                "text": f"@{{if({is_must}, 'Must have', 'Nice to have')}} · @{{{crit}?['ta_name']}}",
+            },
+            {
+                "type": "TextBlock",
+                "wrap": True,
+                "isSubtle": True,
+                "size": "Small",
+                "text": f"@{{if(empty({meets}), ' ', concat('Meets: ', {meets}))}}",
+            },
+            {
+                "type": "ActionSet",
+                "actions": [
+                    {"type": "Action.ToggleVisibility", "title": "Show questions", "targetElements": [f"@{{concat('q_', {cid})}}"]}
+                ],
+            },
+            {
+                "type": "Container",
+                "id": f"@{{concat('q_', {cid})}}",
+                "isVisible": False,
+                "items": [
+                    {
+                        "type": "TextBlock",
+                        "wrap": True,
+                        "size": "Small",
+                        "text": f"@{{if(empty({lines}), 'No questions for this criterion in the kit.', join({lines}, {NL}))}}",
+                    }
+                ],
+            },
+            {
+                "type": "Input.ChoiceSet",
+                "id": f"@{{concat('rating_', {cid})}}",
+                "label": "Rating",
+                "style": "compact",
+                "placeholder": "Choose a rating",
+                "isRequired": f"@{is_must}",
+                "errorMessage": "Rate this must-have",
+                "choices": [{"title": r, "value": str(v("Rating", r))} for r in RATINGS],
+            },
+            {
+                "type": "Input.Text",
+                "id": f"@{{concat('evidence_', {cid})}}",
+                "label": "Evidence heard",
+                "isMultiline": True,
+                "maxLength": 2000,
+                "isRequired": f"@{is_must}",
+                "errorMessage": "Add the evidence you heard",
+            },
+        ],
+    }
+    build_blocks = [
+        (
+            "Filter_questions",
+            filter_array(
+                "@outputs('List_questions')?['body/value']",
+                f"@and(equals(item()?['_ta_criterion_value'], {cid}), or(not(equals(item()?['ta_kind'], {probe})), equals(item()?['_ta_application_value'], {app_id})))",
+            ),
+        ),
+        (
+            "Select_lines",
+            select(
+                "@body('Filter_questions')", f"@concat('- ', if(equals(item()?['ta_kind'], {probe}), 'Probe: ', ''), item()?['ta_name'])"
+            ),
+        ),
+        ("Append_block", {"type": "AppendToArrayVariable", "inputs": {"name": "Blocks", "value": block}}),
+    ]
     values = {
-        "reqCode": f"{REQ_ROW}?['ta_requisitioncode']",
-        "roleTitle": f"{REQ_ROW}?['ta_name']",
+        **common(req_id, f"string(coalesce({T('versionnumber')}, ''))", card_id),
+        "applicationId": app_id,
         "candidateCode": f"coalesce({fmt(TRIGGER_ROW, '_ta_application_value')}, 'a candidate')",
-        "kitVersion": f"string(coalesce({kit}?['ta_version'], '?'))",
+        "kitVersion": f"string(coalesce({kit_version}, '?'))",
         "dueText": f"if(empty({T('ta_dueat')}), 'No due date', formatDateTime({T('ta_dueat')}, 'd MMM yyyy'))",
         "scorecardUrl": url,
+        "criteriaBlocks": "variables('Blocks')",
     }
+    rating = f"{CLICK}?[concat('rating_', {{id}})]"
+    evidence = f"{CLICK}?[concat('evidence_', {{id}})]"
+    r_item, e_item = rating.format(id="item()?['ta_criterionid']"), evidence.format(id="item()?['ta_criterionid']")
+    problem = (
+        f"@if(and(equals(item()?['ta_criteriontype'], {must_have}), empty(coalesce({r_item}, ''))), "
+        f"concat('Rate the must-have \"', item()?['ta_name'], '\".'), "
+        f"if(and(not(empty(coalesce({r_item}, ''))), empty(trim(coalesce({e_item}, '')))), "
+        f"concat('Add the evidence you heard for \"', item()?['ta_name'], '\".'), ''))"
+    )
+    each = "items('For_each_rated')"
+    r_each = rating.format(id=f"{each}?['ta_criterionid']")
+    e_each = evidence.format(id=f"{each}?['ta_criterionid']")
+    rating_value = f"@if(empty(coalesce({r_each}, '')), null, int({r_each}))"
+    evidence_value = f"@{{coalesce({e_each}, '')}}"
+    existing = "first(body('Filter_item'))?['ta_scorecarditemid']"
+    write_items = [
+        (
+            "Filter_item",
+            filter_array("@outputs('List_items')?['body/value']", f"@equals(item()?['_ta_criterion_value'], {each}?['ta_criterionid'])"),
+        ),
+        (
+            "If_item_exists",
+            condition(
+                {"and": [{"greater": ["@length(body('Filter_item'))", 0]}]},
+                [
+                    (
+                        "Update_item",
+                        update_row(
+                            "ta_scorecarditems", f"@{{{existing}}}", {"ta_rating": rating_value, "ta_evidenceheard": evidence_value}
+                        ),
+                    )
+                ],
+                [
+                    (
+                        "Create_item",
+                        create_row(
+                            "ta_scorecarditems",
+                            {
+                                "ta_name": "@{" + F.truncate(f"{each}?['ta_name']", 400) + "}",
+                                "ta_requisition@odata.bind": f"/ta_requisitions(@{{{req_id}}})",
+                                "ta_scorecard@odata.bind": f"/ta_scorecards(@{{{card_id}}})",
+                                "ta_criterion@odata.bind": f"/ta_criterions(@{{{each}?['ta_criterionid']}})",
+                                "ta_rating": rating_value,
+                                "ta_evidenceheard": evidence_value,
+                            },
+                        ),
+                    )
+                ],
+            ),
+        ),
+    ]
+    not_saved = {**values, "problems": "''"}
+    submit = [
+        ("List_items", list_rows("ta_scorecarditems", f"_ta_scorecard_value eq @{{{card_id}}} and statecode eq 0")),
+        ("For_each_rated", F.foreach("@outputs('List_criteria')?['body/value']", write_items)),
+        (
+            "Update_scorecard",
+            update_row(
+                "ta_scorecards",
+                f"@{{{card_id}}}",
+                {
+                    "ta_overallnotes": f"@{{coalesce({CLICK}?['overallNotes'], '')}}",
+                    "ta_scorecardstatus": "Submitted",
+                    "ta_submittedat": "@{utcNow()}",
+                },
+            ),
+        ),
+        (
+            "Log_submitted",
+            log_row(req_id, "Decision", "'SubmitScorecard'", "Scorecard", card_id, kit_version, "'Submitted on the Teams card'", app_id),
+        ),
+    ]
+    refuse_problems = [
+        ("Compose_problems", compose(card("scorecard-not-saved", {**not_saved, "problems": f"join(body('Filter_problems'), {NL})"}))),
+        ("Post_problems", post_notice(f"{interviewer}?['domainname']", "Compose_problems")),
+    ]
+    refuse_stale = [
+        (
+            "Compose_stale",
+            compose(
+                card(
+                    "scorecard-not-saved",
+                    {**not_saved, "problems": "'This scorecard was already submitted, or given to another interviewer, in TA OS.'"},
+                )
+            ),
+        ),
+        ("Post_stale", post_notice(f"{interviewer}?['domainname']", "Compose_stale")),
+    ]
     try_actions = [
         ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
         ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{T('_ta_interviewkit_value')}}}", None, 1)),
         ("Get_interviewer", list_rows("systemusers", f"systemuserid eq @{{{T('_ta_interviewer_value')}}}", None, 1)),
-        ("Compose_card", compose(card("scorecard-assigned", values))),
-        ("Post_notice", post_notice(f"{interviewer}?['domainname']")),
+        (
+            "List_criteria",
+            list_rows(
+                "ta_criterions",
+                f"_ta_criteriaversion_value eq @{{{kit}?['_ta_criteriaversion_value']}} and statecode eq 0 and ta_includedinlock ne false",
+                "ta_criteriontype asc,ta_ordinal asc",
+            ),
+        ),
+        (
+            "List_questions",
+            list_rows(
+                "ta_kitquestions", f"_ta_interviewkit_value eq @{{{T('_ta_interviewkit_value')}}} and statecode eq 0", "ta_ordinal asc"
+            ),
+        ),
+        ("For_each_criterion", F.foreach("@outputs('List_criteria')?['body/value']", build_blocks)),
+        ("Compose_card", compose(card("scorecard", values, raw=frozenset({"criteriaBlocks"})))),
+        (
+            "Post_card",
+            post_card(
+                f"{interviewer}?['domainname']", "Received. TA OS is saving your scorecard; if anything is missing, you will get a message."
+            ),
+        ),
+        ("Get_actor", list_rows("systemusers", "azureactivedirectoryobjectid eq @{body('Post_card')?['responder']?['objectId']}", None, 1)),
+        ("Get_scorecard_now", list_rows("ta_scorecards", f"ta_scorecardid eq @{{{card_id}}}", None, 1)),
+        ("Select_problems", select("@outputs('List_criteria')?['body/value']", problem)),
+        ("Filter_problems", filter_array("@body('Select_problems')", "@not(empty(item()))")),
+        (
+            "If_still_pending",
+            condition(
+                {
+                    "and": [
+                        {"equals": [f"@{now}?['ta_scorecardstatus']", "Pending"]},
+                        {"equals": [f"@{now}?['_ta_interviewer_value']", f"@{T('_ta_interviewer_value')}"]},
+                    ]
+                },
+                [("If_rules_hold", condition({"and": [{"equals": ["@length(body('Filter_problems'))", 0]}]}, submit, refuse_problems))],
+                refuse_stale,
+            ),
+        ),
     ]
     when = f"@and(equals({T('ta_scorecardstatus')}, 'Pending'), not(empty({T('_ta_interviewer_value')})))"
     # Added or modified, like every other row trigger here: "added" alone with a column filter did not fire on TA-Dev; this does.
-    # The filter keeps saves of ratings and notes from firing it; a scorecard set back to Pending would notify again.
+    # The filter keeps saves of ratings and notes from firing it; a scorecard set back to Pending would post a new card.
     trigger = row_trigger("ta_scorecard", "ta_scorecardstatus", when, message=4)
-    return definition(trigger, with_catch(try_actions, "Scorecard notice", req_id))
+    actions = {
+        "Init_blocks": {"type": "InitializeVariable", "inputs": {"variables": [{"name": "Blocks", "type": "array", "value": []}]}},
+        **with_catch(try_actions, "Scorecard", req_id),
+    }
+    actions["Try"]["runAfter"] = {"Init_blocks": ["Succeeded"]}
+    return definition(trigger, actions)
 
 
 def kit_decision_steps(
@@ -1368,9 +1592,9 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
             flow_kit_ready(app_url, code_app),
         ),
         (
-            "TA - Notify scorecard assigned",
-            "New pending scorecard -> Teams notice to its interviewer with a link to the scorecard (no decision)",
-            flow_scorecard_assigned(app_url, code_app),
+            "TA - Card scorecard",
+            "New pending scorecard -> scorecard card to its interviewer: rate each criterion with the evidence heard, submit (ADR 0009)",
+            flow_scorecard_card(app_url, code_app),
         ),
         (
             "TA - Card record outcome",
@@ -1426,8 +1650,20 @@ def run(dv: Dataverse, new_code_app_url: str | None = None) -> None:
         except RuntimeError as exc:
             print(f"flow FAILED     {name}: {str(exc)[:1500]}")
             failed.append(name)
+    retire_flow(dv, RETIRED_FLOW)
     if failed:
         raise RuntimeError("flows refused: " + ", ".join(failed))
+
+
+RETIRED_FLOW = "TA - Notify scorecard assigned"  # replaced by TA - Card scorecard (ADR 0009)
+
+
+def retire_flow(dv: Dataverse, name: str) -> None:
+    """Turn off a flow this step no longer builds, so an older environment does not post two cards. Not deleted."""
+    old = dv.first(f"workflows?$select=workflowid,statecode&$filter=name eq '{name}' and category eq 5")
+    if old and old["statecode"] == 1:
+        dv.update("workflows", old["workflowid"], {"statecode": 0})
+        print(f"flow turned off {name} (replaced)")
 
 
 def main() -> None:
@@ -1436,7 +1672,7 @@ def main() -> None:
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
     print(
-        "5 card flows: criteria review, market brief, candidate evidence, kit ready, record outcome; 1 notice: scorecard assigned; 5 app flows: criteria decision, record outcome, kit decision, brief acknowledge, JD decision"
+        "6 card flows: criteria review, market brief, candidate evidence, kit ready, scorecard, record outcome; 5 app flows: criteria decision, record outcome, kit decision, brief acknowledge, JD decision"
     )
     if args.write_only:
         for name, description, build in APP_FLOWS:

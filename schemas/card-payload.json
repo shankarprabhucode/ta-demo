@@ -19,7 +19,8 @@
         "market-brief",
         "candidate-evidence",
         "kit-ready",
-        "record-outcome"
+        "record-outcome",
+        "scorecard"
       ]
     },
     "reqId": {
@@ -58,7 +59,8 @@
         "MoveToInterview",
         "PutOnHold",
         "Publish",
-        "RecordOutcome"
+        "RecordOutcome",
+        "SubmitScorecard"
       ]
     },
     "correlationId": {
@@ -89,6 +91,22 @@
       "type": "string",
       "maxLength": 4000,
       "description": "Criteria card: comma-separated ids of flagged criteria left out of the lock (all flagged ones are ticked by default)"
+    },
+    "overallNotes": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "Scorecard card: the interviewer's overall notes"
+    }
+  },
+  "patternProperties": {
+    "^rating_[0-9a-f-]{36}$": {
+      "type": "string",
+      "description": "Scorecard card: the Rating choice value for that criterion id, or empty"
+    },
+    "^evidence_[0-9a-f-]{36}$": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "Scorecard card: the evidence heard for that criterion id"
     }
   }
 }

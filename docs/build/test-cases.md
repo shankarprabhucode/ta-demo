@@ -59,5 +59,7 @@ Tick each one. Where a test fails, note what you saw next to it.
 
 - [ ] Start interviews: a kit with one question and four rubric lines per criterion, and probes only for candidates with Partly met or Unclear items.
 - [ ] Two interviewers each fill a scorecard; neither can see the other's until both are submitted.
+- [ ] Scorecard in Teams (ADR 0009): add an interviewer on a candidate. They get a Scorecard card in Teams with one block per criterion, must-haves first. Submitting without a must-have rating is stopped by Teams; a nice-to-have rated without evidence gets a "not saved" message and nothing is written. A complete submit shows the scorecard Submitted in TA OS, with every rating and evidence, and an Activity log Decision row by that interviewer.
+- [ ] Submit a scorecard in TA OS, then submit its Teams card: the card's ratings are not saved and the interviewer is told it was already submitted.
 - [ ] The side-by-side page lists ratings per criterion with no total or average.
 - [ ] Record outcome `Close` without a reason is refused; with a reason it logs an Outcome row and the queue does not change.
