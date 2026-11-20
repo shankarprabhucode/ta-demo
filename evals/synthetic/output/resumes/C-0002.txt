@@ -9,7 +9,7 @@ Summary
 Experience
 
 Example Retail Group, 2022 to 2024
-- Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.
+- Built and operated Spark batch and streaming pipelines on Databricks for five years, processing 2 TB a day in production.
 - Worked with a team of 7 people across 3 regions.
 
 Fictional Analytics Ltd, 2020 to 2022
@@ -25,7 +25,7 @@ Placeholder Software, 2016 to 2018
 - Worked with a team of 8 people across 4 regions.
 
 Demo Finance Co, 2014 to 2016
-- Onboarded one intern over a summer.
+- Answered a new joiner's questions during their first two weeks.
 - Worked with a team of 5 people across 3 regions.
 
 Education

@@ -34,7 +34,7 @@ Tick each one. Where a test fails, note what you saw next to it.
 - [ ] Activity log has a Transition row `SubmitCriteria`, Draft → Criteria review, Source Flow.
 - [ ] The hiring manager's Teams chat with Flow bot shows the criteria-review card: requisition code, counts, must-have and nice-to-have lists, flagged section with two entries.
 - [ ] Click **Request changes** with an empty comment: the decision is logged with "(no comment)".
-- [ ] On a candidate card, click **Move to interview** or **Put on hold** with no reason: the queue does not change and the Flow bot sends "Your decision was not recorded" asking for a reason.
+- [ ] On a candidate card, click **Move to interview** or **Put on hold** with no reason: Teams shows "Give a reason for the move." under the box and sends nothing. On the outcome card, Record outcome without a reason likewise shows "Give a reason for the outcome."
 - [ ] Click a card whose item already moved on (an older criteria card after a new version): it says "Received", then the Flow bot sends "Your decision was not recorded" with the reason.
 - [ ] Next morning after 8:00 Eastern, each person with a pending decision has a reminder in the Flow bot chat and the requisition's Activity tab shows a Reminder row.
 - [ ] Click **Request changes** with a comment: status goes back to Draft; Activity log has a Decision row `RequestChanges` with the comment.

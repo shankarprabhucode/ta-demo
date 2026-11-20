@@ -51,7 +51,7 @@ prints what is in the environment when something needs adjusting.
 
 ## Deliberate shortcuts in the generated flows (POC)
 
-- Card comments are optional, except the reason for moving a candidate or closing an outcome; a click without it gets the not-recorded notice. Cards are not reposted.
+- Card comments are optional, except the reason for moving a candidate or recording an outcome: a required box on the card, checked again by the flow. Cards are not reposted.
 - A Status or Queue edited directly in the app bypasses `ta_Transition`; decisions made on cards do not (ADR 0002).
 - Demo resumes are seeded already parsed and redacted from the synthetic manifest (`Redaction version = seed-manifest`);
   resumes parsed by the flow are redacted by `ta_Redact` (`Redaction version = kernel-…`).

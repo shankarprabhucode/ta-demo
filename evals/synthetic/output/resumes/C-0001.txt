@@ -9,7 +9,7 @@ Summary
 Experience
 
 Demo Finance Co, 2022 to 2024
-- Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.
+- Built and operated Spark batch and streaming pipelines on Databricks for five years, processing 2 TB a day in production.
 - Worked with a team of 12 people across 3 regions.
 
 Placeholder Software, 2020 to 2022

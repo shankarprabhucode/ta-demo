@@ -20,7 +20,7 @@
         { "title": "Close", "value": "Close" }
       ]
     },
-    { "type": "Input.Text", "id": "reason", "label": "Reason", "placeholder": "Required for Close", "isMultiline": true, "maxLength": 2000 },
+    { "type": "Input.Text", "id": "reason", "label": "Reason", "placeholder": "Why this outcome? Kept in the activity log with your name.", "isMultiline": true, "maxLength": 2000, "isRequired": true, "errorMessage": "Give a reason for the outcome." },
     { "type": "TextBlock", "text": "${validationMessage}", "color": "Attention", "wrap": true }
   ],
   "actions": [

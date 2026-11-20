@@ -25,7 +25,7 @@ Demo Finance Co, 2016 to 2018
 - Worked with a team of 3 people across 2 regions.
 
 Demo Finance Co, 2014 to 2016
-- Tested an existing Lex bot and reported intents that failed.
+- Reported failed intents from an existing Lex bot to the team that built it.
 - Worked with a team of 11 people across 4 regions.
 
 Education

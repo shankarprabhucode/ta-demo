@@ -18,7 +18,7 @@ Demo Finance Co, 2020 to 2022
 - Worked with a team of 8 people across 3 regions.
 
 Demo Finance Co, 2018 to 2020
-- Used cloud storage buckets and managed notebooks; infrastructure was owned by another team.
+- Wrote Terraform for a few Azure storage accounts; the rest of the platform infrastructure was owned by another team.
 - Worked with a team of 11 people across 2 regions.
 
 Placeholder Software, 2016 to 2018

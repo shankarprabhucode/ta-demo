@@ -9,11 +9,11 @@ Summary
 Experience
 
 Placeholder Software, 2022 to 2024
-- Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.
+- Built and operated Spark batch and streaming pipelines on Databricks for five years, processing 2 TB a day in production.
 - Worked with a team of 9 people across 4 regions.
 
 Demo Finance Co, 2020 to 2022
-- Wrote reporting SQL against an existing warehouse and maintained a handful of views.
+- Added two fact tables to an existing dimensional model in dbt, following a senior engineer's design.
 - Worked with a team of 10 people across 3 regions.
 
 Fictional Analytics Ltd, 2018 to 2020

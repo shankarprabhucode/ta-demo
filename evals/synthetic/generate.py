@@ -72,16 +72,16 @@ class Resume:
 # Skill keys map to sentences a resume may contain. met / partly / absent decides which.
 SKILL_LINES: dict[str, dict[str, str]] = {
     "spark": {
-        "met": "Built and operated Spark batch and streaming pipelines on Databricks processing 2 TB a day in production.",
+        "met": "Built and operated Spark batch and streaming pipelines on Databricks for five years, processing 2 TB a day in production.",
         "partly": "Completed a Spark fundamentals course and wrote a proof-of-concept Spark job for log parsing.",
     },
     "sql_modeling": {
         "met": "Designed dimensional models and wrote dbt transformations with tests for a 400-table warehouse.",
-        "partly": "Wrote reporting SQL against an existing warehouse and maintained a handful of views.",
+        "partly": "Added two fact tables to an existing dimensional model in dbt, following a senior engineer's design.",
     },
     "cloud": {
         "met": "Deployed data platform infrastructure on Azure with Terraform, including Data Lake Storage and Synapse.",
-        "partly": "Used cloud storage buckets and managed notebooks; infrastructure was owned by another team.",
+        "partly": "Wrote Terraform for a few Azure storage accounts; the rest of the platform infrastructure was owned by another team.",
     },
     "python": {
         "met": "Wrote Python services and libraries used by three teams, with unit tests and CI on every merge.",
@@ -89,15 +89,15 @@ SKILL_LINES: dict[str, dict[str, str]] = {
     },
     "mentoring": {
         "met": "Mentored two junior engineers through their first year, running weekly design reviews.",
-        "partly": "Onboarded one intern over a summer.",
+        "partly": "Answered a new joiner's questions during their first two weeks.",
     },
     "kafka": {
         "met": "Ran a Kafka cluster for event ingestion with schema registry and consumer lag alerting.",
-        "partly": "Consumed events from a Kafka topic maintained by the platform team.",
+        "partly": "Attended an internal Kafka workshop and read one topic for a reporting job.",
     },
     "discovery": {
         "met": "Led customer discovery for a new billing product: 40 interviews, three prototypes, one launch.",
-        "partly": "Joined customer calls run by the research team and summarised findings.",
+        "partly": "Ran five customer interviews for a pricing change; the research team led the wider discovery and the launch decision.",
     },
     "roadmap": {
         "met": "Owned a quarterly roadmap for a team of eight engineers and presented it to the leadership group.",
@@ -122,11 +122,11 @@ SKILL_LINES: dict[str, dict[str, str]] = {
     },
     "lex": {
         "met": "Built Amazon Lex bots for self-service (balance enquiries and appointment booking) that contained 35 percent of calls.",
-        "partly": "Tested an existing Lex bot and reported intents that failed.",
+        "partly": "Reported failed intents from an existing Lex bot to the team that built it.",
     },
     "aws_iac": {
         "met": "Deployed the contact centre stack with AWS CDK across three environments with a review on every change.",
-        "partly": "Ran CloudFormation templates written by the platform team.",
+        "partly": "Started CloudFormation deployments prepared by the platform team; did not write or change the templates.",
     },
     "cti": {
         "met": "Integrated Amazon Connect with a CRM through CTI so agents saw the caller's record and case history on answer.",
@@ -138,7 +138,7 @@ SKILL_LINES: dict[str, dict[str, str]] = {
     },
     "b2b_saas": {
         "met": "Six years in B2B SaaS products for mid-market finance teams.",
-        "partly": "Two years on a consumer app, then one year on an internal tool.",
+        "partly": "One year on a B2B billing add-on, after four years on consumer apps.",
     },
 }
 

@@ -6,7 +6,7 @@ endobj
 << /Type /Pages /Kids [4 0 R] /Count 1 >>
 endobj
 3 0 obj
-<< /Length 1658 >>
+<< /Length 1683 >>
 stream
 BT
 /F1 11 Tf
@@ -32,7 +32,7 @@ BT
 (- Worked with a team of 8 people across 3 regions.) Tj T*
 () Tj T*
 (Demo Finance Co, 2018 to 2020) Tj T*
-(- Used cloud storage buckets and managed notebooks; infrastructure was owned by another team.) Tj T*
+(- Wrote Terraform for a few Azure storage accounts; the rest of the platform infrastructure was owned by another team.) Tj T*
 (- Worked with a team of 11 people across 2 regions.) Tj T*
 () Tj T*
 (Placeholder Software, 2016 to 2018) Tj T*
@@ -63,10 +63,10 @@ xref
 0000000009 00000 n 
 0000000079 00000 n 
 0000000136 00000 n 
-0000001846 00000 n 
-0000001972 00000 n 
+0000001871 00000 n 
+0000001997 00000 n 
 trailer
 << /Size 6 /Root 5 0 R >>
 startxref
-2021
+2046
 %%EOF

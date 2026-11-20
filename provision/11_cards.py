@@ -19,8 +19,9 @@ The recruiter is the requisition's Recruiter, else its Hiring manager, else its 
 falls back to the owner. Cards name candidates by code only and never total or rank anything.
 
 A card's comment is optional and logged as "(no comment)" when empty, except where TA OS requires one: moving a candidate
-(Move to interview, Put on hold) and closing an outcome need a reason; without it nothing changes and the clicker gets
-the not-recorded notice. The README's repost-with-validationMessage loop is not built.
+(Move to interview, Put on hold) and recording an outcome need a reason. The card marks the box required, so Teams does
+not send the click without it; the flow still checks, and without a reason nothing changes and the clicker gets the
+not-recorded notice. The README's repost-with-validationMessage loop is not built.
 
 Connections: the flows use the Dataverse reference from step 7 and a Teams reference, ta_teams, created here. A person
 creates a Microsoft Teams connection once and assigns it to "TA OS Teams" in the solution; until then the flows are
@@ -91,6 +92,23 @@ CLICK = "body('Post_card')?['data']"
 
 def fmt(row: str, column: str) -> str:
     return f"{row}?['{column}@OData.Community.Display.V1.FormattedValue']"
+
+
+# A row trigger carries a lookup's id but not its display label, so codes and versions shown on a card are read from
+# their own rows.
+CANDIDATE_CODE = "coalesce(first(outputs('Get_candidate')?['body/value'])?['ta_candidatecode'], 'a candidate')"
+
+
+def candidate_steps(candidate_id: str) -> list[tuple[str, dict]]:
+    return [("Get_candidate", list_rows("ta_candidates", f"ta_candidateid eq @{{{candidate_id}}}", None, 1))]
+
+
+def application_candidate_steps(app_id: str) -> list[tuple[str, dict]]:
+    app = "first(outputs('Get_application_row')?['body/value'])"
+    return [
+        ("Get_application_row", list_rows("ta_applications", f"ta_applicationid eq @{{{app_id}}}", None, 1)),
+        *candidate_steps(f"{app}?['_ta_candidate_value']"),
+    ]
 
 
 def row_trigger(entity: str, column: str, when: str, message: int = 3) -> dict:
@@ -687,14 +705,14 @@ OUTCOME_INPUTS = {
     "applicationId": "The application the screen showed",
     "interviewKitId": "The interview kit the scorecards were built on",
     "decision": "Proceed, Hold or Close",
-    "reason": "The person's reason; required for Close",
+    "reason": "The person's reason; required for every outcome",
     "actorId": "System user id of the person who decided",
 }
 
 
 def flow_app_record_outcome() -> dict:
     """The code app's Record outcome: the outcome card's own steps, started from the Ratings screen. Refuses an unknown
-    decision, Close without a reason, and a second outcome for the same application and kit."""
+    decision, an outcome without a reason, and a second outcome for the same application and kit."""
     app_row = "first(outputs('Get_application')?['body/value'])"
     kit_row = "first(outputs('Get_kit')?['body/value'])"
     req_id, app_id, kit_id, kit_version = (
@@ -724,7 +742,7 @@ def flow_app_record_outcome() -> dict:
             },
         }
     }
-    needs_reason = {"and": [{"equals": [f"@{decision}", "Close"]}, {"equals": [f"@empty(trim(coalesce({TB('reason')}, '')))", True]}]}
+    needs_reason = {"and": [{"equals": [f"@empty(trim(coalesce({TB('reason')}, '')))", True]}]}
     try_actions = [
         ("Get_application", list_rows("ta_applications", f"ta_applicationid eq @{{{TB('applicationId')}}}", None, 1)),
         ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{TB('interviewKitId')}}}", None, 1)),
@@ -733,7 +751,7 @@ def flow_app_record_outcome() -> dict:
         (
             "If_reason_missing",
             {
-                **condition(needs_reason, [("Set_need_reason", set_var("message", "A reason is required to close an application."))]),
+                **condition(needs_reason, [("Set_need_reason", set_var("message", "A reason is required for every outcome."))]),
                 "else": {"actions": F.seq([steps[0], ("If_recorded", if_recorded)])},
             },
         ),
@@ -1069,10 +1087,10 @@ def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
     values = {
         **common(req_id, version, ev_id),
         "applicationId": app_id,
-        "candidateCode": fmt(TRIGGER_ROW, "_ta_candidate_value"),
+        "candidateCode": CANDIDATE_CODE,
         "queue": fmt(TRIGGER_ROW, "ta_queue"),
         "triageReason": f"coalesce({ev}?['ta_triagereason'], '')",
-        "criteriaVersion": f"last(split(coalesce({fmt(ev, '_ta_criteriaversion_value')}, 'v?'), 'v'))",
+        "criteriaVersion": "string(coalesce(first(outputs('Get_criteria_version')?['body/value'])?['ta_version'], '?'))",
         "evidenceText": f"join(body('Select_items'), {NL})",
         "applicationUrl": code_app_url(code_app, req_id, app_id) if code_app else record_url(app_url, "ta_application", app_id),
     }
@@ -1109,6 +1127,11 @@ def flow_candidate_evidence(app_url: str, code_app: str | None = None) -> dict:
         ),
         ("List_items", list_rows("ta_evidenceitems", f"_ta_evidenceversion_value eq @{{{ev_id}}}", "createdon asc")),
         ("Select_items", select("@outputs('List_items')?['body/value']", f"@{item}")),
+        *candidate_steps(T("_ta_candidate_value")),
+        (
+            "Get_criteria_version",
+            list_rows("ta_criteriaversions", f"ta_criteriaversionid eq @{{{ev}?['_ta_criteriaversion_value']}}", None, 1),
+        ),
         ("Compose_card", compose(card("candidate-evidence", values))),
         *after_click(),
         ("Get_application_now", list_rows("ta_applications", f"ta_applicationid eq @{{{app_id}}}", None, 1)),
@@ -1238,7 +1261,7 @@ def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
     values = {
         **common(req_id, f"string(coalesce({T('versionnumber')}, ''))", card_id),
         "applicationId": app_id,
-        "candidateCode": f"coalesce({fmt(TRIGGER_ROW, '_ta_application_value')}, 'a candidate')",
+        "candidateCode": CANDIDATE_CODE,
         "kitVersion": f"string(coalesce({kit_version}, '?'))",
         "dueText": f"if(empty({T('ta_dueat')}), 'No due date', formatDateTime({T('ta_dueat')}, 'd MMM yyyy'))",
         "scorecardUrl": url,
@@ -1351,6 +1374,7 @@ def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
             ),
         ),
         ("For_each_criterion", F.foreach("@outputs('List_criteria')?['body/value']", build_blocks)),
+        *application_candidate_steps(app_id),
         ("Compose_card", compose(card("scorecard", values, raw=frozenset({"criteriaBlocks"})))),
         (
             "Post_card",
@@ -1421,7 +1445,7 @@ def flow_kit_ready(app_url: str, code_app: str | None = None) -> dict:
     is_question = f"equals(item()?['ta_kind'], {v('Question kind', 'Question')})"
     values = {
         **common(req_id, version, kit_id),
-        "criteriaVersion": f"last(split(coalesce({fmt(TRIGGER_ROW, '_ta_criteriaversion_value')}, 'v?'), 'v'))",
+        "criteriaVersion": "string(coalesce(first(outputs('Get_criteria_version')?['body/value'])?['ta_version'], '?'))",
         "questionCount": "length(body('Filter_questions'))",
         "criterionCount": "length(union(body('Select_question_criteria'), body('Select_question_criteria')))",
         "probeCount": "length(body('Filter_probes'))",
@@ -1438,6 +1462,10 @@ def flow_kit_ready(app_url: str, code_app: str | None = None) -> dict:
         ("Select_questions", select("@body('Filter_questions')", "@concat(string(item()?['ta_ordinal']), '. ', item()?['ta_name'])")),
         ("Select_question_criteria", select("@body('Filter_questions')", "@coalesce(item()?['_ta_criterion_value'], '')")),
         ("Select_probe_applications", select("@body('Filter_probes')", "@coalesce(item()?['_ta_application_value'], '')")),
+        (
+            "Get_criteria_version",
+            list_rows("ta_criteriaversions", f"ta_criteriaversionid eq @{{{T('_ta_criteriaversion_value')}}}", None, 1),
+        ),
         ("Compose_card", compose(card("kit-ready", values))),
         *after_click(),
         ("Get_kit_now", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{kit_id}}}", None, 1)),
@@ -1508,19 +1536,20 @@ def flow_record_outcome(app_url: str) -> dict:
     values = {
         **common(req_id, kit_version, kit_id),
         "applicationId": app_id,
-        "candidateCode": fmt(TRIGGER_ROW, "_ta_application_value"),
+        "candidateCode": CANDIDATE_CODE,
         "applicationUrl": record_url(app_url, "ta_application", app_id),
     }
     decision = f"trim(coalesce({CLICK}?['decision'], ''))"
     marker = "OutcomeCardPosted"
     markers = f"_ta_application_value eq @{{{app_id}}} and ta_artifactid eq '@{{{kit_id}}}' and ta_action eq '{marker}'"
     post = [
+        *application_candidate_steps(app_id),
         ("Compose_card", compose(card("record-outcome", values))),
         *after_click(),
         (
-            "If_close_reason",
+            "If_no_reason",
             condition(
-                {"and": [{"equals": [f"@{decision}", "Close"]}, {"equals": [f"@empty(trim(coalesce({CLICK}?['reason'], '')))", True]}]},
+                {"and": [{"equals": [f"@empty(trim(coalesce({CLICK}?['reason'], '')))", True]}]},
                 not_recorded("reason", "Your outcome was not recorded", NO_REASON),
                 outcome_steps(req_id, app_id, kit_id, kit_version, decision, comment_of("reason"), "Card"),
             ),

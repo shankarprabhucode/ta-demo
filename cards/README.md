@@ -41,7 +41,7 @@ Every `Action.Submit` carries `cardId`, `reqId`, `artifact`, `artifactId`, `vers
 | `SubmitScorecard` | Scorecard items (rating, evidence), notes, status Submitted; Activity log Decision |
 | `RecordOutcome` | Activity log Outcome with decision and reason |
 
-If a required reason is missing (moving a candidate, closing an outcome), nothing changes and the flow sends `not-recorded.json` saying why; the card is not reposted. `reminder.json` is the daily reminder notice (`TA - Daily reminders`).
+The reason on the candidate and outcome cards is a required input (`isRequired`), so Teams will not send Move to interview, Put on hold or Record outcome without it. The flow checks again; a click that still arrives without one changes nothing and gets `not-recorded.json`. The card is not reposted. `reminder.json` is the daily reminder notice (`TA - Daily reminders`).
 
 ## Rendering rules
 

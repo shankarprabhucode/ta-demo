@@ -17,7 +17,7 @@ Placeholder Software, 2020 to 2022
 - Worked with a team of 9 people across 3 regions.
 
 Placeholder Software, 2018 to 2020
-- Ran CloudFormation templates written by the platform team.
+- Started CloudFormation deployments prepared by the platform team; did not write or change the templates.
 - Worked with a team of 10 people across 3 regions.
 
 Demo Finance Co, 2016 to 2018

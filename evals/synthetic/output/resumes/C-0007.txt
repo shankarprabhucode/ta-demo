@@ -9,7 +9,7 @@ Summary
 Experience
 
 Placeholder Software, 2020 to 2022
-- Wrote reporting SQL against an existing warehouse and maintained a handful of views.
+- Added two fact tables to an existing dimensional model in dbt, following a senior engineer's design.
 - Worked with a team of 8 people across 4 regions.
 
 Demo Finance Co, 2018 to 2020

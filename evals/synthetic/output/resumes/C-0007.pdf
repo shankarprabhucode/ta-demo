@@ -6,7 +6,7 @@ endobj
 << /Type /Pages /Kids [4 0 R] /Count 1 >>
 endobj
 3 0 obj
-<< /Length 1176 >>
+<< /Length 1192 >>
 stream
 BT
 /F1 11 Tf
@@ -23,7 +23,7 @@ BT
 (Experience) Tj T*
 () Tj T*
 (Placeholder Software, 2020 to 2022) Tj T*
-(- Wrote reporting SQL against an existing warehouse and maintained a handful of views.) Tj T*
+(- Added two fact tables to an existing dimensional model in dbt, following a senior engineer's design.) Tj T*
 (- Worked with a team of 8 people across 4 regions.) Tj T*
 () Tj T*
 (Demo Finance Co, 2018 to 2020) Tj T*
@@ -54,10 +54,10 @@ xref
 0000000009 00000 n 
 0000000079 00000 n 
 0000000136 00000 n 
-0000001364 00000 n 
-0000001490 00000 n 
+0000001380 00000 n 
+0000001506 00000 n 
 trailer
 << /Size 6 /Root 5 0 R >>
 startxref
-1539
+1555
 %%EOF

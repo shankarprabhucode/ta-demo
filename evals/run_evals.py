@@ -68,8 +68,8 @@ def best_match(text: str, rows: list[dict]) -> dict | None:
     return scored[0][1] if scored and scored[0][0] >= 0.5 else None
 
 
-def eval_requisition(dv: Dataverse, jd: dict) -> tuple[str, str]:
-    name = f"{jd['title']} (eval {TODAY})"
+def eval_requisition(dv: Dataverse, jd: dict, tag: str = "") -> tuple[str, str]:
+    name = f"{jd['title']} (eval {TODAY}{' ' + tag if tag else ''})"
     row = dv.first(f"ta_requisitions?$select=ta_requisitionid,ta_requisitioncode&$filter=ta_name eq '{name}'")
     if row:
         print(f"requisition exists   {row['ta_requisitioncode']} {name}")
@@ -273,6 +273,7 @@ def report(results: list[tuple[dict, str, dict]], mkt: dict) -> str:
 def main() -> None:
     p = parser(__doc__)
     p.add_argument("--jd", action="append", help="Only these JD codes (default: all)")
+    p.add_argument("--tag", default="", help="Added to the eval requisitions' names, for a second run on the same day")
     args = p.parse_args()
     dv = connect(args)
     specs = {j.code: j for j in generate.JDS + generate.EXTRA_JDS}
@@ -281,7 +282,7 @@ def main() -> None:
         if args.jd and jd["code"] not in args.jd:
             continue
         print(f"\n=== {jd['code']} {jd['title']}", flush=True)
-        req_id, code = eval_requisition(dv, jd)
+        req_id, code = eval_requisition(dv, jd, args.tag)
         D.ensure_jd_version(dv, req_id, code, jd)
         for resume in (r for r in D.manifest()["resumes"] if r["jd_code"] == jd["code"]):
             D.ensure_application(dv, req_id, code, resume)
@@ -290,7 +291,7 @@ def main() -> None:
         time.sleep(20)
         results.append((jd, code, measure(dv, req_id, jd, specs[jd["code"]])))
         print(json.dumps({k: v for k, v in results[-1][2].items() if k != "key"}, indent=1)[:2000], flush=True)
-    (REPO / "evals" / "results" / f"{TODAY}-prompts.json").write_text(
+    (REPO / "evals" / "results" / f"{TODAY}-prompts{'-' + args.tag if args.tag else ''}.json").write_text(
         json.dumps(
             [{"jd": jd["code"], "requisition": code, **{k: v for k, v in r.items() if k != "key"}} for jd, code, r in results], indent=1
         )
@@ -300,7 +301,7 @@ def main() -> None:
     except Exception as exc:  # noqa: BLE001  (the per-JD results are already measured; say what failed instead)
         mkt = {"fetches": 0, "extracted": 0, "kept": 0, "dropped": 0, "reasons": [f"market summary failed: {exc}"], "verifiers": ["?"]}
     text = report(results, mkt)
-    path = REPO / "evals" / "results" / f"{TODAY}-prompts.md"
+    path = REPO / "evals" / "results" / f"{TODAY}-prompts{'-' + args.tag if args.tag else ''}.md"
     path.write_text(text)
     print(f"\nwritten {path.relative_to(REPO)}\n\n{text}")
 
