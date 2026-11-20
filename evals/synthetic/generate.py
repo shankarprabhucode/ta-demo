@@ -77,7 +77,7 @@ SKILL_LINES: dict[str, dict[str, str]] = {
     },
     "sql_modeling": {
         "met": "Designed dimensional models and wrote dbt transformations with tests for a 400-table warehouse.",
-        "partly": "Added two fact tables to an existing dimensional model in dbt, following a senior engineer's design.",
+        "partly": "Wrote a few dbt models for reports on a warehouse whose dimensional model another engineer designed and owned.",
     },
     "cloud": {
         "met": "Deployed data platform infrastructure on Azure with Terraform, including Data Lake Storage and Synapse.",
@@ -109,11 +109,11 @@ SKILL_LINES: dict[str, dict[str, str]] = {
     },
     "stakeholders": {
         "met": "Ran a monthly steering group with sales, support and finance leads and resolved conflicting priorities.",
-        "partly": "Attended cross-team planning sessions.",
+        "partly": "Co-ran a quarterly planning session with sales and support leads, chaired by the head of product.",
     },
     # AWS Connect engineer (REQ-0003)
     "connect_flows": {
-        "met": "Designed and ran Amazon Connect contact flows for a 300-seat contact centre: IVR, queues, routing profiles and callbacks.",
+        "met": "Designed and ran Amazon Connect contact flows for a 300-seat contact centre for four years: IVR, queues, callbacks.",
         "partly": "Edited existing Amazon Connect contact flows under the guidance of a senior engineer.",
     },
     "lambda": {

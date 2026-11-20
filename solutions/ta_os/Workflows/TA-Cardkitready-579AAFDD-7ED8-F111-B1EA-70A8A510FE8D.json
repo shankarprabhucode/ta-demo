@@ -180,6 +180,27 @@
                 ]
               }
             },
+            "Get_criteria_version": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_criteriaversions",
+                  "$filter": "ta_criteriaversionid eq @{triggerOutputs()?['body/_ta_criteriaversion_value']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Select_probe_applications": [
+                  "Succeeded"
+                ]
+              }
+            },
             "Compose_card": {
               "type": "Compose",
               "inputs": {
@@ -204,7 +225,7 @@
                   },
                   {
                     "type": "TextBlock",
-                    "text": "@{length(body('Filter_questions'))} questions across @{length(union(body('Select_question_criteria'), body('Select_question_criteria')))} criteria (v@{last(split(coalesce(triggerOutputs()?['body']?['_ta_criteriaversion_value@OData.Community.Display.V1.FormattedValue'], 'v?'), 'v'))}) · @{length(body('Filter_probes'))} candidate probes for @{length(union(body('Select_probe_applications'), body('Select_probe_applications')))} candidates",
+                    "text": "@{length(body('Filter_questions'))} questions across @{length(union(body('Select_question_criteria'), body('Select_question_criteria')))} criteria (v@{string(coalesce(first(outputs('Get_criteria_version')?['body/value'])?['ta_version'], '?'))}) · @{length(body('Filter_probes'))} candidate probes for @{length(union(body('Select_probe_applications'), body('Select_probe_applications')))} candidates",
                     "wrap": true,
                     "spacing": "Small"
                   },
@@ -276,7 +297,7 @@
                 ]
               },
               "runAfter": {
-                "Select_probe_applications": [
+                "Get_criteria_version": [
                   "Succeeded"
                 ]
               }

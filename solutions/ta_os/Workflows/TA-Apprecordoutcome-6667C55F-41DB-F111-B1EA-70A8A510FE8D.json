@@ -57,7 +57,7 @@
                   "title": "reason",
                   "type": "string",
                   "x-ms-dynamically-added": true,
-                  "description": "The person's reason; required for Close",
+                  "description": "The person's reason; required for every outcome",
                   "x-ms-content-hint": "TEXT"
                 },
                 "actorId": {
@@ -197,12 +197,6 @@
                 "and": [
                   {
                     "equals": [
-                      "@trim(coalesce(triggerBody()?['decision'], ''))",
-                      "Close"
-                    ]
-                  },
-                  {
-                    "equals": [
                       "@empty(trim(coalesce(triggerBody()?['reason'], '')))",
                       true
                     ]
@@ -214,7 +208,7 @@
                   "type": "SetVariable",
                   "inputs": {
                     "name": "message",
-                    "value": "A reason is required to close an application."
+                    "value": "A reason is required for every outcome."
                   },
                   "runAfter": {}
                 }

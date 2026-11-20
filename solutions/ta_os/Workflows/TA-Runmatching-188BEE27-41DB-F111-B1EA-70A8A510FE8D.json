@@ -27,6 +27,11 @@
       "triggers": {
         "When_a_row_is_modified": {
           "type": "OpenApiConnectionWebhook",
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          },
           "inputs": {
             "host": {
               "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
@@ -49,6 +54,51 @@
         }
       },
       "actions": {
+        "Get_row_now": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords"
+            },
+            "parameters": {
+              "entityName": "ta_requisitions",
+              "$filter": "ta_requisitionid eq @{triggerOutputs()?['body/ta_requisitionid']}",
+              "$top": 1
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {}
+        },
+        "If_already_handled": {
+          "type": "If",
+          "expression": {
+            "not": {
+              "equals": [
+                "@first(outputs('Get_row_now')?['body/value'])?['ta_requestedaction']",
+                710000003
+              ]
+            }
+          },
+          "actions": {
+            "Stop_duplicate": {
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Cancelled"
+              },
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Get_row_now": [
+              "Succeeded"
+            ]
+          }
+        },
         "Try": {
           "type": "Scope",
           "actions": {
@@ -200,7 +250,7 @@
                           "operationId": "aibuilderpredict_customprompt"
                         },
                         "parameters": {
-                          "recordId": "91d6b5bb-03d8-f111-b1ea-70a8a510fe8d",
+                          "recordId": "2832364c-34e5-f111-b1ea-70a8a510fe8d",
                           "item/requestv2/resume_text": "@{first(outputs('List_resumes')?['body/value'])?['ta_redactedtext']}",
                           "item/requestv2/criteria_json": "@{string(body('Select_criteria'))}"
                         },
@@ -319,7 +369,7 @@
                           "item/ta_criteriaversion@odata.bind": "/ta_criteriaversions(@{first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid']})",
                           "item/ta_resume@odata.bind": "/ta_resumes(@{first(outputs('List_resumes')?['body/value'])?['ta_resumeid']})",
                           "item/ta_version": "@outputs('Compose_version')",
-                          "item/ta_promptversion": "TA Match evidence v1",
+                          "item/ta_promptversion": "TA Match evidence v2",
                           "item/ta_model": "AI Builder GPT",
                           "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
                         },
@@ -423,6 +473,11 @@
                 ]
               }
             }
+          },
+          "runAfter": {
+            "If_already_handled": [
+              "Succeeded"
+            ]
           }
         },
         "Finish": {

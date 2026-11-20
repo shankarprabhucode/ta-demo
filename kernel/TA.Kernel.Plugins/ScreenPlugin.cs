@@ -61,6 +61,12 @@ public sealed class ScreenPlugin : IPlugin
         versionUpdate["ta_verifierversion"] = KernelVersion.Value;
         service.Update(versionUpdate);
 
+        // Two screenings of one application (a duplicate flow run) must take turns, or both read Unscreened and the second
+        // triage is refused. Writing the row takes its lock for the rest of this transaction; the read after it is current.
+        var before = service.Retrieve("ta_application", applicationRef.Id, new ColumnSet("ta_correlationid"));
+        var lockRow = new Entity("ta_application", applicationRef.Id);
+        lockRow["ta_correlationid"] = before.GetAttributeValue<string>("ta_correlationid");
+        service.Update(lockRow);
         var application = service.Retrieve("ta_application", applicationRef.Id, new ColumnSet("ta_queue", "ta_currentevidenceversion"));
         var currentQueue = application.GetAttributeValue<OptionSetValue>("ta_queue") is { } q ? Choices.Label(Choices.Queue, q.Value) : string.Empty;
 

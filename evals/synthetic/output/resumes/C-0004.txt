@@ -13,7 +13,7 @@ Placeholder Software, 2022 to 2024
 - Worked with a team of 9 people across 4 regions.
 
 Demo Finance Co, 2020 to 2022
-- Added two fact tables to an existing dimensional model in dbt, following a senior engineer's design.
+- Wrote a few dbt models for reports on a warehouse whose dimensional model another engineer designed and owned.
 - Worked with a team of 10 people across 3 regions.
 
 Fictional Analytics Ltd, 2018 to 2020

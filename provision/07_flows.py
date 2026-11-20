@@ -178,8 +178,12 @@ def recognize_text(ocr_model_id: str, base64_expr: str) -> dict:
 
 
 def row_trigger(entity: str, column: str, requested: str) -> dict:
+    """A button: the row's Requested action set to `requested`. One run at a time per flow; definition() adds the guard
+    that ends a duplicate run (Dataverse can deliver one change twice) before it does any work."""
     return {
         "type": "OpenApiConnectionWebhook",
+        "runtimeConfiguration": {"concurrency": {"runs": 1}},
+        "x-ta-button": {"entity": entity, "column": column, "requested": requested},
         "inputs": {
             "host": {"apiId": DV_API, "connectionName": DV_CONN, "operationId": "SubscribeWebhookTrigger"},
             "parameters": {
@@ -351,7 +355,30 @@ def finish(
     ]
 
 
+def button_guard(entity: str, column: str, requested: str) -> dict:
+    """Re-read the row: when its Requested action is no longer this button, an earlier run of the same click already did
+    the work (or a person pressed another button), so this run ends quietly without writing anything."""
+    now = f"first(outputs('Get_row_now')?['body/value'])?['{column}']"
+    return {
+        "Get_row_now": {**list_rows(f"{entity}s", f"{entity}id eq @{{triggerOutputs()?['body/{entity}id']}}", None, 1), "runAfter": {}},
+        "If_already_handled": {
+            **condition(
+                {"not": {"equals": [f"@{now}", v("Requested action", requested)]}},
+                [("Stop_duplicate", {"type": "Terminate", "inputs": {"runStatus": "Cancelled"}})],
+            ),
+            "runAfter": {"Get_row_now": ["Succeeded"]},
+        },
+    }
+
+
 def definition(trigger: dict, actions: dict) -> dict:
+    button = trigger.pop("x-ta-button", None)
+    if button:
+        guard = button_guard(**button)
+        actions = {
+            **guard,
+            **{k: {**a, "runAfter": a.get("runAfter") or {"If_already_handled": ["Succeeded"]}} for k, a in actions.items()},
+        }
     return {
         "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
         "contentVersion": "1.0.0.0",
@@ -1154,11 +1181,11 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
                     (
                         "Run_prompt",
                         run_prompt(
-                            prompts["TA Match evidence v1"],
+                            prompts["TA Match evidence v2"],
                             {"resume_text": "@{" + resume_text + "}", "criteria_json": "@{string(body('Select_criteria'))}"},
                         ),
                     ),
-                    ("Parse_items", parse_json("Run_prompt", "match-evidence.v1.json")),
+                    ("Parse_items", parse_json("Run_prompt", "match-evidence.v2.json")),
                     (
                         "List_evidence_versions",
                         list_rows("ta_evidenceversions", f"_ta_application_value eq @{{{app}?['ta_applicationid']}}", "ta_version desc", 1),
@@ -1178,7 +1205,7 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
                                 # the exact resume read, so a newer upload shows this evidence is out of date
                                 "ta_resume@odata.bind": bind("ta_resumes", first("List_resumes", "ta_resumeid")),
                                 "ta_version": "@outputs('Compose_version')",
-                                "ta_promptversion": "TA Match evidence v1",
+                                "ta_promptversion": "TA Match evidence v2",
                                 "ta_model": MODEL_LABEL,
                                 "ta_correlationid": CORR,
                             },
@@ -1567,7 +1594,7 @@ NEEDED = [
     "TA Extract criteria v1",
     "TA Market fetch v1",
     "TA Market brief v2",
-    "TA Match evidence v1",
+    "TA Match evidence v2",
     "TA Interview kit v1",
     "TA Probes v1",
     "TA Optimize JD v1",

@@ -314,6 +314,48 @@
                 ]
               }
             },
+            "Get_application_row": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_applications",
+                  "$filter": "ta_applicationid eq @{triggerOutputs()?['body/_ta_application_value']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "For_each_criterion": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_candidate": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_candidates",
+                  "$filter": "ta_candidateid eq @{first(outputs('Get_application_row')?['body/value'])?['_ta_candidate_value']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_application_row": [
+                  "Succeeded"
+                ]
+              }
+            },
             "Compose_card": {
               "type": "Compose",
               "inputs": {
@@ -331,7 +373,7 @@
                   },
                   {
                     "type": "TextBlock",
-                    "text": "Scorecard for @{coalesce(triggerOutputs()?['body']?['_ta_application_value@OData.Community.Display.V1.FormattedValue'], 'a candidate')}",
+                    "text": "Scorecard for @{coalesce(first(outputs('Get_candidate')?['body/value'])?['ta_candidatecode'], 'a candidate')}",
                     "size": "Large",
                     "weight": "Bolder",
                     "wrap": true
@@ -393,7 +435,7 @@
                 ]
               },
               "runAfter": {
-                "For_each_criterion": [
+                "Get_candidate": [
                   "Succeeded"
                 ]
               }
@@ -805,7 +847,7 @@
                             },
                             {
                               "type": "TextBlock",
-                              "text": "Your scorecard for @{coalesce(triggerOutputs()?['body']?['_ta_application_value@OData.Community.Display.V1.FormattedValue'], 'a candidate')} was not saved",
+                              "text": "Your scorecard for @{coalesce(first(outputs('Get_candidate')?['body/value'])?['ta_candidatecode'], 'a candidate')} was not saved",
                               "size": "Large",
                               "weight": "Bolder",
                               "color": "Attention",
@@ -876,7 +918,7 @@
                         },
                         {
                           "type": "TextBlock",
-                          "text": "Your scorecard for @{coalesce(triggerOutputs()?['body']?['_ta_application_value@OData.Community.Display.V1.FormattedValue'], 'a candidate')} was not saved",
+                          "text": "Your scorecard for @{coalesce(first(outputs('Get_candidate')?['body/value'])?['ta_candidatecode'], 'a candidate')} was not saved",
                           "size": "Large",
                           "weight": "Bolder",
                           "color": "Attention",

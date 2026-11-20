@@ -14,6 +14,7 @@ Rules: never edit a released version, add `v2`; every prompt ends with the JSON 
 
 `agent/market-research.v1.txt` is not an AI Builder prompt: it is the research message the agent tool
 `TA - Agent market research request` hands the TA OS assistant, with `{query_json}` filled in by the flow (ADR 0008).
-| `match-evidence.v1.md` | `resume_text`, `criteria_json` | `schemas/match-evidence.v1.json` |
+| `match-evidence.v1.md` | `resume_text`, `criteria_json` | `schemas/match-evidence.v1.json` (retired 2026-11-20) |
+| `match-evidence.v2.md` | `resume_text`, `criteria_json` | `schemas/match-evidence.v2.json`: stricter `partly_met` and `unclear`, durations count toward years (`evals/results/2026-11-20-prompts-c.md`) |
 | `interview-kit.v1.md` | `criteria_json` | `schemas/interview-kit.v1.json` |
 | `probes.v1.md` | `gaps_json` | `schemas/probes.v1.json` |

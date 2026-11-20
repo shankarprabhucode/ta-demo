@@ -1,0 +1,57 @@
+[
+ {
+  "jd": "REQ-0001",
+  "requisition": "REQ-1016",
+  "extracted": 8,
+  "wrong_type": [],
+  "no_quote": 0,
+  "flags_missed": [],
+  "resumes": 8,
+  "unverified": [],
+  "disagreed": [],
+  "pii_survived": [],
+  "kit_missing": [],
+  "prompts": {
+   "extract": "TA Extract criteria v1",
+   "kit": "TA Interview kit v1"
+  }
+ },
+ {
+  "jd": "REQ-0002",
+  "requisition": "REQ-1017",
+  "extracted": 7,
+  "wrong_type": [],
+  "no_quote": 0,
+  "flags_missed": [],
+  "resumes": 4,
+  "unverified": [],
+  "disagreed": [
+   "C-0010 b2b_saas: designed partly, got Met"
+  ],
+  "pii_survived": [],
+  "kit_missing": [],
+  "prompts": {
+   "extract": "TA Extract criteria v1",
+   "kit": "TA Interview kit v1"
+  }
+ },
+ {
+  "jd": "REQ-0003",
+  "requisition": "REQ-1018",
+  "extracted": 8,
+  "wrong_type": [],
+  "no_quote": 0,
+  "flags_missed": [],
+  "resumes": 6,
+  "unverified": [],
+  "disagreed": [
+   "C-0018 connect_flows: designed absent, got Partly met"
+  ],
+  "pii_survived": [],
+  "kit_missing": [],
+  "prompts": {
+   "extract": "TA Extract criteria v1",
+   "kit": "TA Interview kit v1"
+  }
+ }
+]

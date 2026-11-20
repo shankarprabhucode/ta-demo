@@ -9,7 +9,7 @@ Summary
 Experience
 
 Example Retail Group, 2022 to 2024
-- Designed and ran Amazon Connect contact flows for a 300-seat contact centre: IVR, queues, routing profiles and callbacks.
+- Designed and ran Amazon Connect contact flows for a 300-seat contact centre for four years: IVR, queues, callbacks.
 - Worked with a team of 3 people across 4 regions.
 
 Fictional Analytics Ltd, 2020 to 2022

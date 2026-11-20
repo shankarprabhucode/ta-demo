@@ -15,7 +15,9 @@ It then counts, per JD, against thresholds.yaml:
   4 kit       locked criteria without a question or without all four rubric levels
   5 redaction planted personal values that survived in the kernel's redacted text
 
-AI runs cost Copilot Credits: about 3 extractions, 18 matchings and 3 kits. All data is synthetic (rule 1).
+AI runs cost Copilot Credits: about 3 extractions, 18 matchings and 3 kits. All data is synthetic (rule 1). The eval
+requisitions name the demo accounts as hiring manager and recruiter, so their cards go there; delete the requisitions
+after the run (their results stay in evals/results/).
 Usage: python evals/run_evals.py --env-url https://<org>.crm.dynamics.com [--account <upn>] [--jd REQ-0003]
 """
 
@@ -82,6 +84,10 @@ def eval_requisition(dv: Dataverse, jd: dict, tag: str = "") -> tuple[str, str]:
             "ta_location": jd["location"],
             "ta_openedat": datetime.now(timezone.utc).isoformat(),
             "ta_correlationid": str(uuid.uuid4()),
+            # Its cards go to the demo accounts, not to whoever runs the evals: the script decides them itself, so a
+            # person would only see them go stale.
+            "ta_hiringmanager@odata.bind": f"/systemusers({D.user_ids(dv, [D.DEMO_MANAGER])[0][1]})",
+            "ta_recruiter@odata.bind": f"/systemusers({D.user_ids(dv, [D.DEMO_RECRUITER])[0][1]})",
         },
     )
     dv.call("POST", "ta_Transition", {"Scope": "Requisition", "TargetId": req_id, "Action": "Open", "Source": "Flow"}, in_solution=False)
@@ -168,7 +174,12 @@ def measure(dv: Dataverse, req_id: str, jd: dict, spec) -> dict:
                 out["kit_missing"].append(c.get("ta_name") or "")
     else:
         out["kit_missing"].append("no kit built")
-    out["prompts"] = {"extract": cv.get("ta_promptversion"), "kit": (kit or {}).get("ta_promptversion")}
+    match = dv.first(f"ta_evidenceversions?$select=ta_promptversion&$filter=_ta_requisition_value eq {req_id}")
+    out["prompts"] = {
+        "extract": cv.get("ta_promptversion"),
+        "match": (match or {}).get("ta_promptversion"),
+        "kit": (kit or {}).get("ta_promptversion"),
+    }
     return out
 
 

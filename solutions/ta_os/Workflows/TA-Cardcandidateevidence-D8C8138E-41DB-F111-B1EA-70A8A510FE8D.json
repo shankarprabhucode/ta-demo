@@ -153,6 +153,48 @@
                 ]
               }
             },
+            "Get_candidate": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_candidates",
+                  "$filter": "ta_candidateid eq @{triggerOutputs()?['body/_ta_candidate_value']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Select_items": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_criteria_version": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_criteriaversions",
+                  "$filter": "ta_criteriaversionid eq @{first(outputs('Get_evidence')?['body/value'])?['_ta_criteriaversion_value']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_candidate": [
+                  "Succeeded"
+                ]
+              }
+            },
             "Compose_card": {
               "type": "Compose",
               "inputs": {
@@ -170,7 +212,7 @@
                   },
                   {
                     "type": "TextBlock",
-                    "text": "@{triggerOutputs()?['body']?['_ta_candidate_value@OData.Community.Display.V1.FormattedValue']} · evidence v@{first(outputs('Get_evidence')?['body/value'])?['ta_version']}",
+                    "text": "@{coalesce(first(outputs('Get_candidate')?['body/value'])?['ta_candidatecode'], 'a candidate')} · evidence v@{first(outputs('Get_evidence')?['body/value'])?['ta_version']}",
                     "size": "Large",
                     "weight": "Bolder",
                     "wrap": true
@@ -188,7 +230,7 @@
                       },
                       {
                         "title": "Criteria",
-                        "value": "v@{last(split(coalesce(first(outputs('Get_evidence')?['body/value'])?['_ta_criteriaversion_value@OData.Community.Display.V1.FormattedValue'], 'v?'), 'v'))}"
+                        "value": "v@{string(coalesce(first(outputs('Get_criteria_version')?['body/value'])?['ta_version'], '?'))}"
                       }
                     ]
                   },
@@ -213,9 +255,12 @@
                   {
                     "type": "Input.Text",
                     "id": "reason",
-                    "placeholder": "Reason (required)",
+                    "label": "Reason",
+                    "placeholder": "Why this move? Kept in the activity log with your name.",
                     "isMultiline": true,
-                    "maxLength": 1000
+                    "maxLength": 1000,
+                    "isRequired": true,
+                    "errorMessage": "Give a reason for the move."
                   },
                   {
                     "type": "TextBlock",
@@ -262,7 +307,7 @@
                 ]
               },
               "runAfter": {
-                "Select_items": [
+                "Get_criteria_version": [
                   "Succeeded"
                 ]
               }

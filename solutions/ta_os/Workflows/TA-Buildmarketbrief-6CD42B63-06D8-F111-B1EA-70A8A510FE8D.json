@@ -27,6 +27,11 @@
       "triggers": {
         "When_a_row_is_modified": {
           "type": "OpenApiConnectionWebhook",
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          },
           "inputs": {
             "host": {
               "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
@@ -49,6 +54,51 @@
         }
       },
       "actions": {
+        "Get_row_now": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords"
+            },
+            "parameters": {
+              "entityName": "ta_requisitions",
+              "$filter": "ta_requisitionid eq @{triggerOutputs()?['body/ta_requisitionid']}",
+              "$top": 1
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {}
+        },
+        "If_already_handled": {
+          "type": "If",
+          "expression": {
+            "not": {
+              "equals": [
+                "@first(outputs('Get_row_now')?['body/value'])?['ta_requestedaction']",
+                710000001
+              ]
+            }
+          },
+          "actions": {
+            "Stop_duplicate": {
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Cancelled"
+              },
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Get_row_now": [
+              "Succeeded"
+            ]
+          }
+        },
         "Try": {
           "type": "Scope",
           "actions": {
@@ -763,6 +813,11 @@
                 ]
               }
             }
+          },
+          "runAfter": {
+            "If_already_handled": [
+              "Succeeded"
+            ]
           }
         },
         "Finish": {

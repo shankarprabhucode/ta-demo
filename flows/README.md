@@ -35,6 +35,10 @@ Shape of every flow:
   or Draft criteria versions Superseded. The kit binds only criterion, evidence and gap ids it gave the prompt.
 - **Finish:** writes a one-line summary to `Last run` and clears `Requested action`. Flows never write `Status` or
   `Queue`.
+- **One run at a time:** each button flow's trigger allows one run at a time, and the run first re-reads the row: if
+  `Requested action` is no longer its button (an earlier run of the same click already cleared it), it ends as
+  Cancelled before any work. Dataverse can deliver one change twice; without this, Run matching once matched every
+  candidate twice at the same moment (2026-11-20). `ta_Screen` also locks the application row before reading its queue.
 - **Catch:** on any failure writes the error to `Last run`, clears `Requested action` and writes an Activity log row of
   kind Error on the requisition, so the person sees what happened on the row and on the case file, and can click again.
 
