@@ -6,6 +6,7 @@ import App, { type LaunchParams } from './App.tsx';
 import { createDataverseData } from './data/dataverse.ts';
 import { createFakeData } from './data/fake.ts';
 import type { TaOsData } from './data/types.ts';
+import { placeKey, readPlace, sessionStore } from './domain/place.ts';
 import './index.css';
 import { taTheme } from './theme.ts';
 
@@ -20,17 +21,18 @@ function id(value: string | undefined): string | null {
 }
 
 async function launchParams(): Promise<LaunchParams> {
-  if (fake) return { reqId: null, applicationId: null };
-  const { app } = await getContext();
+  const { app } = fake ? { app: { queryParams: {} as Record<string, string>, dataverseOrgUrl: undefined } } : await getContext();
   const q = app.queryParams;
   const reqId = id(q.reqId);
-  return {
+  const key = placeKey(q);
+  // A refresh reopens the same link: come back to where the person was, not where the link points.
+  const place = readPlace(sessionStore(), key) ?? {
     reqId,
     applicationId: reqId ? id(q.applicationId) : null,
     scorecardId: reqId ? id(q.scorecardId) : null,
     page: q.page ?? null,
-    orgUrl: app.dataverseOrgUrl ?? null,
   };
+  return { ...place, placeKey: key, orgUrl: app.dataverseOrgUrl ?? null };
 }
 
 const data: TaOsData = fake ? createFakeData() : createDataverseData();

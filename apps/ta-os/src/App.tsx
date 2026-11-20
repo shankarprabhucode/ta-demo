@@ -8,6 +8,7 @@ import { C } from './components/ui/colors';
 import type { JdSource, Requisition, RequisitionInput, TaOsData, TeamRole } from './data/types';
 import { daysSince, formatDay, plural } from './domain/format';
 import type { PendingTarget } from './domain/home';
+import { sessionStore, writePlace } from './domain/place';
 import { stageOf } from './domain/stages';
 import { roleLabel } from './domain/work';
 import { Activity } from './screens/Activity';
@@ -89,6 +90,10 @@ export interface LaunchParams {
    * Without one: dashboard (default), requisitions, candidates, interviews or inbox.
    */
   page?: string | null;
+  /** With a requisition: the section it was opened from (a place restored after a refresh). */
+  section?: string | null;
+  /** Session storage key for the place, so a refresh comes back to it (domain/place.ts). Not kept when absent. */
+  placeKey?: string;
   /** Dataverse URL, for links to the model-driven back office. */
   orgUrl?: string | null;
 }
@@ -122,8 +127,15 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const [page, setPage] = useState<Page>(PAGES.includes(launch.page as Page) ? (launch.page as Page) : launch.applicationId ? 'queues' : 'home');
   // The candidate a page opens on: from the launch link, or from a Candidates row.
   const [focus, setFocus] = useState<string | null>(launch.reqId ? launch.applicationId : null);
-  const [section, setSection] = useState<Section>(SECTIONS.includes(launch.page as Section) ? (launch.page as Section) : 'dashboard');
+  const [section, setSection] = useState<Section>(
+    SECTIONS.includes(launch.section as Section) ? (launch.section as Section) : SECTIONS.includes(launch.page as Section) ? (launch.page as Section) : 'dashboard',
+  );
   const [scorecardId, setScorecardId] = useState<string | null>(launch.reqId ? (launch.scorecardId ?? null) : null);
+
+  // Keep the place for a refresh: the player's address bar cannot follow the app (domain/place.ts).
+  useEffect(() => {
+    if (launch.placeKey) writePlace(sessionStore(), launch.placeKey, { reqId, page: reqId ? page : section, section, applicationId: focus, scorecardId });
+  }, [launch.placeKey, reqId, page, section, focus, scorecardId]);
   const [actorId, setActorId] = useState<string | null>(null);
   const [viewer, setViewer] = useState<{ name: string; role: string } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
