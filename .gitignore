@@ -26,4 +26,6 @@ evals/synthetic/output/**/*.tmp
 
 # Flow definitions generated per environment (contain environment ids)
 provision/generated/
-dist/
+# build outputs; the deploy kit is kept so it can be downloaded from GitHub (make deploy-kit rebuilds it)
+dist/*
+!dist/ta-os-deploy-kit.zip
