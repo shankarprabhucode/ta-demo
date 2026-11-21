@@ -136,12 +136,15 @@
       <RootComponent type="300" schemaName="ta_taos_dac95" behavior="0" />
       <RootComponent type="401" id="{04e6c5fd-01d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{08e6c5fd-01d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{18d4916e-6ae5-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{1cacf33c-92dc-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{1d18e935-92dc-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{2832364c-34e5-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{3fd965c2-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{49790237-76e5-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{91d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{95d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{c07d184b-73e5-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="62" schemaName="ta_TAOS" behavior="0" />
       <RootComponent type="80" schemaName="ta_TAOS" behavior="0" />
       <RootComponent type="9" schemaName="ta_actionsource" behavior="0" />

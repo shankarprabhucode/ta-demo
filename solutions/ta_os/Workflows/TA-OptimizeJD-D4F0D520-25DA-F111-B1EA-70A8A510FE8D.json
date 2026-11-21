@@ -202,7 +202,8 @@
                   "type": "@item()?['ta_criteriontype@OData.Community.Display.V1.FormattedValue']",
                   "included": "@item()?['ta_includedinlock']",
                   "flag": "@toLower(coalesce(item()?['ta_flag@OData.Community.Display.V1.FormattedValue'], 'None'))",
-                  "flag_reason": "@item()?['ta_flagreason']"
+                  "flag_reason": "@item()?['ta_flagreason']",
+                  "source": "@item()?['ta_sourcequote']"
                 }
               },
               "runAfter": {
@@ -294,7 +295,7 @@
                   "operationId": "aibuilderpredict_customprompt"
                 },
                 "parameters": {
-                  "recordId": "95d6b5bb-03d8-f111-b1ea-70a8a510fe8d",
+                  "recordId": "18d4916e-6ae5-f111-b1ec-70a8a510fe8d",
                   "item/requestv2/jd_text": "@{first(outputs('List_original_JD')?['body/value'])?['ta_text']}",
                   "item/requestv2/criteria_json": "@{string(body('Select_criteria'))}"
                 },
@@ -323,8 +324,7 @@
                   "type": "object",
                   "required": [
                     "jd_text",
-                    "change_summary",
-                    "compliance_notes"
+                    "changes"
                   ],
                   "additionalProperties": false,
                   "properties": {
@@ -333,18 +333,38 @@
                       "minLength": 200,
                       "maxLength": 100000
                     },
-                    "change_summary": {
+                    "changes": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "maxLength": 500
-                      }
-                    },
-                    "compliance_notes": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "maxLength": 500
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "before",
+                          "after",
+                          "reason"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "removed",
+                              "rewritten"
+                            ]
+                          },
+                          "before": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "after": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        }
                       }
                     }
                   }
@@ -405,8 +425,8 @@
                   "item/ta_text": "@body('Parse_jd')?['jd_text']",
                   "item/ta_basedonjdversion@odata.bind": "/ta_jdversions(@{first(outputs('List_original_JD')?['body/value'])?['ta_jdversionid']})",
                   "item/ta_criteriaversion@odata.bind": "/ta_criteriaversions(@{first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid']})",
-                  "item/ta_changesummary": "@{take(coalesce(concat('Changes:', decodeUriComponent('%0A- '), join(body('Parse_jd')?['change_summary'], decodeUriComponent('%0A- ')), decodeUriComponent('%0A%0A'), 'Compliance:', decodeUriComponent('%0A- '), join(body('Parse_jd')?['compliance_notes'], decodeUriComponent('%0A- '))), ''), 4000)}",
-                  "item/ta_promptversion": "TA Optimize JD v1",
+                  "item/ta_changesummary": "@{if(lessOrEquals(length(concat('{\"changes\":', string(body('Parse_jd')?['changes']), '}')), 4000), concat('{\"changes\":', string(body('Parse_jd')?['changes']), '}'), concat('Changes:', decodeUriComponent('%0A- '), 'The rewrite made ', string(length(body('Parse_jd')?['changes'])), ' edits, too many to list here; use Compare with the original.'))}",
+                  "item/ta_promptversion": "TA Optimize JD v2",
                   "item/ta_model": "AI Builder GPT",
                   "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
                 },

@@ -160,6 +160,7 @@
   <EntityRelationship Name="ta_resume_evidenceversion_resume" />
   <EntityRelationship Name="ta_scorecard_scorecarditem_scorecard" />
   <EntityRelationship Name="ta_systemuser_activitylog_actor" />
+  <EntityRelationship Name="ta_systemuser_application_recruiter" />
   <EntityRelationship Name="ta_systemuser_criteriaversion_lockedby" />
   <EntityRelationship Name="ta_systemuser_hiringteammember_user" />
   <EntityRelationship Name="ta_systemuser_inboxsource_recruiter" />
