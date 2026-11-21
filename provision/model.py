@@ -157,6 +157,8 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             choice("Queue", "Queue"),
             lookup("Current evidence version", "Evidence version"),
             lookup("Current resume", "Resume"),  # the newest parsed resume, set by Parse resume
+            # the recruiter who owns this candidate, one of the requisition's recruiters; set in the app, empty until then
+            user("Recruiter"),
             *COMMON,
         ],
     ),

@@ -61,11 +61,16 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   checklist in the order a recruiter walks it (Job description, Criteria, Market brief, Screening, Interview kit): each
   step says where it stands in a sentence (Done, Needs your review, Ready for AI, Not yet), who decided and when, and
   offers one next thing to do, an AI run or the person's review (`domain/workflow.ts`); recent activity with a filter.
-- **Job description** (`?page=jd&reqId=`): the JD rendered (markdown headings and lists), or Compare with the version it
-  was built from, word by word; what was removed; one tagged change list (Compliance, Scope, Clarity); history; Approve
+- **Job description** (`?page=jd&reqId=`): the original JD as it came in: an uploaded PDF drawn page by page with
+  pdf.js (canvases, not a frame; Download offers the file), pasted text exactly as typed; an AI rewrite rendered
+  (markdown headings and lists), or Compare with the version it was built from, word by word; what was removed; one tagged change list (Compliance, Scope, Clarity); history; Approve
   JD and Request changes in the bottom bar run `TA - App JD decision`.
-- **Criteria** (`?page=criteria&reqId=`): review and edit before the lock; each criterion's source line numbered in the
-  JD; criteria left out of the lock marked there and on the card with the reason; Lock and Request changes run
+- **Criteria** (`?page=criteria&reqId=`): Protected-ground wording in the JD first, found by fixed rules in
+  `domain/bias.ts`, not the AI (age, sex, family status, citizenship or origin, disability, creed, and asks for a photo),
+  each line marked as covered by a flagged criterion or to be changed in the JD; it shows even when extraction missed a
+  line or the AI's answer was filtered. Then review, edit and add criteria before the lock (an added one has no source
+  sentence and goes into the lock unless switched off); each card quotes its source sentence from the JD; criteria
+  left out of the lock marked on the card with the reason; Lock and Request changes run
   `TA - App criteria decision`.
 - **Market** (`?page=market&reqId=`): inputs behind View inputs; figures as tiles from the source data points; findings
   by category with one source line; a sentence whose number disagrees with its source is flagged; confidence shown only
@@ -74,8 +79,12 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   grouped by queue with the recruiter's decisions first; Why opens the evidence rule, what was found and the verified
   quote. Select candidates, give a reason, then Move to Interview or Hold: one `ta_Transition` call per candidate, each
   logged with the reason. Sort by decision or ID only. The board stays as a second view.
-- **Candidates tab** (`?page=candidates&reqId=&applicationId=`): one row per candidate's application (queue, time in
-  queue, scorecard status, video interview, outcome, latest activity). Opening one replaces the list with the candidate's
+- **Candidates tab** (`?page=candidates&reqId=&applicationId=`): one row per candidate's application, each column with
+  its action (`domain/candidateGrid.ts`): Screening (Run matching while not matched, else View evidence), Stage (queue,
+  time in it, Move with a reason through `ta_Transition`), Recruiter (`ta_application.ta_recruiter`, assigned from the
+  requisition's recruiters), Interviewers & kit (each interviewer's kit sent, overdue or submitted; Add interviewer
+  sends the published kit, offered only in Interview), Video, Outcome (Record outcome once every scorecard is in). The
+  row's next step is its highlighted button. Opening one replaces the list with the candidate's
   own page: Back to candidates, n of m with previous and next, a header with the queue, video and outcome chips, Upload
   new resume and Remove, then five tabs:
   - **Overview**: each criterion's verdict, the video interview at a glance, interviewers with kit version and due
@@ -90,7 +99,8 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   here with a copy of their newest resume, read and screened again against this requisition's criteria. A second
   application for the same candidate is refused (alternate key).
 - **Interview kit** (`?page=kit&reqId=`): questions by criterion with the rubric behind a toggle, probes per candidate, a
-  warning when pending scorecards are on an older kit; Publish and Request changes run `TA - App kit decision`.
+  warning when pending scorecards are on an older kit; before the kit is published, edit or delete any question or
+  probe and add a question on a criterion (its four rubric levels in the same form); Publish and Request changes run `TA - App kit decision`.
 - **Ratings** (the candidate page's Ratings tab; `?page=ratings&reqId=` opens the first candidate in Interview without
   an outcome on it): Add interviewer; submitted scorecards side by side with score tiles and Agree, Within 1 or Differ (tinted on a must-have); pending scorecards
   listed apart, removable from a menu after confirming; every scorecard kept whatever kit it was issued on, flagged when

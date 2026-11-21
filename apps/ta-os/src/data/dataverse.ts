@@ -260,6 +260,7 @@ export function createDataverseData(): TaOsData {
           code,
           queue: queueOf(row),
           since: row.createdon ?? null,
+          recruiterId: row._ta_recruiter_value ?? null,
         })),
         log: unwrap(log, 'activity log').map((l) => ({
           id: l.ta_activitylogid,
@@ -523,6 +524,29 @@ export function createDataverseData(): TaOsData {
       return k.versionnumber !== undefined ? String(k.versionnumber) : null;
     },
 
+    // A person's addition to a draft before the lock: no source sentence, never flagged, in the lock unless left out.
+    async addCriterion(requisitionId, criteriaVersionId, ordinal, edit) {
+      const type = Number(
+        Object.entries(Ta_criterionsta_criteriontype).find(([, label]) => label === (edit.mustHave ? 'Must have' : 'Nice to have'))?.[0],
+      ) as keyof typeof Ta_criterionsta_criteriontype;
+      const none = Number(Object.entries(Ta_criterionsta_flag).find(([, label]) => label === 'None')?.[0]) as keyof typeof Ta_criterionsta_flag;
+      unwrap(
+        await Ta_criterionsService.create({
+          statecode: 0,
+          ta_name: edit.text,
+          ta_criteriontype: type,
+          ta_definition: edit.definition,
+          ta_evidencerule: edit.evidenceRule,
+          ta_ordinal: ordinal,
+          ta_flag: none,
+          ta_includedinlock: true,
+          'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
+          'ta_criteriaversion@odata.bind': `/ta_criteriaversions(${guid(criteriaVersionId)})`,
+        } as Parameters<typeof Ta_criterionsService.create>[0]),
+        'the new criterion',
+      );
+    },
+
     async updateCriterion(criterionId, edit) {
       const type = Number(
         Object.entries(Ta_criterionsta_criteriontype).find(([, label]) => label === (edit.mustHave ? 'Must have' : 'Nice to have'))?.[0],
@@ -700,6 +724,31 @@ export function createDataverseData(): TaOsData {
         }),
         'kit question',
       );
+    },
+
+    // A person's additions and deletions before the kit is published (the page refuses them after).
+    async createKitQuestion(requisitionId, kitId, criterionId, ordinal, edit) {
+      const question = Number(Object.entries(Ta_kitquestionsta_kind).find(([, k]) => k === 'Question')?.[0]) as keyof typeof Ta_kitquestionsta_kind;
+      unwrap(
+        await Ta_kitquestionsService.create({
+          statecode: 0,
+          ta_name: edit.text,
+          ta_kind: question,
+          ta_ordinal: ordinal,
+          ta_rubricbelowbar: edit.rubric.belowBar,
+          ta_rubricpartlymeets: edit.rubric.partlyMeets,
+          ta_rubricmeets: edit.rubric.meets,
+          ta_rubricexceeds: edit.rubric.exceeds,
+          'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
+          'ta_interviewkit@odata.bind': `/ta_interviewkits(${guid(kitId)})`,
+          'ta_criterion@odata.bind': `/ta_criterions(${guid(criterionId)})`,
+        } as Parameters<typeof Ta_kitquestionsService.create>[0]),
+        'the new question',
+      );
+    },
+
+    async deleteKitQuestion(questionId) {
+      unwrap(await Ta_kitquestionsService.delete(guid(questionId)), 'the question');
     },
 
     async listMyScorecards(requisitionId, userId): Promise<ScorecardDetail[]> {
@@ -958,6 +1007,12 @@ export function createDataverseData(): TaOsData {
       return [...out.filter((j) => !j.version), ...out.filter((j) => j.version)];
     },
 
+    async downloadJdFile(jdVersionId) {
+      const jd = unwrap(await Ta_jdversionsService.get(guid(jdVersionId), { select: ['ta_sourcefile_name'] }), 'job description');
+      if (!(jd as { ta_sourcefile_name?: string }).ta_sourcefile_name) return null;
+      return unwrap(await Ta_jdversionsService.downloadFile(guid(jdVersionId), 'ta_sourcefile'), 'the job description file');
+    },
+
     async readJdVersion(jdVersionId) {
       const j = unwrap(await Ta_jdversionsService.get(guid(jdVersionId), { select: ['versionnumber'] }), 'job description');
       return j.versionnumber !== undefined ? String(j.versionnumber) : null;
@@ -1165,6 +1220,15 @@ export function createDataverseData(): TaOsData {
     async uploadResume(requisitionId, applicationId, file) {
       const app = unwrap(await Ta_applicationsService.get(guid(applicationId), { select: ['ta_name'] }), 'the application');
       await attachResume(requisitionId, applicationId, app.ta_name ?? 'Application', file);
+    },
+
+    async setApplicationRecruiter(applicationId, recruiterId) {
+      unwrap(
+        await Ta_applicationsService.update(guid(applicationId), {
+          'ta_recruiter@odata.bind': recruiterId ? `/systemusers(${guid(recruiterId)})` : null,
+        } as unknown as Partial<Ta_applications>),
+        'the recruiter',
+      );
     },
 
     async removeApplication(applicationId) {
@@ -1781,7 +1845,17 @@ function calendarEvent(e: GraphEvent): CalendarEvent {
   };
 }
 
-const APPLICATION_COLUMNS = ['ta_applicationid', 'ta_name', '_ta_candidate_value', '_ta_requisition_value', 'ta_queue', '_ta_currentevidenceversion_value', 'versionnumber', 'createdon'];
+const APPLICATION_COLUMNS = [
+  'ta_applicationid',
+  'ta_name',
+  '_ta_candidate_value',
+  '_ta_requisition_value',
+  'ta_queue',
+  '_ta_currentevidenceversion_value',
+  '_ta_recruiter_value',
+  'versionnumber',
+  'createdon',
+];
 
 /** Applications with the code every screen shows: their candidate's (C-0042), unique within a requisition. */
 async function loadApplications(filter: string): Promise<{ row: Ta_applications; code: string }[]> {

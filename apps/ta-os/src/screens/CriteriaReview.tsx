@@ -7,20 +7,21 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import { LockClosed16Regular, ShieldCheckmark24Regular } from '@fluentui/react-icons';
+import { Add16Regular, LockClosed16Regular, ShieldCheckmark24Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
+import { BiasPanel } from '../components/criteria/BiasPanel';
 import { CriterionCard } from '../components/criteria/CriterionCard';
+import { coveredBy, protectedGroundWording } from '../domain/bias';
 import { DecisionDialog, EditDialog } from '../components/criteria/Dialogs';
-import { JdPanel } from '../components/criteria/JdPanel';
 import { formatWhen as formatTime } from '../domain/format';
 import { DecisionBar, VersionHeader } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import type { CriteriaDecision, CriteriaVersionRow, CriterionDetail, CriterionEdit, TaOsData } from '../data/types';
-import { canDecide, canEdit, decide, defaultLeaveOut, findSource, jdSegments, ordered, saveCriterion } from '../domain/criteria';
+import { addCriterion, canDecide, canEdit, decide, defaultLeaveOut, ordered, saveCriterion } from '../domain/criteria';
 
 const useStyles = makeStyles({
-  layout: { display: 'grid', gridTemplateColumns: 'minmax(380px, 3fr) minmax(300px, 2fr)', gap: tokens.spacingHorizontalL, alignItems: 'start' },
   list: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
+  add: { alignSelf: 'flex-start' },
 });
 
 type Message = { intent: 'success' | 'error'; text: string };
@@ -41,10 +42,11 @@ export function CriteriaReview({
   const [versions, setVersions] = useState<CriteriaVersionRow[] | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
   const [criteria, setCriteria] = useState<CriterionDetail[] | null>(null);
-  const [jd, setJd] = useState<string | null>(null);
+  // The JD the criteria came from, for the protected-ground wording check (fixed rules, not the AI).
+  const [jd, setJd] = useState<{ id: string; text: string | null } | null>(null);
   const [leaveOut, setLeaveOut] = useState<Set<string>>(new Set());
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<CriterionDetail | null>(null);
+  // A criterion being edited, or 'new' while one is added.
+  const [editing, setEditing] = useState<CriterionDetail | 'new' | null>(null);
   const [deciding, setDeciding] = useState<CriteriaDecision | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,13 +71,28 @@ export function CriteriaReview({
   const version = versions?.find((v) => v.id === versionId) ?? null;
 
   useEffect(() => {
+    const id = version?.jdVersionId;
+    if (!id) return;
+    let cancelled = false;
+    data
+      .loadJdText(id)
+      .then((text) => !cancelled && setJd({ id, text }))
+      .catch(() => !cancelled && setJd({ id, text: null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [data, version?.jdVersionId]);
+  const findings = useMemo(() => (jd && jd.id === version?.jdVersionId ? protectedGroundWording(jd.text) : []), [jd, version?.jdVersionId]);
+  const flaggedQuotes = (criteria ?? []).filter((c) => c.flag === 'Discriminatory').map((c) => c.sourceQuote);
+
+  useEffect(() => {
     if (!version) return;
     let cancelled = false;
-    Promise.all([data.loadCriteria(version.id), version.jdVersionId ? data.loadJdText(version.jdVersionId) : Promise.resolve(null)])
-      .then(([rows, text]) => {
+    data
+      .loadCriteria(version.id)
+      .then((rows) => {
         if (cancelled) return;
         setCriteria(ordered(rows));
-        setJd(text);
         setLeaveOut(canDecide(version.status) ? defaultLeaveOut(rows) : new Set());
       })
       .catch((e: unknown) => !cancelled && setMessage({ intent: 'error', text: errorText(e) }));
@@ -84,7 +101,6 @@ export function CriteriaReview({
     };
   }, [data, version]);
 
-  const segments = useMemo(() => (jd !== null && criteria ? jdSegments(jd, criteria) : null), [jd, criteria]);
 
   if (!versions) return <Spinner className={page.root} label="Loading criteria" />;
   if (!version) {
@@ -107,9 +123,14 @@ export function CriteriaReview({
     setBusy(true);
     setDialogError(null);
     try {
-      await saveCriterion(data, editing, edit);
+      if (editing === 'new') {
+        const ordinal = await addCriterion(data, requisitionId, version, criteria ?? [], edit);
+        setMessage({ intent: 'success', text: `Criterion ${ordinal} added. It goes into the lock unless you switch it off.` });
+      } else {
+        await saveCriterion(data, editing, edit);
+        setMessage({ intent: 'success', text: `Criterion ${editing.ordinal} saved.` });
+      }
       setEditing(null);
-      setMessage({ intent: 'success', text: `Criterion ${editing.ordinal} saved.` });
       setLoads((n) => n + 1);
     } catch (e) {
       setDialogError(errorText(e));
@@ -167,44 +188,44 @@ export function CriteriaReview({
           </MessageBarBody>
         </MessageBar>
       )}
+      {criteria && findings.length > 0 && <BiasPanel findings={findings} covered={(f) => coveredBy(f, flaggedQuotes)} />}
       {!criteria ? (
         <Spinner label="Loading criteria" />
       ) : (
-        <div className={styles.layout}>
-          <div className={styles.list}>
-            {criteria.map((c) => (
-              <CriterionCard
-                key={c.id}
-                criterion={c}
-                selected={c.id === selectedId}
-                editable={editable}
-                deciding={open}
-                leftOut={leaveOut.has(c.id)}
-                sourceFound={jd !== null && findSource(jd, c.sourceQuote) !== null}
-                onSelect={() => setSelectedId(c.id)}
-                onToggle={(include) =>
-                  setLeaveOut((current) => {
-                    const next = new Set(current);
-                    if (include) next.delete(c.id);
-                    else next.add(c.id);
-                    return next;
-                  })
-                }
-                onEdit={() => {
-                  setDialogError(null);
-                  setEditing(c);
-                }}
-              />
-            ))}
-          </div>
-          <JdPanel
-            title="Job description"
-            segments={segments}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            leftOut={new Set((criteria ?? []).filter((c) => (open ? leaveOut.has(c.id) : !c.includedInLock)).map((c) => c.id))}
-            ordinals={Object.fromEntries((criteria ?? []).map((c) => [c.id, c.ordinal]))}
-          />
+        <div className={styles.list}>
+          {criteria.map((c) => (
+            <CriterionCard
+              key={c.id}
+              criterion={c}
+              editable={editable}
+              deciding={open}
+              leftOut={leaveOut.has(c.id)}
+              onToggle={(include) =>
+                setLeaveOut((current) => {
+                  const next = new Set(current);
+                  if (include) next.delete(c.id);
+                  else next.add(c.id);
+                  return next;
+                })
+              }
+              onEdit={() => {
+                setDialogError(null);
+                setEditing(c);
+              }}
+            />
+          ))}
+          {editable && (
+            <Button
+              className={styles.add}
+              icon={<Add16Regular />}
+              onClick={() => {
+                setDialogError(null);
+                setEditing('new');
+              }}
+            >
+              Add criterion
+            </Button>
+          )}
         </div>
       )}
       </div>
@@ -214,6 +235,7 @@ export function CriteriaReview({
             <>
               {keeping} of {criteria.length} criteria go into the lock
               {leftOutNames.length > 0 ? `; ${leftOutNames.length} left out` : ''}.
+              {findings.length > 0 ? ` ${findings.length} JD lines use protected-ground wording; see above.` : ''}
             </>
           }
         >
@@ -239,7 +261,7 @@ export function CriteriaReview({
           </Button>
         </DecisionBar>
       )}
-      {editing && <EditDialog criterion={editing} busy={busy} error={dialogError} onSave={(e) => void onSave(e)} onCancel={() => setEditing(null)} />}
+      {editing && <EditDialog criterion={editing === 'new' ? null : editing} busy={busy} error={dialogError} onSave={(e) => void onSave(e)} onCancel={() => setEditing(null)} />}
       {deciding && (
         <DecisionDialog
           decision={deciding}

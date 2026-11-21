@@ -36,6 +36,7 @@ export interface Ta_applicationsBase {
   "ta_currentresume@odata.bind"?: string;
   ta_name?: string;
   ta_queue?: Ta_applicationsta_queue;
+  "ta_recruiter@odata.bind"?: string;
   "ta_requisition@odata.bind"?: string;
   timezoneruleversionnumber?: number;
   utcconversiontimezonecode?: number;
@@ -69,6 +70,8 @@ export interface Ta_applications extends Ta_applicationsBase {
   _ta_currentevidenceversion_value?: string;
   ta_currentresume?: object;
   _ta_currentresume_value?: string;
+  ta_recruiter?: object;
+  _ta_recruiter_value?: string;
   ta_requisition?: object;
   _ta_requisition_value?: string;
 }

@@ -41,6 +41,8 @@ export function createFakeData(): TaOsData {
   let status: RequisitionStatus = 'Interviewing';
   // REQ-0001's details, editable from the requisition header.
   const detail = { name: 'Platform Engineer (synthetic)', level: 'Senior', location: 'Toronto', postingTitle: '', hiringManagerId: 'u1', recruiterId: 'u2' };
+  // Who owns each candidate on REQ-0001: one assigned, the rest waiting for a recruiter.
+  const owners = new Map<string, string>([['c5', 'u2']]);
   const board: BoardData = {
     applications: [
       { id: 'c1', candidateId: 'p1', code: 'C-0001', queue: 'Strong evidence', currentEvidenceVersionId: 'e1', rowVersion: '1' },
@@ -182,7 +184,7 @@ export function createFakeData(): TaOsData {
     criteria: { id: 'cv1', table: 'ta_criteriaversion', version: 1, status: 'Locked', decidedAt: '2026-11-02T10:00:00Z', decidedById: 'u1' },
     brief: { id: 'mb1', table: 'ta_marketbrief', version: 1, status: 'Proposed', decidedAt: null, decidedById: null },
     kit: null,
-    applications: board.applications.map((c) => ({ id: c.id, candidateId: c.candidateId, code: c.code, queue: c.queue, since: '2026-11-03T11:00:00Z' })),
+    applications: board.applications.map((c) => ({ id: c.id, candidateId: c.candidateId, code: c.code, queue: c.queue, since: '2026-11-03T11:00:00Z', recruiterId: owners.get(c.id) ?? null })),
     log: structuredClone(log),
     scorecards: {
       submitted: scorecards.filter((c) => c.submitted).length,
@@ -266,8 +268,12 @@ export function createFakeData(): TaOsData {
     {
       id: 'jd2', version: 2, kind: 'Optimized', status: 'Proposed', basedOnId: 'jd1',
       text: [jdText.split('\n')[0], '', 'You will run production Kubernetes clusters for our customer-facing services.', 'You manage infrastructure as code with Terraform across all environments.', 'Experience writing services in Go is a plus.', 'We welcome applicants of every background and age.'].join('\n'),
-      changeSummary: 'Changes:\n- Kept the three locked criteria in order\n- Added an inclusion statement\n\nCompliance:\n- Removed "young, energetic digital native" (age-related, flagged discriminatory)',
-      approvedBy: null, approvedAt: null, promptVersion: 'TA Optimize JD v1', model: 'AI Builder GPT', rowVersion: '1', fileName: null,
+      changeSummary: JSON.stringify({
+        changes: [
+          { kind: 'rewritten', before: 'You must be a young, energetic digital native.', after: 'We welcome applicants of every background and age.', reason: 'age wording, flagged discriminatory; left out of the lock' },
+        ],
+      }),
+      approvedBy: null, approvedAt: null, promptVersion: 'TA Optimize JD v2', model: 'AI Builder GPT', rowVersion: '1', fileName: null,
     },
     { id: 'jd1', version: 1, kind: 'Original', status: 'Approved', basedOnId: null, text: jdText, changeSummary: null, approvedBy: users.u1, approvedAt: '2026-11-01T09:30:00Z', promptVersion: null, model: null, rowVersion: '1', fileName: null },
   ];
@@ -351,9 +357,13 @@ export function createFakeData(): TaOsData {
     meeting('ev7', 'REQ-0002 kickoff', -1, 13),
   ];
 
+  const jdFiles = new Map<string, Uint8Array>();
+
   return {
     listJds: async () => structuredClone(jds),
     readJdVersion: async (id) => jds.find((j) => j.id === id)?.rowVersion ?? null,
+    // A JD uploaded as a file here keeps its bytes, so the page shows it as it came.
+    downloadJdFile: async (id) => jdFiles.get(id) ?? null,
     updateJdText: async (id, text) => {
       const j = jds.find((x) => x.id === id)!;
       Object.assign(j, { text, rowVersion: String(Number(j.rowVersion ?? '0') + 1) });
@@ -478,6 +488,12 @@ export function createFakeData(): TaOsData {
       if (!q) throw new Error('Question not found');
       Object.assign(q, edit, { rowVersion: String(Number(q.rowVersion ?? '0') + 1) });
     },
+    createKitQuestion: async (_req, _kit, criterionId, ordinal, edit) => {
+      kitQuestions.push({ id: `kq${kitQuestions.length + 100}`, kind: 'Question', criterionId, applicationId: null, gapReason: null, ordinal, ...edit, rowVersion: '1' });
+    },
+    deleteKitQuestion: async (id) => {
+      kitQuestions.splice(kitQuestions.findIndex((q) => q.id === id), 1);
+    },
     decideKit: async (req) => {
       const k = kits.find((x) => x.id === req.interviewKitId);
       if (!k || k.status !== 'Proposed') return { result: 'refused', message: 'This kit is no longer Proposed.' };
@@ -499,6 +515,9 @@ export function createFakeData(): TaOsData {
     loadCriteria: async (id) => structuredClone(id === 'cv2' ? criteriaRows : criteriaRows.slice(0, 2)),
     loadJdText: async () => jdText,
     readCriterionVersion: async (id) => criteriaRows.find((k) => k.id === id)?.rowVersion ?? null,
+    addCriterion: async (_req, _version, ordinal, edit) => {
+      criteriaRows.push({ id: `k${criteriaRows.length + 1}`, ordinal, ...edit, sourceQuote: null, flag: 'None', flagReason: null, includedInLock: true, rowVersion: '1' });
+    },
     updateCriterion: async (id, edit) => {
       const k = criteriaRows.find((x) => x.id === id);
       if (!k) throw new Error('Criterion not found');
@@ -573,6 +592,7 @@ export function createFakeData(): TaOsData {
       const version = Math.max(...jds.map((j) => j.version)) + 1;
       // A file stays unread here: the real app's TA - Auto read JD file fills the text.
       const [text, fileName] = jd.kind === 'text' ? [jd.text, null] : ['', jd.file.name];
+      if (jd.kind === 'file') jdFiles.set(`jd${version}x`, new Uint8Array(await jd.file.arrayBuffer()));
       jds.unshift({ id: `jd${version}x`, version, kind: 'Original', status: 'Draft', basedOnId: null, text, changeSummary: null, approvedBy: null, approvedAt: null, promptVersion: null, model: null, rowVersion: '1', fileName });
     },
     uploadResume: async () => undefined,
@@ -592,6 +612,10 @@ export function createFakeData(): TaOsData {
       if (!m || m.role === 'Coordinator') throw new Error('Only a hiring manager or recruiter can be made primary.');
       const key = m.role === 'Hiring manager' ? 'hiringManagerId' : 'recruiterId';
       [detail[key], m.userId] = [m.userId, detail[key]];
+    },
+    setApplicationRecruiter: async (id, recruiterId) => {
+      if (recruiterId) owners.set(id, recruiterId);
+      else owners.delete(id);
     },
     removeApplication: async (id) => {
       const a = board.applications.find((x) => x.id === id);

@@ -52,7 +52,7 @@ const useStyles = makeStyles({
   neutral: { backgroundColor: '#FFFFFF', color: '#404040', border: `1px solid ${C.borderStrong}` },
   compliance: { backgroundColor: C.notMet.fill, color: C.notMet.text },
   scope: { backgroundColor: C.aiDraft.fill, color: C.aiDraft.text },
-  clarity: { backgroundColor: '#E8F0FA', color: '#0B4A87' },
+  clarity: { backgroundColor: C.brandTint, color: C.linkHover },
 });
 
 /** The one chip: its kind sets the colour, its text always says the meaning (never colour alone). */

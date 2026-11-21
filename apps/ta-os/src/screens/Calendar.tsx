@@ -44,7 +44,7 @@ const useStyles = makeStyles({
     fontSize: '13px',
     minWidth: 0,
   },
-  interview: { borderLeft: `4px solid ${C.link}`, backgroundColor: C.tint, cursor: 'pointer', ':hover': { textDecoration: 'none', backgroundColor: '#E8F0FA' } },
+  interview: { borderLeft: `4px solid ${C.link}`, backgroundColor: C.tint, cursor: 'pointer', ':hover': { textDecoration: 'none', backgroundColor: C.brandTint } },
   subject: { fontWeight: tokens.fontWeightSemibold, overflow: 'hidden', textOverflow: 'ellipsis' },
   due: {
     textAlign: 'left',

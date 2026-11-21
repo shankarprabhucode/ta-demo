@@ -142,14 +142,42 @@ async function openCandidate(code: string, tab?: string) {
 }
 
 describe('Requisition candidates', () => {
-  it('lists every candidate by ID with queue, scorecard status and outcome, and no scores', async () => {
+  it('lists every candidate by ID with each step and its next action, and no scores', async () => {
     const list = await openCandidates();
     const rows = within(list).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['C-0001', 'C-0002', 'C-0003', 'C-0004', 'C-0005', 'C-0006']);
-    expect(within(within(list).getByRole('row', { name: 'C-0005' })).getByText('2 of 3 in')).toBeTruthy();
-    expect(within(within(list).getByRole('row', { name: 'C-0004' })).getByText('None assigned')).toBeTruthy();
+    const header = within(list).getAllByRole('columnheader').map((h) => h.textContent);
+    expect(header).toEqual(['Candidate', 'Screening', 'Stage', 'Recruiter', 'Interviewers & kit', 'Video', 'Outcome']);
+    const c5 = within(within(list).getByRole('row', { name: 'C-0005' }));
+    expect(c5.getByText('2 of 3 submitted')).toBeTruthy();
+    expect(c5.getByText('Recruiter 1 (synthetic)')).toBeTruthy();
+    const c4 = within(within(list).getByRole('row', { name: 'C-0004' }));
+    expect(c4.getByText('Not matched yet')).toBeTruthy();
+    expect(c4.getByRole('button', { name: 'Run matching' })).toBeTruthy();
+    expect(c4.getByText('Move to Interview first.')).toBeTruthy();
     expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
   });
+
+  it('assigns a recruiter, moves a candidate with a reason, and sends the kit by adding an interviewer', async () => {
+    let list = await openCandidates();
+    fireEvent.click(within(within(list).getByRole('row', { name: 'C-0001' })).getByRole('button', { name: 'Assign recruiter for C-0001' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Recruiter 1 (synthetic)' }));
+    expect(await screen.findByText('Recruiter 1 (synthetic) now owns C-0001.')).toBeTruthy();
+
+    list = screen.getByRole('table', { name: 'Candidates' });
+    fireEvent.click(within(within(list).getByRole('row', { name: 'C-0001' })).getByRole('button', { name: 'Move' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to interview' }));
+    const move = await screen.findByRole('dialog');
+    expect((within(move).getByRole('button', { name: 'Move to interview' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(move).getByRole('textbox', { name: /Reason/ }), { target: { value: 'Strong on Kubernetes operations' } });
+    fireEvent.click(within(move).getByRole('button', { name: 'Move to interview' }));
+    expect(await screen.findByText(/^C-0001: moved to Interview/)).toBeTruthy();
+
+    const c6 = await within(screen.getByRole('table', { name: 'Candidates' })).findByRole('row', { name: 'C-0006' });
+    fireEvent.click(within(c6).getByRole('button', { name: 'Add interviewer' }));
+    const assign = await screen.findByRole('dialog');
+    expect(within(assign).getByText(/kit v1/)).toBeTruthy();
+  }, 20000);
 
   it('opens a candidate as a page with tabs: overview, then the evidence on Screening, then activity', async () => {
     const record = await openCandidate('C-0003');
@@ -179,8 +207,9 @@ describe('Requisition candidates', () => {
 
   it('shows each video interview with its answers and flagged moments, never a count', async () => {
     const list = await openCandidates();
-    expect(within(within(list).getByRole('row', { name: 'C-0005' })).getByText('Submitted')).toBeTruthy();
-    expect(within(within(list).getByRole('row', { name: 'C-0006' })).getByText('Invited')).toBeTruthy();
+    const video = (code: string) => within(within(within(list).getByRole('row', { name: code })).getAllByRole('cell')[5]!);
+    expect(video('C-0005').getByText('Submitted')).toBeTruthy();
+    expect(video('C-0006').getByText('Invited')).toBeTruthy();
     fireEvent.click(within(list).getByRole('button', { name: 'C-0005' }));
     const record = await screen.findByRole('region', { name: 'Candidate C-0005' });
     fireEvent.click(within(screen.getByRole('tablist', { name: 'C-0005 sections' })).getByRole('tab', { name: 'Video interview' }));
@@ -292,13 +321,38 @@ async function openCriteria() {
 }
 
 describe('Criteria review', () => {
-  it('starts with the flagged criterion left out and highlights sources in the JD', async () => {
+  it('starts with the flagged criterion left out, and names each source sentence with no JD panel beside it', async () => {
     const flagged = await openCriteria();
     expect(within(flagged).getByText('Flagged: Discriminatory')).toBeTruthy();
     expect((within(flagged).getByRole('switch') as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText('3 of 4 criteria go into the lock; 1 left out.')).toBeTruthy();
-    const jd = screen.getByRole('complementary', { name: 'Job description' });
-    expect(within(jd).getByText('You will run production Kubernetes clusters for our customer-facing services.').tagName).toBe('MARK');
+    expect(screen.getByText(/^3 of 4 criteria go into the lock; 1 left out\./)).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Job description' })).toBeNull();
+    expect(screen.getAllByText(/^From the JD: “/).length).toBeGreaterThan(0);
+  });
+
+  it('lists protected-ground wording in the JD by fixed rules, and which lines a flagged criterion covers', async () => {
+    await openCriteria();
+    const panel = await screen.findByRole('list', { name: 'Protected-ground wording' });
+    const row = within(panel).getAllByRole('listitem').find((li) => /young, energetic digital native/.test(li.textContent ?? ''))!;
+    expect(within(row).getByText('Age')).toBeTruthy();
+    expect(within(row).getByText('Flagged as a criterion')).toBeTruthy();
+    expect(within(row).getAllByText(/^(young|digital native)$/).map((m) => m.tagName)).toEqual(['MARK', 'MARK']);
+    expect(screen.getByText(/JD lines use protected-ground wording; see above/)).toBeTruthy();
+  });
+
+  it('adds a criterion to the draft, checked like an edit, and puts it in the lock', async () => {
+    await openCriteria();
+    fireEvent.click(screen.getByRole('button', { name: 'Add criterion' }));
+    const dialog = () => within(screen.getByRole('dialog', { name: 'Add criterion' }));
+    fireEvent.click(dialog().getByRole('button', { name: 'Add criterion' }));
+    expect(dialog().getByText('Enter the criterion text first.')).toBeTruthy();
+    fireEvent.change(dialog().getByRole('textbox', { name: /Criterion/ }), { target: { value: 'Has run on-call for production services' } });
+    fireEvent.click(dialog().getByRole('radio', { name: 'Nice to have' }));
+    fireEvent.click(dialog().getByRole('button', { name: 'Add criterion' }));
+    expect(await screen.findByText('Criterion 5 added. It goes into the lock unless you switch it off.')).toBeTruthy();
+    expect(await screen.findByText('Has run on-call for production services')).toBeTruthy();
+    expect(screen.getByText(/^4 of 5 criteria go into the lock; 1 left out\./)).toBeTruthy();
+    expect(screen.getByText('Added by a person')).toBeTruthy();
   });
 
   it('locks through the decision dialog and becomes read-only', async () => {
@@ -432,6 +486,26 @@ describe('Interview kit', () => {
     expect(within(rubric).getAllByRole('listitem')).toHaveLength(4);
     expect(within(rubric).getByText('1 Below bar')).toBeTruthy();
     expect(screen.queryByText(/\b(average|total|score|rank(ed|ing)?)\b/i)).toBeNull();
+  });
+
+  it('adds a question on a criterion and deletes one, before the kit is published', async () => {
+    const questions = await openKit();
+    const before = within(questions).getAllByRole('button', { name: /^Delete Question/ }).length;
+    fireEvent.click(within(questions).getAllByRole('button', { name: /^Add question on / })[0]!);
+    const add = () => within(screen.getByRole('dialog', { name: 'Add question' }));
+    fireEvent.click(add().getByRole('button', { name: 'Add question' }));
+    expect(add().getByText('Enter the question first.')).toBeTruthy();
+    fireEvent.change(add().getByRole('textbox', { name: /Question/ }), { target: { value: 'How do you roll back a failed cluster upgrade?' } });
+    fireEvent.click(add().getByRole('button', { name: 'Add question' }));
+    expect(await screen.findByText(/^Question added on /)).toBeTruthy();
+    const region = await screen.findByRole('region', { name: 'Questions' });
+    expect(await within(region).findByText('How do you roll back a failed cluster upgrade?')).toBeTruthy();
+
+    fireEvent.click(within(region).getAllByRole('button', { name: /^Delete Question/ })[0]!);
+    const confirm = await screen.findByRole('dialog', { name: 'Delete question?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('Question deleted.')).toBeTruthy();
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Questions' })).getAllByRole('button', { name: /^Delete Question/ })).toHaveLength(before));
   });
 
   it('keeps probes per candidate collapsed until opened', async () => {
@@ -618,13 +692,17 @@ describe('JD review', () => {
     return screen.findByRole('article', { name: 'JD v2' });
   }
 
-  it('shows the rewrite rendered, what was removed, and one tagged change list', async () => {
+  it('shows the rewrite rendered, with each edit listed once above it: before, after and why', async () => {
     const article = await openJd();
     expect(within(article).getByRole('heading', { name: 'Platform Engineer (synthetic job description)' })).toBeTruthy();
     expect(within(article).getByText('We welcome applicants of every background and age.')).toBeTruthy();
-    expect(within(screen.getByRole('note', { name: 'Removed from v1' })).getByText(/young, energetic digital native/)).toBeTruthy();
-    const aside = screen.getByRole('complementary', { name: 'About this version' });
-    expect(within(aside).getByText('Compliance')).toBeTruthy();
+    const edits = screen.getByRole('list', { name: 'Edits' });
+    const edit = within(edits).getByRole('listitem');
+    expect(within(edit).getByText('Rewritten')).toBeTruthy();
+    expect(within(edit).getByText('You must be a young, energetic digital native.')).toBeTruthy();
+    expect(within(edit).getByText(/age wording, flagged discriminatory/)).toBeTruthy();
+    expect(screen.queryByRole('note', { name: 'Removed from v1' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'About this version' })).toBeNull();
     expect(screen.queryByText(/^#+ /)).toBeNull();
   });
 
@@ -887,7 +965,10 @@ describe('New JD version', () => {
     expect(within(dialog).getByText(/Text recognition reads synthetic-jd.pdf/)).toBeTruthy();
     fireEvent.click(add);
     expect(await screen.findByText(/New JD version added from synthetic-jd.pdf/)).toBeTruthy();
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringMatching(/^Reading synthetic-jd.pdf/));
+    // The file itself is shown (the PDF is drawn by pdf.js, which jsdom cannot run), with a download and a note while it is read.
+    expect(await screen.findByText('Text recognition is still reading this file; Extract criteria starts when it has.')).toBeTruthy();
+    expect(screen.getByText('synthetic-jd.pdf')).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Download' }) as HTMLButtonElement).disabled).toBe(false));
   });
 
   it('pastes a .txt file in for review', async () => {

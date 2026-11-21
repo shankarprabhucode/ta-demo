@@ -23,44 +23,6 @@ export function ordered(criteria: CriterionDetail[]): CriterionDetail[] {
   return [...criteria].sort((a, b) => Number(b.mustHave) - Number(a.mustHave) || a.ordinal - b.ordinal);
 }
 
-export interface JdSegment {
-  text: string;
-  /** Criteria whose source sentence covers this segment. */
-  criterionIds: string[];
-}
-
-/**
- * Where a source sentence sits in the JD, as [start, end) in the original text. Whitespace runs match any whitespace;
- * the match is case-sensitive and verbatim otherwise. Null when the sentence is not in the text.
- */
-export function findSource(jd: string, quote: string | null): [number, number] | null {
-  const words = quote?.trim().split(/\s+/).filter(Boolean) ?? [];
-  if (words.length === 0) return null;
-  const pattern = new RegExp(words.map(escape).join('\\s+'));
-  const match = pattern.exec(jd);
-  return match ? [match.index, match.index + match[0].length] : null;
-}
-
-/** The JD cut into plain and highlighted pieces, one highlight per located source sentence. */
-export function jdSegments(jd: string, criteria: CriterionDetail[]): JdSegment[] {
-  const marks = criteria
-    .map((c) => ({ id: c.id, span: findSource(jd, c.sourceQuote) }))
-    .filter((m): m is { id: string; span: [number, number] } => m.span !== null);
-  const cuts = [...new Set([0, jd.length, ...marks.flatMap((m) => m.span)])].sort((a, b) => a - b);
-  const segments: JdSegment[] = [];
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const [start, end] = [cuts[i], cuts[i + 1]];
-    if (start === end) continue;
-    const ids = marks.filter((m) => m.span[0] <= start && end <= m.span[1]).map((m) => m.id);
-    segments.push({ text: jd.slice(start, end), criterionIds: ids });
-  }
-  return segments;
-}
-
-function escape(word: string): string {
-  return word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 export class StaleCriterionError extends Error {
   constructor() {
     super('This criterion was changed by someone else since the screen loaded. Refresh and edit again.');
@@ -91,6 +53,15 @@ export async function saveCriterion(data: CriteriaDataSource, criterion: Criteri
   const now = await data.readCriterionVersion(criterion.id);
   if (criterion.rowVersion !== null && now !== null && now !== criterion.rowVersion) throw new StaleCriterionError();
   await data.updateCriterion(criterion.id, clean);
+}
+
+/** A person adds a criterion to a draft that is not locked yet: after the last one, checked like an edit. */
+export async function addCriterion(data: CriteriaDataSource, requisitionId: string, version: { id: string; status: string | null }, existing: CriterionDetail[], edit: CriterionEdit): Promise<number> {
+  if (!canEdit(version.status)) throw new InvalidEditError('Criteria can be added only before they are locked.');
+  const clean = validateEdit(edit);
+  const ordinal = Math.max(0, ...existing.map((c) => c.ordinal)) + 1;
+  await data.addCriterion(requisitionId, version.id, ordinal, clean);
+  return ordinal;
 }
 
 export class DecisionRefusedError extends Error {}

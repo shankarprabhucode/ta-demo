@@ -16,9 +16,11 @@ import {
   Textarea,
   makeStyles,
   tokens,
+  mergeClasses,
 } from '@fluentui/react-components';
 import { Add16Regular, DocumentText24Regular, Edit16Regular } from '@fluentui/react-icons';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { OriginalJd } from '../components/jd/OriginalJd';
 import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
 import { NewJdDialog } from '../components/requisition/RequisitionDialogs';
 import { usePage } from '../components/page/styles';
@@ -26,26 +28,26 @@ import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { Segmented } from '../components/ui/Parts';
 import type { JdDecision, JdSource, JdVersionRow, TaOsData } from '../data/types';
-import { formatDay, formatWhen } from '../domain/format';
-import { canDecideJd, canEditJd, decideJd, inlineBold, inlineCompare, jdBlocks, parseChangeSummary, saveJdText } from '../domain/jd';
+import { formatDay, formatWhen, plural } from '../domain/format';
+import { canDecideJd, canEditJd, decideJd, inlineBold, inlineCompare, jdBlocks, jdEdits, saveJdText } from '../domain/jd';
 
 const useStyles = makeStyles({
-  layout: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 360px', gap: '20px', alignItems: 'start', '@media (max-width: 1100px)': { gridTemplateColumns: 'minmax(0, 1fr)' } },
-  article: { padding: '32px 40px', display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '15px', lineHeight: '24px', color: C.text },
+  article: { padding: '24px 32px', display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '15px', lineHeight: '24px', color: C.text },
   h1: { fontSize: '24px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0 },
   h2: { fontSize: '17px', lineHeight: '24px', fontWeight: tokens.fontWeightBold, margin: '12px 0 0' },
   h3: { fontSize: '15px', lineHeight: '22px', fontWeight: tokens.fontWeightBold, margin: '8px 0 0' },
   p: { margin: 0 },
   ul: { margin: 0, paddingLeft: '22px', display: 'flex', flexDirection: 'column', gap: '4px' },
-  removedBox: { border: `1px dashed ${C.notMet.border}`, borderRadius: '8px', padding: '12px 16px', backgroundColor: '#FFFBFB', display: 'flex', flexDirection: 'column', gap: '6px' },
+  edits: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
+  edit: { display: 'grid', gridTemplateColumns: '110px 1fr', gap: tokens.spacingHorizontalM, alignItems: 'start', padding: '10px 0', borderTop: `1px solid ${C.divider}`, ':first-child': { borderTop: 'none' } },
+  editText: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
   struck: { textDecorationLine: 'line-through', color: C.notMet.text, backgroundColor: C.notMet.fill },
   addedText: { backgroundColor: C.met.fill, color: C.met.text },
   wholeRemoved: { margin: 0, textDecorationLine: 'line-through', color: C.muted, borderLeft: `3px solid ${C.notMet.border}`, paddingLeft: '10px' },
   wholeAdded: { margin: 0, borderLeft: `3px solid ${C.met.border}`, paddingLeft: '10px', backgroundColor: '#F6FBF8' },
-  aside: { position: 'sticky', top: 0, display: 'flex', flexDirection: 'column', gap: '16px' },
-  list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' },
-  change: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' },
-  history: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' },
+  history: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: '8px' },
+  historyButton: { background: 'none', border: `1px solid ${C.border}`, borderRadius: '6px', padding: '6px 10px', font: 'inherit', cursor: 'pointer', ':hover': { backgroundColor: C.tint } },
+  historyOn: { borderTopColor: C.link, borderRightColor: C.link, borderBottomColor: C.link, borderLeftColor: C.link, backgroundColor: C.tint },
   historyRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
   muted: { color: C.muted },
   link: { background: 'none', border: 'none', padding: 0, font: 'inherit', color: C.link, cursor: 'pointer', ':hover': { textDecoration: 'underline' } },
@@ -87,7 +89,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
   const base = jd?.basedOnId ? (jds?.find((j) => j.id === jd.basedOnId) ?? null) : null;
   const comparison = useMemo(() => (jd && base ? inlineCompare(base.text, jd.text) : null), [jd, base]);
   const [view, setView] = useState<'Clean' | 'Compare'>('Clean');
-  const summary = useMemo(() => parseChangeSummary(jd?.changeSummary ?? null), [jd]);
+  const edits = useMemo(() => jdEdits(jd?.changeSummary ?? null), [jd]);
 
   const addVersion = async (source: JdSource) => {
     setBusy(true);
@@ -180,12 +182,10 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
     }
   };
 
-  const removed = comparison?.filter((p) => p.kind === 'removed').map((p) => (p as { text: string }).text) ?? [];
-  const changes = [
-    ...summary.compliance.map((t) => ({ tag: 'Compliance' as const, text: t })),
-    ...summary.changes.map((t) => ({ tag: /scope|criteri|nice to have|removed/i.test(t) ? ('Scope' as const) : ('Clarity' as const), text: t })),
-  ];
-  const showCompare = view === 'Compare' && comparison && base;
+  // Compare reads well against a pasted original; against text read from a PDF (a table cell per line) it does not,
+  // so a rewrite of a PDF JD shows only its list of edits.
+  const canCompare = !!base && !base.fileName;
+  const showCompare = view === 'Compare' && comparison && canCompare;
 
   return (
     <div className={page.root}>
@@ -214,7 +214,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
           model={jd.model}
           actions={
             <>
-              {base && <Segmented label="View" options={['Clean', 'Compare'] as const} value={view} onChange={setView} />}
+              {canCompare && <Segmented label="View" options={['Clean', 'Compare'] as const} value={view} onChange={setView} />}
               {addButton}
               {canEditJd(jd) && (
                 <Button
@@ -241,7 +241,48 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
             <MessageBarBody>The original job description. Once the criteria are locked, Optimize JD on Overview proposes a rewrite that states exactly the locked criteria.</MessageBarBody>
           </MessageBar>
         )}
-        <div className={styles.layout}>
+        {jd.kind === 'Optimized' && (
+          <SectionCard
+            title={base ? `What changed from v${base.version}` : 'What changed'}
+            aside={<Caption1 className={styles.muted}>{edits.length === 0 ? 'No edits listed' : plural(edits.length, 'edit')} · everything else is as in the original</Caption1>}
+          >
+            {edits.length === 0 ? (
+              <Body1 className={styles.muted}>The rewrite lists no edits: it is the original, reformatted.</Body1>
+            ) : (
+              <ol className={styles.edits} aria-label="Edits">
+                {edits.map((e, i) =>
+                  e.kind === 'note' ? (
+                    <li key={i} className={styles.edit}>
+                      <Chip kind={e.tag === 'Compliance' ? 'compliance' : e.tag === 'Scope' ? 'scope' : 'clarity'} size="small">
+                        {e.tag}
+                      </Chip>
+                      <Body1>{e.text}</Body1>
+                    </li>
+                  ) : (
+                    <li key={i} className={styles.edit}>
+                      <Chip kind={e.kind === 'removed' ? 'notMet' : 'partly'} size="small">
+                        {e.kind === 'removed' ? 'Removed' : 'Rewritten'}
+                      </Chip>
+                      <div className={styles.editText}>
+                        <Body1>
+                          <span className={styles.struck}>{e.before}</span>
+                          {e.kind === 'rewritten' && (
+                            <>
+                              {' → '}
+                              <span className={styles.addedText}>{e.after}</span>
+                            </>
+                          )}
+                        </Body1>
+                        {e.reason && <Caption1 className={styles.muted}>{e.reason}</Caption1>}
+                      </div>
+                    </li>
+                  ),
+                )}
+              </ol>
+            )}
+          </SectionCard>
+        )}
+        <div>
           <article className={page.card} aria-label={showCompare ? `Compare with v${base.version}` : `JD v${jd.version}`}>
             <div className={styles.article}>
               {showCompare ? (
@@ -269,62 +310,33 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
                     ),
                   )}
                 </>
-              ) : unread(jd) ? (
-                <Body1 role="status">
-                  Reading {jd.fileName}. Its text appears here when text recognition has read it, and Extract criteria then proposes criteria. If nothing
-                  shows after a few minutes, see the last run on Overview.
-                </Body1>
+              ) : jd.kind === 'Original' ? (
+                <OriginalJd data={data} jd={jd} />
               ) : (
                 <>
                   {jdBlocks(jd.text).map((b, i) => (
                     <Block key={i} block={b} />
                   ))}
-                  {removed.length > 0 && (
-                    <div className={styles.removedBox} role="note" aria-label={`Removed from v${base!.version}`}>
-                      <Text weight="semibold">Removed from v{base!.version}</Text>
-                      {removed.map((t, i) => (
-                        <Body1 key={i}>“{t}”</Body1>
-                      ))}
-                      <span>
-                        <button type="button" className={styles.link} onClick={() => setView('Compare')}>
-                          Compare with v{base!.version}
-                        </button>
-                      </span>
-                    </div>
-                  )}
                 </>
               )}
             </div>
           </article>
-          <aside className={styles.aside} aria-label="About this version">
-            {jd.kind === 'Optimized' && changes.length > 0 && (
-              <SectionCard title="What changed and why" aside={<Caption1 className={styles.muted}>{changes.length} edits · one list</Caption1>}>
-                <ol className={styles.list}>
-                  {changes.map((c, i) => (
-                    <li key={i} className={styles.change}>
-                      <Chip kind={c.tag === 'Compliance' ? 'compliance' : c.tag === 'Scope' ? 'scope' : 'clarity'} size="small">
-                        {c.tag}
-                      </Chip>
-                      <Body1>{c.text}</Body1>
-                    </li>
-                  ))}
-                </ol>
-              </SectionCard>
-            )}
-            <SectionCard title="History">
+        </div>
+            <SectionCard title="History" aside={<Caption1 className={styles.muted}>Every version of this JD; choose one to open it</Caption1>}>
               <ol className={styles.history}>
                 {jds.map((j) => (
-                  <li key={j.id} className={styles.historyRow}>
+                  <li key={j.id}>
+                    <button type="button" className={mergeClasses(styles.historyRow, styles.historyButton, j.id === jd.id && styles.historyOn)} onClick={() => setJdId(j.id)}>
                     {j.kind === 'Optimized' ? <Chip kind="aiDraft" size="small">AI draft</Chip> : <Chip kind="neutral" size="small">Intake</Chip>}
                     <Text weight={j.id === jd.id ? 'semibold' : 'regular'}>{j.version ? `v${j.version}` : 'New'}</Text>
                     {j.status === 'Approved' ? <Chip kind="human" size="small">Approved</Chip> : <Caption1 className={styles.muted}>{j.status ?? 'No status'}</Caption1>}
                     {j.approvedAt && <Caption1 className={styles.muted}>{formatDay(j.approvedAt)}</Caption1>}
+                    </button>
                   </li>
                 ))}
               </ol>
             </SectionCard>
-          </aside>
-        </div>
+
       </div>
       {open && (
         <DecisionBar

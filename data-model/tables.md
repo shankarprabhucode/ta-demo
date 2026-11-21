@@ -129,6 +129,7 @@ Alternate key `ta_requisition_candidate` (Requisition + Candidate): one applicat
 | Queue | Choice: Queue | Written only by `ta_Transition` |
 | Current evidence version | Lookup Evidence version | |
 | Current resume | Lookup Resume | Newest resume that parsed and redacted cleanly; set by `TA - Parse resume` |
+| Recruiter | Lookup User | The recruiter who owns this candidate: the requisition's primary recruiter or a recruiter on its hiring team. Set on the Candidates grid; empty until assigned. Not a status or queue, so the app writes it |
 | Correlation id | Text 64 | |
 
 ### 8. Resume (`ta_resume`)

@@ -459,6 +459,36 @@
           "x-ms-dataverse-attribute-of": "ta_queue",
           "x-ms-read-only": true
         },
+        "ta_recruiter": {
+          "type": "string",
+          "title": "Recruiter",
+          "x-ms-dataverse-attribute": "ta_recruiter",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_recruiter",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_recruiter"
+          ]
+        },
+        "ta_recruitername": {
+          "type": "string",
+          "title": "ta_recruitername",
+          "x-ms-dataverse-attribute": "ta_recruitername",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_recruiterName",
+          "x-ms-dataverse-attribute-of": "ta_recruiter",
+          "x-ms-read-only": true,
+          "maxLength": 200
+        },
+        "ta_recruiteryominame": {
+          "type": "string",
+          "title": "ta_recruiteryominame",
+          "x-ms-dataverse-attribute": "ta_recruiteryominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_recruiterYomiName",
+          "x-ms-dataverse-attribute-of": "ta_recruiter",
+          "x-ms-read-only": true,
+          "maxLength": 200
+        },
         "ta_requisition": {
           "type": "string",
           "title": "Requisition",

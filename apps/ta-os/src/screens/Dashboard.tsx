@@ -5,6 +5,7 @@ import { SectionCard } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import { Chip, QueueChip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
+import { brand } from '../theme';
 import { DecisionRow, StatusBanner } from '../components/ui/Parts';
 import { WorkRow } from '../components/work/WorkRow';
 import type { CalendarEvent, HomeData, InboxMessage, TaOsData, TaskRow } from '../data/types';
@@ -96,11 +97,11 @@ const useStyles = makeStyles({
 
 // Stage shades: the current-stage blue darkens as a requisition moves on. Words always sit beside them in the legend.
 const STAGE_SHADE: Record<string, string> = {
-  Draft: '#B8CDE9',
-  Criteria: '#82A7D6',
-  Screening: '#4A82C2',
-  Interviewing: '#0F5FAE',
-  Decision: '#0B4A87',
+  Draft: brand[140],
+  Criteria: brand[120],
+  Screening: brand[100],
+  Interviewing: brand[80],
+  Decision: brand[60],
 };
 
 export function Dashboard({

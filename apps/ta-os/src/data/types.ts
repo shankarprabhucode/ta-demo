@@ -100,6 +100,8 @@ export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDat
   uploadResume(requisitionId: string, applicationId: string, file: File): Promise<void>;
   /** Undoes a mistaken add: only an Unscreened application with no scorecard and no outcome; refuses otherwise. */
   removeApplication(applicationId: string): Promise<void>;
+  /** The recruiter who owns a candidate on this requisition; null clears it. Not a status or queue, so the app writes it. */
+  setApplicationRecruiter(applicationId: string, recruiterId: string | null): Promise<void>;
   /**
    * Opens a requisition as the Teams New requisition form does: the row, Open through ta_Transition (Draft), and the JD,
    * whose save starts Extract criteria. Returns the requisition id.
@@ -202,7 +204,8 @@ export interface HomeData {
    * One per candidate on the requisition (ADR 0005): `id` is the application, `candidateId` the person, `code` the
    * candidate's code. `since`: when it entered the current queue (latest Transition row about it, else created).
    */
-  applications: { id: string; candidateId: string | null; code: string; queue: Queue | null; since?: string | null }[];
+  /** `recruiterId`: the recruiter who owns the candidate on this requisition, when one is assigned. */
+  applications: { id: string; candidateId: string | null; code: string; queue: Queue | null; since?: string | null; recruiterId?: string | null }[];
   log: LogRow[];
   /** Scorecards on the requisition by status; never their ratings. `oldestPendingAt` is for the dashboard only. */
   scorecards: { submitted: number; pending: number; oldestPendingAt?: string | null };
@@ -313,9 +316,12 @@ export interface CriteriaDecisionResult {
 export interface CriteriaDataSource {
   listCriteriaVersions(requisitionId: string): Promise<CriteriaVersionRow[]>;
   loadCriteria(criteriaVersionId: string): Promise<CriterionDetail[]>;
-  loadJdText(jdVersionId: string): Promise<string | null>;
   readCriterionVersion(criterionId: string): Promise<string | null>;
+  /** The text of the JD version the criteria were drawn from, for the protected-ground wording check. */
+  loadJdText(jdVersionId: string): Promise<string | null>;
   updateCriterion(criterionId: string, edit: CriterionEdit): Promise<void>;
+  /** A criterion a person adds to a draft before the lock, after the last one. */
+  addCriterion(requisitionId: string, criteriaVersionId: string, ordinal: number, edit: CriterionEdit): Promise<void>;
   /** Runs the "TA - App criteria decision" flow: the Teams card's lock and request-changes steps. */
   decideCriteria(request: CriteriaDecisionRequest): Promise<CriteriaDecisionResult>;
 }
@@ -455,6 +461,10 @@ export interface KitDataSource {
   loadKit(requisitionId: string, kit: KitVersionRow): Promise<KitContent>;
   readKitQuestionVersion(questionId: string): Promise<string | null>;
   updateKitQuestion(questionId: string, edit: KitQuestionEdit): Promise<void>;
+  /** A question a person adds on one criterion of a kit that is not published yet. */
+  createKitQuestion(requisitionId: string, kitId: string, criterionId: string, ordinal: number, edit: KitQuestionEdit): Promise<void>;
+  /** Deletes a question or probe of a kit that is not published yet. */
+  deleteKitQuestion(questionId: string): Promise<void>;
   /** Runs the "TA - App kit decision" flow: the Teams kit card's publish and request-changes steps. */
   decideKit(request: KitDecisionRequest): Promise<{ result: string; message: string }>;
 }
@@ -625,6 +635,8 @@ export type JdDecision = 'Approve' | 'RequestChanges';
 export interface JdDataSource {
   listJds(requisitionId: string): Promise<JdVersionRow[]>;
   readJdVersion(jdVersionId: string): Promise<string | null>;
+  /** The JD file as it was uploaded, to show as it is; null when the JD was pasted as text. */
+  downloadJdFile(jdVersionId: string): Promise<Uint8Array | null>;
   updateJdText(jdVersionId: string, text: string): Promise<void>;
   /** Runs the "TA - App JD decision" flow. */
   decideJd(request: { jdVersionId: string; decision: JdDecision; comment: string | null; actorId: string; rowVersion: string | null }): Promise<{

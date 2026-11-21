@@ -1,14 +1,13 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { CriteriaDataSource, CriterionDetail } from '../data/types';
 import {
+  addCriterion,
   canDecide,
   canEdit,
   decide,
   DecisionRefusedError,
   defaultLeaveOut,
-  findSource,
   InvalidEditError,
-  jdSegments,
   ordered,
   saveCriterion,
   StaleCriterionError,
@@ -60,38 +59,6 @@ describe('ordered', () => {
   });
 });
 
-describe('source sentences in the JD', () => {
-  const jd = 'About the role.\nYou will run   production Kubernetes clusters.\nGo is a plus.';
-
-  it('finds a sentence across different whitespace', () => {
-    const span = findSource(jd, 'run production Kubernetes clusters.');
-    expect(span && jd.slice(...span)).toBe('run   production Kubernetes clusters.');
-  });
-
-  it('returns null for a sentence that is not in the JD', () => {
-    expect(findSource(jd, 'Ten years of Rust.')).toBeNull();
-    expect(findSource(jd, null)).toBeNull();
-    expect(findSource(jd, '   ')).toBeNull();
-  });
-
-  it('treats regex characters literally', () => {
-    expect(findSource('Uses C++ (modern).', 'C++ (modern).')).toEqual([5, 18]);
-  });
-
-  it('cuts the JD into plain and highlighted segments that rebuild the text', () => {
-    const segments = jdSegments(jd, [
-      criterion({ id: 'k8s', sourceQuote: 'production Kubernetes clusters' }),
-      criterion({ id: 'go', sourceQuote: 'Go is a plus.' }),
-      criterion({ id: 'none', sourceQuote: 'Not there' }),
-    ]);
-    expect(segments.map((s) => s.text).join('')).toBe(jd);
-    expect(segments.filter((s) => s.criterionIds.length > 0).map((s) => [s.text, s.criterionIds])).toEqual([
-      ['production Kubernetes clusters', ['k8s']],
-      ['Go is a plus.', ['go']],
-    ]);
-  });
-});
-
 function source(rowVersion: string | null, result = { result: 'ok', message: 'Done.' }) {
   return {
     listCriteriaVersions: async () => [],
@@ -99,8 +66,9 @@ function source(rowVersion: string | null, result = { result: 'ok', message: 'Do
     loadJdText: async () => null,
     readCriterionVersion: async () => rowVersion,
     updateCriterion: vi.fn<CriteriaDataSource['updateCriterion']>(async () => {}),
+    addCriterion: vi.fn<CriteriaDataSource['addCriterion']>(async () => {}),
     decideCriteria: vi.fn<CriteriaDataSource['decideCriteria']>(async () => result),
-  } satisfies CriteriaDataSource & { updateCriterion: Mock; decideCriteria: Mock };
+  } satisfies CriteriaDataSource & { updateCriterion: Mock; decideCriteria: Mock; addCriterion: Mock };
 }
 
 describe('saveCriterion', () => {
@@ -153,5 +121,23 @@ describe('decide', () => {
 
   it('refuses without a known person', async () => {
     await expect(decide(source('1'), { ...base, decision: 'LockCriteria', actorId: null })).rejects.toBeInstanceOf(DecisionRefusedError);
+  });
+});
+
+describe('addCriterion', () => {
+  const edit = { text: '  Has run on-call  ', mustHave: false, definition: '', evidenceRule: '' };
+
+  it('adds a trimmed criterion after the last one while the draft is open', async () => {
+    const data = source('1');
+    const ordinal = await addCriterion(data, 'r1', { id: 'cv1', status: 'Proposed' }, [criterion({ ordinal: 3 }), criterion({ ordinal: 7 })], edit);
+    expect(ordinal).toBe(8);
+    expect(data.addCriterion).toHaveBeenCalledWith('r1', 'cv1', 8, { text: 'Has run on-call', mustHave: false, definition: '', evidenceRule: '' });
+  });
+
+  it('refuses once the criteria are locked, and refuses empty text', async () => {
+    const data = source('1');
+    await expect(addCriterion(data, 'r1', { id: 'cv1', status: 'Locked' }, [], edit)).rejects.toBeInstanceOf(InvalidEditError);
+    await expect(addCriterion(data, 'r1', { id: 'cv1', status: 'Proposed' }, [], { ...edit, text: '  ' })).rejects.toBeInstanceOf(InvalidEditError);
+    expect(data.addCriterion).not.toHaveBeenCalled();
   });
 });

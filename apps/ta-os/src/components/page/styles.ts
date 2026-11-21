@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
+import { C } from '../ui/colors';
 
 /** The requisition pages' look: a grey page, centred content, white cards. */
 export const usePage = makeStyles({
@@ -26,14 +27,14 @@ export const usePage = makeStyles({
   h3: { fontSize: '15px', lineHeight: '22px', fontWeight: tokens.fontWeightBold, margin: 0 },
   th: { fontSize: '12px', fontWeight: tokens.fontWeightSemibold, textTransform: 'uppercase', letterSpacing: '0.03em', color: '#5C5C5C' },
   link: {
-    color: '#0F5FAE',
+    color: C.link,
     background: 'none',
     border: 'none',
     padding: 0,
     font: 'inherit',
     cursor: 'pointer',
     textDecoration: 'none',
-    ':hover': { textDecoration: 'underline', color: '#0B4A87' },
+    ':hover': { textDecoration: 'underline', color: C.linkHover },
   },
 });
 

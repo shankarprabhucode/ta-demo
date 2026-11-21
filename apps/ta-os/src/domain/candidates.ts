@@ -28,6 +28,8 @@ export interface ApplicationLine {
   cards: ScorecardSummary[];
   outcome: ApplicationOutcome | null;
   latest: ActivityLine | null;
+  /** The recruiter who owns the candidate on this requisition, when assigned. */
+  recruiterId: string | null;
 }
 
 export interface ApplicationRequisition {
@@ -70,6 +72,7 @@ export function applicationLines(home: HomeData): ApplicationLine[] {
         ? { action: outcome.action ?? 'Outcome', by: (outcome.actorId && home.users[outcome.actorId]) || null, at: outcome.occurredAt, reason: outcome.comment?.trim() || null }
         : null,
       latest: latest ? activityLine(latest, home.users, codes) : null,
+      recruiterId: c.recruiterId ?? null,
     };
   });
 }

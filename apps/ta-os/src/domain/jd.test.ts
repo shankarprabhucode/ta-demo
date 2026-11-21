@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { JdDataSource, JdVersionRow } from '../data/types';
-import { canDecideJd, canEditJd, compareJds, decideJd, JdRefusedError, parseChangeSummary, saveJdText, inlineBold, inlineCompare, jdBlocks } from './jd';
+import { canDecideJd, canEditJd, compareJds, decideJd, JdRefusedError, jdEdits, parseChangeSummary, saveJdText, inlineBold, inlineCompare, jdBlocks } from './jd';
 
 const jd = (over: Partial<JdVersionRow>): JdVersionRow => ({
   id: 'jd2',
@@ -59,6 +59,7 @@ describe('compareJds', () => {
 const source = (rowVersion: string | null, result = { result: 'ok', message: 'Done.' }) => ({
   listJds: async () => [],
   readJdVersion: async () => rowVersion,
+  downloadJdFile: async () => null,
   updateJdText: vi.fn<JdDataSource['updateJdText']>(async () => {}),
   decideJd: vi.fn<JdDataSource['decideJd']>(async () => result),
 });
@@ -113,5 +114,32 @@ describe('rendering and comparing the JD', () => {
       ['added', 'rotation'],
     ]);
     expect(c.slice(2).map((p) => p.kind)).toEqual(['removed', 'added']);
+  });
+});
+
+describe('jdEdits', () => {
+  it("lists a v2 rewrite's edits one by one, dropping empty ones", () => {
+    const stored = JSON.stringify({
+      changes: [
+        { kind: 'removed', before: 'Bilingual in English and French.', after: '', reason: 'left out of the lock: bilingual' },
+        { kind: 'rewritten', before: 'young and energetic', after: 'motivated', reason: 'age wording' },
+        { kind: 'removed', before: '  ', after: '', reason: 'nothing' },
+      ],
+    });
+    expect(jdEdits(stored)).toEqual([
+      { kind: 'removed', before: 'Bilingual in English and French.', after: '', reason: 'left out of the lock: bilingual' },
+      { kind: 'rewritten', before: 'young and energetic', after: 'motivated', reason: 'age wording' },
+    ]);
+  });
+
+  it('reads an older v1 summary as tagged notes with repeats dropped', () => {
+    const v1 = 'Changes:\n- Removed salary details.\n- Removed salary details!\n- Simplified paragraphs.\n\nCompliance:\n- Removed age wording';
+    expect(jdEdits(v1)).toEqual([
+      { kind: 'note', tag: 'Compliance', text: 'Removed age wording' },
+      { kind: 'note', tag: 'Scope', text: 'Removed salary details.' },
+      { kind: 'note', tag: 'Clarity', text: 'Simplified paragraphs.' },
+    ]);
+    expect(jdEdits(null)).toEqual([]);
+    expect(jdEdits('{"changes": [cut')).toEqual([{ kind: 'note', tag: 'Clarity', text: '{"changes": [cut' }]);
   });
 });

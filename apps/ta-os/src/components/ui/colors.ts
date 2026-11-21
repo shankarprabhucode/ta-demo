@@ -1,4 +1,4 @@
-// Semantic colours from taos-handoff/design-tokens.json. One meaning per colour; every colour carries its word.
+// Semantic colours. One meaning per colour; every colour carries its word. The brand blues match theme.ts's ramp.
 
 export const C = {
   text: '#1F1F1F',
@@ -8,12 +8,16 @@ export const C = {
   border: '#E1E1E1',
   borderStrong: '#C7C7C7',
   divider: '#EDEDED',
-  appBar: '#1B2733',
-  appBarText: '#D7DCE3',
-  link: '#0F5FAE',
-  selectedRow: '#F2F7FC',
-  info: '#F2F7FC',
-  stage: '#0F5FAE',
+  appBar: '#002437',
+  appBarText: '#D6E8F2',
+  /** The brand's lighter blue: the open section in the top bar. */
+  accent: '#12ABDB',
+  link: '#0070AD',
+  linkHover: '#005C8E',
+  selectedRow: '#F2F8FB',
+  info: '#F2F8FB',
+  stage: '#0070AD',
+  brandTint: '#D6E8F2',
   met: { fill: '#E3F2EC', text: '#0B5C45', border: '#9FD4BF' },
   partly: { fill: '#FCEFDC', text: '#8A4B06', border: '#F2C68A' },
   unclear: { fill: '#F0F0F0', text: '#505050', border: '#9A9A9A' },
@@ -21,6 +25,6 @@ export const C = {
   aiDraft: { fill: '#EFE9F8', text: '#4F2E8C', border: '#CDBEE8' },
   human: { fill: '#1F1F1F', text: '#FFFFFF' },
   onTime: { fill: '#F0F0F0', text: '#404040' },
-  infoBanner: { fill: '#F2F7FC', border: '#B7CFEA', icon: '#0F5FAE' },
+  infoBanner: { fill: '#F2F8FB', border: '#B8D7E8', icon: '#0070AD' },
   tint: '#FFF8F0',
 } as const;

@@ -7,6 +7,12 @@ import {
   Body1,
   Button,
   Caption1,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
   MessageBar,
   MessageBarBody,
   Spinner,
@@ -14,7 +20,7 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import { Briefcase24Regular, ChatHelp20Regular, PersonQuestionMark20Regular, ShieldCheckmark16Regular } from '@fluentui/react-icons';
+import { Add16Regular, Briefcase24Regular, ChatHelp20Regular, PersonQuestionMark20Regular, ShieldCheckmark16Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { formatWhen as formatTime } from '../domain/format';
 import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
@@ -22,12 +28,13 @@ import { usePage } from '../components/page/styles';
 import { StatusBanner } from '../components/ui/Parts';
 import { KitDecisionDialog, KitEditDialog, QuestionCard } from '../components/kit/KitParts';
 import type { KitContent, KitDecision, KitQuestionEdit, KitQuestionRow, KitVersionRow, TaOsData, HomeData } from '../data/types';
-import { canDecideKit, canEditKit, decideKit, probeGroups, questionGroups, saveKitQuestion } from '../domain/kit';
+import { addKitQuestion, canDecideKit, canEditKit, decideKit, probeGroups, questionGroups, removeKitQuestion, saveKitQuestion } from '../domain/kit';
 
 const useStyles = makeStyles({
   group: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
   criterion: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, paddingTop: tokens.spacingVerticalM, borderTop: `1px solid ${tokens.colorNeutralStroke3}`, ':first-of-type': { borderTop: 'none', paddingTop: 0 } },
   groupHead: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'center' },
+  add: { alignSelf: 'flex-start' },
   probes: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
 });
 
@@ -51,7 +58,9 @@ export function KitReview({
   const [kits, setKits] = useState<KitVersionRow[] | null>(null);
   const [kitId, setKitId] = useState<string | null>(null);
   const [content, setContent] = useState<KitContent | null>(null);
-  const [editing, setEditing] = useState<KitQuestionRow | null>(null);
+  // A question being edited, or the criterion a new one is being added on.
+  const [editing, setEditing] = useState<KitQuestionRow | { criterionId: string; criterion: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ question: KitQuestionRow; label: string } | null>(null);
   const [deciding, setDeciding] = useState<KitDecision | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -117,9 +126,30 @@ export function KitReview({
     setBusy(true);
     setDialogError(null);
     try {
-      await saveKitQuestion(data, editing, edit);
+      if ('id' in editing) {
+        await saveKitQuestion(data, editing, edit);
+        setMessage({ intent: 'success', text: 'Question saved.' });
+      } else {
+        await addKitQuestion(data, requisitionId, kit, content!, editing.criterionId, edit);
+        setMessage({ intent: 'success', text: `Question added on “${editing.criterion}”.` });
+      }
       setEditing(null);
-      setMessage({ intent: 'success', text: 'Question saved.' });
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setDialogError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onDelete = async () => {
+    if (!deleting) return;
+    setBusy(true);
+    setDialogError(null);
+    try {
+      await removeKitQuestion(data, kit, deleting.question);
+      setMessage({ intent: 'success', text: `${deleting.question.kind === 'Probe' ? 'Probe' : 'Question'} deleted.` });
+      setDeleting(null);
       setLoads((n) => n + 1);
     } catch (e) {
       setDialogError(errorText(e));
@@ -213,8 +243,26 @@ export function KitReview({
                         setDialogError(null);
                         setEditing(question);
                       }}
+                      onDelete={() => {
+                        setDialogError(null);
+                        setDeleting({ question, label: `Question ${i + 1} on ${g.criterion}` });
+                      }}
                     />
                   ))}
+                  {editable && g.criterionId && (
+                    <Button
+                      className={styles.add}
+                      size="small"
+                      icon={<Add16Regular />}
+                      aria-label={`Add question on ${g.criterion}`}
+                      onClick={() => {
+                        setDialogError(null);
+                        setEditing({ criterionId: g.criterionId!, criterion: g.criterion });
+                      }}
+                    >
+                      Add question
+                    </Button>
+                  )}
                 </div>
               ))}
             </SectionCard>
@@ -240,6 +288,10 @@ export function KitReview({
                             onEdit={() => {
                               setDialogError(null);
                               setEditing(probe);
+                            }}
+                            onDelete={() => {
+                              setDialogError(null);
+                              setDeleting({ question: probe, label: `Probe ${i + 1} for ${p.code}` });
                             }}
                           />
                         ))}
@@ -275,7 +327,40 @@ export function KitReview({
           </Button>
         </DecisionBar>
       )}
-      {editing && <KitEditDialog question={editing} busy={busy} error={dialogError} onSave={(e) => void onSave(e)} onCancel={() => setEditing(null)} />}
+      {editing && (
+        <KitEditDialog
+          question={'id' in editing ? editing : null}
+          criterion={'id' in editing ? undefined : editing.criterion}
+          busy={busy}
+          error={dialogError}
+          onSave={(e) => void onSave(e)}
+          onCancel={() => setEditing(null)}
+        />
+      )}
+      {deleting && (
+        <Dialog open onOpenChange={(_, d) => !d.open && setDeleting(null)}>
+          <DialogSurface>
+            <DialogBody>
+              <DialogTitle>Delete {deleting.question.kind === 'Probe' ? 'probe' : 'question'}?</DialogTitle>
+              <DialogContent>
+                <Body1>
+                  {deleting.label}: “{deleting.question.text}” and its rubric are removed from interview kit v{kit.version}. Interviewers will not see it once
+                  the kit is published.
+                </Body1>
+                {dialogError && <Body1 role="alert">{dialogError}</Body1>}
+              </DialogContent>
+              <DialogActions>
+                <Button appearance="secondary" disabled={busy} onClick={() => setDeleting(null)}>
+                  Cancel
+                </Button>
+                <Button appearance="primary" disabled={busy} onClick={() => void onDelete()}>
+                  Delete
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
       {deciding && (
         <KitDecisionDialog
           decision={deciding}

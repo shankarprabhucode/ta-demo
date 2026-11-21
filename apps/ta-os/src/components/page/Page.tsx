@@ -11,6 +11,7 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { Chip } from '../ui/Chip';
 import { usePage } from './styles';
+import { C } from '../ui/colors';
 
 /** A white card with an icon heading; `aside` sits at the right of the heading. */
 export function SectionCard({
@@ -84,7 +85,7 @@ const useStyles = makeStyles({
     borderTop: '1px solid #E1E1E1',
     boxShadow: '0 -4px 16px rgba(0,0,0,.08)',
   },
-  dark: { backgroundColor: '#1B2733', color: '#FFFFFF', borderTop: '1px solid #1B2733' },
+  dark: { backgroundColor: C.appBar, color: '#FFFFFF', borderTop: `1px solid ${C.appBar}` },
   barInner: {
     width: '100%',
     maxWidth: '1440px',

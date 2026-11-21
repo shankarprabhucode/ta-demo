@@ -10,14 +10,13 @@ import {
   DialogSurface,
   DialogTitle,
   Field,
-  Input,
   Text,
   Textarea,
   makeStyles,
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import { Edit16Regular } from '@fluentui/react-icons';
+import { Delete16Regular, Edit16Regular } from '@fluentui/react-icons';
 import { useState } from 'react';
 import type { KitDecision, KitQuestionEdit, KitQuestionRow, Rubric } from '../../data/types';
 
@@ -56,6 +55,7 @@ const useStyles = makeStyles({
   exceeds: { borderTopColor: tokens.colorBrandStroke1 },
   muted: { color: tokens.colorNeutralForeground3 },
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
+  tools: { display: 'inline-flex', flexShrink: 0 },
 });
 
 export function QuestionCard({
@@ -64,12 +64,14 @@ export function QuestionCard({
   note,
   editable,
   onEdit,
+  onDelete,
 }: {
   question: KitQuestionRow;
   label: string;
   note?: string | null;
   editable: boolean;
   onEdit: () => void;
+  onDelete: () => void;
 }) {
   const styles = useStyles();
   // Collapsed by default: four dense columns per question hid the questions themselves.
@@ -78,7 +80,12 @@ export function QuestionCard({
     <Card className={styles.card} size="small" aria-label={label}>
       <div className={styles.head}>
         <Text weight="semibold">{question.text}</Text>
-        {editable && <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${label}`} onClick={onEdit} />}
+        {editable && (
+          <span className={styles.tools}>
+            <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${label}`} onClick={onEdit} />
+            <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${label}`} onClick={onDelete} />
+          </span>
+        )}
       </div>
       {note && <Caption1 className={styles.muted}>{note}</Caption1>}
       <div>
@@ -102,30 +109,38 @@ export function QuestionCard({
 
 export function KitEditDialog({
   question,
+  criterion,
   busy,
   error,
   onSave,
   onCancel,
 }: {
-  question: KitQuestionRow;
+  /** Null adds a question on `criterion`. */
+  question: KitQuestionRow | null;
+  criterion?: string;
   busy: boolean;
   error: string | null;
   onSave: (edit: KitQuestionEdit) => void;
   onCancel: () => void;
 }) {
   const styles = useStyles();
-  const [edit, setEdit] = useState<KitQuestionEdit>({ text: question.text, rubric: { ...question.rubric } });
+  const [edit, setEdit] = useState<KitQuestionEdit>(
+    question ? { text: question.text, rubric: { ...question.rubric } } : { text: '', rubric: { belowBar: '', partlyMeets: '', meets: '', exceeds: '' } },
+  );
   const [empty, setEmpty] = useState(false);
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && onCancel()}>
       <DialogSurface>
         <DialogBody>
-          <DialogTitle>Edit {question.kind === 'Probe' ? 'probe' : 'question'}</DialogTitle>
+          <DialogTitle>{question ? `Edit ${question.kind === 'Probe' ? 'probe' : 'question'}` : 'Add question'}</DialogTitle>
           <DialogContent className={styles.form}>
+            {!question && criterion && <Caption1 className={styles.muted}>On “{criterion}”. Fill in what each rating level sounds like, so every interviewer rates alike.</Caption1>}
             <Field label="Question" required validationMessage={empty ? 'Enter the question first.' : undefined}>
-              <Input
+              <Textarea
                 value={edit.text}
                 maxLength={400}
+                rows={3}
+                resize="vertical"
                 onChange={(_, d) => {
                   setEdit({ ...edit, text: d.value });
                   setEmpty(false);
@@ -152,7 +167,7 @@ export function KitEditDialog({
               disabled={busy}
               onClick={() => (edit.text.trim() ? onSave(edit) : setEmpty(true))}
             >
-              Save
+              {question ? 'Save' : 'Add question'}
             </Button>
           </DialogActions>
         </DialogBody>

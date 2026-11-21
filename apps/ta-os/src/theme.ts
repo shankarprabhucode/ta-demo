@@ -1,29 +1,32 @@
 import { createLightTheme, type BrandVariants, type Theme } from '@fluentui/react-components';
 
-// The redesign's tokens (taos-handoff/design-tokens.json): one blue, #0F5FAE, at the brand's 80 step, so Fluent's primary
-// button and selected tab use it. Blue fill is for the current stage and the one primary button only.
-const brand: BrandVariants = {
-  10: '#020B16',
-  20: '#071A31',
-  30: '#0A274B',
-  40: '#0C3363',
-  50: '#0D3F7A',
-  60: '#0E4B91',
-  70: '#0B4A87',
-  80: '#0F5FAE',
-  90: '#2C70B8',
-  100: '#4A82C2',
-  110: '#6694CC',
-  120: '#82A7D6',
-  130: '#9DBADF',
-  140: '#B8CDE9',
-  150: '#D3E1F2',
-  160: '#F2F7FC',
+// The brand theme: brand blue #0070AD at the ramp's 80 step, so Fluent's primary button, links, selected tab and focus
+// ring use it. All brand values live here and in components/ui/colors.ts; change them in these two files only.
+export const brand: BrandVariants = {
+  10: '#000D15',
+  20: '#001926',
+  30: '#002437',
+  40: '#002F49',
+  50: '#003C5D',
+  60: '#004A72',
+  70: '#005C8E',
+  80: '#0070AD',
+  90: '#1F81B7',
+  100: '#3D92C1',
+  110: '#5CA3CB',
+  120: '#7AB5D4',
+  130: '#99C6DE',
+  140: '#B8D7E8',
+  150: '#D6E8F2',
+  160: '#F2F8FB',
 };
 
 export const taTheme: Theme = {
   ...createLightTheme(brand),
-  fontFamilyBase: "'Segoe UI', 'Segoe UI Web (West European)', Inter, system-ui, sans-serif",
+  // Ubuntu is bundled with the app (main.tsx), not fetched: the Power Apps player may block font sites. Its Medium (500)
+  // stands in for semibold, which Ubuntu does not have.
+  fontFamilyBase: "Ubuntu, 'Segoe UI', system-ui, sans-serif",
+  fontWeightSemibold: 500,
   colorNeutralForeground1: '#1F1F1F',
   colorNeutralForeground2: '#404040',
   colorNeutralForeground3: '#5C5C5C',

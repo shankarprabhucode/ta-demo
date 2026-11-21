@@ -13,7 +13,6 @@ const useStyles = makeStyles({
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     boxShadow: 'none',
   },
-  selected: { border: `1px solid ${tokens.colorBrandStroke1}`, boxShadow: `0 0 0 1px ${tokens.colorBrandStroke1}` },
   out: { opacity: 0.6 },
   head: { display: 'flex', gap: tokens.spacingHorizontalM, alignItems: 'flex-start' },
   number: {
@@ -56,23 +55,17 @@ const useStyles = makeStyles({
 
 export function CriterionCard({
   criterion,
-  selected,
   editable,
   deciding,
   leftOut,
-  sourceFound,
-  onSelect,
   onToggle,
   onEdit,
 }: {
   criterion: CriterionDetail;
-  selected: boolean;
   editable: boolean;
   /** The version waits for a decision: the switch decides what the lock keeps. */
   deciding: boolean;
   leftOut: boolean;
-  sourceFound: boolean;
-  onSelect: () => void;
   onToggle: (include: boolean) => void;
   onEdit: () => void;
 }) {
@@ -81,9 +74,8 @@ export function CriterionCard({
   const excluded = deciding ? leftOut : !c.includedInLock;
   return (
     <Card
-      className={mergeClasses(styles.card, selected && styles.selected, excluded && styles.out)}
+      className={mergeClasses(styles.card, excluded && styles.out)}
       size="small"
-      onClick={onSelect}
       aria-label={`Criterion ${c.ordinal}`}
     >
       <div className={styles.head}>
@@ -152,7 +144,7 @@ export function CriterionCard({
       <div className={styles.row}>
         <Caption1 className={mergeClasses(styles.muted, styles.source)}>
           <TextQuote16Regular aria-hidden />
-          {c.sourceQuote ? (sourceFound ? 'Source highlighted in the JD' : `Source (not found in the JD text): “${c.sourceQuote}”`) : 'No source sentence'}
+          {c.sourceQuote ? `From the JD: “${c.sourceQuote}”` : 'Added by a person'}
         </Caption1>
         {deciding && (
           <Switch

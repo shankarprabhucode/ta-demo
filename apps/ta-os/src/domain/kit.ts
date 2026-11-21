@@ -1,5 +1,7 @@
 import type { KitContent, KitDataSource, KitDecision, KitQuestionEdit, KitQuestionRow } from '../data/types';
 
+import { canEdit } from './criteria';
+
 export { canDecide as canDecideKit, canEdit as canEditKit } from './criteria';
 
 export interface QuestionGroup {
@@ -76,6 +78,28 @@ export async function saveKitQuestion(data: KitDataSource, question: KitQuestion
   const now = await data.readKitQuestionVersion(question.id);
   if (question.rowVersion !== null && now !== null && now !== question.rowVersion) throw new StaleKitQuestionError();
   await data.updateKitQuestion(question.id, clean);
+}
+
+/** A person adds a question on one criterion before the kit is published: after the kit's last question. */
+export async function addKitQuestion(
+  data: KitDataSource,
+  requisitionId: string,
+  kit: { id: string; status: string | null },
+  content: KitContent,
+  criterionId: string,
+  edit: KitQuestionEdit,
+): Promise<void> {
+  if (!canEdit(kit.status)) throw new InvalidKitEditError('Questions can be added only before the kit is published.');
+  if (!content.criteria.some((c) => c.id === criterionId)) throw new InvalidKitEditError('Choose a criterion of this kit.');
+  const clean = validateKitEdit(edit);
+  const ordinal = Math.max(0, ...content.questions.map((q) => q.ordinal)) + 1;
+  await data.createKitQuestion(requisitionId, kit.id, criterionId, ordinal, clean);
+}
+
+/** Deletes a question or probe before the kit is published; a published kit's questions are what interviewers rate. */
+export async function removeKitQuestion(data: KitDataSource, kit: { status: string | null }, question: KitQuestionRow): Promise<void> {
+  if (!canEdit(kit.status)) throw new InvalidKitEditError('Questions can be deleted only before the kit is published.');
+  await data.deleteKitQuestion(question.id);
 }
 
 export class KitDecisionRefusedError extends Error {}

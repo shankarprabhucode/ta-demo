@@ -7,6 +7,9 @@ import { createDataverseData } from './data/dataverse.ts';
 import { createFakeData } from './data/fake.ts';
 import type { TaOsData } from './data/types.ts';
 import { placeKey, readPlace, sessionStore } from './domain/place.ts';
+import '@fontsource/ubuntu/400.css';
+import '@fontsource/ubuntu/500.css';
+import '@fontsource/ubuntu/700.css';
 import './index.css';
 import { taTheme } from './theme.ts';
 

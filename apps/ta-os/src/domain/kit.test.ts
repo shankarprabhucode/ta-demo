@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { KitContent, KitDataSource, KitQuestionRow } from '../data/types';
-import { decideKit, InvalidKitEditError, KitDecisionRefusedError, probeGroups, questionGroups, saveKitQuestion, StaleKitQuestionError } from './kit';
+import { addKitQuestion, decideKit, InvalidKitEditError, removeKitQuestion, KitDecisionRefusedError, probeGroups, questionGroups, saveKitQuestion, StaleKitQuestionError } from './kit';
 
 const rubric = { belowBar: 'b', partlyMeets: 'p', meets: 'm', exceeds: 'e' };
 const q = (over: Partial<KitQuestionRow>): KitQuestionRow => ({
@@ -62,6 +62,8 @@ const source = (rowVersion: string | null, result = { result: 'ok', message: 'Do
   loadKit: async () => kit,
   readKitQuestionVersion: async () => rowVersion,
   updateKitQuestion: vi.fn<KitDataSource['updateKitQuestion']>(async () => {}),
+  createKitQuestion: vi.fn<KitDataSource['createKitQuestion']>(async () => {}),
+  deleteKitQuestion: vi.fn<KitDataSource['deleteKitQuestion']>(async () => {}),
   decideKit: vi.fn<KitDataSource['decideKit']>(async () => result),
 });
 
@@ -93,5 +95,31 @@ describe('decideKit', () => {
     await expect(decideKit(source('1'), { ...base, decision: 'RequestChanges' })).rejects.toBeInstanceOf(KitDecisionRefusedError);
     const refused = source('1', { result: 'refused', message: 'Interview kit v1 is no longer Proposed' });
     await expect(decideKit(refused, { ...base, decision: 'Publish' })).rejects.toThrow('no longer Proposed');
+  });
+});
+
+describe('adding and deleting questions', () => {
+  const edit = { text: ' Walk me through a Terraform module you designed ', rubric };
+
+  it('adds a trimmed question on a criterion of the kit, after its last question', async () => {
+    const s = source('1');
+    await addKitQuestion(s, 'r1', { id: 'kit2', status: 'Proposed' }, kit, 'tf', edit);
+    expect(s.createKitQuestion).toHaveBeenCalledWith('r1', 'kit2', 'tf', 8, { text: 'Walk me through a Terraform module you designed', rubric });
+  });
+
+  it('refuses once the kit is published, on a criterion not in the kit, and with no question text', async () => {
+    const s = source('1');
+    await expect(addKitQuestion(s, 'r1', { id: 'kit1', status: 'Published' }, kit, 'tf', edit)).rejects.toBeInstanceOf(InvalidKitEditError);
+    await expect(addKitQuestion(s, 'r1', { id: 'kit2', status: 'Proposed' }, kit, 'gone', edit)).rejects.toBeInstanceOf(InvalidKitEditError);
+    await expect(addKitQuestion(s, 'r1', { id: 'kit2', status: 'Draft' }, kit, 'tf', { ...edit, text: ' ' })).rejects.toBeInstanceOf(InvalidKitEditError);
+    expect(s.createKitQuestion).not.toHaveBeenCalled();
+  });
+
+  it('deletes a question only before the kit is published', async () => {
+    const s = source('1');
+    await removeKitQuestion(s, { status: 'Proposed' }, q({ id: 'q2' }));
+    expect(s.deleteKitQuestion).toHaveBeenCalledWith('q2');
+    await expect(removeKitQuestion(s, { status: 'Published' }, q({ id: 'q3' }))).rejects.toBeInstanceOf(InvalidKitEditError);
+    expect(s.deleteKitQuestion).toHaveBeenCalledTimes(1);
   });
 });

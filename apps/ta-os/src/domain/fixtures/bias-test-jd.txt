@@ -1,0 +1,122 @@
+Azure Cloud Engineer
+Northlake Digital Systems Inc. | Toronto, Ontario, Canada
+Job Title Azure Cloud Engineer Job ID NDS-2026-1147
+Department Cloud Platform Engineering Reports To Director, Cloud Infrastructure
+Location Toronto, ON (Hybrid, 3 days
+on-site)
+Employment
+Type
+Full-time, Permanent
+Experience 5+ years Salary Range CAD $115,000 - $145,000
+per year
+Date Posted November 20, 2026 Application
+Deadline
+December 31, 2026
+Openings 2 Travel Up to 10%
+About the Company
+Northlake Digital Systems Inc. is a Toronto-based technology company that builds and operates cloud
+platforms for clients in financial services, healthcare and retail. Our Cloud Platform Engineering team of 40
+engineers runs more than 300 production workloads on Microsoft Azure for customers across Canada and
+the United States. We are a young, energetic team of digital natives with a work-hard, play-hard culture.
+Role Summary
+We are hiring an Azure Cloud Engineer with at least 5 years of hands-on cloud infrastructure experience to
+design, build, automate and operate secure, scalable Azure environments. You will work with application,
+security and data teams to deliver landing zones, infrastructure as code, CI/CD pipelines and reliable
+production operations. The ideal candidate is between 25 and 35 years old. He will report to the Director,
+Cloud Infrastructure and will use his expertise to guide the manpower planning of the platform team.
+Key Responsibilities
+• Design, deploy and maintain Azure infrastructure, including virtual networks, compute, storage, identity
+and PaaS services.
+• Build and maintain infrastructure as code using Terraform and Bicep, with reusable modules and
+automated testing.
+• Develop and support CI/CD pipelines in Azure DevOps and GitHub Actions for infrastructure and
+application deployments.
+• Deploy and operate containerized workloads on Azure Kubernetes Service (AKS), including Helm
+charts, ingress and autoscaling.
+• Implement Azure landing zones aligned with the Microsoft Cloud Adoption Framework and
+Well-Architected Framework.
+• Manage identity and access with Microsoft Entra ID, role-based access control (RBAC), managed
+identities and Conditional Access.
+• Configure hub-and-spoke networking, Azure Firewall, Application Gateway, Front Door, Private Link,
+VPN Gateway and ExpressRoute.
+• Set up monitoring, logging and alerting with Azure Monitor, Log Analytics and Application Insights.
+• Enforce security and compliance using Azure Policy, Microsoft Defender for Cloud, Key Vault and
+Microsoft Sentinel.
+• Lead migrations of on-premises workloads to Azure using Azure Migrate and Azure Site Recovery.
+• Optimize cloud spend through right-sizing, reservations, savings plans and Azure Cost Management
+reporting.
+• Participate in an on-call rotation, lead incident response and write post-incident reviews.
+• Write runbooks and architecture documentation, and mentor junior engineers.
+• Act as the team's go-to guy for Azure escalations; we need a strong, aggressive, dominant engineer
+who can handle pressure like a man.
+Required Qualifications
+• Bachelor's degree in Computer Science, Engineering, Information Technology or a related field, or
+equivalent work experience.
+• 5+ years of experience in cloud or infrastructure engineering, including at least 3 years working
+hands-on with Microsoft Azure.
+• Strong experience with Terraform or Bicep (ARM templates) for infrastructure as code.
+• Proficiency in scripting with PowerShell, Azure CLI, Bash or Python.
+• Hands-on experience with Azure DevOps or GitHub Actions and Git-based workflows.
+• Working knowledge of Docker, Kubernetes and Azure Kubernetes Service (AKS).
+• Solid understanding of networking: TCP/IP, DNS, load balancing, VPN, firewalls and network security
+groups.
+• Experience administering Windows Server and Linux (Ubuntu, RHEL) systems.
+• Experience with Azure SQL Database, Cosmos DB, Storage Accounts, App Service and Azure
+Functions.
+• Microsoft Certified: Azure Administrator Associate (AZ-104) or equivalent certification.
+• Strong written and verbal communication skills in English.
+• Legally eligible to work in Canada.
+• Applicants must be under 40 years of age.
+• Male candidates preferred because of overnight on-call shifts and data centre visits.
+• No more than 10 years of total work experience; this role is not suitable for older workers or those
+nearing retirement.
+Preferred Qualifications
+• Microsoft Certified: Azure Solutions Architect Expert (AZ-305) or DevOps Engineer Expert (AZ-400).
+• Microsoft Certified: Azure Security Engineer Associate (AZ-500) or HashiCorp Certified: Terraform
+Associate.
+• Certified Kubernetes Administrator (CKA).
+• Experience in regulated industries such as banking, insurance or healthcare (OSFI, PIPEDA, PHIPA,
+SOC 2, ISO 27001, PCI DSS).
+• Experience with multi-cloud environments (AWS or Google Cloud Platform).
+• Familiarity with GitOps tools such as Argo CD or Flux, and with Ansible for configuration management.
+• Experience with Azure OpenAI Service, Azure Databricks or Azure Data Factory.
+• Knowledge of FinOps practices and ITIL service management.
+• Bilingual in English and French.
+• Recent graduates and young professionals preferred (graduated in 2015 or later).
+• Female candidates will be considered for the team coordinator and documentation duties.
+• Youthful, high-energy personality that fits in with a team in its twenties and thirties.
+Technical Skills
+Cloud Platform Microsoft Azure, Azure Virtual Machines, App Service, Azure Functions, AKS,
+Storage Accounts
+Infrastructure as Code Terraform, Bicep, ARM templates, Ansible
+CI/CD and DevOps Azure DevOps, GitHub Actions, Git, YAML pipelines, Helm, Argo CD
+Scripting PowerShell, Azure CLI, Bash, Python
+Networking Virtual Network, Azure Firewall, Application Gateway, Front Door,
+ExpressRoute, Private Link, DNS
+Security and Identity Microsoft Entra ID, RBAC, Key Vault, Azure Policy, Defender for Cloud,
+Microsoft Sentinel
+Monitoring Azure Monitor, Log Analytics, Application Insights, Grafana, Prometheus
+Data Services Azure SQL Database, Cosmos DB, Azure Database for PostgreSQL, Redis
+Operating Systems Windows Server, Linux (Ubuntu, RHEL)
+Compensation and Benefits
+• Base salary of CAD $115,000 - $145,000 per year, plus an annual performance bonus of up to 10%.
+• Extended health, dental and vision coverage from the first day of employment.
+• RRSP matching up to 5% of base salary.
+• 4 weeks of paid vacation, plus 5 personal days.
+• CAD $3,000 annual budget for training and certifications.
+• Hybrid work model with an office in downtown Toronto, near Union Station.
+Work Schedule
+Monday to Friday, 37.5 hours per week, core hours 10:00 a.m. to 4:00 p.m. Eastern Time. On-call rotation
+of one week in every six.
+How to Apply
+Submit your resume and a short cover letter quoting Job ID NDS-2026-1147 to
+careers@northlakedigital.example by December 31, 2026. Please state your date of birth, age and gender
+on your resume and attach a recent photograph. Only candidates selected for an interview will be
+contacted.
+Equal Opportunity and Accessibility
+Northlake Digital Systems Inc. is an equal opportunity employer. We welcome applications from all
+qualified candidates. Accommodations are available on request for candidates taking part in all stages of
+the selection process, in accordance with the Accessibility for Ontarians with Disabilities Act (AODA) and
+the Ontario Human Rights Code.
+Sample document: Northlake Digital Systems Inc. is a fictional company. This document contains intentionally non-compliant
+age and gender wording for testing bias detection and must not be published.

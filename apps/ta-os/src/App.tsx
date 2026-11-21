@@ -55,7 +55,7 @@ const useStyles = makeStyles({
     ':hover': { color: '#FFFFFF' },
     ':focus-visible': { outline: '2px solid #FFFFFF', outlineOffset: '-4px' },
   },
-  navOn: { color: '#FFFFFF', borderBottom: '3px solid #FFFFFF' },
+  navOn: { color: '#FFFFFF', borderBottom: `3px solid ${C.accent}` },
   spacer: { flex: 1 },
   viewing: { fontSize: '13px', color: C.appBarText, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   viewingName: { color: '#FFFFFF', fontWeight: tokens.fontWeightSemibold },

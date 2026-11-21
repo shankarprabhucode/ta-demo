@@ -29,7 +29,8 @@ export function EditDialog({
   onSave,
   onCancel,
 }: {
-  criterion: CriterionDetail;
+  /** Null adds a new criterion. */
+  criterion: CriterionDetail | null;
   busy: boolean;
   error: string | null;
   onSave: (edit: CriterionEdit) => void;
@@ -37,10 +38,10 @@ export function EditDialog({
 }) {
   const styles = useStyles();
   const [edit, setEdit] = useState<CriterionEdit>({
-    text: criterion.text,
-    mustHave: criterion.mustHave,
-    definition: criterion.definition ?? '',
-    evidenceRule: criterion.evidenceRule ?? '',
+    text: criterion?.text ?? '',
+    mustHave: criterion?.mustHave ?? true,
+    definition: criterion?.definition ?? '',
+    evidenceRule: criterion?.evidenceRule ?? '',
   });
   const [empty, setEmpty] = useState(false);
 
@@ -56,7 +57,7 @@ export function EditDialog({
     <Dialog open onOpenChange={(_, d) => !d.open && onCancel()}>
       <DialogSurface>
         <DialogBody>
-          <DialogTitle>Edit criterion {criterion.ordinal}</DialogTitle>
+          <DialogTitle>{criterion ? `Edit criterion ${criterion.ordinal}` : 'Add criterion'}</DialogTitle>
           <DialogContent className={styles.form}>
             <Field label="Criterion" required validationMessage={empty ? 'Enter the criterion text first.' : undefined}>
               <Input
@@ -87,7 +88,7 @@ export function EditDialog({
               Cancel
             </Button>
             <Button appearance="primary" onClick={save} disabled={busy}>
-              Save
+              {criterion ? 'Save' : 'Add criterion'}
             </Button>
           </DialogActions>
         </DialogBody>

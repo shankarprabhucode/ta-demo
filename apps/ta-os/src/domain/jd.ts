@@ -24,6 +24,42 @@ export function parseChangeSummary(text: string | null): { changes: string[]; co
   return out;
 }
 
+/** One edit an AI rewrite made to the original (Optimize JD v2), or a line of an older free-text summary (v1). */
+export type JdEdit =
+  | { kind: 'removed' | 'rewritten'; before: string; after: string; reason: string }
+  | { kind: 'note'; tag: 'Compliance' | 'Scope' | 'Clarity'; text: string };
+
+/**
+ * The rewrite's edits for the JD page: v2 stores `{"changes": [...]}`; v1 stored "Changes:" and "Compliance:" lines,
+ * often saying the same thing twice, so those become notes with repeats dropped.
+ */
+export function jdEdits(text: string | null): JdEdit[] {
+  if (!text?.trim()) return [];
+  if (text.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(text) as { changes?: { kind?: string; before?: string; after?: string; reason?: string }[] };
+      return (parsed.changes ?? [])
+        .filter((c) => (c.kind === 'removed' || c.kind === 'rewritten') && c.before?.trim())
+        .map((c) => ({ kind: c.kind as 'removed' | 'rewritten', before: c.before!.trim(), after: (c.after ?? '').trim(), reason: (c.reason ?? '').trim() }));
+    } catch {
+      // A cut or hand-edited value: read it as text below.
+    }
+  }
+  const { changes, compliance } = parseChangeSummary(text);
+  const seen = new Set<string>();
+  const notes: JdEdit[] = [];
+  for (const [tag, line] of [
+    ...compliance.map((t) => ['Compliance', t] as const),
+    ...changes.map((t) => [/scope|criteri|nice to have|removed|dropped/i.test(t) ? 'Scope' : 'Clarity', t] as const),
+  ]) {
+    const key = line.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    notes.push({ kind: 'note', tag, text: line });
+  }
+  return notes;
+}
+
 export interface CompareLine {
   text: string;
   /** In both versions, only in the original (removed), or only in the rewrite (added). */
