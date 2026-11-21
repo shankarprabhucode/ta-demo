@@ -29,3 +29,4 @@ provision/generated/
 # build outputs; the deploy kit is kept so it can be downloaded from GitHub (make deploy-kit rebuilds it)
 dist/*
 !dist/ta-os-deploy-kit.zip
+!dist/TAOS_managed.zip
