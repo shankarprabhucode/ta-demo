@@ -439,8 +439,30 @@ Alternate key: Video interview, Ordinal.
 
 ---
 
+## Workspace (ADR 0010)
+
+### 24. Task (`ta_task`)
+
+A person's own task. The tasks TA OS works out (decisions, scorecards, Inbox items) are not stored. Written by the
+code app; never a decision, never changes status or queue.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 300 | The task |
+| Requisition | Lookup Requisition, parental, optional | When the task belongs to a case file; deleted with it |
+| Application | Lookup Application, optional | A candidate on that requisition |
+| Owner user | Lookup User | Whose task it is (system user, never an email) |
+| Due at | Date and time | Optional |
+| Priority | Choice Task priority | High, Normal, Low |
+| Task status | Choice Task status | Open, Done |
+| Notes | Multiline text 4000 | |
+| Completed at | Date and time | Set when Done |
+| Correlation id | Text 64 | |
+
+---
+
 ## Checklist
 
 - [ ] Global choices created
-- [ ] All 23 tables, each but Candidate and Inbox source with a parental Requisition lookup
+- [ ] All 24 tables, each but Candidate and Inbox source with a parental Requisition lookup (optional on Task)
 - [ ] Auditing turned on for the environment (one switch, optional for the demo)

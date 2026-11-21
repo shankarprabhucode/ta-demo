@@ -79,6 +79,9 @@ CHOICES: dict[str, list[str]] = {
     # A one-way video interview's session (ADR 0003), never a verdict; only ta_Transition writes it. The order matches
     # Choices.VideoInterviewStatus in the kernel plugins.
     "Video interview status": ["Invited", "In progress", "Submitted", "Reviewed", "Expired", "Withdrawn"],
+    # A person's own task (ADR 0010).
+    "Task priority": ["High", "Normal", "Low"],
+    "Task status": ["Open", "Done"],
 }
 
 

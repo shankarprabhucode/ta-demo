@@ -208,6 +208,11 @@
           "entitySetName": "ta_marketfetches",
           "logicalName": "ta_marketfetch",
           "isHidden": false
+        },
+        "tasks": {
+          "entitySetName": "ta_tasks",
+          "logicalName": "ta_task",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

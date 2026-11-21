@@ -34,6 +34,8 @@ import { Ta_inboxmessagesta_inboxstatus } from '../generated/models/Ta_inboxmess
 import { Office365OutlookService } from '../generated/services/Office365OutlookService';
 import { Ta_inboxmessagesService } from '../generated/services/Ta_inboxmessagesService';
 import { Ta_inboxsourcesService } from '../generated/services/Ta_inboxsourcesService';
+import { Ta_tasksta_priority, Ta_tasksta_taskstatus, type Ta_tasks } from '../generated/models/Ta_tasksModel';
+import { Ta_tasksService } from '../generated/services/Ta_tasksService';
 import { Ta_videointerviewsta_videointerviewstatus } from '../generated/models/Ta_videointerviewsModel';
 import { Ta_marketfetchesService } from '../generated/services/Ta_marketfetchesService';
 import { Ta_videoanswersService } from '../generated/services/Ta_videoanswersService';
@@ -52,6 +54,11 @@ import { Ta_TransitionService } from '../generated/services/Ta_TransitionService
 import { WhoAmIService } from '../generated/services/WhoAmIService';
 import type {
   AiAction,
+  CalendarEvent,
+  TaskInput,
+  TaskPriority,
+  TaskRow,
+  TaskStatus,
   CriterionFlag,
   ArtifactVersion,
   BriefContent,
@@ -1364,6 +1371,70 @@ export function createDataverseData(): TaOsData {
       unwrap(await Ta_inboxsourcesService.delete(guid(sourceId)), 'the watched folder');
     },
 
+    // Workspace (ADR 0010). A person's own tasks are not decisions, so the app writes them directly.
+    async listTasks(ownerId) {
+      const rows = unwrap(
+        await Ta_tasksService.getAll({
+          select: TASK_COLUMNS,
+          filter: `_ta_owneruser_value eq ${guid(ownerId)} and statecode eq 0`,
+          orderBy: ['ta_dueat asc'],
+        }),
+        'your tasks',
+      );
+      return rows.map(taskRow);
+    },
+
+    async createTask(ownerId, input) {
+      return unwrap(
+        await Ta_tasksService.create({
+          statecode: 0,
+          ...taskFields(input),
+          ...(input.requisitionId ? { 'ta_requisition@odata.bind': `/ta_requisitions(${guid(input.requisitionId)})` } : {}),
+          ...(input.applicationId ? { 'ta_application@odata.bind': `/ta_applications(${guid(input.applicationId)})` } : {}),
+          'ta_owneruser@odata.bind': `/systemusers(${guid(ownerId)})`,
+          ta_taskstatus: taskStatusValue('Open'),
+          ta_correlationid: crypto.randomUUID(),
+        } as Parameters<typeof Ta_tasksService.create>[0]),
+        'the task',
+      ).ta_taskid;
+    },
+
+    async updateTask(id, input) {
+      // A null bind clears the lookup, so a task can be moved off a requisition or candidate.
+      const binds = {
+        'ta_requisition@odata.bind': input.requisitionId ? `/ta_requisitions(${guid(input.requisitionId)})` : null,
+        'ta_application@odata.bind': input.applicationId ? `/ta_applications(${guid(input.applicationId)})` : null,
+      };
+      unwrap(await Ta_tasksService.update(guid(id), { ...taskFields(input), ...binds } as unknown as Partial<Ta_tasks>), 'the task');
+    },
+
+    async setTaskStatus(id, status) {
+      const completed = status === 'Done' ? new Date().toISOString() : null;
+      unwrap(
+        await Ta_tasksService.update(guid(id), { ta_taskstatus: taskStatusValue(status), ta_completedat: completed } as unknown as Partial<Ta_tasks>),
+        'the task',
+      );
+    },
+
+    async deleteTask(id) {
+      unwrap(await Ta_tasksService.delete(guid(id)), 'the task');
+    },
+
+    // The person's own calendar through their Office 365 Outlook connection; times come back in UTC. The connector
+    // accepts only some Graph paths (not /me/calendarView), so ask the default calendar's view, which expands
+    // recurring meetings; if that is refused too, take events that start in the range (no recurring occurrences).
+    async listCalendarEvents(start, end) {
+      const select = '$select=subject,start,end,isAllDay,location,onlineMeeting,bodyPreview,organizer,isCancelled&$top=200';
+      const range = `startDateTime=${encodeURIComponent(start)}&endDateTime=${encodeURIComponent(end)}`;
+      const filter = `$filter=${encodeURIComponent(`start/dateTime ge '${start.slice(0, 19)}' and start/dateTime lt '${end.slice(0, 19)}'`)}`;
+      const get = (url: string) => Office365OutlookService.HttpRequest(url, 'GET', undefined, undefined, 'Prefer: outlook.timezone="UTC"');
+      let res = await get(`https://graph.microsoft.com/v1.0/me/calendar/calendarView?${range}&${select}&$orderby=start/dateTime`);
+      if (!res.success) res = await get(`https://graph.microsoft.com/v1.0/me/events?${filter}&${select}&$orderby=start/dateTime`);
+      if (!res.success) throw new Error(graphMessage(res.error?.message) ?? 'Outlook refused the request');
+      const events = (res.data as { value?: GraphEvent[] } | undefined)?.value ?? [];
+      return events.filter((e) => !e.isCancelled).map(calendarEvent);
+    },
+
     async listInboxMessages() {
       const rows = unwrap(
         await Ta_inboxmessagesService.getAll({
@@ -1613,6 +1684,101 @@ async function attachResume(requisitionId: string, applicationId: string, name: 
   ).ta_resumeid;
   const uploaded = await Ta_resumesService.upload(resumeId, 'ta_originalfile', file);
   if (!uploaded.success) throw new Error(`The candidate was added, but the resume upload failed: ${uploaded.error?.message ?? 'unknown error'}. Upload it again in the back office.`);
+}
+
+const TASK_COLUMNS = [
+  'ta_taskid',
+  'ta_name',
+  'ta_dueat',
+  'ta_priority',
+  'ta_taskstatus',
+  '_ta_owneruser_value',
+  '_ta_requisition_value',
+  '_ta_application_value',
+  'ta_notes',
+  'ta_completedat',
+  'createdon',
+];
+
+function taskRow(r: Ta_tasks): TaskRow {
+  return {
+    id: r.ta_taskid,
+    title: r.ta_name ?? '',
+    dueAt: r.ta_dueat ?? null,
+    priority: r.ta_priority !== undefined ? Ta_tasksta_priority[r.ta_priority] : 'Normal',
+    status: r.ta_taskstatus !== undefined ? Ta_tasksta_taskstatus[r.ta_taskstatus] : 'Open',
+    ownerId: r._ta_owneruser_value ?? null,
+    requisitionId: r._ta_requisition_value ?? null,
+    applicationId: r._ta_application_value ?? null,
+    notes: r.ta_notes ?? null,
+    completedAt: r.ta_completedat ?? null,
+    createdAt: r.createdon ?? null,
+  };
+}
+
+function taskFields(input: TaskInput) {
+  return {
+    ta_name: input.title.trim().slice(0, 200),
+    ta_dueat: input.dueAt,
+    ta_priority: taskPriorityValue(input.priority),
+    ta_notes: input.notes?.trim() || null,
+  };
+}
+
+function taskPriorityValue(priority: TaskPriority): Ta_tasksta_priority {
+  return Number(Object.entries(Ta_tasksta_priority).find(([, label]) => label === priority)![0]) as Ta_tasksta_priority;
+}
+
+function taskStatusValue(status: TaskStatus): Ta_tasksta_taskstatus {
+  return Number(Object.entries(Ta_tasksta_taskstatus).find(([, label]) => label === status)![0]) as Ta_tasksta_taskstatus;
+}
+
+/** The message inside a Graph error body, when the connector passes one back as JSON. */
+function graphMessage(raw: string | undefined): string | undefined {
+  try {
+    return (JSON.parse(raw ?? '') as { error?: { message?: string } }).error?.message ?? raw;
+  } catch {
+    return raw;
+  }
+}
+
+interface GraphEvent {
+  id: string;
+  subject?: string;
+  start?: { dateTime: string; timeZone?: string };
+  end?: { dateTime: string; timeZone?: string };
+  isAllDay?: boolean;
+  isCancelled?: boolean;
+  location?: { displayName?: string };
+  onlineMeeting?: { joinUrl?: string } | null;
+  bodyPreview?: string;
+  organizer?: { emailAddress?: { name?: string } };
+}
+
+/** Graph gives UTC wall time without an offset ("2026-11-21T14:00:00.0000000"); mark it as UTC. */
+function utc(dateTime: string | undefined): string {
+  if (!dateTime) return '';
+  return /[zZ]|[+-]\d\d:\d\d$/.test(dateTime) ? dateTime : `${dateTime.replace(/\.\d+$/, '')}Z`;
+}
+
+/** An all-day event is a date, not an instant: keep its midnight as the viewer's local midnight. */
+function localDate(dateTime: string | undefined): string {
+  return (dateTime ?? '').replace(/\.\d+$/, '');
+}
+
+function calendarEvent(e: GraphEvent): CalendarEvent {
+  const time = e.isAllDay ? localDate : utc;
+  return {
+    id: e.id,
+    subject: e.subject ?? '',
+    start: time(e.start?.dateTime),
+    end: time(e.end?.dateTime),
+    isAllDay: e.isAllDay === true,
+    location: e.location?.displayName || null,
+    joinUrl: e.onlineMeeting?.joinUrl ?? null,
+    preview: e.bodyPreview || null,
+    organizer: e.organizer?.emailAddress?.name ?? null,
+  };
 }
 
 const APPLICATION_COLUMNS = ['ta_applicationid', 'ta_name', '_ta_candidate_value', '_ta_requisition_value', 'ta_queue', '_ta_currentevidenceversion_value', 'versionnumber', 'createdon'];

@@ -19,6 +19,7 @@ export function SectionCard({
   label,
   aside,
   className,
+  id,
   children,
 }: {
   title: ReactNode;
@@ -27,12 +28,14 @@ export function SectionCard({
   label?: string;
   aside?: ReactNode;
   className?: string;
+  /** For a link or button that scrolls to the card. */
+  id?: string;
   children: ReactNode;
 }) {
   const page = usePage();
   const styles = useStyles();
   return (
-    <section aria-label={label ?? (typeof title === 'string' ? title : undefined)} className={mergeClasses(page.card, page.section, className)}>
+    <section id={id} aria-label={label ?? (typeof title === 'string' ? title : undefined)} className={mergeClasses(page.card, page.section, className)}>
       <div className={page.heading}>
         {icon && (
           <span className={page.headingIcon} aria-hidden>

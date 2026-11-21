@@ -1,5 +1,7 @@
 import type {
   AiAction,
+  CalendarEvent,
+  TaskRow,
   BriefVersionRow,
   JdVersionRow,
   TeamMember,
@@ -322,6 +324,33 @@ export function createFakeData(): TaOsData {
   
   };
 
+  // Workspace (ADR 0010): the signed-in person's own tasks and Outlook calendar. Times are around today, so My day has
+  // something to show whenever the fake app runs.
+  const hours = (days: number, hour: number, minute = 0) => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour, minute).toISOString();
+  };
+  const tasks: TaskRow[] = [
+    { id: 't1', title: 'Call the agency about the Platform Engineer shortlist', dueAt: hours(-1, 17), priority: 'High', status: 'Open', ownerId: 'u1', requisitionId: 'r1', applicationId: null, notes: null, completedAt: null, createdAt: hours(-3, 9) },
+    { id: 't2', title: 'Check references for C-0005', dueAt: hours(0, 16), priority: 'Normal', status: 'Open', ownerId: 'u1', requisitionId: 'r1', applicationId: 'c5', notes: 'Two referees named on the call', completedAt: null, createdAt: hours(-1, 9) },
+    { id: 't3', title: 'Draft the Data analyst posting', dueAt: hours(2, 12), priority: 'Normal', status: 'Open', ownerId: 'u1', requisitionId: 'r2', applicationId: null, notes: null, completedAt: null, createdAt: hours(-1, 10) },
+    { id: 't4', title: 'Book the panel room for next week', dueAt: null, priority: 'Low', status: 'Open', ownerId: 'u1', requisitionId: null, applicationId: null, notes: null, completedAt: null, createdAt: hours(-2, 10) },
+    { id: 't5', title: 'Send interview guide to panel', dueAt: hours(-2, 12), priority: 'Normal', status: 'Done', ownerId: 'u1', requisitionId: 'r1', applicationId: null, notes: null, completedAt: hours(-2, 15), createdAt: hours(-4, 9) },
+  ];
+  const meeting = (id: string, subject: string, days: number, hour: number, length = 60, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
+    id, subject, start: hours(days, hour), end: hours(days, hour, length), isAllDay: false, location: 'Microsoft Teams Meeting',
+    joinUrl: 'https://teams.microsoft.com/l/meetup-join/demo', preview: null, organizer: 'HR Manager 1 (synthetic)', ...over,
+  });
+  const calendar: CalendarEvent[] = [
+    meeting('ev1', 'REQ-0001 · C-0005 interview', 0, 10),
+    meeting('ev2', 'Team stand-up', 0, 9, 15, { joinUrl: null, location: 'Room 4' }),
+    meeting('ev3', 'Panel interview', 0, 14, 45, { preview: 'Second round for C-0006 (REQ-0001).' }),
+    meeting('ev4', 'REQ-0001 · C-0006 debrief', 1, 11, 30),
+    meeting('ev5', 'Hiring sync with HR Manager 1', 2, 15),
+    meeting('ev6', 'Recruiting fair', 3, 0, 0, { isAllDay: true, start: hours(3, 0), end: hours(4, 0), location: 'Convention centre', joinUrl: null }),
+    meeting('ev7', 'REQ-0002 kickoff', -1, 13),
+  ];
+
   return {
     listJds: async () => structuredClone(jds),
     readJdVersion: async (id) => jds.find((j) => j.id === id)?.rowVersion ?? null,
@@ -571,6 +600,23 @@ export function createFakeData(): TaOsData {
       if (a.queue && a.queue !== 'Unscreened') throw new Error(`It has been screened (${a.queue}). Put it on hold or record a Close outcome instead, with a reason.`);
       board.applications.splice(board.applications.indexOf(a), 1);
     },
+    listTasks: async (ownerId) => structuredClone(tasks.filter((t) => t.ownerId === ownerId)),
+    createTask: async (ownerId, input) => {
+      const id = `t${tasks.length + 10}`;
+      tasks.unshift({ id, ownerId, status: 'Open', completedAt: null, createdAt: new Date().toISOString(), ...input });
+      return id;
+    },
+    updateTask: async (id, input) => {
+      Object.assign(tasks.find((t) => t.id === id) ?? {}, input);
+    },
+    setTaskStatus: async (id, status) => {
+      Object.assign(tasks.find((t) => t.id === id) ?? {}, { status, completedAt: status === 'Done' ? new Date().toISOString() : null });
+    },
+    deleteTask: async (id) => {
+      const i = tasks.findIndex((t) => t.id === id);
+      if (i >= 0) tasks.splice(i, 1);
+    },
+    listCalendarEvents: async (start, end) => structuredClone(calendar.filter((e) => e.end > start && e.start < end)),
     myMailbox: async () => 'hr.manager1@demo.test',
     listMailFolders: async (mailbox) => {
       if (!mailbox.endsWith('@demo.test')) throw new Error('You do not have access to that mailbox.');

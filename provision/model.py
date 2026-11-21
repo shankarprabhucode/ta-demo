@@ -414,6 +414,22 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             text("Citation", 300),
         ],
     ),
+    # A person's own task (ADR 0010), written by the code app; never a decision. Tied to a requisition, it goes with the
+    # case file (parental lookup); a personal task has none and holds no requisition data.
+    "Task": (
+        300,
+        [
+            REQ,
+            lookup("Application", "Application"),
+            user("Owner user"),
+            dt("Due at"),
+            choice("Priority", "Task priority"),
+            choice("Task status", "Task status"),
+            memo("Notes", 4000),
+            dt("Completed at"),
+            *COMMON,
+        ],
+    ),
 }
 
 

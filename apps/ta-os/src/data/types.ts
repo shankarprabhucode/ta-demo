@@ -80,7 +80,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource {
   currentUserId(): Promise<string | null>;
   /** The signed-in person's display name, for "Viewing as". */
   userName(userId: string): Promise<string | null>;
@@ -773,4 +773,63 @@ export interface VideoDataSource {
   listVideoInterviews(requisitionId: string): Promise<VideoInterview[]>;
   /** ta_Transition Withdraw: the recruiter takes back an invite that is Invited or In progress. */
   withdrawVideoInterview(videoInterviewId: string, actorId: string | null, reason: string): Promise<void>;
+}
+
+// Workspace (ADR 0010): a person's own tasks (ta_task) and their Outlook calendar, read only.
+
+export const TASK_PRIORITIES = ['High', 'Normal', 'Low'] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+export const TASK_STATUSES = ['Open', 'Done'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+/** One `ta_task` row: a person's own task. Never a decision. */
+export interface TaskRow {
+  id: string;
+  title: string;
+  dueAt: string | null;
+  priority: TaskPriority;
+  status: TaskStatus;
+  ownerId: string | null;
+  requisitionId: string | null;
+  applicationId: string | null;
+  notes: string | null;
+  completedAt: string | null;
+  createdAt: string | null;
+}
+
+export interface TaskInput {
+  title: string;
+  dueAt: string | null;
+  priority: TaskPriority;
+  requisitionId: string | null;
+  applicationId: string | null;
+  notes: string | null;
+}
+
+/** One event of the person's Outlook calendar (Microsoft Graph calendarView), times in ISO with an offset or UTC. */
+export interface CalendarEvent {
+  id: string;
+  subject: string;
+  start: string;
+  end: string;
+  isAllDay: boolean;
+  location: string | null;
+  /** The Teams join link, when it is an online meeting. */
+  joinUrl: string | null;
+  /** The first part of the body, where codes may also be. */
+  preview: string | null;
+  organizer: string | null;
+}
+
+export interface WorkspaceDataSource {
+  /** The person's own tasks, open and done, newest first. */
+  listTasks(ownerId: string): Promise<TaskRow[]>;
+  /** Creates a task owned by `ownerId`; returns its id. */
+  createTask(ownerId: string, input: TaskInput): Promise<string>;
+  updateTask(id: string, input: TaskInput): Promise<void>;
+  /** Done sets Completed at; Open clears it. */
+  setTaskStatus(id: string, status: TaskStatus): Promise<void>;
+  deleteTask(id: string): Promise<void>;
+  /** The signed-in person's Outlook events from `start` to `end` (ISO), through the Office 365 Outlook connector. */
+  listCalendarEvents(start: string, end: string): Promise<CalendarEvent[]>;
 }

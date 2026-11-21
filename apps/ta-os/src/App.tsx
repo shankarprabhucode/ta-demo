@@ -13,11 +13,11 @@ import { stageOf } from './domain/stages';
 import { roleLabel } from './domain/work';
 import { Activity } from './screens/Activity';
 import { AllCandidates } from './screens/AllCandidates';
+import { Calendar } from './screens/Calendar';
 import { Candidates } from './screens/Candidates';
 import { CriteriaReview } from './screens/CriteriaReview';
 import { Dashboard } from './screens/Dashboard';
 import { Inbox } from './screens/Inbox';
-import { Interviews } from './screens/Interviews';
 import { JdReview } from './screens/JdReview';
 import { KitReview } from './screens/KitReview';
 import { MarketBrief } from './screens/MarketBrief';
@@ -25,6 +25,8 @@ import { MyScorecards } from './screens/MyScorecards';
 import { RequisitionList } from './screens/RequisitionList';
 import { RequisitionHome, type RequisitionHeading } from './screens/RequisitionHome';
 import { ScreeningMatrix } from './screens/ScreeningMatrix';
+import { Tasks } from './screens/Tasks';
+import type { WorkTarget } from './domain/tasks';
 
 const useStyles = makeStyles({
   root: { height: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: C.canvas },
@@ -87,7 +89,7 @@ export interface LaunchParams {
   scorecardId?: string | null;
   /**
    * Which page to open. With a requisition: home (default), jd, criteria, market, queues, candidates, kit, ratings, activity or scorecards.
-   * Without one: dashboard (default), requisitions, candidates, interviews or inbox.
+   * Without one: dashboard (My day, the default), requisitions, candidates, interviews, inbox, calendar or tasks.
    */
   page?: string | null;
   /** With a requisition: the section it was opened from (a place restored after a refresh). */
@@ -110,15 +112,25 @@ const TABS: [Page, string][] = [
   ['kit', 'Interview kit'],
   ['activity', 'Activity'],
 ];
-type Section = 'dashboard' | 'requisitions' | 'candidates' | 'interviews' | 'inbox';
-const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'candidates', 'interviews', 'inbox'];
+// The workspace (ADR 0010): My day keeps the key 'dashboard', so older links and saved places still open it.
+type Section = 'dashboard' | 'requisitions' | 'candidates' | 'inbox' | 'calendar' | 'tasks';
+const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'candidates', 'inbox', 'calendar', 'tasks'];
 const NAV: [Section, string][] = [
-  ['dashboard', 'Dashboard'],
+  ['dashboard', 'My day'],
   ['requisitions', 'Requisitions'],
   ['candidates', 'Candidates'],
-  ['interviews', 'Interviews'],
   ['inbox', 'Inbox'],
+  ['calendar', 'Calendar'],
+  ['tasks', 'Tasks'],
 ];
+const BACK: Record<Section, string> = {
+  dashboard: 'My day',
+  requisitions: 'All requisitions',
+  candidates: 'All candidates',
+  inbox: 'Inbox',
+  calendar: 'Calendar',
+  tasks: 'Tasks',
+};
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
   const styles = useStyles();
@@ -127,9 +139,11 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const [page, setPage] = useState<Page>(PAGES.includes(launch.page as Page) ? (launch.page as Page) : launch.applicationId ? 'queues' : 'home');
   // The candidate a page opens on: from the launch link, or from a Candidates row.
   const [focus, setFocus] = useState<string | null>(launch.reqId ? launch.applicationId : null);
-  const [section, setSection] = useState<Section>(
-    SECTIONS.includes(launch.section as Section) ? (launch.section as Section) : SECTIONS.includes(launch.page as Section) ? (launch.page as Section) : 'dashboard',
-  );
+  const [section, setSection] = useState<Section>(() => {
+    // My interviews became the scorecards on Tasks (ADR 0010); a saved place or old link to it opens Tasks.
+    const asked = [launch.section, launch.page].map((s) => (s === 'interviews' ? 'tasks' : s));
+    return (asked.find((s) => SECTIONS.includes(s as Section)) as Section | undefined) ?? 'dashboard';
+  });
   const [scorecardId, setScorecardId] = useState<string | null>(launch.reqId ? (launch.scorecardId ?? null) : null);
 
   // Keep the place for a refresh: the player's address bar cannot follow the app (domain/place.ts).
@@ -181,6 +195,13 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const go = (s: Section) => {
     setSection(s);
     setReqId(null);
+  };
+  // Where a work item, an interview or a scorecard opens (ADR 0010); Back returns to the section it came from.
+  const openWork = (target: WorkTarget) => {
+    if (target.kind === 'requisition') open(target.reqId, target.target);
+    else if (target.kind === 'candidate') openCandidate(target.reqId, target.applicationId);
+    else if (target.kind === 'scorecard') openScorecard(target.reqId, target.scorecardId);
+    else go(target.kind === 'inbox' ? 'inbox' : 'tasks');
   };
   // Home tells the header what it loaded, so the header shows the requisition's people and stage at once.
   const [loaded, setLoaded] = useState<RequisitionHeading | null>(null);
@@ -286,7 +307,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           <div className={styles.reqInner}>
             <button type="button" className={styles.back} onClick={() => setReqId(null)}>
               <ArrowLeft16Regular aria-hidden />
-              {section === 'requisitions' ? 'All requisitions' : section === 'candidates' ? 'All candidates' : section === 'interviews' ? 'My interviews' : section === 'inbox' ? 'Inbox' : 'Dashboard'}
+              {BACK[section]}
             </button>
             <div className={styles.titleRow}>
               <h1 className={styles.h1}>{shownReq ? `${shownReq.code} ${shownReq.name}` : ''}</h1>
@@ -376,14 +397,24 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       )}
       {!requisitions && !error && <Spinner className={styles.center} label="Loading requisitions" />}
       {!reqId && requisitions && section === 'dashboard' && (
-        <Dashboard data={data} reloadKey={reloadKey} actorId={actorId} onOpen={open} onShowAll={() => setSection('requisitions')} onNew={() => void openDialog('new')} />
+        <Dashboard
+          data={data}
+          reloadKey={reloadKey}
+          actorId={actorId}
+          onOpen={open}
+          onOpenWork={openWork}
+          onGo={go}
+          onShowAll={() => setSection('requisitions')}
+          onNew={() => void openDialog('new')}
+        />
       )}
       {!reqId && requisitions && section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} onNew={() => void openDialog('new')} />}
       {!reqId && requisitions && section === 'candidates' && <AllCandidates data={data} reloadKey={reloadKey} onOpen={(r, c) => openCandidate(r, c)} />}
       {!reqId && requisitions && section === 'inbox' && (
         <Inbox data={data} actorId={actorId} reloadKey={reloadKey} requisitions={requisitions} onOpenApplication={(r, c) => openCandidate(r, c)} />
       )}
-      {!reqId && requisitions && section === 'interviews' && <Interviews data={data} actorId={actorId} reloadKey={reloadKey} onOpen={openScorecard} />}
+      {!reqId && requisitions && section === 'calendar' && <Calendar data={data} actorId={actorId} reloadKey={reloadKey} onOpen={openWork} />}
+      {!reqId && requisitions && section === 'tasks' && <Tasks data={data} actorId={actorId} reloadKey={reloadKey} onOpen={openWork} />}
       {reqId && page === 'home' && (
         <RequisitionHome
           key={reqId}

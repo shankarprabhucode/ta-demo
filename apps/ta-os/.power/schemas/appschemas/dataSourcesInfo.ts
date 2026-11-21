@@ -5719,6 +5719,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "ta_tasks": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_taskid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "ta_transition": {
     "tableId": "",
     "version": "",
