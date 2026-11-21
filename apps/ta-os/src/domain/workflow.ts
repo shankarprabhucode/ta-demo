@@ -1,6 +1,6 @@
 import type { AiAction, ArtifactVersion, HomeData, Queue } from '../data/types';
 import { formatDay, plural } from './format';
-import { queueCounts, type AiActionState } from './home';
+import { isRewrite, queueCounts, type AiActionState } from './home';
 
 /** Where a step's page is. */
 export type StepTab = 'jd' | 'criteria' | 'market' | 'queues' | 'kit';
@@ -48,13 +48,13 @@ export function workflowSteps(home: HomeData, ai: AiActionState[], leftOut: stri
   // 1. Job description: the intake JD (v0 while its file is read, v1 after), then the AI rewrite from locked criteria.
   if (!jd) {
     steps.push({ tab: 'jd', title: 'Job description', state: 'blocked', summary: 'No job description yet. Add one; the criteria are drawn from it.', detail: null, action: { kind: 'open', label: 'Add JD' } });
-  } else if (jd.version <= 1) {
+  } else if (!isRewrite(jd)) {
     const optimize = aiStep('Optimize JD', 'Optimize JD');
     steps.push({
       tab: 'jd',
       title: 'Job description',
       state: optimize ? 'ready' : 'done',
-      summary: `Original JD ${jd.version === 0 ? 'uploaded and being read' : 'received'}${jd.createdAt ? ` on ${formatDay(jd.createdAt)}` : ''}.`,
+      summary: `Original JD ${jd.version === 0 ? 'uploaded and being read' : jd.status === 'Approved' ? 'approved' : 'received'}${jd.createdAt ? ` on ${formatDay(jd.createdAt)}` : ''}.`,
       detail: optimize ? 'The AI can rewrite it from the locked criteria for a person to approve.' : locked ? null : 'The AI rewrite comes after the criteria are locked.',
       action: optimize ?? { kind: 'open', label: 'View JD' },
     });

@@ -557,7 +557,14 @@ def flow_auto_extract() -> dict:
         ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req}}}", None, 1)),
         (
             "List_JD_versions",
-            list_rows("ta_jdversions", f"_ta_requisition_value eq @{{{req}}} and ta_version ne null", "ta_version desc", 1),
+            # Not this row: Dataverse can deliver the change twice, and a second run that saw the first run's number
+            # would give an only JD v2.
+            list_rows(
+                "ta_jdversions",
+                f"_ta_requisition_value eq @{{{req}}} and ta_version ne null and ta_jdversionid ne @{{{jd}}}",
+                "ta_version desc",
+                1,
+            ),
         ),
         ("Compose_next_version", compose(next_version("List_JD_versions"))),
         (

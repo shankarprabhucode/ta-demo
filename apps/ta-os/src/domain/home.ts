@@ -1,4 +1,4 @@
-import type { AiAction, HomeData, HomeDataSource, LogKind, LogRow, Queue, RequisitionAction, RequisitionStatus, RunState } from '../data/types';
+import type { ArtifactVersion, AiAction, HomeData, HomeDataSource, LogKind, LogRow, Queue, RequisitionAction, RequisitionStatus, RunState } from '../data/types';
 import { QUEUES, STATUSES } from '../data/types';
 
 /** Position on the status track; -1 before the requisition is opened. */
@@ -235,6 +235,15 @@ export interface AiActionState {
  * Which AI steps make sense now and why the others do not. Display only: the flow and the kernel still decide
  * whether a run may start.
  */
+/**
+ * Whether a JD version is the JD agent's rewrite rather than an intake JD. Its kind says so; the number does not (an
+ * uploaded JD can be v2). Rows from before the kind column fall back to the number.
+ */
+export function isRewrite(jd: ArtifactVersion | null): boolean {
+  if (!jd) return false;
+  return jd.kind ? jd.kind === 'Optimized' : jd.version > 1;
+}
+
 export function aiActionStates(home: HomeData): AiActionState[] {
   const { requisition: r, criteria, jd, brief, kit, applications } = home;
   const stopped = r.status === 'Decision pending' || r.status === 'Closed';
@@ -243,7 +252,7 @@ export function aiActionStates(home: HomeData): AiActionState[] {
   const unscreened = applications.filter((c) => !c.queue || c.queue === 'Unscreened').length;
   const unclear = applications.filter((c) => c.queue === 'Unclear').length;
   const interviewing = applications.filter((c) => c.queue === 'Interview').length;
-  const optimized = !!jd && jd.version > 1;
+  const optimized = isRewrite(jd);
   const date = (at: string | null | undefined) => (at ? ` ${formatDayShort(at)}` : '');
 
   const states: Omit<AiActionState, 'primary'>[] = [

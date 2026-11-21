@@ -706,6 +706,14 @@ describe('JD review', () => {
     expect(screen.queryByText(/^#+ /)).toBeNull();
   });
 
+  it('warns on the original JD about its protected-ground wording, and lists each line', async () => {
+    await openJd();
+    fireEvent.click(screen.getByRole('button', { name: /Intake.*v1/ }));
+    expect(await screen.findByText('This JD needs changes before it is posted.')).toBeTruthy();
+    const panel = await screen.findByRole('list', { name: 'Protected-ground wording' });
+    expect(within(panel).getAllByRole('listitem').some((li) => /young, energetic digital native/.test(li.textContent ?? ''))).toBe(true);
+  });
+
   it('compares with v1 word by word', async () => {
     await openJd();
     fireEvent.click(screen.getByRole('radio', { name: 'Compare' }));

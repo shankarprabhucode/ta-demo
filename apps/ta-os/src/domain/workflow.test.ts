@@ -66,4 +66,14 @@ describe('workflowSteps', () => {
     expect(s[3]).toMatchObject({ state: 'ready', summary: '2 candidates, 1 not matched yet.', action: { kind: 'ai', action: 'Run matching' } });
     expect(s[3]!.queues!.map((q) => q.queue)).toEqual(['Unscreened', 'Interview']);
   });
+
+  it("goes by the JD's kind, not its number: an uploaded JD numbered v2 is still the original, and Optimize JD is offered", () => {
+    const locked = { id: 'c1', table: 'ta_criteriaversion', version: 1, status: 'Locked', decidedAt: null, decidedById: null };
+    const h = home({ jd: { id: 'j2', table: 'ta_jdversion', version: 2, status: null, decidedAt: null, decidedById: null, kind: 'Original' }, criteria: locked });
+    const s = steps(h);
+    expect(s[0]).toMatchObject({ state: 'ready', action: { kind: 'ai', action: 'Optimize JD' } });
+    expect(s[0]!.summary).toMatch(/^Original JD received/);
+    const rewrite = steps(home({ jd: { id: 'j3', table: 'ta_jdversion', version: 3, status: 'Proposed', decidedAt: null, decidedById: null, kind: 'Optimized' }, criteria: locked }));
+    expect(rewrite[0]).toMatchObject({ state: 'waiting', action: { kind: 'open', label: 'Review and approve' } });
+  });
 });

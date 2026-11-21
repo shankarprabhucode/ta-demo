@@ -11,6 +11,7 @@ import {
   Field,
   MessageBar,
   MessageBarBody,
+  MessageBarTitle,
   Spinner,
   Text,
   Textarea,
@@ -20,7 +21,9 @@ import {
 } from '@fluentui/react-components';
 import { Add16Regular, DocumentText24Regular, Edit16Regular } from '@fluentui/react-icons';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { BiasPanel } from '../components/criteria/BiasPanel';
 import { OriginalJd } from '../components/jd/OriginalJd';
+import { coveredBy, protectedGroundWording } from '../domain/bias';
 import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
 import { NewJdDialog } from '../components/requisition/RequisitionDialogs';
 import { usePage } from '../components/page/styles';
@@ -85,7 +88,31 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
     };
   }, [data, requisitionId, reloadKey, loads]);
 
+  // The newest locked criteria: what the lock left out, and which protected-ground lines a flagged criterion covers.
+  const [lock, setLock] = useState<{ version: number; leftOut: string[]; flaggedQuotes: (string | null)[] } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    data
+      .listCriteriaVersions(requisitionId)
+      .then(async (versions) => {
+        const locked = versions.find((v) => v.status === 'Locked');
+        if (!locked) return !cancelled && setLock(null);
+        const rows = await data.loadCriteria(locked.id);
+        if (cancelled) return;
+        setLock({
+          version: locked.version,
+          leftOut: rows.filter((r) => !r.includedInLock).map((r) => r.text),
+          flaggedQuotes: rows.filter((r) => r.flag === 'Discriminatory').map((r) => r.sourceQuote),
+        });
+      })
+      .catch(() => !cancelled && setLock(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [data, requisitionId, reloadKey, loads]);
+
   const jd = jds?.find((j) => j.id === jdId) ?? null;
+  const findings = useMemo(() => protectedGroundWording(jd?.text ?? null), [jd]);
   const base = jd?.basedOnId ? (jds?.find((j) => j.id === jd.basedOnId) ?? null) : null;
   const comparison = useMemo(() => (jd && base ? inlineCompare(base.text, jd.text) : null), [jd, base]);
   const [view, setView] = useState<'Clean' | 'Compare'>('Clean');
@@ -236,10 +263,33 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
             <MessageBarBody>Changes were requested on this rewrite. Edit it here, or run Optimize JD on Overview to propose a new version.</MessageBarBody>
           </MessageBar>
         )}
-        {jd.kind === 'Original' && (
+        {jd.kind === 'Original' && (findings.length > 0 || (lock?.leftOut.length ?? 0) > 0) ? (
+          <MessageBar intent="warning" layout="multiline">
+            <MessageBarBody>
+              <MessageBarTitle>This JD needs changes before it is posted.</MessageBarTitle>
+              {[
+                findings.length > 0 ? `${plural(findings.length, 'line uses', 'lines use')} protected-ground wording (listed below).` : null,
+                lock && lock.leftOut.length > 0 ? `${plural(lock.leftOut.length, 'criterion was', 'criteria were')} left out of the criteria v${lock.version} lock but ${lock.leftOut.length === 1 ? 'is' : 'are'} still in this JD.` : null,
+                lock ? 'Run Optimize JD on Overview to propose a version without them, then approve it.' : 'Lock the criteria (leaving out the flagged ones), then run Optimize JD on Overview to propose a version without them.',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </MessageBarBody>
+          </MessageBar>
+        ) : jd.kind === 'Original' ? (
           <MessageBar intent="info">
             <MessageBarBody>The original job description. Once the criteria are locked, Optimize JD on Overview proposes a rewrite that states exactly the locked criteria.</MessageBarBody>
           </MessageBar>
+        ) : findings.length > 0 ? (
+          <MessageBar intent="warning" layout="multiline">
+            <MessageBarBody>
+              <MessageBarTitle>This rewrite still has protected-ground wording.</MessageBarTitle>
+              {plural(findings.length, 'line', 'lines')} below. Edit it or request changes before approving.
+            </MessageBarBody>
+          </MessageBar>
+        ) : null}
+        {findings.length > 0 && (
+          <BiasPanel findings={findings} covered={(f) => jd.kind === 'Original' && !!lock && coveredBy(f, lock.flaggedQuotes)} />
         )}
         {jd.kind === 'Optimized' && (
           <SectionCard

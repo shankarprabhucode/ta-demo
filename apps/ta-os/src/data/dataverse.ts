@@ -191,7 +191,7 @@ export function createDataverseData(): TaOsData {
             'versionnumber',
           ],
         }),
-        Ta_jdversionsService.getAll({ ...latest, select: ['ta_jdversionid', 'ta_version', 'ta_versionstatus', 'ta_approvedat', '_ta_approvedby_value', 'createdon'] }),
+        Ta_jdversionsService.getAll({ ...latest, select: ['ta_jdversionid', 'ta_version', 'ta_kind', 'ta_versionstatus', 'ta_approvedat', '_ta_approvedby_value', 'createdon'] }),
         Ta_criteriaversionsService.getAll({ ...latest, select: ['ta_criteriaversionid', 'ta_version', 'ta_versionstatus', 'ta_lockedat', '_ta_lockedby_value', 'createdon'] }),
         Ta_marketbriefsService.getAll({ ...latest, select: ['ta_marketbriefid', 'ta_version', 'ta_versionstatus', 'ta_acknowledgedat', '_ta_acknowledgedby_value', 'createdon'] }),
         Ta_interviewkitsService.getAll({ ...latest, select: ['ta_interviewkitid', 'ta_version', 'ta_versionstatus', 'ta_publishedat', '_ta_publishedby_value', 'createdon'] }),
@@ -250,7 +250,10 @@ export function createDataverseData(): TaOsData {
           lastRun: r.ta_lastrun ?? null,
           rowVersion: r.versionnumber !== undefined ? String(r.versionnumber) : null,
         },
-        jd: version('ta_jdversion', j && { id: j.ta_jdversionid, version: j.ta_version, status: j.ta_versionstatus, at: j.ta_approvedat, by: j._ta_approvedby_value, created: j.createdon }),
+        jd: (() => {
+          const v = version('ta_jdversion', j && { id: j.ta_jdversionid, version: j.ta_version, status: j.ta_versionstatus, at: j.ta_approvedat, by: j._ta_approvedby_value, created: j.createdon });
+          return v && { ...v, kind: jdKind(j?.ta_kind) };
+        })(),
         criteria: version('ta_criteriaversion', c && { id: c.ta_criteriaversionid, version: c.ta_version, status: c.ta_versionstatus, at: c.ta_lockedat, by: c._ta_lockedby_value, created: c.createdon }),
         brief: version('ta_marketbrief', b && { id: b.ta_marketbriefid, version: b.ta_version, status: b.ta_versionstatus, at: b.ta_acknowledgedat, by: b._ta_acknowledgedby_value, created: b.createdon }),
         kit: version('ta_interviewkit', k && { id: k.ta_interviewkitid, version: k.ta_version, status: k.ta_versionstatus, at: k.ta_publishedat, by: k._ta_publishedby_value, created: k.createdon }),
@@ -314,7 +317,7 @@ export function createDataverseData(): TaOsData {
           ],
           filter: active,
         }),
-        Ta_jdversionsService.getAll({ select: ['ta_jdversionid', ...versionCols], filter: active }),
+        Ta_jdversionsService.getAll({ select: ['ta_jdversionid', 'ta_kind', ...versionCols], filter: active }),
         Ta_criteriaversionsService.getAll({ select: ['ta_criteriaversionid', ...versionCols], filter: active }),
         Ta_marketbriefsService.getAll({ select: ['ta_marketbriefid', ...versionCols], filter: active }),
         Ta_interviewkitsService.getAll({ select: ['ta_interviewkitid', ...versionCols], filter: active }),
@@ -360,7 +363,9 @@ export function createDataverseData(): TaOsData {
         }
         return out;
       };
-      const jd = latest(unwrap(jds, 'job descriptions'), 'ta_jdversion', (r) => r.ta_jdversionid);
+      const jdRows = unwrap(jds, 'job descriptions');
+      const jd = latest(jdRows, 'ta_jdversion', (r) => r.ta_jdversionid);
+      for (const v of jd.values()) v.kind = jdKind(jdRows.find((r) => r.ta_jdversionid === v.id)?.ta_kind);
       const cv = latest(unwrap(criteria, 'criteria versions'), 'ta_criteriaversion', (r) => r.ta_criteriaversionid);
       const mb = latest(unwrap(briefs, 'market briefs'), 'ta_marketbrief', (r) => r.ta_marketbriefid);
       const kt = latest(unwrap(kits, 'interview kits'), 'ta_interviewkit', (r) => r.ta_interviewkitid);
@@ -1843,6 +1848,11 @@ function calendarEvent(e: GraphEvent): CalendarEvent {
     preview: e.bodyPreview || null,
     organizer: e.organizer?.emailAddress?.name ?? null,
   };
+}
+
+/** A JD version's kind column: the intake JD or the JD agent's rewrite. */
+function jdKind(kind: string | null | undefined): 'Original' | 'Optimized' | null {
+  return kind === 'Optimized' ? 'Optimized' : kind === 'Original' ? 'Original' : null;
 }
 
 const APPLICATION_COLUMNS = [

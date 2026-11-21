@@ -177,6 +177,8 @@ export interface ArtifactVersion {
   decidedById: string | null;
   /** When this version was created; how long a proposed one has waited. Loaded for the dashboard only. */
   createdAt?: string | null;
+  /** JD versions only: the intake JD, or the JD agent's rewrite. The number does not say which. */
+  kind?: 'Original' | 'Optimized' | null;
 }
 
 export interface LogRow {
