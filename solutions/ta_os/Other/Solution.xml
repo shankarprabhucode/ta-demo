@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<ImportExportXml version="9.2.26111.138" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26111.138" OrganizationSchemaType="Standard" CRMServerServiceabilityVersion="9.2.26111.00138">
+<ImportExportXml version="9.2.26111.138" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26111.138" OrganizationSchemaType="Standard" CRMServerServiceabilityVersion="9.2.26112.00144">
   <SolutionManifest>
     <UniqueName>TAOS</UniqueName>
     <LocalizedNames>
@@ -100,6 +100,7 @@
       <RootComponent type="1" schemaName="ta_resume" behavior="0" />
       <RootComponent type="1" schemaName="ta_scorecard" behavior="0" />
       <RootComponent type="1" schemaName="ta_scorecarditem" behavior="0" />
+      <RootComponent type="1" schemaName="ta_task" behavior="0" />
       <RootComponent type="1" schemaName="ta_videoanswer" behavior="0" />
       <RootComponent type="1" schemaName="ta_videointerview" behavior="0" />
       <RootComponent type="29" id="{028bee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
@@ -158,6 +159,8 @@
       <RootComponent type="9" schemaName="ta_rating" behavior="0" />
       <RootComponent type="9" schemaName="ta_requestedaction" behavior="0" />
       <RootComponent type="9" schemaName="ta_requisitionstatus" behavior="0" />
+      <RootComponent type="9" schemaName="ta_taskpriority" behavior="0" />
+      <RootComponent type="9" schemaName="ta_taskstatus" behavior="0" />
       <RootComponent type="9" schemaName="ta_teamrole" behavior="0" />
       <RootComponent type="9" schemaName="ta_verdict" behavior="0" />
       <RootComponent type="9" schemaName="ta_versionstatus" behavior="0" />
