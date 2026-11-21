@@ -1,4 +1,4 @@
-# Build step 9: deploy TA OS into another environment (Capgemini test)
+# Build step 9: deploy TA OS into another environment (the demo environment)
 
 TA OS travels as one **managed solution**, `TAOS`: tables, choices, the kernel plugin and its four Custom APIs, every
 flow, the eight AI Builder prompts, the model-driven back office, the TA OS code app, the TA OS assistant (Copilot
@@ -15,7 +15,7 @@ flows stay off until the flow owner has Power Automate Premium (part A step 3); 
 which `make deploy` reads and sets; a re-import does not turn flows on, so `make deploy` does. Off as expected there:
 the five agent tools (the tenant had no Copilot Credits) and Inbox intake (no Outlook connection).
 
-## A. The target's admin, once (send them `09-capgemini-checklist.md`)
+## A. The target's admin, once (send them `09-environment-checklist.md`)
 
 1. A **Sandbox** environment with a Dataverse database, English. Not Developer (flow-run and idle limits).
 2. Its connector policy allows Microsoft Dataverse with the actions **Perform an unbound action** and **Perform a bound

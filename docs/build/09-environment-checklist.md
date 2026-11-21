@@ -1,4 +1,4 @@
-# TA OS: what the Capgemini platform team needs to provide
+# TA OS: what the deployment environment's platform team needs to provide
 
 TA OS is a Power Platform solution: Dataverse tables, Power Automate flows, AI Builder prompts, a Copilot Studio
 agent in Teams, a model-driven app and a Power Apps code app. It holds synthetic data only in the test environment.

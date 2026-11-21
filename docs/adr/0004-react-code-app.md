@@ -54,7 +54,7 @@ are from Microsoft Learn, read 2026-11-05:
 - Every user of the app needs a Power Apps Premium licence, pay-as-you-go, an App Pass or auto-claim. This is the
   same requirement the model-driven app over Dataverse already has.
 - An admin must turn on **Enable code apps** for TA-Dev (admin center, Environments, Settings, Product, Features),
-  and later for the Capgemini environment.
+  and later for the deployment environment.
 - Limits that touch TA OS: file upload and download is preview, so resume upload stays in the model-driven app until
   it is not; no FetchXML; no polymorphic lookups (Activity log and kit tables use none); no Power Platform Git
   integration, which TA OS does not use. Row-version support in the generated services is not documented and is

@@ -55,14 +55,14 @@ blocks the Dataverse action flows use to call Custom APIs until it is allowed fo
 - A queue or status edited directly in the app still bypasses `ta_Transition` (CLAUDE.md rule 10). Decisions made on
   cards do not. Closing the app path needs the custom review pages with buttons that call `ta_Transition`.
 - Card comments are optional in the POC; the repost-with-validation loop in `cards/README.md` is not built.
-- The Capgemini environment needs the same connector-policy allowance before go-live.
+- The deployment environment needs the same connector-policy allowance before go-live.
 - Agent usage costs money per question on TA-Dev; an Azure budget alert on the subscription is the cost guard. The
-  Capgemini environment needs Copilot Credits allocated (licences or a billing plan) before the agent can run.
+  deployment environment needs Copilot Credits allocated (licences or a billing plan) before the agent can run.
 
 - Web search sends the user's question to Bing, outside the tenant's compliance boundary. The guard is the agent's
   instructions, which a model follows but cannot be enforced in code; demo users must not type candidate details into
   market questions. Web answers vary between runs, so the demo shows them as live and advisory, never as the brief.
-  The Capgemini tenant must allow web search for Copilot agents, and its owners must accept the data path, before it is
+  The deployment tenant must allow web search for Copilot agents, and its owners must accept the data path, before it is
   switched on there.
 
 ## Alternatives considered

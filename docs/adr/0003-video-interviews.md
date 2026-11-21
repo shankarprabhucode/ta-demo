@@ -150,7 +150,7 @@ project owner; resumes and other candidate data stay synthetic.
   interview would. Reviewers rate per criterion against the kit's rubric to limit bias; nothing is totalled.
 - Light proctoring is easy to defeat (a second device out of camera view, a helper behind the camera). It raises the
   effort of cheating and gives reviewers something to look at; it is not proof and must not be presented as proof.
-- Consent, the notice text, the retention period and the alternative-format route need Capgemini legal approval
+- Consent, the notice text, the retention period and the alternative-format route need the client's legal approval
   before any real candidate uses this. AI used in hiring is high-risk under the EU AI Act, and video recording of
   candidates is regulated in some places (for example the Illinois Artificial Intelligence Video Interview Act).
 - The video tables are written by the interview API, not by a flow; the "written by exactly one agent's flows" rule

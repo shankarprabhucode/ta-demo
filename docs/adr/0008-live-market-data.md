@@ -13,7 +13,7 @@ was fetched, and fetched again on request, with the synthetic dataset removed (2
 
 Two sources were considered:
 
-- **A job-ads API** (Adzuna): structured JSON, open postings and advertised pay. It was rejected for Capgemini use: a
+- **A job-ads API** (Adzuna): structured JSON, open postings and advertised pay. It was rejected for the client's use: a
   developer tier with rate limits that would need a commercial agreement, and data from job ads only.
 - **Web research by the TA OS agent**, which already has Grounding with Bing Search (ADR 0002). It is broad, but its
   answers are free text whose figures can be wrong or stale. The project owner chose it for now. Enterprise
@@ -104,7 +104,7 @@ Market metric gains Average pay, Pay range low, Pay range high and Open roles: w
   Either way, `TA - Auto build market brief` starts Build market brief when the answer arrives.
 - **Setup.** The agent must be published, with web search on, and the two tools added to it with the instruction
   that says when to use them (`docs/build/05-teams-agent-cards.md`).
-- **Capgemini.** The tenant must allow web search for Copilot agents, as already noted in ADR 0002, and its owners
+- **Deployment environment.** The tenant must allow web search for Copilot agents, as already noted in ADR 0002, and its owners
   must accept that role, level, location and skill names go to Bing.
 - **Evals.** The synthetic eval for the brief is replaced by a manual check, recorded in `evals/results/`: one fetch
   per demo requisition, each kept data point opened at its source.

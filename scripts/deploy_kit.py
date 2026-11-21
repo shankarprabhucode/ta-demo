@@ -28,7 +28,7 @@ FILES = [
     "provision/dv.py",
     "deploy/settings.template.json",
     "docs/build/09-deploy.md",
-    "docs/build/09-capgemini-checklist.md",
+    "docs/build/09-environment-checklist.md",
     "docs/build/10-deploy-on-a-laptop.md",
     "docs/demo/script.md",
     "docs/demo/sample-data.md",

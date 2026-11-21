@@ -10,7 +10,7 @@ What gets deployed: one managed solution "TA OS" - tables, the decision kernel (
 No data comes with it.
 
 
-PART 1 - BEFORE THE DAY (ask the environment's admin; 09-capgemini-checklist.md has the reasons)
+PART 1 - BEFORE THE DAY (ask the environment's admin; 09-environment-checklist.md has the reasons)
 ----------------------------------------------------------------------------------------------
 [ ] 1. The environment exists, with Dataverse, and you know its URL: https://<org>.crm<n>.dynamics.com
        (Power Platform admin center > Manage > Environments > the environment > Environment URL)

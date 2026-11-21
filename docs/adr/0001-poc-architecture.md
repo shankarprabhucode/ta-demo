@@ -4,7 +4,7 @@ Date: 2026-11-02. Status: accepted.
 
 ## Context
 
-The Capgemini talent-acquisition team wants to see four cooperating recruitment agents working in Teams. The builders are business users with Power Apps, Dataverse, Copilot Studio and AI Builder in their environment and no Azure subscription. The deliverable is a proof of concept to win confidence, not a production system.
+The client's talent-acquisition team wants to see four cooperating recruitment agents working in Teams. The builders are business users with Power Apps, Dataverse, Copilot Studio and AI Builder in their environment and no Azure subscription. The deliverable is a proof of concept to win confidence, not a production system.
 
 ## Decision
 
@@ -18,7 +18,7 @@ The Capgemini talent-acquisition team wants to see four cooperating recruitment 
 - The TA team can build and own all low-code parts; developers own only the kernel.
 - A demo user with environment admin rights could edit a status or a locked criterion by hand. The demo script avoids this; phase 2 adds access control with its own ADR.
 - Rule-based redaction will miss some personal data that a named-entity model would catch. The recall test over the synthetic set measures this; Azure Document Intelligence and Presidio remain the phase-2 upgrade if recall is too low.
-- Everything is tied to one Power Platform environment and its licences; moving to a Capgemini environment is an export and import of one solution plus a plugin registration.
+- Everything is tied to one Power Platform environment and its licences; moving to the deployment environment is an export and import of one solution plus a plugin registration.
 
 ## Alternatives considered
 
