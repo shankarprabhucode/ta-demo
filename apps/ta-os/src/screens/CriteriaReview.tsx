@@ -1,5 +1,4 @@
 import {
-  Body1,
   Button,
   MessageBar,
   MessageBarBody,
@@ -8,8 +7,9 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { Add16Regular, LockClosed16Regular, ShieldCheckmark24Regular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BiasPanel } from '../components/criteria/BiasPanel';
+import { StartAiStep } from '../components/page/StartAiStep';
 import { CriterionCard } from '../components/criteria/CriterionCard';
 import { coveredBy, protectedGroundWording } from '../domain/bias';
 import { DecisionDialog, EditDialog } from '../components/criteria/Dialogs';
@@ -52,6 +52,7 @@ export function CriteriaReview({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
+  const reload = useCallback(() => setLoads((n) => n + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,7 +108,14 @@ export function CriteriaReview({
     return (
       <div className={page.root}>
         <div className={page.page}>
-          <Body1>No criteria yet. Use Extract criteria on Home to propose them from the job description.</Body1>
+          <StartAiStep
+            data={data}
+            requisitionId={requisitionId}
+            action="Extract criteria"
+            title="No criteria yet"
+            text="The AI reads the job description and drafts testable must-have and nice-to-have criteria, and flags any that are vague, inflated or discriminatory. The hiring manager reviews and locks them."
+            onDone={reload}
+          />
         </div>
       </div>
     );

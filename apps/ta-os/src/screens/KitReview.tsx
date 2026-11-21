@@ -21,12 +21,13 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { Add16Regular, Briefcase24Regular, ChatHelp20Regular, PersonQuestionMark20Regular, ShieldCheckmark16Regular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatWhen as formatTime } from '../domain/format';
 import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import { StatusBanner } from '../components/ui/Parts';
 import { KitDecisionDialog, KitEditDialog, QuestionCard } from '../components/kit/KitParts';
+import { StartAiStep } from '../components/page/StartAiStep';
 import type { KitContent, KitDecision, KitQuestionEdit, KitQuestionRow, KitVersionRow, TaOsData, HomeData } from '../data/types';
 import { addKitQuestion, canDecideKit, canEditKit, decideKit, probeGroups, questionGroups, removeKitQuestion, saveKitQuestion } from '../domain/kit';
 
@@ -66,6 +67,7 @@ export function KitReview({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
+  const reload = useCallback(() => setLoads((n) => n + 1), []);
   const [cards, setCards] = useState<HomeData['cards']>([]);
 
   useEffect(() => {
@@ -110,7 +112,14 @@ export function KitReview({
     return (
       <div className={page.root}>
         <div className={page.page}>
-          <Body1>No interview kit yet. Use Build interview kit on Overview once candidates are in Interview.</Body1>
+          <StartAiStep
+            data={data}
+            requisitionId={requisitionId}
+            action="Build interview kit"
+            title="No interview kit yet"
+            text="The AI drafts interview questions and a four-level rating guide for each locked criterion, and follow-up probes for each candidate's evidence gaps. You review and publish it before interviewers get it."
+            onDone={reload}
+          />
         </div>
       </div>
     );
