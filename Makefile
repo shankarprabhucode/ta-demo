@@ -1,4 +1,4 @@
-.PHONY: setup check app-check kernel-test solution-pull solution-push solution-check release deploy synth evals schemas build-env preflight
+.PHONY: setup check app-check kernel-test solution-pull solution-push solution-check release deploy deploy-kit synth evals schemas build-env preflight
 
 VENV := .venv
 PY := $(VENV)/bin/python
@@ -57,6 +57,10 @@ release:
 # Import dist/TAOS_managed.zip into ENV_URL with its connections and app link filled in, then check it.
 deploy:
 	$(PY) scripts/deploy.py --env-url "$(ENV_URL)" $(if $(SETTINGS),--settings "$(SETTINGS)") $(if $(ACCOUNT),--account "$(ACCOUNT)") $(if $(CHECK),--check-only)
+
+# One zip with the release, the deploy and its runbook, for a laptop without the repo (docs/build/10-deploy-on-a-laptop.md).
+deploy-kit:
+	$(PY) scripts/deploy_kit.py
 
 # Solution checker on the unpacked source (needs `pac auth` to any environment in the tenant); fails on Critical or High.
 solution-check:

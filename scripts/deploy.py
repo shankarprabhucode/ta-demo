@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -31,7 +32,11 @@ OPTIONAL_FLOWS = {"TA - Inbox intake", "TA - Inbox import"}
 
 
 def pac(*args: str, check: bool = True) -> str:
-    result = subprocess.run(["pac", *args], capture_output=True, text=True)
+    # On Windows pac is pac.exe (dotnet tool) or pac.cmd (installer); which() finds either.
+    exe = shutil.which("pac")
+    if exe is None:
+        sys.exit("pac (Power Platform CLI) not found: install it (winget install Microsoft.PowerAppsCLI), open a new window")
+    result = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     out = result.stdout + result.stderr
     if check and result.returncode != 0:
         sys.exit(f"pac {' '.join(args[:3])} failed:\n{out[-2000:]}")
@@ -207,6 +212,8 @@ def main() -> None:
     print("\nstill by hand (docs/build/09-deploy.md, part C):")
     for note in [
         *notes,
+        "code apps on: admin center > Environments > the environment > Settings > Product > Features > Power Apps code apps "
+        "(off in a new environment; the app then says it does not allow Code app operations)",
         "publish the TA OS assistant to Teams (Copilot Studio > the agent > Channels > Teams), web search on",
         "share the TA OS app with the demo users, and give each System Administrator on the environment (POC)",
         "Teams: the Flow bot (Workflows) chat receives the cards; add TA OS as a website tab if wanted",

@@ -25,7 +25,11 @@ the five agent tools (the tenant had no Copilot Credits) and Inbox intake (no Ou
 3. Licences and capacity: the account that owns the flows has **Power Automate Premium** (or the environment is on a
    **pay-as-you-go** plan): every flow uses the premium Dataverse connector, and in a Sandbox they stay off without it.
    **AI Builder credits** and **Copilot Credits** allocated to the environment (the agent's tool flows need the latter).
-4. **Power Apps code apps** allowed in the environment (Settings > Features), for the TA OS app.
+   Every person who opens TA OS needs **Power Apps Premium** (or per-app): in a Sandbox the app otherwise stops at "You
+   need a Power Apps license to use this app" (a Developer environment like TA-Dev never asks).
+4. **Power Apps code apps** on in the environment (admin center > Environments > the environment > Settings > Product >
+   Features > Power Apps code apps). Off in a new environment; the TA OS app then says the environment "does not allow
+   this operation for this Code app".
 5. The deploying person is **System Administrator** on the environment.
 
 ## B. Deploy (about 15 minutes)
