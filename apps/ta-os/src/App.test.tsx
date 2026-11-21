@@ -28,7 +28,7 @@ describe('App shell', () => {
   it('shows the requisition with its stage, people and the eight tabs, and who is viewing', async () => {
     renderApp();
     expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0001 Platform Engineer (synthetic)' })).toBeTruthy();
-    expect(await screen.findByText(/Hiring managers HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
+    expect(await screen.findByText(/Hiring manager: HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
     const tabs = within(screen.getByRole('tablist', { name: 'Requisition pages' }));
     expect(tabs.getAllByRole('tab')).toHaveLength(8);
     for (const name of ['Overview', 'Job description', 'Criteria', 'Market', 'Screening', 'Candidates', 'Interview kit', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
@@ -45,10 +45,15 @@ describe('Requisition overview', () => {
     renderApp();
     const stage = await screen.findByRole('list', { name: 'Requisition stage' });
     expect(within(stage).getAllByRole('listitem').map((l) => l.textContent?.split(' · ')[0])).toEqual(['Draft', 'Criteria', 'Screening', 'Interviewing', 'Decision', 'Closed']);
-    expect(screen.getByRole('status', { name: 'Status' }).textContent).toMatch(/Waiting on 2 scorecards before an outcome can be recorded/);
-    const recruiter = screen.getByRole('region', { name: 'Recruiter 1 (synthetic)' });
-    expect(within(recruiter).getByText('Acknowledge market brief v1')).toBeTruthy();
-    expect(within(recruiter).getByText('Move 3 screened candidates to Interview or Hold')).toBeTruthy();
+    // One list of next actions: each decision once, with who has it; blocked ones last, saying what they wait on.
+    const next = screen.getByRole('list', { name: 'Next actions' });
+    const rows = within(next).getAllByRole('listitem');
+    expect(within(rows.find((r) => r.textContent?.includes('Acknowledge market brief v1'))!).getByText(/^Recruiter 1 \(synthetic\) · recruiter/)).toBeTruthy();
+    expect(within(next).getByText('Move 3 screened candidates to Interview or Hold')).toBeTruthy();
+    const last = rows.at(-1)!;
+    expect(within(last).getByText('Blocked')).toBeTruthy();
+    expect(last.textContent).toMatch(/still pending from/);
+    expect(screen.queryByRole('status', { name: 'Status' })).toBeNull();
     const governed = screen.getByRole('table', { name: 'Hiring workflow' });
     expect(within(governed).getByText('Locked')).toBeTruthy();
     expect(within(governed).getByText('Awaiting acknowledgement')).toBeTruthy();
@@ -549,7 +554,8 @@ describe('Scorecard deep link', () => {
 describe('Home status step', () => {
   it('shows what blocks Decision instead of a disabled button', async () => {
     renderApp();
-    expect((await screen.findByRole('status', { name: 'Status' })).textContent).toMatch(/still pending from/);
+    const next = await screen.findByRole('list', { name: 'Next actions' });
+    expect(within(next).getAllByRole('listitem').at(-1)!.textContent).toMatch(/still pending from/);
     expect(screen.queryByRole('button', { name: 'Move to Decision' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'All scorecards are in' })).toBeNull();
   });
@@ -816,8 +822,9 @@ describe('Adding and editing requisitions', () => {
 describe('Hiring team', () => {
   it('shows the team in the header, and adds, removes and makes a primary from the team dialog', async () => {
     renderApp();
-    expect(await screen.findByText(/Hiring managers HR Manager 1 \(synthetic\) \(you\), HR Manager 2 \(synthetic\)/)).toBeTruthy();
-    expect(screen.getByText(/Recruiters Recruiter 1 \(synthetic\), Recruiter 2 \(synthetic\)/)).toBeTruthy();
+    // The header names the primary and counts the rest; the dialog lists everyone.
+    expect(await screen.findByText(/Hiring manager: HR Manager 1 \(synthetic\) \(you\) \+1/)).toBeTruthy();
+    expect(screen.getByText(/Recruiter: Recruiter 1 \(synthetic\) \+1/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Hiring team' }));
     const dialog = await screen.findByRole('dialog');
     const list = await within(dialog).findByRole('table', { name: 'Team members' });

@@ -215,12 +215,13 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const shownReq: Partial<RequisitionHeading> | undefined = base && edited?.id === reqId ? { ...base, ...edited } : base;
   const opened = shownReq?.openedAt ? `Opened ${formatDay(shownReq.openedAt)} (${plural(daysSince(shownReq.openedAt, new Date()) ?? 0, 'day')})` : null;
   const you = (id: string | null | undefined) => (id && id === actorId ? ' (you)' : '');
-  // "Hiring manager A (you), B": the primary first, then the rest of the team in that role (ADR 0006).
+  // "Hiring manager: A (you) +1": the primary, or the first of the team, and how many more (ADR 0006). Hiring team
+  // lists everyone.
   const roleText = (label: string, primary: string | null | undefined, primaryId: string | null | undefined, role: TeamRole) => {
     const others = (shownReq?.team ?? []).filter((m) => m.role === role).map((m) => `${m.name}${you(m.userId)}`);
-    const first = primary ? `${primary}${you(primaryId)}` : null;
-    if (!first && others.length === 0) return role === 'Coordinator' ? null : `${label} not set`;
-    return `${others.length && first ? `${label}s` : label} ${[first, ...others].filter(Boolean).join(', ')}`;
+    const names = [primary ? `${primary}${you(primaryId)}` : null, ...others].filter((n): n is string => !!n);
+    if (names.length === 0) return role === 'Coordinator' ? null : `${label}: not set`;
+    return `${label}: ${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}`;
   };
   const [teamOpen, setTeamOpen] = useState(false);
 

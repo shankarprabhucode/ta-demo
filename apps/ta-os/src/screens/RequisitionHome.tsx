@@ -11,9 +11,9 @@ import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { StatusBanner } from '../components/ui/Parts';
 import type { AiAction, HomeData, Requisition, RunState, TaOsData, TeamRole } from '../data/types';
-import { daysSince, plural, readableTimes } from '../domain/format';
+import { daysSince, readableTimes } from '../domain/format';
 import { aiActionStates, runFinished, runStatusAction, startAction, statusAction } from '../domain/home';
-import { awaitingOutcome, decisions, rolesOn, type Decision } from '../domain/work';
+import { decisions, rolesOn, type Decision } from '../domain/work';
 
 /** What the requisition header shows: the requisition and its people, by name. */
 export interface RequisitionHeading extends Requisition {
@@ -34,12 +34,18 @@ const POLL_MS = 10_000;
 const POLL_LIMIT_MS = 5 * 60_000;
 
 const useStyles = makeStyles({
-  next: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '16px' },
-  person: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, padding: '16px 20px' },
-  me: { borderLeft: `4px solid ${C.stage}` },
-  personHead: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
-  item: { display: 'flex', flexDirection: 'column', gap: '2px' },
-  actions: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  list: { listStyle: 'none', margin: 0, padding: 0 },
+  action: {
+    display: 'grid',
+    gridTemplateColumns: '150px 1fr auto',
+    gap: tokens.spacingHorizontalM,
+    alignItems: 'center',
+    padding: '12px 0',
+    borderTop: `1px solid ${C.divider}`,
+    ':first-child': { borderTop: 'none' },
+    '@media (max-width: 640px)': { gridTemplateColumns: '1fr' },
+  },
+  text: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
   muted: { color: C.muted },
   rail: { padding: '16px 20px' },
   lastRun: { color: C.muted, whiteSpace: 'pre-wrap' },
@@ -193,19 +199,12 @@ export function RequisitionHome({
     .map((l) => l.occurredAt)
     .sort()
     .at(-1);
-  const blocked = all.find((d) => d.type === 'RecordOutcome' && d.blocker);
   const step = statusAction(home);
   const mine = all.filter((d) => d.assigneeId === actorId && !d.blocker);
 
-  // One card per person with open decisions; the viewer's own first.
-  const people = new Map<string, { name: string; role: string; items: Decision[] }>();
-  for (const d of all) {
-    const key = d.assigneeId ?? d.assignee;
-    const p = people.get(key) ?? { name: d.assignee, role: d.role, items: [] };
-    p.items.push(d);
-    people.set(key, p);
-  }
-  const cards = [...people.entries()].sort(([a], [b]) => Number(b === actorId) - Number(a === actorId));
+  // Every open decision once: yours that are ready first, then others' that are ready, then what is blocked and why.
+  const rank = (d: Decision) => (d.blocker ? 2 : d.assigneeId === actorId ? 0 : 1);
+  const actions = [...all].sort((a, b) => rank(a) - rank(b) || (b.ageDays ?? -1) - (a.ageDays ?? -1));
   const roles = rolesOn(home, actorId);
   const ai = aiActionStates(home).map((s) => ({ ...s, primary: s.primary && mine.length === 0 }));
 
@@ -221,20 +220,6 @@ export function RequisitionHome({
           <LifecycleRail status={r.status} day={daysSince(stageStart, now)} />
         </section>
 
-        {blocked && (
-          <StatusBanner
-            tone="waiting"
-            label="Status"
-            lead={`Waiting on ${plural(awaitingOutcome(home).reduce((n, c) => n + home.cards.filter((x) => x.applicationId === c.id && !x.submitted).length, 0), 'scorecard')} before an outcome can be recorded.`}
-            actions={
-              <Button appearance="transparent" onClick={() => onOpen('ratings')}>
-                See ratings
-              </Button>
-            }
-          >
-            {blocked.blocker}
-          </StatusBanner>
-        )}
         {step && !(step.action === 'AllScorecardsIn' && !step.enabled) && (
           <StatusBanner
             tone="info"
@@ -246,40 +231,34 @@ export function RequisitionHome({
           </StatusBanner>
         )}
 
-        {cards.length > 0 && (
-          <SectionCard title="What happens next" icon={<People20Regular />}>
-            <div className={styles.next}>
-              {cards.map(([key, p]) => {
-                const me = key === actorId;
-                const ready = p.items.filter((d) => !d.blocker);
-                const lead = ready[0] ?? p.items[0]!;
+        {actions.length > 0 && (
+          <SectionCard
+            title="Next actions"
+            icon={<People20Regular />}
+            aside={<Caption1 className={styles.muted}>{actions.filter((d) => !d.blocker).length} ready · {actions.filter((d) => d.blocker).length} blocked</Caption1>}
+          >
+            <ul className={styles.list} aria-label="Next actions">
+              {actions.map((d, i) => {
+                const me = d.assigneeId === actorId;
                 return (
-                  <section key={key} aria-label={me ? 'You' : p.name} className={mergeClasses(page.card, styles.person, me && styles.me)}>
-                    <div className={styles.personHead}>
-                      <Text weight="semibold">{me ? `You · ${p.name}` : `${p.name} · ${p.role.toLowerCase()}`}</Text>
-                      {ready.length > 0 ? <Chip kind={lead.sla.kind}>{lead.sla.text}</Chip> : <Chip kind="neutral">Blocked</Chip>}
+                  <li key={`${d.type}:${d.title}`} className={styles.action}>
+                    <span>{d.blocker ? <Chip kind="neutral">Blocked</Chip> : <Chip kind={d.sla.kind}>{d.sla.text}</Chip>}</span>
+                    <div className={styles.text}>
+                      <Text weight="semibold">{d.title}</Text>
+                      <Caption1 className={styles.muted}>
+                        {[me ? 'You' : `${d.assignee} · ${d.role.toLowerCase()}`, d.blocker ?? d.scope].join(' · ')}
+                      </Caption1>
                     </div>
-                    {p.items.map((d) => (
-                      <div key={d.title} className={styles.item}>
-                        <Text weight="semibold">{d.title}</Text>
-                        <Caption1 className={styles.muted}>{d.blocker ? `Blocked: ${d.blocker}` : d.scope}</Caption1>
-                      </div>
-                    ))}
-                    <div className={styles.actions}>
-                      {ready.length > 0 && me ? (
-                        <Button appearance="primary" onClick={() => onOpen(lead.target.kind as Tab)}>
-                          {lead.verb}
-                        </Button>
-                      ) : (
-                        <Button appearance="secondary" onClick={() => onOpen(lead.target.kind as Tab)}>
-                          {lead.verb}
-                        </Button>
-                      )}
-                    </div>
-                  </section>
+                    <Button
+                      appearance={i === 0 && me && !d.blocker ? 'primary' : d.blocker ? 'transparent' : 'secondary'}
+                      onClick={() => onOpen(d.target.kind as Tab)}
+                    >
+                      {d.blocker ? 'See why' : d.verb}
+                    </Button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
             {!roles.hiringManager && !roles.recruiter && (
               <Caption1 className={styles.muted}>You are not the recruiter or hiring manager on this requisition; anything you decide is logged under your name.</Caption1>
             )}

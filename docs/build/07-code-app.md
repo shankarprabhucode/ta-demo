@@ -57,7 +57,7 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   Ratings · Activity. Six stages everywhere (Draft, Criteria, Screening, Interviewing, Decision, Closed), mapped from the seven
   stored statuses for display only (`src/domain/stages.ts`).
 - **Overview** (`?reqId=`): lifecycle rail; a status banner for what blocks the outcome (and the status step through
-  `ta_Transition`: Move to Decision, Close requisition); What happens next, one card per person; Hiring workflow, one
+  `ta_Transition`: Move to Decision, Close requisition); Next actions, every open decision once (yours that are ready first, then others', then what is blocked and on what); Hiring workflow, one
   table with a row per step in order (Criteria, Job description, Market brief, Screening, Interview kit): AI draft →
   human decision with names, times and what the lock left out, whether it is live, and the step's AI action (Run when
   it can run, otherwise why not, from `aiActionStates`); recent activity with a filter.
