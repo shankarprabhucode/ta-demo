@@ -2,6 +2,7 @@ import { Body1, Button, Caption1, MessageBar, MessageBarBody, Spinner, Text, mak
 import { History20Regular, People20Regular, TaskListSquareLtr20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { HiringWorkflow } from '../components/home/HiringWorkflow';
+import { workflowSteps } from '../domain/workflow';
 import { LifecycleRail } from '../components/home/LifecycleRail';
 import { StatusStep } from '../components/home/StatusStep';
 import { SectionCard } from '../components/page/Page';
@@ -265,12 +266,13 @@ export function RequisitionHome({
           </SectionCard>
         )}
 
-        <SectionCard title="Hiring workflow" icon={<TaskListSquareLtr20Regular />}>
-          <Body1 className={styles.muted}>AI drafts each step and a person decides it. Nothing goes live without the human decision.</Body1>
+        <SectionCard
+          title="Hiring workflow"
+          icon={<TaskListSquareLtr20Regular />}
+          aside={<Caption1 className={styles.muted}>AI drafts each step; nothing goes live without a person's decision</Caption1>}
+        >
           <HiringWorkflow
-            home={home}
-            leftOut={leftOut}
-            ai={ai}
+            steps={workflowSteps(home, ai, leftOut)}
             running={(run?.action as AiAction | undefined) ?? null}
             busy={busy}
             onRun={(action) => void onRun(action)}

@@ -54,25 +54,26 @@ describe('Requisition overview', () => {
     expect(within(last).getByText('Blocked')).toBeTruthy();
     expect(last.textContent).toMatch(/still pending from/);
     expect(screen.queryByRole('status', { name: 'Status' })).toBeNull();
-    const governed = screen.getByRole('table', { name: 'Hiring workflow' });
-    expect(within(governed).getByText('Locked')).toBeTruthy();
-    expect(within(governed).getByText('Awaiting acknowledgement')).toBeTruthy();
+    const flow = screen.getByRole('list', { name: 'Hiring workflow' });
+    expect(within(within(flow).getByRole('listitem', { name: 'Criteria' })).getByText(/^v1 locked by HR Manager 1/)).toBeTruthy();
+    expect(within(within(flow).getByRole('listitem', { name: 'Market brief' })).getByText('Needs your review')).toBeTruthy();
     expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
     expect(screen.queryByText(/\d{4}-\d{2}-\d{2}T/)).toBeNull();
   });
 
-  it('shows each step with its AI action in one table: why one cannot run, and runs one that can', async () => {
+  it('walks the workflow in order, JD first, each step with one next thing to do, and runs an AI step', async () => {
     renderApp();
-    const flow = await screen.findByRole('table', { name: 'Hiring workflow' });
-    expect(within(flow).getAllByRole('row').slice(1).map((r) => r.querySelector('button')?.textContent)).toEqual([
-      'Criteria',
+    const flow = await screen.findByRole('list', { name: 'Hiring workflow' });
+    expect(within(flow).getAllByRole('listitem').map((r) => r.getAttribute('aria-label'))).toEqual([
       'Job description',
+      'Criteria',
       'Market brief',
       'Screening',
       'Interview kit',
     ]);
+    // Locked criteria offer no re-extract; the brief waiting on a person offers its review (domain/workflow.test.ts covers which is primary).
     expect(within(flow).queryByRole('button', { name: 'Extract criteria' })).toBeNull();
-    expect(within(flow).getByText('Criteria v1 are locked.')).toBeTruthy();
+    expect(within(within(flow).getByRole('listitem', { name: 'Market brief' })).getByRole('button', { name: 'Review brief' })).toBeTruthy();
     fireEvent.click(within(flow).getByRole('button', { name: 'Run matching' }));
     expect(await screen.findByText(/Run matching is running/)).toBeTruthy();
   });

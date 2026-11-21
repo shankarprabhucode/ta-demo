@@ -56,11 +56,11 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   (you), Refresh, and the tabs Overview · Job description · Criteria · Market · Screening · Candidates · Interview kit ·
   Ratings · Activity. Six stages everywhere (Draft, Criteria, Screening, Interviewing, Decision, Closed), mapped from the seven
   stored statuses for display only (`src/domain/stages.ts`).
-- **Overview** (`?reqId=`): lifecycle rail; a status banner for what blocks the outcome (and the status step through
-  `ta_Transition`: Move to Decision, Close requisition); Next actions, every open decision once (yours that are ready first, then others', then what is blocked and on what); Hiring workflow, one
-  table with a row per step in order (Criteria, Job description, Market brief, Screening, Interview kit): AI draft →
-  human decision with names, times and what the lock left out, whether it is live, and the step's AI action (Run when
-  it can run, otherwise why not, from `aiActionStates`); recent activity with a filter.
+- **Overview** (`?reqId=`): lifecycle rail; a Next stage banner when the requisition can move on (the status step
+  through `ta_Transition`: Move to Decision, Close requisition); Next actions, every open decision once (yours that are ready first, then others', then what is blocked and on what); Hiring workflow, a numbered
+  checklist in the order a recruiter walks it (Job description, Criteria, Market brief, Screening, Interview kit): each
+  step says where it stands in a sentence (Done, Needs your review, Ready for AI, Not yet), who decided and when, and
+  offers one next thing to do, an AI run or the person's review (`domain/workflow.ts`); recent activity with a filter.
 - **Job description** (`?page=jd&reqId=`): the JD rendered (markdown headings and lists), or Compare with the version it
   was built from, word by word; what was removed; one tagged change list (Compliance, Scope, Clarity); history; Approve
   JD and Request changes in the bottom bar run `TA - App JD decision`.
