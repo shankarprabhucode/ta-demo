@@ -57,9 +57,10 @@ names or markdown on screen. Ratings are never totalled, averaged or ranked; scr
   Ratings · Activity. Six stages everywhere (Draft, Criteria, Screening, Interviewing, Decision, Closed), mapped from the seven
   stored statuses for display only (`src/domain/stages.ts`).
 - **Overview** (`?reqId=`): lifecycle rail; a status banner for what blocks the outcome (and the status step through
-  `ta_Transition`: Move to Decision, Close requisition); What happens next, one card per person; Governed artifacts (AI
-  draft → human decision, with names, times and what the lock left out); Draft with AI, each action enabled or greyed
-  with its reason (`aiActionStates`); recent activity with a filter.
+  `ta_Transition`: Move to Decision, Close requisition); What happens next, one card per person; Hiring workflow, one
+  table with a row per step in order (Criteria, Job description, Market brief, Screening, Interview kit): AI draft →
+  human decision with names, times and what the lock left out, whether it is live, and the step's AI action (Run when
+  it can run, otherwise why not, from `aiActionStates`); recent activity with a filter.
 - **Job description** (`?page=jd&reqId=`): the JD rendered (markdown headings and lists), or Compare with the version it
   was built from, word by word; what was removed; one tagged change list (Compliance, Scope, Clarity); history; Approve
   JD and Request changes in the bottom bar run `TA - App JD decision`.

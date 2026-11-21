@@ -49,19 +49,26 @@ describe('Requisition overview', () => {
     const recruiter = screen.getByRole('region', { name: 'Recruiter 1 (synthetic)' });
     expect(within(recruiter).getByText('Acknowledge market brief v1')).toBeTruthy();
     expect(within(recruiter).getByText('Move 3 screened candidates to Interview or Hold')).toBeTruthy();
-    const governed = screen.getByRole('table', { name: 'Governed artifacts' });
+    const governed = screen.getByRole('table', { name: 'Hiring workflow' });
     expect(within(governed).getByText('Locked')).toBeTruthy();
     expect(within(governed).getByText('Awaiting acknowledgement')).toBeTruthy();
     expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
     expect(screen.queryByText(/\d{4}-\d{2}-\d{2}T/)).toBeNull();
   });
 
-  it('greys out AI actions that cannot run, with the reason, and runs one that can', async () => {
+  it('shows each step with its AI action in one table: why one cannot run, and runs one that can', async () => {
     renderApp();
-    const ai = await screen.findByRole('list', { name: 'AI actions' });
-    expect((within(ai).getByRole('button', { name: 'Extract criteria' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(within(ai).getByText('Not available · criteria v1 are locked.')).toBeTruthy();
-    fireEvent.click(within(ai).getByRole('button', { name: 'Run matching' }));
+    const flow = await screen.findByRole('table', { name: 'Hiring workflow' });
+    expect(within(flow).getAllByRole('row').slice(1).map((r) => r.querySelector('button')?.textContent)).toEqual([
+      'Criteria',
+      'Job description',
+      'Market brief',
+      'Screening',
+      'Interview kit',
+    ]);
+    expect(within(flow).queryByRole('button', { name: 'Extract criteria' })).toBeNull();
+    expect(within(flow).getByText('Criteria v1 are locked.')).toBeTruthy();
+    fireEvent.click(within(flow).getByRole('button', { name: 'Run matching' }));
     expect(await screen.findByText(/Run matching is running/)).toBeTruthy();
   });
 

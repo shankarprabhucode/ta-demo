@@ -1,7 +1,7 @@
 import { Body1, Button, Caption1, MessageBar, MessageBarBody, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { History20Regular, People20Regular, Sparkle20Regular, TaskListSquareLtr20Regular } from '@fluentui/react-icons';
+import { History20Regular, People20Regular, TaskListSquareLtr20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { GovernedArtifacts } from '../components/home/GovernedArtifacts';
+import { HiringWorkflow } from '../components/home/HiringWorkflow';
 import { LifecycleRail } from '../components/home/LifecycleRail';
 import { StatusStep } from '../components/home/StatusStep';
 import { SectionCard } from '../components/page/Page';
@@ -41,17 +41,6 @@ const useStyles = makeStyles({
   item: { display: 'flex', flexDirection: 'column', gap: '2px' },
   actions: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
   muted: { color: C.muted },
-  aiList: { listStyle: 'none', margin: 0, padding: 0 },
-  aiRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
-    padding: '12px 0',
-    borderTop: `1px solid ${C.divider}`,
-    ':first-child': { borderTop: 'none' },
-  },
-  aiText: { flex: 1, display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
-  off: { color: '#767676' },
   rail: { padding: '16px 20px' },
   lastRun: { color: C.muted, whiteSpace: 'pre-wrap' },
 });
@@ -297,35 +286,19 @@ export function RequisitionHome({
           </SectionCard>
         )}
 
-        <SectionCard title="Governed artifacts" icon={<TaskListSquareLtr20Regular />}>
-          <Body1 className={styles.muted}>Every artifact is drafted by AI and decided by a person. Nothing goes live without the human decision.</Body1>
-          <GovernedArtifacts home={home} leftOut={leftOut} onOpen={onOpen} />
-        </SectionCard>
-
-        <SectionCard title="Draft with AI" icon={<Sparkle20Regular />}>
-          <Body1 className={styles.muted}>Each run produces a proposal for a person to approve, lock or publish. The AI records nothing on its own.</Body1>
-          <ul className={styles.aiList} aria-label="AI actions">
-            {ai.map((a) => (
-              <li key={a.action} className={styles.aiRow}>
-                <div className={styles.aiText}>
-                  <Text weight="semibold" className={mergeClasses(!a.available && styles.off)}>
-                    {a.action}
-                  </Text>
-                  <Caption1 className={a.available ? styles.muted : styles.off}>{a.context}</Caption1>
-                </div>
-                <Button
-                  appearance={a.primary ? 'primary' : 'secondary'}
-                  disabled={!a.available || busy || run !== null}
-                  onClick={() => void onRun(a.action)}
-                  aria-label={a.action}
-                >
-                  {run?.action === a.action ? <Spinner size="tiny" label="Running…" /> : 'Run'}
-                </Button>
-              </li>
-            ))}
-          </ul>
+        <SectionCard title="Hiring workflow" icon={<TaskListSquareLtr20Regular />}>
+          <Body1 className={styles.muted}>AI drafts each step and a person decides it. Nothing goes live without the human decision.</Body1>
+          <HiringWorkflow
+            home={home}
+            leftOut={leftOut}
+            ai={ai}
+            running={(run?.action as AiAction | undefined) ?? null}
+            busy={busy}
+            onRun={(action) => void onRun(action)}
+            onOpen={onOpen}
+          />
           {run && <Body1>{run.action} is running. This page checks every 10 seconds.</Body1>}
-          {r.lastRun && <Caption1 className={styles.lastRun}>Last run: {readableTimes(r.lastRun)}</Caption1>}
+          {r.lastRun && <Caption1 className={styles.lastRun}>Last AI run: {readableTimes(r.lastRun)}</Caption1>}
         </SectionCard>
 
         <SectionCard
