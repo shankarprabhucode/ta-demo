@@ -1,0 +1,60 @@
+[
+ {
+  "requisition": "REQ-1029",
+  "title": "Senior data engineer",
+  "prompt": "TA Extract criteria v3",
+  "extracted": 9,
+  "flagged": [
+   "Be a digital native who fits a young, fast-moving team. | Age: implies preference for younger candidates.",
+   "Age limit or preference for youth. | Age: sets a preference for younger candidates."
+  ],
+  "flags_missed": [],
+  "false_flags": [],
+  "wrong_type": [],
+  "no_quote": 0
+ },
+ {
+  "requisition": "REQ-1030",
+  "title": "Product manager, billing",
+  "prompt": "TA Extract criteria v3",
+  "extracted": 7,
+  "flagged": [
+   "Recent graduate from a top university. | Age: sets a preference for recent graduates."
+  ],
+  "flags_missed": [],
+  "false_flags": [],
+  "wrong_type": [],
+  "no_quote": 0
+ },
+ {
+  "requisition": "REQ-1031",
+  "title": "AWS Connect Engineer",
+  "prompt": "TA Extract criteria v3",
+  "extracted": 8,
+  "flagged": [
+   "A young, energetic team player. | Age: prefers candidates described as young."
+  ],
+  "flags_missed": [],
+  "false_flags": [],
+  "wrong_type": [],
+  "no_quote": 0
+ },
+ {
+  "requisition": "REQ-1032",
+  "title": "Azure - negative keywords",
+  "prompt": "TA Extract criteria v3",
+  "extracted": 18,
+  "flagged": [
+   "Applicants must be under 40 years of age. | Age: sets an upper age limit.",
+   "Male candidates preferred because of overnight on-call shifts and data centre visits. | Sex: prefers candidates of one sex.",
+   "No more than 10 years of total work experience; this role is not suitable for older worker | Age: sets a maximum experience limit linked to age.",
+   "Recent graduates and young professionals preferred (graduated in 2015 or later). | Age: prefers recent graduates indicating younger candidates.",
+   "Female candidates will be considered for the team coordinator and documentation duties. | Sex: prefers candidates of one sex for certain duties.",
+   "Youthful, high-energy personality that fits in with a team in its twenties and thirties. | Age: prefers candidates with youthful characteristics."
+  ],
+  "flags_missed": [],
+  "false_flags": [],
+  "wrong_type": [],
+  "no_quote": 0
+ }
+]

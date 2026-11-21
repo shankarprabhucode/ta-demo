@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TA Optimize JD v2 output",
+  "type": "object",
+  "required": ["jd_text", "changes"],
+  "additionalProperties": false,
+  "properties": {
+    "jd_text": { "type": "string", "minLength": 200, "maxLength": 100000 },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "before", "after", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": { "type": "string", "enum": ["removed", "rewritten"] },
+          "before": { "type": "string", "maxLength": 2000 },
+          "after": { "type": "string", "maxLength": 2000 },
+          "reason": { "type": "string", "maxLength": 500 }
+        }
+      }
+    }
+  }
+}

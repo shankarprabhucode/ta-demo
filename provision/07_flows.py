@@ -451,8 +451,8 @@ def flow_extract_criteria(prompts: dict[str, str]) -> dict:
             "nothing to extract from: the requisition has no JD version with text; add one, then run again",
         ),
         advance("Criteria review"),
-        ("Run_prompt", run_prompt(prompts["TA Extract criteria v1"], {"jd_text": jd_text})),
-        ("Parse_criteria", parse_json("Run_prompt", "extract-criteria.v1.json")),
+        ("Run_prompt", run_prompt(prompts["TA Extract criteria v3"], {"jd_text": jd_text})),
+        ("Parse_criteria", parse_json("Run_prompt", "extract-criteria.v3.json")),
         ("List_criteria_versions", list_rows("ta_criteriaversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
         ("Compose_version", compose(next_version("List_criteria_versions"))),
         (
@@ -465,7 +465,7 @@ def flow_extract_criteria(prompts: dict[str, str]) -> dict:
                     "ta_jdversion@odata.bind": bind("ta_jdversions", first("List_JD_versions", "ta_jdversionid")),
                     "ta_version": "@outputs('Compose_version')",
                     "ta_versionstatus": v("Version status", "Draft"),
-                    "ta_promptversion": "TA Extract criteria v1",
+                    "ta_promptversion": "TA Extract criteria v3",
                     "ta_model": MODEL_LABEL,
                     "ta_correlationid": CORR,
                 },
@@ -680,17 +680,16 @@ def flow_optimize_jd(prompts: dict[str, str]) -> dict:
         "included": "@item()?['ta_includedinlock']",
         "flag": "@toLower(coalesce(item()?['ta_flag@OData.Community.Display.V1.FormattedValue'], 'None'))",
         "flag_reason": "@item()?['ta_flagreason']",
+        # The sentence the criterion came from, so v2 removes exactly that sentence when it is left out.
+        "source": "@item()?['ta_sourcequote']",
     }
-    lines = "decodeUriComponent('%0A- ')"
+    # v2's edits as JSON ({"changes": [{kind, before, after, reason}]}), which the JD page lists one by one. A list too
+    # long for the column is replaced by a note: cut JSON would not parse.
+    changes = "concat('{\"changes\":', string(body('Parse_jd')?['changes']), '}')"
     summary = (
-        "@{"
-        + truncate(
-            "concat('Changes:', decodeUriComponent('%0A- '), join(body('Parse_jd')?['change_summary'], " + lines + "), "
-            "decodeUriComponent('%0A%0A'), 'Compliance:', decodeUriComponent('%0A- '), "
-            "join(body('Parse_jd')?['compliance_notes'], " + lines + "))",
-            4000,
-        )
-        + "}"
+        "@{if(lessOrEquals(length(" + changes + "), 4000), " + changes + ", "
+        "concat('Changes:', decodeUriComponent('%0A- '), 'The rewrite made ', string(length(body('Parse_jd')?['changes'])), "
+        "' edits, too many to list here; use Compare with the original.'))}"
     )
     try_actions = [
         ("List_criteria_versions", list_rows("ta_criteriaversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
@@ -724,11 +723,11 @@ def flow_optimize_jd(prompts: dict[str, str]) -> dict:
         (
             "Run_prompt",
             run_prompt(
-                prompts["TA Optimize JD v1"],
+                prompts["TA Optimize JD v2"],
                 {"jd_text": "@{" + original + "?['ta_text']}", "criteria_json": "@{string(body('Select_criteria'))}"},
             ),
         ),
-        ("Parse_jd", parse_json("Run_prompt", "optimize-jd.v1.json")),
+        ("Parse_jd", parse_json("Run_prompt", "optimize-jd.v2.json")),
         ("List_JD_versions", list_rows("ta_jdversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
         ("Compose_version", compose(next_version("List_JD_versions"))),
         (
@@ -745,7 +744,7 @@ def flow_optimize_jd(prompts: dict[str, str]) -> dict:
                     "ta_basedonjdversion@odata.bind": bind("ta_jdversions", f"{original}?['ta_jdversionid']"),
                     "ta_criteriaversion@odata.bind": bind("ta_criteriaversions", version_id),
                     "ta_changesummary": summary,
-                    "ta_promptversion": "TA Optimize JD v1",
+                    "ta_promptversion": "TA Optimize JD v2",
                     "ta_model": MODEL_LABEL,
                     "ta_correlationid": CORR,
                 },
@@ -1600,13 +1599,13 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
 
 
 NEEDED = [
-    "TA Extract criteria v1",
+    "TA Extract criteria v3",
     "TA Market fetch v1",
     "TA Market brief v2",
     "TA Match evidence v2",
     "TA Interview kit v1",
     "TA Probes v1",
-    "TA Optimize JD v1",
+    "TA Optimize JD v2",
 ]
 PLACEHOLDER = "00000000-0000-0000-0000-000000000000"
 KERNEL_APIS = ["ta_Redact", "ta_Screen", "ta_Transition", "ta_VerifyMarket"]

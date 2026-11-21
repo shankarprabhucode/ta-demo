@@ -1,0 +1,84 @@
+[
+ {
+  "requisition": "REQ-1020",
+  "title": "Senior data engineer",
+  "left_out": [
+   "Experience with Kafka or similar event streaming technologies.",
+   "Be a digital native who fits a young, fast-moving team.",
+   "Have 10+ years of experience with Databricks."
+  ],
+  "prompt": "TA Optimize JD v2",
+  "left_out_kept": [],
+  "criteria_missing": [],
+  "flagged_kept": [],
+  "lines_lost": [],
+  "lines_added": [],
+  "edits": 3,
+  "edits_unfounded": [],
+  "words": [
+   121,
+   101
+  ]
+ },
+ {
+  "requisition": "REQ-1021",
+  "title": "Product manager, billing",
+  "left_out": [
+   "Ran a cross-functional steering group.",
+   "A self-starter with a positive attitude.",
+   "Recent graduate from a top university."
+  ],
+  "prompt": "TA Optimize JD v2",
+  "left_out_kept": [],
+  "criteria_missing": [],
+  "flagged_kept": [],
+  "lines_lost": [],
+  "lines_added": [],
+  "edits": 3,
+  "edits_unfounded": [],
+  "words": [
+   109,
+   92
+  ]
+ },
+ {
+  "requisition": "REQ-1022",
+  "title": "AWS Connect Engineer",
+  "left_out": [
+   "Experience with Contact Lens analytics is a plus.",
+   "Be a young, energetic team player.",
+   "Have 15+ years of Amazon Connect experience."
+  ],
+  "prompt": "TA Optimize JD v2",
+  "left_out_kept": [],
+  "criteria_missing": [],
+  "flagged_kept": [],
+  "lines_lost": [],
+  "lines_added": [],
+  "edits": 3,
+  "edits_unfounded": [],
+  "words": [
+   134,
+   118
+  ]
+ },
+ {
+  "requisition": "REQ-1023",
+  "title": "Azure Cloud Engineer",
+  "left_out": [
+   "Bilingual in English and French."
+  ],
+  "prompt": "TA Optimize JD v2",
+  "left_out_kept": [],
+  "criteria_missing": [],
+  "flagged_kept": [],
+  "lines_lost": [],
+  "lines_added": [],
+  "edits": 1,
+  "edits_unfounded": [],
+  "words": [
+   748,
+   768
+  ]
+ }
+]

@@ -10,3 +10,8 @@ personal_data_surviving_redaction: 0
 optimized_jd_criteria_missing: 0
 optimized_jd_flagged_wording_kept: 0
 optimized_jd_requirements_added: 0
+optimized_jd_left_out_kept: 0
+optimized_jd_other_lines_lost_per_jd: 1
+optimized_jd_lines_added_per_jd: 1
+optimized_jd_edits_not_in_original: 0
+lawful_requirements_flagged_discriminatory: 0
