@@ -650,11 +650,11 @@ describe('Dashboard', () => {
     renderLanding();
     expect(await screen.findByRole('heading', { level: 1, name: 'My day' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'My day', current: 'page' })).toBeTruthy();
-    const list = await screen.findByRole('list', { name: 'Your list' });
+    const list = await screen.findByRole('list', { name: 'My tasks' });
     expect(within(list).getByText('Lock criteria v2')).toBeTruthy();
     // Each item once: no separate Act now, Inbox or Overdue cards repeating it.
     for (const name of ['Act now', 'Inbox, action required', 'Overdue and due today']) expect(screen.queryByRole('list', { name })).toBeNull();
-    const waiting = screen.getByRole('list', { name: 'Waiting on others' });
+    const waiting = screen.getByRole('list', { name: 'Pending with hiring team' });
     expect(within(waiting).getByText(/Blocked: 2 scorecards still pending/)).toBeTruthy();
     expect(screen.getByText(/Interviewer on an older kit\./)).toBeTruthy();
     expect(screen.getByText(/Interviewer assigned outside Interview\./)).toBeTruthy();
@@ -664,7 +664,7 @@ describe('Dashboard', () => {
 
   it('opens the decision on the right page', async () => {
     renderLanding();
-    const list = await screen.findByRole('list', { name: 'Your list' });
+    const list = await screen.findByRole('list', { name: 'My tasks' });
     fireEvent.click(within(list).getByRole('button', { name: 'Review criteria' }));
     expect(await screen.findByRole('tab', { name: 'Criteria', selected: true })).toBeTruthy();
   });
@@ -915,17 +915,19 @@ describe('Requisitions list', () => {
 });
 
 /**
- * Clicks until a dialog is open. On a slow runner the list can re-render after a save while the click lands, and the
- * open is lost; the button is looked up again each try.
+ * Opens the dialog with this title. A closing Fluent dialog stays in the page while it animates out, so wait for any
+ * old one to leave, then click (again, if a slow runner lost the click while the list re-rendered) until it is open.
  */
-async function openDialog(button: () => HTMLElement) {
+async function openDialog(button: () => HTMLElement, name: string | RegExp) {
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5000 });
   await waitFor(
     () => {
-      if (!screen.queryByRole('dialog')) fireEvent.click(button());
-      expect(screen.getByRole('dialog')).toBeTruthy();
+      if (!screen.queryByRole('dialog', { name })) fireEvent.click(button());
+      expect(screen.getByRole('dialog', { name })).toBeTruthy();
     },
     { timeout: 5000 },
   );
+  return async () => within(await screen.findByRole('dialog', { name }, { timeout: 5000 }));
 }
 
 describe('Inbox', () => {
@@ -967,16 +969,15 @@ describe('Inbox', () => {
   });
 
   // One long scenario through three dialogs: a CI runner needs more than the default 5 seconds.
-  it('watches a folder picked from the mailbox, refuses it twice, and pauses it', async () => {
+  it('watches a folder picked from the mailbox, edits its rules, and pauses it', async () => {
     renderInbox();
     fireEvent.click(await screen.findByRole('tab', { name: /Watched folders/ }));
     const linkedin = await screen.findByRole('row', { name: 'Inbox / LinkedIn applicants in recruiter1@demo.test' });
     expect(
       within(linkedin).getByText('Subject contains "New application" → find the job title in the subject; Sender contains "microsoft.com" → ignore; otherwise Needs you'),
     ).toBeTruthy();
-    await openDialog(() => screen.getByRole('button', { name: 'Watch a folder' }));
-    // Look the dialog up, waiting, each time: while it animates in and its folders load, Fluent can replace or briefly drop it.
-    const dialog = async () => within(await screen.findByRole('dialog', {}, { timeout: 5000 }));
+    // Look the dialog up by its title each time: while it animates in and its folders load, Fluent can replace it.
+    const dialog = await openDialog(() => screen.getByRole('button', { name: 'Watch a folder' }), 'Watch a folder');
     expect(await (await dialog()).findByText('hr.manager1@demo.test')).toBeTruthy();
     // The folder list loads after the dialog opens; the option exists only there, so wait on the whole page.
     await screen.findByRole('option', { name: 'Inbox / Referrals' }, { timeout: 5000 });
@@ -993,8 +994,10 @@ describe('Inbox', () => {
     expect(within(added).getByText('Subject contains "Platform" → REQ-0001 Platform Engineer (synthetic); otherwise ignore')).toBeTruthy();
 
     // Edit rules: drop the rule, so every email is matched by its job title.
-    await openDialog(() => within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByRole('button', { name: 'Edit rules' }));
-    const edit = async () => within(await screen.findByRole('dialog', {}, { timeout: 5000 }));
+    const edit = await openDialog(
+      () => within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByRole('button', { name: 'Edit rules' }),
+      /^Rules for /,
+    );
     fireEvent.click((await edit()).getByRole('button', { name: 'Remove rule 1' }));
     fireEvent.change((await edit()).getByRole('combobox', { name: 'Every other email then' }), { target: { value: 'title' } });
     fireEvent.click((await edit()).getByRole('button', { name: 'Save rules' }));
@@ -1003,21 +1006,25 @@ describe('Inbox', () => {
       await within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).findByText('Every email → find the job title in the subject'),
     ).toBeTruthy();
 
-    await openDialog(() => screen.getByRole('button', { name: 'Watch a folder' }));
-    const again = async () => within(await screen.findByRole('dialog', {}, { timeout: 5000 }));
-    // The mailbox and its folders load after the dialog opens; a busy CI runner can take over a second.
-    expect(await (await again()).findByText('hr.manager1@demo.test', {}, { timeout: 5000 })).toBeTruthy();
-    await screen.findByRole('option', { name: 'Inbox / Referrals' }, { timeout: 5000 });
-    fireEvent.change((await again()).getByRole('combobox', { name: /Folder/ }), { target: { value: 'f-referrals' } });
-    fireEvent.click((await again()).getByRole('button', { name: 'Watch folder' }));
-    expect((await again()).getByRole('alert').textContent).toBe('Inbox / Referrals in hr.manager1@demo.test is already watched.');
-    fireEvent.click((await again()).getByRole('button', { name: 'Cancel' }));
-
     fireEvent.click(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByRole('button', { name: 'Pause' }));
     expect(await screen.findByText('Inbox / Referrals paused.')).toBeTruthy();
     await waitFor(() =>
       expect(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByText('Paused')).toBeTruthy(),
     );
+  }, 20000);
+
+  // Its own test, on a fresh page: a third dialog after two have closed is where a slow runner lost track of them.
+  it('refuses a folder that is already watched', async () => {
+    renderInbox();
+    fireEvent.click(await screen.findByRole('tab', { name: /Watched folders/ }));
+    const dialog = await openDialog(() => screen.getByRole('button', { name: 'Watch a folder' }), 'Watch a folder');
+    fireEvent.click((await dialog()).getByRole('radio', { name: 'Shared mailbox' }));
+    fireEvent.change((await dialog()).getByRole('textbox', { name: /Shared mailbox address/ }), { target: { value: 'recruiter1@demo.test' } });
+    fireEvent.click((await dialog()).getByRole('button', { name: 'Show folders' }));
+    await screen.findByRole('option', { name: 'Inbox / LinkedIn applicants' }, { timeout: 5000 });
+    fireEvent.change((await dialog()).getByRole('combobox', { name: /Folder/ }), { target: { value: 'f-linkedin' } });
+    fireEvent.click((await dialog()).getByRole('button', { name: 'Watch folder' }));
+    expect((await (await dialog()).findByRole('alert')).textContent).toBe('Inbox / LinkedIn applicants in recruiter1@demo.test is already watched.');
   }, 20000);
 });
 
@@ -1029,7 +1036,7 @@ describe('Workspace', () => {
     // Found by the codes in the body preview, not the subject.
     expect(within(interviews).getByText('Panel interview')).toBeTruthy();
     expect(within(interviews).queryByText('Team stand-up')).toBeNull();
-    const list = screen.getByRole('list', { name: 'Your list' });
+    const list = screen.getByRole('list', { name: 'My tasks' });
     expect(within(list).getByText(/Call the agency/)).toBeTruthy();
     expect(within(list).getAllByText(/to screen$/).length).toBeGreaterThan(0);
     expect(screen.getByRole('list', { name: 'Today at a glance' })).toBeTruthy();
@@ -1037,8 +1044,8 @@ describe('Workspace', () => {
 
   it('says what each Inbox email needs and dismisses one from My day', async () => {
     renderLanding();
-    const list = await screen.findByRole('list', { name: 'Your list' });
-    const rows = () => within(screen.getByRole('list', { name: 'Your list' })).queryAllByRole('button', { name: 'Dismiss' });
+    const list = await screen.findByRole('list', { name: 'My tasks' });
+    const rows = () => within(screen.getByRole('list', { name: 'My tasks' })).queryAllByRole('button', { name: 'Dismiss' });
     const before = rows().length;
     expect(before).toBeGreaterThan(0);
     expect(within(list).getAllByText(/^Inbox · (No resume attached|No requisition matched|Import failed)/).length).toBe(before);
