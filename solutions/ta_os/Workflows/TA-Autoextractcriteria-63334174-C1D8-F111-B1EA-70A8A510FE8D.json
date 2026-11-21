@@ -79,7 +79,7 @@
                 },
                 "parameters": {
                   "entityName": "ta_jdversions",
-                  "$filter": "_ta_requisition_value eq @{triggerOutputs()?['body/_ta_requisition_value']} and ta_version ne null",
+                  "$filter": "_ta_requisition_value eq @{triggerOutputs()?['body/_ta_requisition_value']} and ta_version ne null and ta_jdversionid ne @{triggerOutputs()?['body/ta_jdversionid']}",
                   "$orderby": "ta_version desc",
                   "$top": 1
                 },
