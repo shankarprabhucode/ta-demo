@@ -962,30 +962,30 @@ describe('Inbox', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Watch a folder' }));
     await screen.findByRole('dialog');
-    // Look the dialog up each time: while it animates in, Fluent can replace the element found first.
-    const dialog = () => within(screen.getByRole('dialog'));
-    expect(await dialog().findByText('hr.manager1@demo.test')).toBeTruthy();
+    // Look the dialog up, waiting, each time: while it animates in and its folders load, Fluent can replace or briefly drop it.
+    const dialog = async () => within(await screen.findByRole('dialog'));
+    expect(await (await dialog()).findByText('hr.manager1@demo.test')).toBeTruthy();
     // The folder list loads after the dialog opens; the option exists only there, so wait on the whole page.
     await screen.findByRole('option', { name: 'Inbox / Referrals' }, { timeout: 5000 });
-    fireEvent.change(dialog().getByRole('combobox', { name: /Folder/ }), { target: { value: 'f-referrals' } });
+    fireEvent.change((await dialog()).getByRole('combobox', { name: /Folder/ }), { target: { value: 'f-referrals' } });
     // A rule with no text is refused; with text and a requisition it is saved.
-    fireEvent.click(dialog().getByRole('button', { name: 'Add rule' }));
-    fireEvent.change(dialog().getByRole('combobox', { name: 'Rule 1 then' }), { target: { value: 'req:r1' } });
-    fireEvent.click(dialog().getByRole('button', { name: 'Watch folder' }));
-    expect(dialog().getByRole('alert').textContent).toBe('Rule 1: say what the subject contains.');
-    fireEvent.change(dialog().getByRole('textbox', { name: 'Rule 1 text' }), { target: { value: 'Platform' } });
-    fireEvent.change(dialog().getByRole('combobox', { name: 'Every other email then' }), { target: { value: 'ignore' } });
-    fireEvent.click(dialog().getByRole('button', { name: 'Watch folder' }));
+    fireEvent.click((await dialog()).getByRole('button', { name: 'Add rule' }));
+    fireEvent.change((await dialog()).getByRole('combobox', { name: 'Rule 1 then' }), { target: { value: 'req:r1' } });
+    fireEvent.click((await dialog()).getByRole('button', { name: 'Watch folder' }));
+    expect((await dialog()).getByRole('alert').textContent).toBe('Rule 1: say what the subject contains.');
+    fireEvent.change((await dialog()).getByRole('textbox', { name: 'Rule 1 text' }), { target: { value: 'Platform' } });
+    fireEvent.change((await dialog()).getByRole('combobox', { name: 'Every other email then' }), { target: { value: 'ignore' } });
+    fireEvent.click((await dialog()).getByRole('button', { name: 'Watch folder' }));
     const added = await screen.findByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' });
     expect(within(added).getByText('Subject contains "Platform" → REQ-0001 Platform Engineer (synthetic); otherwise ignore')).toBeTruthy();
 
     // Edit rules: drop the rule, so every email is matched by its job title.
     fireEvent.click(within(added).getByRole('button', { name: 'Edit rules' }));
     await screen.findByRole('dialog');
-    const edit = () => within(screen.getByRole('dialog'));
-    fireEvent.click(edit().getByRole('button', { name: 'Remove rule 1' }));
-    fireEvent.change(edit().getByRole('combobox', { name: 'Every other email then' }), { target: { value: 'title' } });
-    fireEvent.click(edit().getByRole('button', { name: 'Save rules' }));
+    const edit = async () => within(await screen.findByRole('dialog'));
+    fireEvent.click((await edit()).getByRole('button', { name: 'Remove rule 1' }));
+    fireEvent.change((await edit()).getByRole('combobox', { name: 'Every other email then' }), { target: { value: 'title' } });
+    fireEvent.click((await edit()).getByRole('button', { name: 'Save rules' }));
     expect(await screen.findByText(/^Rules for Inbox \/ Referrals saved/)).toBeTruthy();
     expect(
       await within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).findByText('Every email → find the job title in the subject'),
@@ -993,14 +993,14 @@ describe('Inbox', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Watch a folder' }));
     await screen.findByRole('dialog');
-    const again = () => within(screen.getByRole('dialog'));
+    const again = async () => within(await screen.findByRole('dialog'));
     // The mailbox and its folders load after the dialog opens; a busy CI runner can take over a second.
-    expect(await again().findByText('hr.manager1@demo.test', {}, { timeout: 5000 })).toBeTruthy();
+    expect(await (await again()).findByText('hr.manager1@demo.test', {}, { timeout: 5000 })).toBeTruthy();
     await screen.findByRole('option', { name: 'Inbox / Referrals' }, { timeout: 5000 });
-    fireEvent.change(again().getByRole('combobox', { name: /Folder/ }), { target: { value: 'f-referrals' } });
-    fireEvent.click(again().getByRole('button', { name: 'Watch folder' }));
-    expect(again().getByRole('alert').textContent).toBe('Inbox / Referrals in hr.manager1@demo.test is already watched.');
-    fireEvent.click(again().getByRole('button', { name: 'Cancel' }));
+    fireEvent.change((await again()).getByRole('combobox', { name: /Folder/ }), { target: { value: 'f-referrals' } });
+    fireEvent.click((await again()).getByRole('button', { name: 'Watch folder' }));
+    expect((await again()).getByRole('alert').textContent).toBe('Inbox / Referrals in hr.manager1@demo.test is already watched.');
+    fireEvent.click((await again()).getByRole('button', { name: 'Cancel' }));
 
     fireEvent.click(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByRole('button', { name: 'Pause' }));
     expect(await screen.findByText('Inbox / Referrals paused.')).toBeTruthy();
