@@ -371,6 +371,15 @@ def button_guard(entity: str, column: str, requested: str) -> dict:
     }
 
 
+# The TA OS code app's link, read when the flow runs from the ta_CodeAppUrl environment variable, so links follow the
+# environment the solution is imported into. A solution flow sees an environment variable as a parameter named
+# "<display name> (<schema name>)".
+APP_PARAM = "TA OS code app URL (ta_CodeAppUrl)"
+APP_PARAMETER = {APP_PARAM: {"defaultValue": "", "type": "String", "metadata": {"schemaName": "ta_CodeAppUrl"}}}
+# For inside a quoted string of a concat(...): closes the string, adds the link, opens the next string.
+APP_IN_STRING = f"', parameters('{APP_PARAM}'), '"
+
+
 def definition(trigger: dict, actions: dict) -> dict:
     button = trigger.pop("x-ta-button", None)
     if button:

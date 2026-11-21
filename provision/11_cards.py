@@ -34,8 +34,8 @@ acknowledge" (brief_acknowledge_steps). "TA - App JD decision" (jd_decision_step
 no card, because JD approval is an app page.
 
 The candidate card's Open button goes to the screening screen of the TA OS code app (ADR 0004) with the application
-open when the environment variable ta_CodeAppUrl holds the app's play URL; otherwise to the application form in the
-model-driven app.
+open. Every link is built when the flow runs from the environment variable ta_CodeAppUrl (the app's play URL), so a
+solution imported into another environment links to that environment's app; `scripts/deploy.py` sets it there.
 Likewise the criteria card's Edit button, the kit card's and the brief card's Open buttons open the code app's
 Criteria, Interview kit and Market screens, and the scorecard card's Open in TA OS opens the interviewer's scorecard on
 My scorecards, where drafts are. "TA - Notify scorecard assigned", the link-only notice it replaces, is turned off.
@@ -136,6 +136,7 @@ def definition(trigger: dict, actions: dict) -> dict:
         "parameters": {
             "$connections": {"defaultValue": {}, "type": "Object"},
             "$authentication": {"defaultValue": {}, "type": "SecureObject"},
+            **F.APP_PARAMETER,
         },
         "triggers": {"When_a_row_is_changed": trigger},
         "actions": actions,
@@ -1537,7 +1538,7 @@ def flow_record_outcome(app_url: str) -> dict:
         **common(req_id, kit_version, kit_id),
         "applicationId": app_id,
         "candidateCode": CANDIDATE_CODE,
-        "applicationUrl": record_url(app_url, "ta_application", app_id),
+        "applicationUrl": code_app_url(F.APP_IN_STRING, req_id, app_id),
     }
     decision = f"trim(coalesce({CLICK}?['decision'], ''))"
     marker = "OutcomeCardPosted"
@@ -1847,7 +1848,7 @@ APP_FLOWS = [
 def run(dv: Dataverse, new_code_app_url: str | None = None) -> None:
     dataverse = F.ensure_connection_reference(dv)
     teams = ensure_teams_reference(dv)
-    code_app = code_app_setting(dv, new_code_app_url)
+    code_app_setting(dv, new_code_app_url)  # stores a new link if one is given; the flows read it when they run
     failed = []
     for name, description, build in APP_FLOWS:
         try:
@@ -1855,7 +1856,7 @@ def run(dv: Dataverse, new_code_app_url: str | None = None) -> None:
         except RuntimeError as exc:
             print(f"flow FAILED     {name}: {str(exc)[:1500]}")
             failed.append(name)
-    for name, description, defn in build_all(A.app_url(dv), code_app):
+    for name, description, defn in build_all(A.app_url(dv), F.APP_IN_STRING):
         try:
             F.upsert_flow(dv, name, description, defn, bool(dataverse and teams), teams_reference())
         except RuntimeError as exc:
@@ -1888,7 +1889,7 @@ def main() -> None:
     if args.write_only:
         for name, description, build in APP_FLOWS:
             F.upsert_flow(None, name, description, build(), False)
-        for name, description, defn in build_all(A.app_url(None)):
+        for name, description, defn in build_all(A.app_url(None), F.APP_IN_STRING):
             F.upsert_flow(None, name, description, defn, False, teams_reference())
         return
     if args.dry_run:

@@ -31,6 +31,13 @@
         "$authentication": {
           "defaultValue": {},
           "type": "SecureObject"
+        },
+        "TA OS code app URL (ta_CodeAppUrl)": {
+          "defaultValue": "",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ta_CodeAppUrl"
+          }
         }
       },
       "triggers": {
@@ -364,7 +371,7 @@
                           {
                             "type": "Action.OpenUrl",
                             "title": "Open candidate",
-                            "url": "@{concat('https://org9ee5b092.crm3.dynamics.com/main.aspx?appid=47c0e776-41d7-f111-b1ea-70a8a510fe8d&pagetype=entityrecord&etn=ta_application&id=', triggerOutputs()?['body/_ta_application_value'])}"
+                            "url": "@{concat('', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?page=queues&reqId=', triggerOutputs()?['body/_ta_requisition_value'], '&applicationId=', triggerOutputs()?['body/_ta_application_value'])}"
                           }
                         ]
                       },

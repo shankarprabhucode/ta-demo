@@ -1,4 +1,4 @@
-.PHONY: setup check app-check kernel-test solution-pull solution-push solution-check synth evals schemas build-env preflight
+.PHONY: setup check app-check kernel-test solution-pull solution-push solution-check release deploy synth evals schemas build-env preflight
 
 VENV := .venv
 PY := $(VENV)/bin/python
@@ -46,6 +46,17 @@ solution-pull:
 	pac solution unpack --zipfile solutions/TAOS.zip --folder solutions/ta_os --packagetype Unmanaged --allowDelete
 	mv solutions/README.ta_os.md solutions/ta_os/README.md
 	rm solutions/TAOS.zip
+
+# A managed release of TA OS from the source environment, for another environment (docs/build/09-deploy.md).
+# VERSION=1.0.N stamps the solution version first; each release needs a higher one than the target has.
+release:
+	$(if $(VERSION),pac solution online-version --solution-name TAOS --solution-version $(VERSION) --environment "$(ENV_URL)")
+	mkdir -p dist
+	pac solution export --name TAOS --path dist/TAOS_managed.zip --managed true --overwrite --environment "$(ENV_URL)"
+
+# Import dist/TAOS_managed.zip into ENV_URL with its connections and app link filled in, then check it.
+deploy:
+	$(PY) scripts/deploy.py --env-url "$(ENV_URL)" $(if $(SETTINGS),--settings "$(SETTINGS)") $(if $(ACCOUNT),--account "$(ACCOUNT)") $(if $(CHECK),--check-only)
 
 # Solution checker on the unpacked source (needs `pac auth` to any environment in the tenant); fails on Critical or High.
 solution-check:

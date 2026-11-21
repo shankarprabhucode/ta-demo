@@ -36,6 +36,7 @@ STEPS = [
     (11, "11_cards.py", "decision card flows and the Teams connection reference"),
     (12, "12_inbox.py", "Inbox intake flows and the Outlook connection reference"),
     (8, "08_demo_data.py", "demo requisition, JD v1, candidates, resumes"),
+    (13, "13_solution.py", "solution contents for export: the agent in, this environment's values out"),
 ]
 
 

@@ -386,15 +386,6 @@
     </AIModel>
   </AIModels>
   <connectionreferences>
-    <connectionreference connectionreferencelogicalname="ta_copilotstudio">
-      <connectionreferencedisplayname>TA OS Copilot Studio</connectionreferencedisplayname>
-      <connectorid>/providers/Microsoft.PowerApps/apis/shared_microsoftcopilotstudio</connectorid>
-      <description>Copilot Studio connection TA - Build market brief asks the TA OS agent for web research with (ADR 0008)</description>
-      <iscustomizable>1</iscustomizable>
-      <promptingbehavior>0</promptingbehavior>
-      <statecode>0</statecode>
-      <statuscode>1</statuscode>
-    </connectionreference>
     <connectionreference connectionreferencelogicalname="ta_dataverse">
       <connectionreferencedisplayname>TA OS Dataverse</connectionreferencedisplayname>
       <connectorid>/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps</connectorid>

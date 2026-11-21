@@ -1,0 +1,31 @@
+kind: WorkflowTool
+workflowId: 846c4f36-89d8-f111-b1ea-70a8a510fe8d
+toolInputs:
+  - name: title
+    displayName: Role title
+    description: The role title from the New requisition form
+
+  - name: level
+    displayName: Level
+    description: Junior, Mid, Senior, Lead or Principal
+
+  - name: location
+    displayName: Location
+    description: Where the role is based
+
+  - name: jdText
+    displayName: Job description
+    description: The job description text from the form
+
+  - name: requester
+    displayName: Requester
+    description: The signed-in user's principal name (System.User.PrincipalName)
+
+toolOutputs:
+  - name: answer
+    displayName: answer
+
+connectionProperties:
+  $kind: ConnectionProperties
+  diagnostics:
+  mode: Invoker

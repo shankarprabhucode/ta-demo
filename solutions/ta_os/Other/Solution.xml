@@ -6,7 +6,7 @@
       <LocalizedName description="TA OS" languagecode="1033" />
     </LocalizedNames>
     <Descriptions />
-    <Version>1.0.0.0</Version>
+    <Version>1.0.1</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>taos</UniqueName>
@@ -109,7 +109,6 @@
       <RootComponent type="29" id="{28fceb2d-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{33809b27-23da-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{407beb05-addc-f111-b1ea-70a8a510fe8d}" behavior="0" />
-      <RootComponent type="29" id="{42b95e8e-20da-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{579aafdd-7ed8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{59d42b63-06d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{5a455fe0-25da-f111-b1ea-70a8a510fe8d}" behavior="0" />

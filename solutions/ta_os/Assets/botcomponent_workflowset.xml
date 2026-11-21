@@ -1,0 +1,17 @@
+<botcomponent_workflowset>
+  <botcomponent_workflow botcomponentid.schemaname="cre6d_taosassistant_xFx68n.tool.TA-Agentcreaterequisition_OFP" workflowid.workflowid="846c4f36-89d8-f111-b1ea-70a8a510fe8d">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+  <botcomponent_workflow botcomponentid.schemaname="cre6d_taosassistant_xFx68n.tool.TA-Agentmarketresearchrequest_JSM" workflowid.workflowid="621911b1-98dc-f111-b1ea-70a8a510fe8d">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+  <botcomponent_workflow botcomponentid.schemaname="cre6d_taosassistant_xFx68n.tool.TA-Agentpendingdecisions_CIq" workflowid.workflowid="d7e21b43-41db-f111-b1ea-70a8a510fe8d">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+  <botcomponent_workflow botcomponentid.schemaname="cre6d_taosassistant_xFx68n.tool.TA-Agentrequisitionsummary_RP8" workflowid.workflowid="28fceb2d-41db-f111-b1ea-70a8a510fe8d">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+  <botcomponent_workflow botcomponentid.schemaname="cre6d_taosassistant_xFx68n.tool.TA-Agentsavemarketresearch_d0Q" workflowid.workflowid="27d849b7-98dc-f111-b1ea-70a8a510fe8d">
+    <iscustomizable>1</iscustomizable>
+  </botcomponent_workflow>
+</botcomponent_workflowset>

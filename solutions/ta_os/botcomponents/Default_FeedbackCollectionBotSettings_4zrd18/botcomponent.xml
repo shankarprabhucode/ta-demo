@@ -1,0 +1,10 @@
+<botcomponent schemaname="Default_FeedbackCollectionBotSettings_4zrd18">
+  <componenttype>18</componenttype>
+  <iscustomizable>0</iscustomizable>
+  <name>Feedback</name>
+  <parentbotid>
+    <schemaname>cre6d_taosassistant_xFx68n</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

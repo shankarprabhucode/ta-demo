@@ -93,6 +93,7 @@ def definition(actions: dict, inputs: dict[str, tuple[str, str]] = REQUISITION_I
         "parameters": {
             "$connections": {"defaultValue": {}, "type": "Object"},
             "$authentication": {"defaultValue": {}, "type": "SecureObject"},
+            **F.APP_PARAMETER,
         },
         "triggers": {"manual": agent_trigger(inputs, required if required is not None else list(inputs))},
         "actions": actions,
@@ -393,10 +394,8 @@ def code_app_url(dv: Dataverse) -> str | None:
 
 def requisition_link(dv: Dataverse | None) -> str:
     """Start of the "Open in TA OS" link; the requisition id follows. The code app's Home when it is set (ADR 0004)."""
-    code_app = code_app_url(dv) if dv else None
-    if code_app:
-        return f"{code_app}?reqId="
-    return f"{app_url(dv)}&pagetype=entityrecord&etn=ta_requisition&id="
+    # Read when the flow runs (ta_CodeAppUrl), so the link follows the environment the solution is imported into.
+    return f"{F.APP_IN_STRING}?reqId="
 
 
 def app_url(dv: Dataverse | None) -> str:

@@ -22,6 +22,13 @@
         "$authentication": {
           "defaultValue": {},
           "type": "SecureObject"
+        },
+        "TA OS code app URL (ta_CodeAppUrl)": {
+          "defaultValue": "",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ta_CodeAppUrl"
+          }
         }
       },
       "triggers": {
@@ -308,7 +315,7 @@
             },
             "Compose_answer": {
               "type": "Compose",
-              "inputs": "@{concat('**', first(outputs('Find_requisition')?['body/value'])?['ta_requisitioncode'], '** pending decisions', decodeUriComponent('%0A'), if(empty(outputs('Compose_items')), 'Nothing is waiting for a person.', outputs('Compose_items')), decodeUriComponent('%0A'), concat('People: ', coalesce(first(outputs('Find_requisition')?['body/value'])?['_ta_hiringmanager_value@OData.Community.Display.V1.FormattedValue'], 'no hiring manager'), ' (primary hiring manager), ', coalesce(first(outputs('Find_requisition')?['body/value'])?['_ta_recruiter_value@OData.Community.Display.V1.FormattedValue'], 'no recruiter'), ' (primary recruiter)', if(empty(body('Select_team')), '', concat(', ', join(body('Select_team'), ', ')))), '. Anyone on the team in that role can act in TA OS; cards go to the primary.', decodeUriComponent('%0A'), 'Open in TA OS: https://apps.powerapps.com/play/e/ce13c0f4-249c-e40d-9157-35833b69c3f5/app/3ff57fb5-360a-4146-b768-128aea681809?reqId=', first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid'])}",
+              "inputs": "@{concat('**', first(outputs('Find_requisition')?['body/value'])?['ta_requisitioncode'], '** pending decisions', decodeUriComponent('%0A'), if(empty(outputs('Compose_items')), 'Nothing is waiting for a person.', outputs('Compose_items')), decodeUriComponent('%0A'), concat('People: ', coalesce(first(outputs('Find_requisition')?['body/value'])?['_ta_hiringmanager_value@OData.Community.Display.V1.FormattedValue'], 'no hiring manager'), ' (primary hiring manager), ', coalesce(first(outputs('Find_requisition')?['body/value'])?['_ta_recruiter_value@OData.Community.Display.V1.FormattedValue'], 'no recruiter'), ' (primary recruiter)', if(empty(body('Select_team')), '', concat(', ', join(body('Select_team'), ', ')))), '. Anyone on the team in that role can act in TA OS; cards go to the primary.', decodeUriComponent('%0A'), 'Open in TA OS: ', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid'])}",
               "runAfter": {
                 "Compose_items": [
                   "Succeeded"

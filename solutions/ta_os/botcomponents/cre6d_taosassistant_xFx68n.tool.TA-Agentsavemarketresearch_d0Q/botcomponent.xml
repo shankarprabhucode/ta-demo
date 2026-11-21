@@ -1,0 +1,11 @@
+<botcomponent schemaname="cre6d_taosassistant_xFx68n.tool.TA-Agentsavemarketresearch_d0Q">
+  <componenttype>9</componenttype>
+  <description>Agent tool (writes): the agent's web research -&gt; Market fetch, then Build market brief checks and uses it (ADR 0008)</description>
+  <iscustomizable>0</iscustomizable>
+  <name>TA - Agent save market research</name>
+  <parentbotid>
+    <schemaname>cre6d_taosassistant_xFx68n</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

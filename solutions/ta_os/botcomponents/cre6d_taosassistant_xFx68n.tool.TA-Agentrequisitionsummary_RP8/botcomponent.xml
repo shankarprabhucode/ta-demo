@@ -1,0 +1,11 @@
+<botcomponent schemaname="cre6d_taosassistant_xFx68n.tool.TA-Agentrequisitionsummary_RP8">
+  <componenttype>9</componenttype>
+  <description>Agent tool (read only): status, latest criteria / brief / kit versions and candidates by queue for one requisition</description>
+  <iscustomizable>0</iscustomizable>
+  <name>TA - Agent requisition summary</name>
+  <parentbotid>
+    <schemaname>cre6d_taosassistant_xFx68n</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

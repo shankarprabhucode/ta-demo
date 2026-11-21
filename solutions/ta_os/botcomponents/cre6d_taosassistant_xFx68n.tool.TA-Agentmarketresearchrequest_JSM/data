@@ -1,0 +1,15 @@
+kind: WorkflowTool
+workflowId: 621911b1-98dc-f111-b1ea-70a8a510fe8d
+toolInputs:
+  - name: text
+    displayName: Requisition
+    description: The requisition code, such as REQ-1000, or words from its role title
+
+toolOutputs:
+  - name: answer
+    displayName: answer
+
+connectionProperties:
+  $kind: ConnectionProperties
+  diagnostics:
+  mode: Invoker

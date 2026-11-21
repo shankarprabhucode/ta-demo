@@ -1,0 +1,11 @@
+<botcomponent schemaname="cre6d_taosassistant_xFx68n.tool.TA-Agentcreaterequisition_OFP">
+  <componenttype>9</componenttype>
+  <description>Agent tool (writes): the New requisition form -&gt; requisition (Draft, requester as hiring manager) + JD v1</description>
+  <iscustomizable>0</iscustomizable>
+  <name>TA - Agent create requisition</name>
+  <parentbotid>
+    <schemaname>cre6d_taosassistant_xFx68n</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

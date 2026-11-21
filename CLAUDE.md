@@ -105,6 +105,8 @@ make check          # kernel build + tests, solution checker, schema validation,
 make kernel-test    # xUnit incl. redaction recall against synthetic manifest
 make solution-pull  # export solutions from the TA environment and unpack into solutions/
 make solution-push  # pack and import solutions into the TA environment
+make release        # managed TAOS zip from the source environment into dist/: ENV_URL=... [VERSION=1.0.N]
+make deploy         # import the release into another environment, flows on, checks: ENV_URL=... ACCOUNT=... [CHECK=1]; docs/build/09-deploy.md
 make synth          # generate synthetic JDs and resumes
 make evals          # print the manual eval checklist and open the results template
 ```

@@ -31,6 +31,13 @@
         "$authentication": {
           "defaultValue": {},
           "type": "SecureObject"
+        },
+        "TA OS code app URL (ta_CodeAppUrl)": {
+          "defaultValue": "",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ta_CodeAppUrl"
+          }
         }
       },
       "triggers": {
@@ -302,7 +309,7 @@
                   {
                     "type": "Action.OpenUrl",
                     "title": "Open candidate",
-                    "url": "@{concat('https://apps.powerapps.com/play/e/ce13c0f4-249c-e40d-9157-35833b69c3f5/app/3ff57fb5-360a-4146-b768-128aea681809?page=queues&reqId=', triggerOutputs()?['body/_ta_requisition_value'], '&applicationId=', triggerOutputs()?['body/ta_applicationid'])}"
+                    "url": "@{concat('', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?page=queues&reqId=', triggerOutputs()?['body/_ta_requisition_value'], '&applicationId=', triggerOutputs()?['body/ta_applicationid'])}"
                   }
                 ]
               },

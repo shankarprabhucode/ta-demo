@@ -1,0 +1,45 @@
+{
+  "EnvironmentVariables": [
+    {
+      "SchemaName": "ta_CodeAppUrl",
+      "Value": "",
+      "Name": {
+        "Default": "TA OS code app URL",
+        "ByLcid": {
+          "1033": "TA OS code app URL"
+        }
+      },
+      "TypeId": 100000000,
+      "Description": {
+        "Default": "Play URL of the TA OS code app; Teams cards open its screens when set (ADR 0004)",
+        "ByLcid": {
+          "1033": "Play URL of the TA OS code app; Teams cards open its screens when set (ADR 0004)"
+        }
+      },
+      "IsRequired": false
+    }
+  ],
+  "ConnectionReferences": [
+    {
+      "LogicalName": "ta_dataverse",
+      "ConnectionId": "",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+    },
+    {
+      "LogicalName": "ta_outlook",
+      "ConnectionId": "",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    {
+      "LogicalName": "ta_teams",
+      "ConnectionId": "",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+    }
+  ],
+  "CopilotAgents": [
+    {
+      "AadGroupId": "00000000-0000-0000-0000-000000000000",
+      "Name": "cre6d_taosassistant_xFx68n"
+    }
+  ]
+}
