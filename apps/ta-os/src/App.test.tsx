@@ -458,7 +458,7 @@ describe('Interview kit', () => {
 
 async function openMyScorecards() {
   renderLanding();
-  fireEvent.click(await screen.findByRole('button', { name: 'Tasks' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'My tasks' }));
   fireEvent.change(await screen.findByRole('combobox', { name: 'Filter by type' }), { target: { value: 'scorecard' } });
   // Overdue first: C-0005's scorecard on REQ-0001.
   fireEvent.click((await screen.findAllByRole('button', { name: 'Open scorecard' }))[0]!);
@@ -680,9 +680,9 @@ describe('Dashboard', () => {
 describe('Scorecards on Tasks', () => {
   it('has no Interviews menu: scorecards to do are on Tasks, filtered by type, and open from there', async () => {
     renderLanding();
-    expect(await screen.findByRole('button', { name: 'Tasks' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'My tasks' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Interviews' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'My tasks' }));
     fireEvent.change(await screen.findByRole('combobox', { name: 'Filter by type' }), { target: { value: 'scorecard' } });
     expect(screen.queryByText(/Call the agency/)).toBeNull();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Open scorecard' }))[0]!);
@@ -691,7 +691,7 @@ describe('Scorecards on Tasks', () => {
 
   it('filters Done by type too', async () => {
     renderLanding();
-    fireEvent.click(await screen.findByRole('button', { name: 'Tasks' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'My tasks' }));
     fireEvent.click(await screen.findByRole('tab', { name: /Done/ }));
     expect(within(await screen.findByRole('list', { name: 'Done' })).getByText(/Send interview guide/)).toBeTruthy();
     // The signed-in person has submitted no scorecard in the fake data.
@@ -1055,8 +1055,8 @@ describe('Workspace', () => {
 
   it('adds a task, completes it, and shows it under Done', async () => {
     renderLanding();
-    fireEvent.click(await screen.findByRole('button', { name: 'Tasks' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Tasks' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'My tasks' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'My tasks' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'New task' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add task' }));
@@ -1069,6 +1069,19 @@ describe('Workspace', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Done/ }));
     expect(await within(await screen.findByRole('list', { name: 'Done' })).findByText('Chase the hiring manager')).toBeTruthy();
   }, 20000);
+
+  it("opens My tasks on what is pending with the hiring team from My day's tile, and on your own from the menu", async () => {
+    renderLanding();
+    const waitingOnDay = within(await screen.findByRole('list', { name: 'Pending with hiring team' })).getAllByRole('listitem').length;
+    fireEvent.click(within(screen.getByRole('list', { name: 'Today at a glance' })).getByText('Pending with hiring team'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'My tasks' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Pending with hiring team/, selected: true })).toBeTruthy();
+    const pending = await screen.findByRole('list', { name: 'Pending with hiring team' });
+    expect(within(pending).getAllByRole('listitem')).toHaveLength(waitingOnDay);
+    expect(screen.queryByRole('combobox', { name: 'Filter by type' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'My tasks' }));
+    expect(await screen.findByRole('tab', { name: /^My tasks/, selected: true })).toBeTruthy();
+  });
 
   it('shows the week of the calendar and opens the candidate of an interview', async () => {
     renderLanding();

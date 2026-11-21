@@ -1,7 +1,7 @@
 import type { HomeData, InboxMessage, MyInterview, TaskPriority, TaskRow } from '../data/types';
 import { formatDay } from './format';
 import type { PendingTarget } from './home';
-import { decisions, SLA_DAYS, splitWork, type Decision } from './work';
+import { decisions, SLA_DAYS, splitWork, type Decision, type WaitingGroup } from './work';
 
 /**
  * Everything on a person's list (ADR 0010): their own tasks, and what TA OS works out from the case files, which is
@@ -97,6 +97,24 @@ function fromDecision(d: Decision, now: Date): WorkItem {
     verb: d.verb,
     open: { kind: 'requisition', reqId: d.reqId, target: d.target },
   };
+}
+
+/**
+ * The requisitions a person's pages cover: the open ones they recruit for or hire on, or every open one when they are
+ * on none (and `scoped` is false, so the page says so).
+ */
+export function myScope(homes: HomeData[], viewerId: string | null): { open: HomeData[]; scope: HomeData[]; scoped: boolean } {
+  const open = homes.filter((h) => h.requisition.status !== 'Closed');
+  const mine = open.filter((h) => viewerId && (h.requisition.recruiterId === viewerId || h.requisition.hiringManagerId === viewerId));
+  return { open, scope: mine.length > 0 ? mine : open, scoped: mine.length > 0 };
+}
+
+/** Decisions on the person's requisitions that wait on someone else in the hiring team, grouped by requisition. */
+export function pendingWithTeam(homes: HomeData[], viewerId: string | null, now: Date): WaitingGroup[] {
+  return splitWork(
+    myScope(homes, viewerId).scope.flatMap((h) => decisions(h, now)),
+    viewerId,
+  ).waiting;
 }
 
 /** The decisions only the viewer can make now (the same list as Act now), as work items. */

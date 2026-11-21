@@ -40,7 +40,9 @@ The code app gets three workspace pages beside the requisition pages: **My day**
     messages needing a person. They close by themselves when the work is done.
   - *The person's own*: a new table, `ta_task`. Title, due date, priority (High, Normal, Low), status (Open, Done),
     owner (a system user), notes, and an optional requisition and application. Views: Today, Upcoming, Overdue, Done;
-    filter by type (your tasks, decisions, scorecards, Inbox emails) and by requisition. Done also lists the
+    filter by type (personal tasks, decisions, scorecards, Inbox emails) and by requisition. The page is called My tasks; a
+    second view, Pending with hiring team, lists the decisions on the person's requisitions that wait on someone else, and
+    My day's tile and card open it there. Done also lists the
     person's submitted scorecards, so Tasks replaces the old My interviews page and its menu item; an old link to
     it opens Tasks.
 

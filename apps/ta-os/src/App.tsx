@@ -25,7 +25,7 @@ import { MyScorecards } from './screens/MyScorecards';
 import { RequisitionList } from './screens/RequisitionList';
 import { RequisitionHome, type RequisitionHeading } from './screens/RequisitionHome';
 import { ScreeningMatrix } from './screens/ScreeningMatrix';
-import { Tasks } from './screens/Tasks';
+import { Tasks, type TasksView } from './screens/Tasks';
 import type { WorkTarget } from './domain/tasks';
 
 const useStyles = makeStyles({
@@ -121,7 +121,7 @@ const NAV: [Section, string][] = [
   ['candidates', 'Candidates'],
   ['inbox', 'Inbox'],
   ['calendar', 'Calendar'],
-  ['tasks', 'Tasks'],
+  ['tasks', 'My tasks'],
 ];
 const BACK: Record<Section, string> = {
   dashboard: 'My day',
@@ -129,7 +129,7 @@ const BACK: Record<Section, string> = {
   candidates: 'All candidates',
   inbox: 'Inbox',
   calendar: 'Calendar',
-  tasks: 'Tasks',
+  tasks: 'My tasks',
 };
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
@@ -192,7 +192,10 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
     setPage('scorecards');
     setReqId(requisitionId);
   };
-  const go = (s: Section) => {
+  // My tasks opens on the view asked for (My day's Pending with hiring team); the menu opens it on the person's own.
+  const [tasksView, setTasksView] = useState<TasksView>('open');
+  const go = (s: Section, view: TasksView = 'open') => {
+    setTasksView(view);
     setSection(s);
     setReqId(null);
   };
@@ -414,7 +417,9 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         <Inbox data={data} actorId={actorId} reloadKey={reloadKey} requisitions={requisitions} onOpenApplication={(r, c) => openCandidate(r, c)} />
       )}
       {!reqId && requisitions && section === 'calendar' && <Calendar data={data} actorId={actorId} reloadKey={reloadKey} onOpen={openWork} />}
-      {!reqId && requisitions && section === 'tasks' && <Tasks data={data} actorId={actorId} reloadKey={reloadKey} onOpen={openWork} />}
+      {!reqId && requisitions && section === 'tasks' && (
+        <Tasks key={tasksView} data={data} actorId={actorId} reloadKey={reloadKey} view={tasksView} onOpen={openWork} onOpenRequisition={open} />
+      )}
       {reqId && page === 'home' && (
         <RequisitionHome
           key={reqId}

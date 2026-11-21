@@ -14,8 +14,10 @@ import { governanceAlerts } from '../domain/governance';
 import { queueCounts, type PendingTarget } from '../domain/home';
 import { STAGES, stageOf } from '../domain/stages';
 import { buildMyDay } from '../domain/myday';
-import { startOfDay, type WorkItem, type WorkTarget } from '../domain/tasks';
-import { decisions, splitWork, type Decision } from '../domain/work';
+import { myScope, startOfDay, type WorkItem, type WorkTarget } from '../domain/tasks';
+import type { TasksView } from './Tasks';
+import { PendingRow } from '../components/work/PendingRow';
+import { decisions, splitWork } from '../domain/work';
 
 const useStyles = makeStyles({
   header: { display: 'flex', alignItems: 'flex-end', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
@@ -117,7 +119,8 @@ export function Dashboard({
   onOpen: (id: string, target?: PendingTarget) => void;
   /** Opens a work item, an interview's candidate or a scorecard (ADR 0010). */
   onOpenWork: (target: WorkTarget) => void;
-  onGo: (section: 'inbox' | 'tasks' | 'calendar') => void;
+  /** Opens a section; My tasks on one of its views. */
+  onGo: (section: 'inbox' | 'tasks' | 'calendar', view?: TasksView) => void;
   onShowAll: () => void;
   onNew: () => void;
 }) {
@@ -178,12 +181,10 @@ export function Dashboard({
   const now = useMemo(() => new Date(), []);
   const view = useMemo(() => {
     if (!homes) return null;
-    const open = homes.filter((h) => h.requisition.status !== 'Closed');
-    const mine = open.filter((h) => actorId && (h.requisition.recruiterId === actorId || h.requisition.hiringManagerId === actorId));
     // The page is always the viewer's; someone on no requisition sees every open one, and is told so.
-    const scope = mine.length > 0 ? mine : open;
+    const { open, scope, scoped } = myScope(homes, actorId);
     const all = scope.flatMap((h) => decisions(h, now));
-    return { open, scope, scoped: mine.length > 0, work: splitWork(all, actorId), alerts: scope.flatMap(governanceAlerts), all };
+    return { open, scope, scoped, work: splitWork(all, actorId), alerts: scope.flatMap(governanceAlerts), all };
   }, [homes, actorId, now]);
   const day = useMemo(
     () => (homes ? buildMyDay({ homes, messages, tasks, events, viewerId: actorId, now }) : null),
@@ -268,7 +269,7 @@ export function Dashboard({
         <div className={styles.tiles} role="list" aria-label="Today at a glance">
           {(
             [
-              ['My tasks', openCount, 'tasks', `${day.overdue.length} overdue · ${day.today.length} due today`, day.overdue.length > 0],
+              ['My tasks', openCount, 'open', `${day.overdue.length} overdue · ${day.today.length} due today`, day.overdue.length > 0],
               [
                 "Today's interviews",
                 day.interviews.length,
@@ -277,7 +278,7 @@ export function Dashboard({
                 false,
               ],
               ['Applications to review', inboxCount, 'inbox', `${plural(day.inbox.messages.length, 'email')} · ${plural(unscreened, 'new applicant')}`, false],
-              ['Pending with hiring team', waitingCount, 'waiting', `on ${plural(work.waiting.length, 'requisition')}`, false],
+              ['Pending with hiring team', waitingCount, 'pending', `on ${plural(work.waiting.length, 'requisition')}`, false],
             ] as const
           ).map(([label, count, to, sub, hot]) => (
             <button
@@ -285,7 +286,7 @@ export function Dashboard({
               type="button"
               role="listitem"
               className={styles.tile}
-              onClick={() => (to === 'waiting' ? document.getElementById('waiting-on-others')?.scrollIntoView({ behavior: 'smooth' }) : onGo(to))}
+              onClick={() => (to === 'open' || to === 'pending' ? onGo('tasks', to) : onGo(to))}
             >
               <Caption1 className={styles.muted}>{label}</Caption1>
               <span className={mergeClasses(styles.tileNum, hot && styles.tileHot)}>{count}</span>
@@ -358,7 +359,7 @@ export function Dashboard({
             <SectionCard
               title="My tasks"
               aside={
-                <Button appearance="transparent" size="small" onClick={() => onGo('tasks')}>
+                <Button appearance="transparent" size="small" onClick={() => onGo('tasks', 'open')}>
                   View all {openCount}
                 </Button>
               }
@@ -390,41 +391,26 @@ export function Dashboard({
                 </ul>
               )}
               {hidden > 0 && (
-                <Button appearance="transparent" onClick={() => onGo('tasks')}>
+                <Button appearance="transparent" onClick={() => onGo('tasks', 'open')}>
                   {plural(hidden, 'more task')} in Tasks
                 </Button>
               )}
             </SectionCard>
 
             <SectionCard
-              id="waiting-on-others"
               title="Pending with hiring team"
-              aside={<Caption1 className={styles.muted}>{plural(waitingCount, 'decision')} · grouped by requisition</Caption1>}
+              aside={
+                <Button appearance="transparent" size="small" onClick={() => onGo('tasks', 'pending')}>
+                  View all {waitingCount}
+                </Button>
+              }
             >
               {work.waiting.length === 0 ? (
                 <Body1 className={styles.muted}>Nothing pending with the hiring team.</Body1>
               ) : (
                 <ul className={styles.list} aria-label="Pending with hiring team">
                   {work.waiting.map((g) => (
-                    <DecisionRow
-                      key={g.reqId}
-                      sla={g.sla}
-                      title={
-                        <span className={styles.titleLine}>
-                          {g.reqLabel}{' '}
-                          <Chip kind="stage" size="small">
-                            {g.stage}
-                          </Chip>
-                        </span>
-                      }
-                      sub={g.decisions.map((d) => d.title).join(' · ')}
-                      blocker={waitingLine(g.decisions, actorId)}
-                      actions={
-                        <Button appearance="transparent" onClick={() => onOpen(g.reqId, g.decisions[0]!.target)}>
-                          Open
-                        </Button>
-                      }
-                    />
+                    <PendingRow key={g.reqId} group={g} actorId={actorId} onOpen={onOpen} />
                   ))}
                 </ul>
               )}
@@ -576,12 +562,4 @@ export function Dashboard({
       </div>
     </div>
   );
-}
-
-/** "Blocked: 5 scorecards still pending from …", or who the group waits on. */
-function waitingLine(ds: Decision[], actorId: string | null): string {
-  const blocked = ds.find((d) => d.blocker);
-  if (blocked) return `Blocked: ${blocked.blocker}`;
-  const who = [...new Set(ds.map((d) => (d.assigneeId === actorId ? 'you' : `${d.assignee} (${d.role.toLowerCase()})`)))];
-  return `With ${who.join(', ')}`;
 }

@@ -29,7 +29,9 @@ import { WorkRow } from '../components/work/WorkRow';
 import type { HomeData, InboxMessage, MyInterview, TaOsData, TaskInput, TaskPriority, TaskRow } from '../data/types';
 import { TASK_PRIORITIES } from '../data/types';
 import { plural } from '../domain/format';
-import { WORK_KINDS, taskProblems, workLists, type WorkItem, type WorkKind, type WorkTarget } from '../domain/tasks';
+import { WORK_KINDS, myScope, pendingWithTeam, taskProblems, workLists, type WorkItem, type WorkKind, type WorkTarget } from '../domain/tasks';
+import type { PendingTarget } from '../domain/home';
+import { PendingRow } from '../components/work/PendingRow';
 
 const useStyles = makeStyles({
   header: { display: 'flex', alignItems: 'flex-end', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
@@ -41,6 +43,9 @@ const useStyles = makeStyles({
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
   pair: { display: 'flex', gap: tokens.spacingHorizontalM, flexWrap: 'wrap', '> *': { flex: '1 1 200px' } },
 });
+
+/** My tasks' views: what is on the person, what waits on the rest of the hiring team, and what is done. */
+export type TasksView = 'open' | 'pending' | 'done';
 
 const EMPTY: TaskInput = { title: '', dueAt: null, priority: 'Normal', requisitionId: null, applicationId: null, notes: null };
 
@@ -61,14 +66,29 @@ const fromDateInput = (value: string) => {
  * in one list. Only their own tasks can be ticked, edited or deleted; the rest close when the work is done. Done also
  * holds the person's submitted scorecards, so this page replaces the old My interviews.
  */
-export function Tasks({ data, actorId, reloadKey, onOpen }: { data: TaOsData; actorId: string | null; reloadKey: number; onOpen: (target: WorkTarget) => void }) {
+export function Tasks({
+  data,
+  actorId,
+  reloadKey,
+  view = 'open',
+  onOpen,
+  onOpenRequisition,
+}: {
+  data: TaOsData;
+  actorId: string | null;
+  reloadKey: number;
+  /** The view it opens on: My day's tiles and cards choose one. */
+  view?: TasksView;
+  onOpen: (target: WorkTarget) => void;
+  onOpenRequisition: (reqId: string, target: PendingTarget) => void;
+}) {
   const styles = useStyles();
   const page = usePage();
   const [homes, setHomes] = useState<HomeData[] | null>(null);
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [scorecards, setScorecards] = useState<MyInterview[]>([]);
-  const [tab, setTab] = useState<'open' | 'done'>('open');
+  const [tab, setTab] = useState<TasksView>(view);
   const [reqFilter, setReqFilter] = useState('');
   const [kindFilter, setKindFilter] = useState<WorkKind | ''>('');
   const [editing, setEditing] = useState<{ id: string | null; input: TaskInput } | null>(null);
@@ -78,7 +98,12 @@ export function Tasks({ data, actorId, reloadKey, onOpen }: { data: TaOsData; ac
   useEffect(() => {
     if (!actorId) return;
     let cancelled = false;
-    Promise.all([data.loadAllRequisitions(), data.listInboxMessages().catch(() => []), data.listTasks(actorId), data.listAllMyScorecards(actorId).catch(() => [])])
+    Promise.all([
+      data.loadAllRequisitions(),
+      data.listInboxMessages().catch(() => []),
+      data.listTasks(actorId),
+      data.listAllMyScorecards(actorId).catch(() => []),
+    ])
       .then(([h, m, t, s]) => {
         if (cancelled) return;
         setHomes(h);
@@ -115,7 +140,11 @@ export function Tasks({ data, actorId, reloadKey, onOpen }: { data: TaOsData; ac
   const open = (target: WorkTarget) => {
     if (target.kind !== 'task') return onOpen(target);
     const t = tasks.find((x) => x.id === target.taskId);
-    if (t) setEditing({ id: t.id, input: { title: t.title, dueAt: t.dueAt, priority: t.priority, requisitionId: t.requisitionId, applicationId: t.applicationId, notes: t.notes } });
+    if (t)
+      setEditing({
+        id: t.id,
+        input: { title: t.title, dueAt: t.dueAt, priority: t.priority, requisitionId: t.requisitionId, applicationId: t.applicationId, notes: t.notes },
+      });
   };
 
   if (!actorId || !homes || !lists) {
@@ -141,16 +170,19 @@ export function Tasks({ data, actorId, reloadKey, onOpen }: { data: TaOsData; ac
   ];
   const openCount = groups.reduce((n, [, items]) => n + items.length, 0);
   const openReqs = homes.filter((h) => h.requisition.status !== 'Closed');
+  const pending = pendingWithTeam(homes, actorId, now).filter((g) => !reqFilter || g.reqId === reqFilter);
+  const pendingCount = pending.reduce((n, g) => n + g.decisions.length, 0);
+  const { scoped } = myScope(homes, actorId);
 
   return (
     <div className={page.root}>
       <div className={page.page}>
         <div className={styles.header}>
           <div className={styles.headText}>
-            <h1 className={styles.h1}>Tasks</h1>
+            <h1 className={styles.h1}>My tasks</h1>
             <Body1 className={styles.muted}>
-              {plural(openCount, 'open item')} · your own tasks, and the decisions, scorecards and Inbox emails waiting on you. Those close by themselves when the work
-              is done.
+              Your decisions, scorecards, application emails and personal tasks, and what is pending with the rest of the hiring team. Decisions, scorecards and
+              emails close by themselves when the work is done.
             </Body1>
           </div>
           <Button appearance="primary" icon={<Add20Regular />} onClick={() => setEditing({ id: null, input: { ...EMPTY } })}>
@@ -163,20 +195,23 @@ export function Tasks({ data, actorId, reloadKey, onOpen }: { data: TaOsData; ac
           </MessageBar>
         )}
         <div className={styles.tools}>
-          <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as 'open' | 'done')} aria-label="Task views">
-            <Tab value="open">Open ({openCount})</Tab>
+          <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as TasksView)} aria-label="Task views">
+            <Tab value="open">My tasks ({openCount})</Tab>
+            <Tab value="pending">Pending with hiring team ({pendingCount})</Tab>
             <Tab value="done">Done ({keep(lists.done).length})</Tab>
           </TabList>
-          <Field label="Type" orientation="horizontal">
-            <Select value={kindFilter} onChange={(_, d) => setKindFilter(d.value as WorkKind | '')} aria-label="Filter by type">
-              <option value="">All</option>
-              {WORK_KINDS.map((k) => (
-                <option key={k.kind} value={k.kind}>
-                  {k.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {tab !== 'pending' && (
+            <Field label="Type" orientation="horizontal">
+              <Select value={kindFilter} onChange={(_, d) => setKindFilter(d.value as WorkKind | '')} aria-label="Filter by type">
+                <option value="">All</option>
+                {WORK_KINDS.map((k) => (
+                  <option key={k.kind} value={k.kind}>
+                    {k.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field label="Requisition" orientation="horizontal">
             <Select value={reqFilter} onChange={(_, d) => setReqFilter(d.value)} aria-label="Filter by requisition">
               <option value="">All</option>
@@ -202,6 +237,22 @@ export function Tasks({ data, actorId, reloadKey, onOpen }: { data: TaOsData; ac
               )}
             </SectionCard>
           ))}
+        {tab === 'pending' && (
+          <SectionCard
+            title="Pending with hiring team"
+            aside={<Caption1 className={styles.muted}>{scoped ? 'On your requisitions' : 'On every open requisition'} · grouped by requisition</Caption1>}
+          >
+            {pending.length === 0 ? (
+              <Body1 className={styles.muted}>Nothing pending with the hiring team.</Body1>
+            ) : (
+              <ul className={styles.list} aria-label="Pending with hiring team">
+                {pending.map((g) => (
+                  <PendingRow key={g.reqId} group={g} actorId={actorId} onOpen={onOpenRequisition} />
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+        )}
         {tab === 'done' && (
           <SectionCard title="Done" aside={<Caption1 className={styles.muted}>Tasks you completed and scorecards you submitted</Caption1>}>
             {keep(lists.done).length === 0 ? (
