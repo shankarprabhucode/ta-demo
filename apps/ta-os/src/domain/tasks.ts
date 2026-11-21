@@ -11,7 +11,7 @@ export type WorkKind = 'mine' | 'decision' | 'scorecard' | 'inbox';
 
 /** The Type filter on Tasks, in the order it lists them. */
 export const WORK_KINDS: readonly { kind: WorkKind; label: string }[] = [
-  { kind: 'mine', label: 'Your tasks' },
+  { kind: 'mine', label: 'Personal tasks' },
   { kind: 'decision', label: 'Decisions' },
   { kind: 'scorecard', label: 'Scorecards' },
   { kind: 'inbox', label: 'Inbox emails' },

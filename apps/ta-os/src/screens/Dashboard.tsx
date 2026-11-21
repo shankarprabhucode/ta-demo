@@ -211,7 +211,7 @@ export function Dashboard({
   const unscreened = day.inbox.unscreened.reduce((n, u) => n + u.count, 0);
   const inboxCount = day.inbox.messages.length + unscreened;
   const waitingCount = work.waiting.reduce((n, g) => n + g.decisions.length, 0);
-  // Your list: each item once. Overdue first, then new applicants, then today, then the next few; the rest are on Tasks.
+  // My tasks: each item once. Overdue first, then new applicants, then today, then the next few; the rest are on Tasks.
   const LIST_LIMIT = 8;
   const pending = [...day.overdue, ...day.today, ...day.later];
   const openCount = pending.length;
@@ -251,7 +251,7 @@ export function Dashboard({
           <div className={styles.headText}>
             <h1 className={styles.h1}>My day</h1>
             <Body1 className={styles.muted}>
-              {formatToday(now)} · {plural(openCount, 'item')} on your list
+              {formatToday(now)} · {plural(openCount, 'task')}
               {day.overdue.length > 0 ? `, ${day.overdue.length} overdue` : ''}
               {alerts.length > 0 ? ` · ${plural(alerts.length, 'governance alert')}` : ''}
             </Body1>
@@ -268,7 +268,7 @@ export function Dashboard({
         <div className={styles.tiles} role="list" aria-label="Today at a glance">
           {(
             [
-              ['On your list', openCount, 'tasks', `${day.overdue.length} overdue · ${day.today.length} due today`, day.overdue.length > 0],
+              ['My tasks', openCount, 'tasks', `${day.overdue.length} overdue · ${day.today.length} due today`, day.overdue.length > 0],
               [
                 "Today's interviews",
                 day.interviews.length,
@@ -276,8 +276,8 @@ export function Dashboard({
                 calendarError ? 'calendar unavailable' : `${plural(day.scorecardsToday.length, 'scorecard')} due today`,
                 false,
               ],
-              ['Inbox', inboxCount, 'inbox', `${plural(day.inbox.messages.length, 'email')} · ${plural(unscreened, 'new applicant')}`, false],
-              ['Waiting on others', waitingCount, 'waiting', plural(work.waiting.length, 'requisition'), false],
+              ['Applications to review', inboxCount, 'inbox', `${plural(day.inbox.messages.length, 'email')} · ${plural(unscreened, 'new applicant')}`, false],
+              ['Pending with hiring team', waitingCount, 'waiting', `on ${plural(work.waiting.length, 'requisition')}`, false],
             ] as const
           ).map(([label, count, to, sub, hot]) => (
             <button
@@ -356,10 +356,10 @@ export function Dashboard({
             </SectionCard>
 
             <SectionCard
-              title="Your list"
+              title="My tasks"
               aside={
                 <Button appearance="transparent" size="small" onClick={() => onGo('tasks')}>
-                  All {openCount} in Tasks
+                  View all {openCount}
                 </Button>
               }
             >
@@ -369,9 +369,9 @@ export function Dashboard({
                 </MessageBar>
               )}
               {shown.length === 0 && day.inbox.unscreened.length === 0 ? (
-                <Body1 className={styles.muted}>Nothing on your list. Decisions, scorecards, Inbox emails and your own tasks show here.</Body1>
+                <Body1 className={styles.muted}>No tasks. Decisions, scorecards, application emails and your personal tasks show here.</Body1>
               ) : (
-                <ul className={styles.list} aria-label="Your list">
+                <ul className={styles.list} aria-label="My tasks">
                   {overdueShown.map((i, n) => listRow(i, n === 0))}
                   {day.inbox.unscreened.map((u) => (
                     <DecisionRow
@@ -391,20 +391,20 @@ export function Dashboard({
               )}
               {hidden > 0 && (
                 <Button appearance="transparent" onClick={() => onGo('tasks')}>
-                  {plural(hidden, 'more item')} in Tasks
+                  {plural(hidden, 'more task')} in Tasks
                 </Button>
               )}
             </SectionCard>
 
             <SectionCard
               id="waiting-on-others"
-              title="Waiting on others"
+              title="Pending with hiring team"
               aside={<Caption1 className={styles.muted}>{plural(waitingCount, 'decision')} · grouped by requisition</Caption1>}
             >
               {work.waiting.length === 0 ? (
-                <Body1 className={styles.muted}>Nothing is waiting on anyone else.</Body1>
+                <Body1 className={styles.muted}>Nothing pending with the hiring team.</Body1>
               ) : (
-                <ul className={styles.list} aria-label="Waiting on others">
+                <ul className={styles.list} aria-label="Pending with hiring team">
                   {work.waiting.map((g) => (
                     <DecisionRow
                       key={g.reqId}
@@ -431,7 +431,7 @@ export function Dashboard({
             </SectionCard>
 
             <SectionCard
-              title={view.scoped ? 'Requisitions you recruit for' : 'Open requisitions'}
+              title={view.scoped ? 'My open requisitions' : 'Open requisitions'}
               aside={<Caption1 className={styles.muted}>{plural(scope.length, 'open requisition')}</Caption1>}
             >
               <div className={styles.scroll}>

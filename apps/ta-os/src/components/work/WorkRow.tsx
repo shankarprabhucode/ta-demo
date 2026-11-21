@@ -5,7 +5,7 @@ import type { Sla } from '../../domain/work';
 import type { WorkItem, WorkTarget } from '../../domain/tasks';
 
 const KIND: Record<WorkItem['kind'], string> = {
-  mine: 'Your task',
+  mine: 'Personal task',
   decision: 'Decision',
   scorecard: 'Scorecard',
   inbox: 'Inbox',
