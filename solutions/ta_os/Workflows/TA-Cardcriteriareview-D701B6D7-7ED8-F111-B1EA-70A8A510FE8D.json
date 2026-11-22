@@ -400,7 +400,7 @@
               "inputs": {
                 "content": "@body('Post_card')?['data']",
                 "schema": {
-                  "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself.",
+                  "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself. The interview feedback card carries rating and feedback (ADR 0011).",
                   "type": "object",
                   "required": [
                     "cardId",
@@ -420,7 +420,8 @@
                         "candidate-evidence",
                         "kit-ready",
                         "record-outcome",
-                        "scorecard"
+                        "scorecard",
+                        "interview-feedback"
                       ]
                     },
                     "reqId": {
@@ -437,7 +438,8 @@
                         "Evidence version",
                         "Interview kit",
                         "Scorecard",
-                        "Outcome"
+                        "Outcome",
+                        "Interview"
                       ]
                     },
                     "artifactId": {
@@ -460,7 +462,8 @@
                         "PutOnHold",
                         "Publish",
                         "RecordOutcome",
-                        "SubmitScorecard"
+                        "SubmitScorecard",
+                        "SubmitFeedback"
                       ]
                     },
                     "correlationId": {
@@ -496,6 +499,16 @@
                       "type": "string",
                       "maxLength": 4000,
                       "description": "Scorecard card: the interviewer's overall notes"
+                    },
+                    "rating": {
+                      "type": "string",
+                      "maxLength": 16,
+                      "description": "Interview feedback card: the Rating choice value of the overall rating"
+                    },
+                    "feedback": {
+                      "type": "string",
+                      "maxLength": 4000,
+                      "description": "Interview feedback card: what the interviewer heard"
                     }
                   }
                 }
@@ -704,6 +717,67 @@
                       },
                       "runAfter": {
                         "Advance_status": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Read_requested": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "ListRecords"
+                        },
+                        "parameters": {
+                          "entityName": "ta_requisitions",
+                          "$filter": "ta_requisitionid eq @{triggerOutputs()?['body/_ta_requisition_value']} and ta_requestedaction eq null"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Log_lock": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "If_free": {
+                      "type": "If",
+                      "expression": {
+                        "and": [
+                          {
+                            "greater": [
+                              "@length(outputs('Read_requested')?['body/value'])",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      "actions": {
+                        "Start_kit": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "UpdateRecord"
+                            },
+                            "parameters": {
+                              "entityName": "ta_requisitions",
+                              "recordId": "@{triggerOutputs()?['body/_ta_requisition_value']}",
+                              "item/ta_requestedaction": 710000004,
+                              "item/ta_lastrun": "Build interview kit: started after the criteria v@{triggerOutputs()?['body/ta_version']} lock at @{utcNow()}"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {}
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "runAfter": {
+                        "Read_requested": [
                           "Succeeded"
                         ]
                       }

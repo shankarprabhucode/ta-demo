@@ -34,6 +34,16 @@
             <Title LCID="1033" Title="My scorecards" />
           </Titles>
         </SubArea>
+        <SubArea Id="sub_interviews" Entity="ta_interview">
+          <Titles>
+            <Title LCID="1033" Title="Interviews" />
+          </Titles>
+        </SubArea>
+        <SubArea Id="sub_interview_levels" Entity="ta_interviewlevel">
+          <Titles>
+            <Title LCID="1033" Title="Interview levels" />
+          </Titles>
+        </SubArea>
       </Group>
       <Group Id="group_reference" IntroducedVersion="7.0.0.0">
         <Titles>

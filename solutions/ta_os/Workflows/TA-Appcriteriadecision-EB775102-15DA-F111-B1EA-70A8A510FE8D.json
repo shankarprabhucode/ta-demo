@@ -373,6 +373,67 @@
                         ]
                       }
                     },
+                    "Read_requested": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "ListRecords"
+                        },
+                        "parameters": {
+                          "entityName": "ta_requisitions",
+                          "$filter": "ta_requisitionid eq @{first(outputs('Get_version')?['body/value'])?['_ta_requisition_value']} and ta_requestedaction eq null"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Log_lock": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "If_free": {
+                      "type": "If",
+                      "expression": {
+                        "and": [
+                          {
+                            "greater": [
+                              "@length(outputs('Read_requested')?['body/value'])",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      "actions": {
+                        "Start_kit": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "UpdateRecord"
+                            },
+                            "parameters": {
+                              "entityName": "ta_requisitions",
+                              "recordId": "@{first(outputs('Get_version')?['body/value'])?['_ta_requisition_value']}",
+                              "item/ta_requestedaction": 710000004,
+                              "item/ta_lastrun": "Build interview kit: started after the criteria v@{first(outputs('Get_version')?['body/value'])?['ta_version']} lock at @{utcNow()}"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {}
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "runAfter": {
+                        "Read_requested": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
                     "Undo_lock": {
                       "type": "OpenApiConnection",
                       "inputs": {

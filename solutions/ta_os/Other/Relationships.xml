@@ -10,7 +10,9 @@
   <EntityRelationship Name="business_unit_ta_hiringteammember" />
   <EntityRelationship Name="business_unit_ta_inboxmessage" />
   <EntityRelationship Name="business_unit_ta_inboxsource" />
+  <EntityRelationship Name="business_unit_ta_interview" />
   <EntityRelationship Name="business_unit_ta_interviewkit" />
+  <EntityRelationship Name="business_unit_ta_interviewlevel" />
   <EntityRelationship Name="business_unit_ta_jdversion" />
   <EntityRelationship Name="business_unit_ta_kitquestion" />
   <EntityRelationship Name="business_unit_ta_marketbrief" />
@@ -47,8 +49,12 @@
   <EntityRelationship Name="lk_ta_inboxmessage_modifiedby" />
   <EntityRelationship Name="lk_ta_inboxsource_createdby" />
   <EntityRelationship Name="lk_ta_inboxsource_modifiedby" />
+  <EntityRelationship Name="lk_ta_interview_createdby" />
+  <EntityRelationship Name="lk_ta_interview_modifiedby" />
   <EntityRelationship Name="lk_ta_interviewkit_createdby" />
   <EntityRelationship Name="lk_ta_interviewkit_modifiedby" />
+  <EntityRelationship Name="lk_ta_interviewlevel_createdby" />
+  <EntityRelationship Name="lk_ta_interviewlevel_modifiedby" />
   <EntityRelationship Name="lk_ta_jdversion_createdby" />
   <EntityRelationship Name="lk_ta_jdversion_modifiedby" />
   <EntityRelationship Name="lk_ta_kitquestion_createdby" />
@@ -85,7 +91,9 @@
   <EntityRelationship Name="owner_ta_hiringteammember" />
   <EntityRelationship Name="owner_ta_inboxmessage" />
   <EntityRelationship Name="owner_ta_inboxsource" />
+  <EntityRelationship Name="owner_ta_interview" />
   <EntityRelationship Name="owner_ta_interviewkit" />
+  <EntityRelationship Name="owner_ta_interviewlevel" />
   <EntityRelationship Name="owner_ta_jdversion" />
   <EntityRelationship Name="owner_ta_kitquestion" />
   <EntityRelationship Name="owner_ta_marketbrief" />
@@ -102,6 +110,7 @@
   <EntityRelationship Name="ta_application_activitylog_application" />
   <EntityRelationship Name="ta_application_evidenceversion_application" />
   <EntityRelationship Name="ta_application_inboxmessage_application" />
+  <EntityRelationship Name="ta_application_interview_application" />
   <EntityRelationship Name="ta_application_kitquestion_application" />
   <EntityRelationship Name="ta_application_resume_application" />
   <EntityRelationship Name="ta_application_scorecard_application" />
@@ -123,9 +132,12 @@
   <EntityRelationship Name="ta_evidenceversion_application_currentevidenceversion" />
   <EntityRelationship Name="ta_evidenceversion_evidenceitem_evidenceversion" />
   <EntityRelationship Name="ta_inboxsource_inboxmessage_inboxsource" />
+  <EntityRelationship Name="ta_interviewkit_interview_interviewkit" />
   <EntityRelationship Name="ta_interviewkit_kitquestion_interviewkit" />
   <EntityRelationship Name="ta_interviewkit_scorecard_interviewkit" />
   <EntityRelationship Name="ta_interviewkit_videointerview_interviewkit" />
+  <EntityRelationship Name="ta_interviewlevel_interview_interviewlevel" />
+  <EntityRelationship Name="ta_interviewlevel_kitquestion_interviewlevel" />
   <EntityRelationship Name="ta_jdversion_criteriaversion_jdversion" />
   <EntityRelationship Name="ta_jdversion_jdversion_basedonjdversion" />
   <EntityRelationship Name="ta_jdversion_requisition_currentjdversion" />
@@ -143,7 +155,9 @@
   <EntityRelationship Name="ta_requisition_hiringteammember_requisition" />
   <EntityRelationship Name="ta_requisition_inboxmessage_requisition" />
   <EntityRelationship Name="ta_requisition_inboxsource_defaultrequisition" />
+  <EntityRelationship Name="ta_requisition_interview_requisition" />
   <EntityRelationship Name="ta_requisition_interviewkit_requisition" />
+  <EntityRelationship Name="ta_requisition_interviewlevel_requisition" />
   <EntityRelationship Name="ta_requisition_jdversion_requisition" />
   <EntityRelationship Name="ta_requisition_kitquestion_requisition" />
   <EntityRelationship Name="ta_requisition_marketbrief_requisition" />
@@ -164,6 +178,7 @@
   <EntityRelationship Name="ta_systemuser_criteriaversion_lockedby" />
   <EntityRelationship Name="ta_systemuser_hiringteammember_user" />
   <EntityRelationship Name="ta_systemuser_inboxsource_recruiter" />
+  <EntityRelationship Name="ta_systemuser_interview_interviewer" />
   <EntityRelationship Name="ta_systemuser_interviewkit_publishedby" />
   <EntityRelationship Name="ta_systemuser_jdversion_approvedby" />
   <EntityRelationship Name="ta_systemuser_marketbrief_acknowledgedby" />
@@ -183,7 +198,9 @@
   <EntityRelationship Name="team_ta_hiringteammember" />
   <EntityRelationship Name="team_ta_inboxmessage" />
   <EntityRelationship Name="team_ta_inboxsource" />
+  <EntityRelationship Name="team_ta_interview" />
   <EntityRelationship Name="team_ta_interviewkit" />
+  <EntityRelationship Name="team_ta_interviewlevel" />
   <EntityRelationship Name="team_ta_jdversion" />
   <EntityRelationship Name="team_ta_kitquestion" />
   <EntityRelationship Name="team_ta_marketbrief" />
@@ -207,7 +224,9 @@
   <EntityRelationship Name="user_ta_hiringteammember" />
   <EntityRelationship Name="user_ta_inboxmessage" />
   <EntityRelationship Name="user_ta_inboxsource" />
+  <EntityRelationship Name="user_ta_interview" />
   <EntityRelationship Name="user_ta_interviewkit" />
+  <EntityRelationship Name="user_ta_interviewlevel" />
   <EntityRelationship Name="user_ta_jdversion" />
   <EntityRelationship Name="user_ta_kitquestion" />
   <EntityRelationship Name="user_ta_marketbrief" />

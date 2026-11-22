@@ -6,7 +6,7 @@
       <LocalizedName description="TA OS" languagecode="1033" />
     </LocalizedNames>
     <Descriptions />
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>taos</UniqueName>
@@ -89,7 +89,9 @@
       <RootComponent type="1" schemaName="ta_hiringteammember" behavior="0" />
       <RootComponent type="1" schemaName="ta_inboxmessage" behavior="0" />
       <RootComponent type="1" schemaName="ta_inboxsource" behavior="0" />
+      <RootComponent type="1" schemaName="ta_interview" behavior="0" />
       <RootComponent type="1" schemaName="ta_interviewkit" behavior="0" />
+      <RootComponent type="1" schemaName="ta_interviewlevel" behavior="0" />
       <RootComponent type="1" schemaName="ta_jdversion" behavior="0" />
       <RootComponent type="1" schemaName="ta_kitquestion" behavior="0" />
       <RootComponent type="1" schemaName="ta_marketbrief" behavior="0" />
@@ -123,6 +125,7 @@
       <RootComponent type="29" id="{846c4f36-89d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{8e012830-d0db-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{b08992ff-acdc-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{bdc9b939-9be6-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{d4f0d520-25da-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{d701b6d7-7ed8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{d7e21b43-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
@@ -154,6 +157,7 @@
       <RootComponent type="9" schemaName="ta_findingcategory" behavior="0" />
       <RootComponent type="9" schemaName="ta_inboxformat" behavior="0" />
       <RootComponent type="9" schemaName="ta_inboxstatus" behavior="0" />
+      <RootComponent type="9" schemaName="ta_interviewstatus" behavior="0" />
       <RootComponent type="9" schemaName="ta_logkind" behavior="0" />
       <RootComponent type="9" schemaName="ta_marketmetric" behavior="0" />
       <RootComponent type="9" schemaName="ta_parsestatus" behavior="0" />

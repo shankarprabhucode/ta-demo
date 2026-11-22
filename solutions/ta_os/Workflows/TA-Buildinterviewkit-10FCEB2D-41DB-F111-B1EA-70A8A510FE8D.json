@@ -115,7 +115,7 @@
                   "item/Scope": "Requisition",
                   "item/TargetId": "@{triggerOutputs()?['body/ta_requisitionid']}",
                   "item/Action": "Advance",
-                  "item/To": "Interviewing",
+                  "item/To": "Criteria locked",
                   "item/ActorId": "@{triggerOutputs()?['body/_modifiedby_value']}",
                   "item/Source": "Flow",
                   "item/CorrelationId": "@{triggerOutputs()?['body/ta_correlationid']}"
@@ -729,6 +729,27 @@
                   "Succeeded"
                 ]
               }
+            },
+            "List_lock_rewrites": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_jdversions",
+                  "$filter": "_ta_requisition_value eq @{triggerOutputs()?['body/ta_requisitionid']} and ta_kind eq 'Optimized' and _ta_criteriaversion_value eq @{first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Mark_proposed": [
+                  "Succeeded"
+                ]
+              }
             }
           },
           "runAfter": {
@@ -748,7 +769,7 @@
             "parameters": {
               "entityName": "ta_requisitions",
               "recordId": "@{triggerOutputs()?['body/ta_requisitionid']}",
-              "item/ta_requestedaction": null,
+              "item/ta_requestedaction": "@if(equals(length(outputs('List_lock_rewrites')?['body/value']), 0), 710000005, null)",
               "item/ta_lastrun": "Build interview kit: kit v@{outputs('Compose_version')} with @{length(body('Parse_questions')?['questions'])} questions and probes for @{length(outputs('List_interview_applications')?['body/value'])} applications in Interview at @{utcNow()}"
             },
             "authentication": "@parameters('$authentication')"

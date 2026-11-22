@@ -33,5 +33,10 @@
         <label description="Error" languagecode="1033" />
       </labels>
     </option>
+    <option value="710000005" IsHidden="0">
+      <labels>
+        <label description="Access" languagecode="1033" />
+      </labels>
+    </option>
   </options>
 </optionset>

@@ -213,6 +213,16 @@
           "entitySetName": "ta_tasks",
           "logicalName": "ta_task",
           "isHidden": false
+        },
+        "interviewlevels": {
+          "entitySetName": "ta_interviewlevels",
+          "logicalName": "ta_interviewlevel",
+          "isHidden": false
+        },
+        "interviews": {
+          "entitySetName": "ta_interviews",
+          "logicalName": "ta_interview",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

@@ -7,20 +7,20 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab name="quick" id="{18B1017E-3B81-4D1D-B9C0-8F38B38E75B0}" verticallayout="true" showlabel="false" expanded="true">
+        <tab name="quick" id="{63C3892F-36DF-40C7-9349-7BE0D1DECE2E}" verticallayout="true" showlabel="false" expanded="true">
           <labels>
             <label description="Quick view" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="quick_section" id="{C227748F-6663-4BAF-923D-0CE645DE1002}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
+                <section name="quick_section" id="{BA1739D4-4C62-4930-9445-BF0DD497522E}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
                   <labels>
                     <label description="Quick view" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{AB47351E-72C2-4068-81E8-67750CCDFF16}" showlabel="true" locklevel="0">
+                      <cell id="{C80EA9E6-7743-4298-B969-9C3E930EBC05}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Version" languagecode="1033" />
                         </labels>
@@ -28,7 +28,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{3581029E-F1D0-457E-941D-344F1874ADD6}" showlabel="true" locklevel="0">
+                      <cell id="{134E7126-C086-46D3-8540-134E1D8FBDDB}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Locked by" languagecode="1033" />
                         </labels>
@@ -36,7 +36,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{88194CE7-03B2-45F5-8E66-1F61211EF82C}" showlabel="true" locklevel="0">
+                      <cell id="{E5DC3A24-82DD-4DCA-9557-8D5E053B4921}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Locked at" languagecode="1033" />
                         </labels>
@@ -44,11 +44,11 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{947761DB-295A-4541-B934-1C11904DA22E}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{4E1F0DBB-F7FA-48B8-A094-378C8ED2F7C7}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Criteria" languagecode="1033" />
                         </labels>
-                        <control id="grid_cv_criteria" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{B98F9B83-9F7D-4B5D-B603-50491E7FFF05}">
+                        <control id="grid_cv_criteria" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{C44F8664-56CB-49C6-BFA1-3AFF31C777D4}">
                           <parameters>
                             <ViewId>a90941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>

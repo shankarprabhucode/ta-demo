@@ -9,7 +9,7 @@ The only tool on the deploying laptop is the Power Platform CLI (`pac`), signed 
 `provision/` scripts are not used for a deploy; they build a development environment from scratch.
 
 Proven on 2026-11-20 with release 1.0.1 in a new, empty Sandbox (TA-Test, tatest.crm3) in TA-Dev's tenant: import,
-24 of 30 flows on, then the synthetic demo requisition end to end (criteria extracted and locked through the kernel,
+25 of 31 flows on, then the synthetic demo requisition end to end (criteria extracted and locked through the kernel,
 8 candidates matched and triaged, interview kit built and published, scorecards). Found on the way and handled: the
 flows stay off until the flow owner has Power Automate Premium (part A step 3); the code app arrives with a new id,
 which `make deploy` reads and sets; a re-import does not turn flows on, so `make deploy` does. Off as expected there:

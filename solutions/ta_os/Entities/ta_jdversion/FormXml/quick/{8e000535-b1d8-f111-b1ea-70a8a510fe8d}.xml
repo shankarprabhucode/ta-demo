@@ -7,20 +7,20 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab name="quick" id="{9CDC55E8-F3F1-4CA7-907F-E08C0E9BF909}" verticallayout="true" showlabel="false" expanded="true">
+        <tab name="quick" id="{7844132B-0FB9-4F7F-8888-96416D48890C}" verticallayout="true" showlabel="false" expanded="true">
           <labels>
             <label description="Quick view" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="quick_section" id="{1EB87E87-0130-4F46-A0D4-8623AA9F9B56}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
+                <section name="quick_section" id="{4ECC0C1D-C659-4636-B79A-25EFC44145CC}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
                   <labels>
                     <label description="Quick view" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{E0444C74-7834-4482-8130-8225B4184CE3}" showlabel="true" locklevel="0">
+                      <cell id="{58BB404A-6E22-4EE7-A10D-3827ABB56B2C}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Version" languagecode="1033" />
                         </labels>
@@ -28,7 +28,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{662C00DC-F9DF-44F5-BA93-25FB6F836C8B}" showlabel="true" locklevel="0">
+                      <cell id="{2252D337-6C64-4A1E-ACFF-64AB7E9699F8}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Kind" languagecode="1033" />
                         </labels>
@@ -36,11 +36,11 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{B8AA25D9-C366-4A28-A447-CE9ECC8157C6}" showlabel="true" locklevel="0" rowspan="15">
+                      <cell id="{047F8090-267F-46E8-A3FA-717F39BCFAD2}" showlabel="true" locklevel="0" rowspan="15">
                         <labels>
                           <label description="Text" languagecode="1033" />
                         </labels>
-                        <control id="ta_text" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_text" disabled="false" uniqueid="{6EA1EFE6-477E-4C5F-9B07-3F83A410B880}" />
+                        <control id="ta_text" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_text" disabled="false" uniqueid="{2007C69A-82AB-4554-B0B1-30B7B20DC268}" />
                       </cell>
                     </row>
                   </rows>

@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{9263f99e-6b9c-45fc-b818-45ece46ec429}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_interviewid">
+          <cell name="ta_name" width="250" />
+          <cell name="ta_application" width="150" />
+          <cell name="ta_interviewlevel" width="150" />
+          <cell name="ta_interviewer" width="150" />
+          <cell name="ta_scheduledat" width="150" />
+          <cell name="ta_interviewstatus" width="150" />
+          <cell name="ta_overallrating" width="150" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_interview">
+          <attribute name="ta_interviewid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_application" />
+          <attribute name="ta_interviewlevel" />
+          <attribute name="ta_interviewer" />
+          <attribute name="ta_scheduledat" />
+          <attribute name="ta_interviewstatus" />
+          <attribute name="ta_overallrating" />
+          <order attribute="ta_name" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Interviews" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<Workflow WorkflowId="{579aafdd-7ed8-f111-b1ea-70a8a510fe8d}" Name="TA - Card kit ready" Description="Interview kit Proposed -&gt; card to the hiring manager: publish or request changes" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<Workflow WorkflowId="{579aafdd-7ed8-f111-b1ea-70a8a510fe8d}" Name="TA - Card kit ready" Description="Interview kit Proposed -&gt; card to the recruiter: publish or request changes (ADR 0011)" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <JsonFileName>/Workflows/TA-Cardkitready-579AAFDD-7ED8-F111-B1EA-70A8A510FE8D.json</JsonFileName>
   <Type>1</Type>
   <Subprocess>0</Subprocess>
@@ -25,6 +25,6 @@
     <LocalizedName languagecode="1033" description="TA - Card kit ready" />
   </LocalizedNames>
   <Descriptions>
-    <Description languagecode="1033" description="Interview kit Proposed -&gt; card to the hiring manager: publish or request changes" />
+    <Description languagecode="1033" description="Interview kit Proposed -&gt; card to the recruiter: publish or request changes (ADR 0011)" />
   </Descriptions>
 </Workflow>
