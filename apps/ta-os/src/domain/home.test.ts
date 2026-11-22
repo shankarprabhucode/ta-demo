@@ -143,6 +143,7 @@ describe('startAction', () => {
     loadAllRequisitions: async () => [],
     readRun: async () => now,
     requestAction: vi.fn<HomeDataSource['requestAction']>(async () => {}),
+    clearAction: async () => {},
     requisitionTransition: async () => ({ from: '', to: '' }),
   });
   const seen: RunState = { requestedAction: null, lastRun: 'old', rowVersion: '5' };
@@ -206,6 +207,7 @@ describe('statusAction', () => {
       loadAllRequisitions: async () => [],
       readRun: async () => ({ requestedAction: null, lastRun: null, rowVersion }),
       requestAction: async () => {},
+      clearAction: async () => {},
       requisitionTransition: transition,
     });
     const seen: RunState = { requestedAction: null, lastRun: null, rowVersion: '5' };

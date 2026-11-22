@@ -2,7 +2,8 @@ import { Body1, Button, Caption1, MessageBar, MessageBarBody, Spinner, makeStyle
 import { Sparkle20Regular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import type { AiAction, HomeData, RunState, TaOsData } from '../../data/types';
-import { aiActionStates, runFinished, startAction } from '../../domain/home';
+import { aiActionStates, runFinished, startAction, stopAction } from '../../domain/home';
+import { RunningNote } from './RunningNote';
 import { SectionCard } from './Page';
 import { C } from '../ui/colors';
 
@@ -107,12 +108,25 @@ export function StartAiStep({
       {!home ? (
         <Spinner size="small" label="Checking what can run" />
       ) : run ? (
-        <div className={styles.row}>
-          <Spinner size="tiny" />
-          <Body1>
-            {run.started.requestedAction ?? action} is running. This page checks every 10 seconds and shows the draft when it is ready.
-          </Body1>
-        </div>
+        <RunningNote
+          action={run.started.requestedAction ?? action}
+          startedAt={run.at}
+          busy={busy}
+          onStop={() =>
+            void (async () => {
+              setBusy(true);
+              try {
+                await stopAction(data, requisitionId);
+                setRun(null);
+                setHome(await data.loadHome(requisitionId));
+              } catch (e) {
+                setError(e instanceof Error ? e.message : String(e));
+              } finally {
+                setBusy(false);
+              }
+            })()
+          }
+        />
       ) : state?.available ? (
         <div className={styles.row}>
           <Button appearance="primary" icon={<Sparkle20Regular />} disabled={busy} onClick={() => void start()}>

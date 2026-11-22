@@ -10,7 +10,7 @@ import { Ta_marketfindingsta_category, Ta_marketfindingsta_confidence } from '..
 import { Ta_scorecarditemsta_rating } from '../generated/models/Ta_scorecarditemsModel';
 import { Ta_criterionsta_criteriontype, Ta_criterionsta_flag } from '../generated/models/Ta_criterionsModel';
 import { Ta_evidenceitemsta_verdict } from '../generated/models/Ta_evidenceitemsModel';
-import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status } from '../generated/models/Ta_requisitionsModel';
+import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status, type Ta_requisitions } from '../generated/models/Ta_requisitionsModel';
 import { SystemusersService } from '../generated/services/SystemusersService';
 import { TA_AppcriteriadecisionService } from '../generated/services/TA_AppcriteriadecisionService';
 import { TA_AppbriefacknowledgeService } from '../generated/services/TA_AppbriefacknowledgeService';
@@ -465,6 +465,13 @@ export function createDataverseData(): TaOsData {
         Object.entries(Ta_requisitionsta_requestedaction).find(([, label]) => label === action)?.[0],
       ) as keyof typeof Ta_requisitionsta_requestedaction;
       unwrap(await Ta_requisitionsService.update(guid(requisitionId), { ta_requestedaction: value }), 'Requested action');
+    },
+
+    async clearAction(requisitionId) {
+      unwrap(
+        await Ta_requisitionsService.update(guid(requisitionId), { ta_requestedaction: null } as unknown as Partial<Ta_requisitions>),
+        'Requested action',
+      );
     },
 
     async listCriteriaVersions(requisitionId) {

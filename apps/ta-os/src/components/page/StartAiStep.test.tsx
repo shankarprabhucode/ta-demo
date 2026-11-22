@@ -26,6 +26,18 @@ describe('StartAiStep', () => {
     expect(press).toHaveBeenCalledWith('r1', 'Build interview kit');
   });
 
+  it('stops a request so it can be run again', async () => {
+    const data = createFakeData();
+    // A request nothing picks up: the flow is off, so Requested action stays set.
+    vi.spyOn(data, 'requestAction').mockImplementation(async () => {});
+    const clear = vi.spyOn(data, 'clearAction');
+    show('Build interview kit', data);
+    fireEvent.click(await screen.findByRole('button', { name: 'Build interview kit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    expect(await screen.findByRole('button', { name: 'Build interview kit' })).toBeTruthy();
+    expect(clear).toHaveBeenCalledWith('r1');
+  });
+
   it('says why not when the action cannot run', async () => {
     show('Extract criteria');
     expect(await screen.findByText(/^Not yet: criteria v1 are locked/)).toBeTruthy();

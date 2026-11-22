@@ -1,4 +1,4 @@
-import { Body1, Button, Caption1, MessageBar, MessageBarBody, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { Button, Caption1, MessageBar, MessageBarBody, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { History20Regular, People20Regular, TaskListSquareLtr20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { HiringWorkflow } from '../components/home/HiringWorkflow';
@@ -13,7 +13,8 @@ import { C } from '../components/ui/colors';
 import { StatusBanner } from '../components/ui/Parts';
 import type { AiAction, HomeData, Requisition, RunState, TaOsData, TeamRole } from '../data/types';
 import { daysSince, readableTimes } from '../domain/format';
-import { aiActionStates, runFinished, runStatusAction, startAction, statusAction } from '../domain/home';
+import { aiActionStates, runFinished, runStatusAction, startAction, statusAction, stopAction } from '../domain/home';
+import { RunningNote } from '../components/page/RunningNote';
 import { decisions, rolesOn, type Decision } from '../domain/work';
 
 /** What the requisition header shows: the requisition and its people, by name. */
@@ -128,7 +129,7 @@ export function RequisitionHome({
       if (Date.now() - run.at > POLL_LIMIT_MS) {
         clearInterval(timer);
         setRun(null);
-        setMessage({ intent: 'warning', text: `${run.action} is still running after 5 minutes. Refresh later to see the result.` });
+        setMessage({ intent: 'warning', text: `${run.action} is still waiting after 5 minutes. Its flow may be off; use Stop and run it again once it is on.` });
         return;
       }
       data
@@ -156,6 +157,21 @@ export function RequisitionHome({
       const { requisition: r } = home;
       const started = await startAction(data, requisitionId, { requestedAction: r.requestedAction, lastRun: r.lastRun, rowVersion: r.rowVersion }, action);
       setRun({ action, started, at: clock() });
+    } catch (e) {
+      setMessage({ intent: 'error', text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onStop = async () => {
+    if (!run) return;
+    setBusy(true);
+    try {
+      await stopAction(data, requisitionId);
+      setRun(null);
+      setMessage({ intent: 'warning', text: `${run.action} stopped. Run it again when ready; if its flow had already started, its draft may still appear.` });
+      setLoads((n) => n + 1);
     } catch (e) {
       setMessage({ intent: 'error', text: errorText(e) });
     } finally {
@@ -278,7 +294,7 @@ export function RequisitionHome({
             onRun={(action) => void onRun(action)}
             onOpen={onOpen}
           />
-          {run && <Body1>{run.action} is running. This page checks every 10 seconds.</Body1>}
+          {run && <RunningNote action={run.action} startedAt={run.at} busy={busy} onStop={() => void onStop()} />}
           {r.lastRun && <Caption1 className={styles.lastRun}>Last AI run: {readableTimes(r.lastRun)}</Caption1>}
         </SectionCard>
 

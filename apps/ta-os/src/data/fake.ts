@@ -557,6 +557,10 @@ export function createFakeData(): TaOsData {
       return { from, to: status };
     },
     readRun: async () => ({ ...run }),
+    clearAction: async () => {
+      run.requestedAction = null;
+      run.rowVersion = String(Number(run.rowVersion) + 1);
+    },
     requestAction: async (_id: string, action: AiAction) => {
       run.requestedAction = action;
       run.rowVersion = String(Number(run.rowVersion) + 1);

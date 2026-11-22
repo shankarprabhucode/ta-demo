@@ -161,6 +161,17 @@ export async function startAction(
   return { ...now, requestedAction: action };
 }
 
+/** How long a request may wait before the page says nothing seems to have picked it up. */
+export const STUCK_AFTER_MS = 90_000;
+
+/**
+ * Stops waiting for an AI action: clears Requested action so the button can be pressed again. A flow that already
+ * started may still finish and write its draft; one that never started (turned off, or not licensed) never will.
+ */
+export async function stopAction(data: HomeDataSource, requisitionId: string): Promise<void> {
+  await data.clearAction(requisitionId);
+}
+
 /** A run is over when the flow cleared Requested action (it writes Last run in the same update). */
 export function runFinished(started: RunState, now: RunState): boolean {
   return !now.requestedAction && (now.lastRun !== started.lastRun || now.rowVersion !== started.rowVersion);

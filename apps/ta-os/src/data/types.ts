@@ -259,6 +259,8 @@ export interface HomeDataSource {
   readRun(requisitionId: string): Promise<RunState>;
   /** Sets Requested action on the requisition; the matching flow does the work and writes Last run. */
   requestAction(requisitionId: string, action: AiAction): Promise<void>;
+  /** Clears Requested action: a request nothing picked up stops waiting, and the button can be pressed again. */
+  clearAction(requisitionId: string): Promise<void>;
 }
 
 // Criteria review
