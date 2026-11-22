@@ -20,9 +20,10 @@ import {
   mergeClasses,
 } from '@fluentui/react-components';
 import { Add16Regular, DocumentText24Regular, Edit16Regular } from '@fluentui/react-icons';
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BiasPanel } from '../components/criteria/BiasPanel';
 import { OriginalJd } from '../components/jd/OriginalJd';
+import { StartAiStep } from '../components/page/StartAiStep';
 import { coveredBy, protectedGroundWording } from '../domain/bias';
 import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
 import { NewJdDialog } from '../components/requisition/RequisitionDialogs';
@@ -71,6 +72,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [loads, setLoads] = useState(0);
+  const reload = useCallback(() => setLoads((n) => n + 1), []);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -270,7 +272,7 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
               {[
                 findings.length > 0 ? `${plural(findings.length, 'line uses', 'lines use')} protected-ground wording (listed below).` : null,
                 lock && lock.leftOut.length > 0 ? `${plural(lock.leftOut.length, 'criterion was', 'criteria were')} left out of the criteria v${lock.version} lock but ${lock.leftOut.length === 1 ? 'is' : 'are'} still in this JD.` : null,
-                lock ? 'Run Optimize JD on Overview to propose a version without them, then approve it.' : 'Lock the criteria (leaving out the flagged ones), then run Optimize JD on Overview to propose a version without them.',
+                lock ? 'Optimize JD (below) proposes a version without them, then you approve it.' : 'Lock the criteria (leaving out the flagged ones); then Optimize JD proposes a version without them.',
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -288,6 +290,16 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
             </MessageBarBody>
           </MessageBar>
         ) : null}
+        {jd.kind === 'Original' && lock && (
+          <StartAiStep
+            data={data}
+            requisitionId={requisitionId}
+            action="Optimize JD"
+            title="Rewrite this JD for the locked criteria"
+            text={`The AI proposes a new version that removes the sentences behind the criteria left out of the criteria v${lock.version} lock and rewrites flagged wording, keeping everything else word for word. You review each edit and approve it before it is posted.`}
+            onDone={reload}
+          />
+        )}
         {findings.length > 0 && (
           <BiasPanel findings={findings} covered={(f) => jd.kind === 'Original' && !!lock && coveredBy(f, lock.flaggedQuotes)} />
         )}

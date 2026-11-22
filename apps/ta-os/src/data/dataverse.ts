@@ -2,7 +2,7 @@ import { getContext } from '@microsoft/power-apps/app';
 import type { IOperationResult } from '@microsoft/power-apps/data';
 import { Ta_activitylogsta_kind, Ta_activitylogsta_source } from '../generated/models/Ta_activitylogsModel';
 import { Ta_applicationsta_queue, type Ta_applications } from '../generated/models/Ta_applicationsModel';
-import type { Ta_resumes } from '../generated/models/Ta_resumesModel';
+import { Ta_resumesta_parsestatus, type Ta_resumes } from '../generated/models/Ta_resumesModel';
 import { Ta_criteriaversionsta_versionstatus } from '../generated/models/Ta_criteriaversionsModel';
 import { Ta_kitquestionsta_kind } from '../generated/models/Ta_kitquestionsModel';
 import { Ta_marketdatapointsta_metric } from '../generated/models/Ta_marketdatapointsModel';
@@ -28,6 +28,9 @@ import { Ta_marketfindingsService } from '../generated/services/Ta_marketfinding
 import { Ta_applicationsService } from '../generated/services/Ta_applicationsService';
 import { Ta_candidatesService } from '../generated/services/Ta_candidatesService';
 import { Ta_resumesService } from '../generated/services/Ta_resumesService';
+import { Ta_interviewlevelsService } from '../generated/services/Ta_interviewlevelsService';
+import { Ta_interviewsService } from '../generated/services/Ta_interviewsService';
+import { Ta_interviewsta_interviewstatus, Ta_interviewsta_overallrating, type Ta_interviews } from '../generated/models/Ta_interviewsModel';
 import { Ta_hiringteammembersService } from '../generated/services/Ta_hiringteammembersService';
 import { Ta_hiringteammembersta_teamrole } from '../generated/models/Ta_hiringteammembersModel';
 import { Ta_inboxmessagesta_inboxstatus } from '../generated/models/Ta_inboxmessagesModel';
@@ -66,6 +69,8 @@ import type {
   JdVersionRow,
   InboxSource,
   InboxStatus,
+  InterviewRow,
+  InterviewStatus,
   VideoInterview,
   VideoStatus,
   FindingCategory,
@@ -94,6 +99,9 @@ import type {
 /** Every artifact table shares the Version status choice; the criteria table's map serves for all four. */
 const VERSION_STATUS = Ta_criteriaversionsta_versionstatus;
 const LOG_LIMIT = 200;
+// Log kind Access, added after the generated model; its value follows Error's.
+const ACCESS_KIND = 710000005;
+const LOG_KIND: Record<number, string> = { ...Ta_activitylogsta_kind, [ACCESS_KIND]: 'Access' };
 
 /** Dataverse through the generated services. Reads only; every move goes through ta_Transition. */
 export function createDataverseData(): TaOsData {
@@ -212,6 +220,7 @@ export function createDataverseData(): TaOsData {
         Ta_interviewkitsService.getAll({ select: ['ta_interviewkitid', 'ta_version'], filter }),
         loadTeam(filter),
       ]);
+      const interviews = await loadInterviews(filter);
       const kitVersion = new Map(unwrap(kitVersions, 'interview kits').map((k) => [k.ta_interviewkitid, k.ta_version ?? null]));
       const summaries = unwrap(cards, 'scorecards').map((c) => scorecardSummary(c, kitVersion));
 
@@ -267,7 +276,7 @@ export function createDataverseData(): TaOsData {
         })),
         log: unwrap(log, 'activity log').map((l) => ({
           id: l.ta_activitylogid,
-          kind: l.ta_kind !== undefined ? (Ta_activitylogsta_kind[l.ta_kind] as LogKind) : null,
+          kind: l.ta_kind !== undefined ? (LOG_KIND[l.ta_kind] as LogKind) : null,
           action: l.ta_action ?? null,
           from: l.ta_fromvalue ?? null,
           to: l.ta_tovalue ?? null,
@@ -284,6 +293,7 @@ export function createDataverseData(): TaOsData {
           pending: summaries.filter((s) => !s.submitted).length,
         },
         cards: summaries,
+        interviews,
         users: {},
         team: team.map((t) => t.member),
       };
@@ -339,6 +349,7 @@ export function createDataverseData(): TaOsData {
         }),
         loadTeam(active),
       ]);
+      const allInterviews = await loadInterviews(active);
       /** The newest version per requisition, as an ArtifactVersion. */
       const latest = <T extends { _ta_requisition_value?: string; ta_version?: number; ta_versionstatus?: number; createdon?: string }>(
         rows: T[],
@@ -443,6 +454,7 @@ export function createDataverseData(): TaOsData {
               .sort()[0] ?? null,
         },
         cards: allScorecards.filter((c) => c._ta_requisition_value === r.ta_requisitionid).map((c) => scorecardSummary(c, kitVersion)),
+        interviews: allInterviews.filter((v) => v.requisitionId === r.ta_requisitionid),
         users,
         team: team.filter((t) => t.requisitionId === r.ta_requisitionid).map((t) => t.member),
       }));
@@ -683,7 +695,7 @@ export function createDataverseData(): TaOsData {
         Ta_kitquestionsService.getAll({
           select: [
             'ta_kitquestionid', 'ta_kind', 'ta_name', '_ta_criterion_value', '_ta_application_value', 'ta_gapreason', 'ta_ordinal',
-            'ta_rubricbelowbar', 'ta_rubricpartlymeets', 'ta_rubricmeets', 'ta_rubricexceeds', 'versionnumber',
+            'ta_rubricbelowbar', 'ta_rubricpartlymeets', 'ta_rubricmeets', 'ta_rubricexceeds', '_ta_interviewlevel_value', 'versionnumber',
           ],
           filter: `_ta_interviewkit_value eq ${guid(kit.id)} and statecode eq 0`,
           orderBy: ['ta_ordinal asc'],
@@ -706,6 +718,7 @@ export function createDataverseData(): TaOsData {
             meets: q.ta_rubricmeets ?? '',
             exceeds: q.ta_rubricexceeds ?? '',
           },
+          levelId: q._ta_interviewlevel_value ?? null,
           rowVersion: q.versionnumber !== undefined ? String(q.versionnumber) : null,
         })),
         criteria: unwrap(criteria, 'criteria')
@@ -733,7 +746,8 @@ export function createDataverseData(): TaOsData {
           ta_rubricpartlymeets: edit.rubric.partlyMeets,
           ta_rubricmeets: edit.rubric.meets,
           ta_rubricexceeds: edit.rubric.exceeds,
-        }),
+          ...levelBind(edit.levelId),
+        } as Parameters<typeof Ta_kitquestionsService.update>[1]),
         'kit question',
       );
     },
@@ -754,6 +768,7 @@ export function createDataverseData(): TaOsData {
           'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
           'ta_interviewkit@odata.bind': `/ta_interviewkits(${guid(kitId)})`,
           'ta_criterion@odata.bind': `/ta_criterions(${guid(criterionId)})`,
+          ...levelBind(edit.levelId),
         } as Parameters<typeof Ta_kitquestionsService.create>[0]),
         'the new question',
       );
@@ -761,6 +776,156 @@ export function createDataverseData(): TaOsData {
 
     async deleteKitQuestion(questionId) {
       unwrap(await Ta_kitquestionsService.delete(guid(questionId)), 'the question');
+    },
+
+    // Interview levels and interviews (ADR 0011). Levels, interviewers and dates are not status, so the app writes them;
+    // the interview status only through ta_Transition.
+    async listLevels(requisitionId) {
+      const rows = unwrap(
+        await Ta_interviewlevelsService.getAll({
+          select: ['ta_interviewlevelid', 'ta_name', 'ta_ordinal', 'ta_lengthminutes', 'ta_focus'],
+          filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`,
+          orderBy: ['ta_ordinal asc'],
+        }),
+        'interview levels',
+      );
+      return rows.map((l) => ({
+        id: l.ta_interviewlevelid,
+        name: l.ta_name ?? '',
+        ordinal: l.ta_ordinal ?? 0,
+        lengthMinutes: l.ta_lengthminutes ?? null,
+        focus: l.ta_focus ?? null,
+      }));
+    },
+
+    async addLevel(requisitionId, input) {
+      const existing = await this.listLevels(requisitionId);
+      if (existing.some((l) => l.name.toLowerCase() === input.name.trim().toLowerCase())) throw new Error(`There is already a level called ${input.name.trim()}.`);
+      unwrap(
+        await Ta_interviewlevelsService.create({
+          statecode: 0,
+          ta_name: input.name.trim(),
+          ta_ordinal: Math.max(0, ...existing.map((l) => l.ordinal)) + 1,
+          ta_lengthminutes: input.lengthMinutes ?? undefined,
+          ta_focus: input.focus ?? undefined,
+          ta_correlationid: crypto.randomUUID(),
+          'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
+        }),
+        'the interview level',
+      );
+    },
+
+    async updateLevel(levelId, input) {
+      unwrap(
+        await Ta_interviewlevelsService.update(guid(levelId), {
+          ta_name: input.name.trim(),
+          ta_lengthminutes: input.lengthMinutes ?? undefined,
+          ta_focus: input.focus ?? '',
+        }),
+        'the interview level',
+      );
+    },
+
+    async reorderLevels(levelIds) {
+      for (const [i, id] of levelIds.entries()) unwrap(await Ta_interviewlevelsService.update(guid(id), { ta_ordinal: i + 1 }), 'the interview level');
+    },
+
+    async deleteLevel(levelId) {
+      const used = unwrap(await Ta_interviewsService.getAll({ select: ['ta_interviewid'], filter: `_ta_interviewlevel_value eq ${guid(levelId)}`, top: 1 }), 'interviews');
+      if (used.length) throw new Error('This level has interviews. Cancel them first; a level with interviews stays.');
+      unwrap(await Ta_interviewlevelsService.delete(guid(levelId)), 'the interview level');
+    },
+
+    async listInterviews(requisitionId) {
+      return unwrap(
+        await Ta_interviewsService.getAll({ select: INTERVIEW_COLUMNS, filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`, orderBy: ['ta_scheduledat asc'] }),
+        'interviews',
+      ).map(interviewRow);
+    },
+
+    async listMyInterviews(userId) {
+      const rows = unwrap(
+        await Ta_interviewsService.getAll({ select: INTERVIEW_COLUMNS, filter: `_ta_interviewer_value eq ${guid(userId)} and statecode eq 0`, orderBy: ['ta_scheduledat asc'] }),
+        'your interviews',
+      ).map(interviewRow);
+      const reqIds = [...new Set(rows.map((r) => guid(r.requisitionId)))];
+      if (reqIds.length === 0) return [];
+      const byReq = `statecode eq 0 and (${reqIds.map((id) => `_ta_requisition_value eq ${id}`).join(' or ')})`;
+      const [reqs, candidates, levels] = await Promise.all([
+        Ta_requisitionsService.getAll({ select: ['ta_requisitionid', 'ta_requisitioncode', 'ta_name'], filter: reqIds.map((id) => `ta_requisitionid eq ${id}`).join(' or ') }),
+        loadApplications(byReq),
+        Ta_interviewlevelsService.getAll({ select: ['ta_interviewlevelid', 'ta_name'], filter: byReq }),
+      ]);
+      const reqRows = new Map(unwrap(reqs, 'requisitions').map((r) => [r.ta_requisitionid, r]));
+      const codes = new Map(candidates.map(({ row, code }) => [row.ta_applicationid, code]));
+      const names = new Map(unwrap(levels, 'interview levels').map((l) => [l.ta_interviewlevelid, l.ta_name ?? '']));
+      return rows
+        .filter((r) => reqRows.has(r.requisitionId))
+        .map((r) => ({
+          ...r,
+          requisitionCode: reqRows.get(r.requisitionId)!.ta_requisitioncode ?? '',
+          roleTitle: reqRows.get(r.requisitionId)!.ta_name ?? '',
+          candidateCode: codes.get(r.applicationId) ?? 'Candidate',
+          level: names.get(r.levelId) ?? '',
+        }));
+    },
+
+    async scheduleInterview(input) {
+      const [app, level] = await Promise.all([
+        Ta_applicationsService.get(guid(input.applicationId), { select: ['ta_name'] }),
+        Ta_interviewlevelsService.get(guid(input.levelId), { select: ['ta_name'] }),
+      ]);
+      const correlationId = crypto.randomUUID();
+      const created = unwrap(
+        await Ta_interviewsService.create({
+          statecode: 0,
+          ta_name: `${unwrap(app, 'the application').ta_name ?? 'Candidate'} ${unwrap(level, 'the level').ta_name ?? 'interview'}`.slice(0, 200),
+          ta_scheduledat: input.scheduledAt,
+          ta_correlationid: correlationId,
+          'ta_requisition@odata.bind': `/ta_requisitions(${guid(input.requisitionId)})`,
+          'ta_application@odata.bind': `/ta_applications(${guid(input.applicationId)})`,
+          'ta_interviewlevel@odata.bind': `/ta_interviewlevels(${guid(input.levelId)})`,
+          'ta_interviewer@odata.bind': `/systemusers(${guid(input.interviewerId)})`,
+          'ta_interviewkit@odata.bind': `/ta_interviewkits(${guid(input.kitId)})`,
+        }),
+        'the interview',
+      );
+      try {
+        unwrap(
+          await Ta_TransitionService.ta_Transition('Interview', created.ta_interviewid, 'Schedule', undefined, input.actorId ? guid(input.actorId) : undefined, 'App', undefined, correlationId),
+          'ta_Transition',
+        );
+      } catch (e) {
+        // Refused (not in the Interview queue, or the requisition is not interviewing): no interview is left behind.
+        await Ta_interviewsService.delete(created.ta_interviewid);
+        throw e;
+      }
+    },
+
+    async rescheduleInterview(interviewId, change) {
+      unwrap(
+        await Ta_interviewsService.update(guid(interviewId), {
+          ta_scheduledat: change.scheduledAt,
+          'ta_interviewer@odata.bind': `/systemusers(${guid(change.interviewerId)})`,
+        }),
+        'the interview',
+      );
+    },
+
+    async cancelInterview(interviewId, actorId, reason) {
+      unwrap(
+        await Ta_TransitionService.ta_Transition('Interview', guid(interviewId), 'Cancel', undefined, actorId ? guid(actorId) : undefined, 'App', reason, crypto.randomUUID()),
+        'ta_Transition',
+      );
+    },
+
+    async submitFeedback(interviewId, fb, actorId) {
+      const rating = Number(Object.entries(Ta_interviewsta_overallrating).find(([, r]) => r === fb.rating)?.[0]) as Ta_interviewsta_overallrating;
+      unwrap(await Ta_interviewsService.update(guid(interviewId), { ta_overallrating: rating, ta_feedback: fb.feedback.trim() }), 'your feedback');
+      unwrap(
+        await Ta_TransitionService.ta_Transition('Interview', guid(interviewId), 'SubmitFeedback', undefined, actorId ? guid(actorId) : undefined, 'App', undefined, crypto.randomUUID()),
+        'ta_Transition',
+      );
     },
 
     async listMyScorecards(requisitionId, userId): Promise<ScorecardDetail[]> {
@@ -901,6 +1066,7 @@ export function createDataverseData(): TaOsData {
             meets: q.ta_rubricmeets ?? '',
             exceeds: q.ta_rubricexceeds ?? '',
           },
+          levelId: null,
           rowVersion: null,
         })),
       };
@@ -1365,6 +1531,49 @@ export function createDataverseData(): TaOsData {
       return label;
     },
 
+    async loadResume(applicationId) {
+      const rows = unwrap(
+        await Ta_resumesService.getAll({
+          select: ['ta_resumeid', 'ta_originalfile_name', 'ta_redactedtext', 'ta_parsestatus', 'createdon'],
+          filter: `_ta_application_value eq ${guid(applicationId)} and statecode eq 0`,
+          orderBy: ['createdon desc'],
+          top: 1,
+        }),
+        'the resume',
+      );
+      const r = rows[0] as (Ta_resumes & { ta_originalfile_name?: string }) | undefined;
+      if (!r) return null;
+      return {
+        id: r.ta_resumeid,
+        fileName: r.ta_originalfile_name || null,
+        redactedText: r.ta_redactedtext ?? null,
+        parseStatus: r.ta_parsestatus !== undefined ? Ta_resumesta_parsestatus[r.ta_parsestatus] : null,
+        createdAt: r.createdon ?? null,
+      };
+    },
+
+    async downloadResumeFile(resumeId) {
+      return unwrap(await Ta_resumesService.downloadFile(guid(resumeId), 'ta_originalfile'), 'the resume file');
+    },
+
+    async logResumeView(requisitionId, applicationId, actorId) {
+      unwrap(
+        await Ta_activitylogsService.create({
+          statecode: 0,
+          ta_name: 'Viewed original resume',
+          ta_kind: ACCESS_KIND as Ta_activitylogsta_kind,
+          ta_action: 'ViewOriginalResume',
+          ta_source: 710000000,
+          ta_occurredat: new Date().toISOString(),
+          ta_correlationid: crypto.randomUUID(),
+          'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
+          'ta_application@odata.bind': `/ta_applications(${guid(applicationId)})`,
+          ...(actorId ? { 'ta_actor@odata.bind': `/systemusers(${guid(actorId)})` } : {}),
+        }),
+        'the access log row',
+      );
+    },
+
     // Inbox intake (ADR 0007). Sources and the Dismissed or Matched status are not status or queue decisions, so the
     // app writes them directly; Matched starts TA - Inbox import, which adds the candidate.
     async myMailbox() {
@@ -1760,6 +1969,43 @@ async function attachResume(requisitionId: string, applicationId: string, name: 
   ).ta_resumeid;
   const uploaded = await Ta_resumesService.upload(resumeId, 'ta_originalfile', file);
   if (!uploaded.success) throw new Error(`The candidate was added, but the resume upload failed: ${uploaded.error?.message ?? 'unknown error'}. Upload it again in the back office.`);
+}
+
+// A kit question's level: bound, cleared, or (left out) unchanged.
+function levelBind(levelId: string | null | undefined): Record<string, string | null> {
+  if (levelId === undefined) return {};
+  return { 'ta_interviewlevel@odata.bind': levelId ? `/ta_interviewlevels(${guid(levelId)})` : null };
+}
+
+const INTERVIEW_COLUMNS = [
+  'ta_interviewid', '_ta_requisition_value', '_ta_application_value', '_ta_interviewlevel_value', '_ta_interviewer_value', 'ta_scheduledat',
+  'ta_interviewstatus', '_ta_interviewkit_value', 'ta_overallrating', 'ta_feedback', 'ta_submittedat', 'versionnumber',
+];
+
+/** Interviews for the home and dashboard. An environment without the interview table yet (ADR 0011) has none. */
+async function loadInterviews(filter: string): Promise<InterviewRow[]> {
+  try {
+    return unwrap(await Ta_interviewsService.getAll({ select: INTERVIEW_COLUMNS, filter }), 'interviews').map(interviewRow);
+  } catch {
+    return [];
+  }
+}
+
+function interviewRow(v: Ta_interviews): InterviewRow {
+  return {
+    id: v.ta_interviewid,
+    requisitionId: v._ta_requisition_value ?? '',
+    applicationId: v._ta_application_value ?? '',
+    levelId: v._ta_interviewlevel_value ?? '',
+    interviewerId: v._ta_interviewer_value ?? null,
+    scheduledAt: v.ta_scheduledat ?? null,
+    status: v.ta_interviewstatus !== undefined ? (Ta_interviewsta_interviewstatus[v.ta_interviewstatus] as InterviewStatus) : null,
+    kitId: v._ta_interviewkit_value ?? null,
+    rating: v.ta_overallrating !== undefined ? (Ta_interviewsta_overallrating[v.ta_overallrating] as Rating) : null,
+    feedback: v.ta_feedback ?? null,
+    submittedAt: v.ta_submittedat ?? null,
+    rowVersion: v.versionnumber !== undefined ? String(v.versionnumber) : null,
+  };
 }
 
 const TASK_COLUMNS = [

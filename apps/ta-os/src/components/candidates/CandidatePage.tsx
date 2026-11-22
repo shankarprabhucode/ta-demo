@@ -24,6 +24,7 @@ import { publishedKitVersion } from '../../domain/work';
 import { SectionCard } from '../page/Page';
 import { usePage } from '../page/styles';
 import { CandidateRatings } from '../ratings/CandidateRatings';
+import { ResumeTab } from './ResumeTab';
 import { ActivityList } from '../ui/ActivityList';
 import { Chip, QueueChip, VerdictChip } from '../ui/Chip';
 import { C } from '../ui/colors';
@@ -90,13 +91,14 @@ const useStyles = makeStyles({
   muted: { color: C.muted },
 });
 
-export const CANDIDATE_TABS = ['overview', 'screening', 'video', 'ratings', 'activity'] as const;
+export const CANDIDATE_TABS = ['overview', 'resume', 'screening', 'video', 'ratings', 'activity'] as const;
 export type CandidateTab = (typeof CANDIDATE_TABS)[number];
 const TAB_LABEL: Record<CandidateTab, string> = {
   overview: 'Overview',
+  resume: 'Resume',
   screening: 'Screening',
   video: 'Video interview',
-  ratings: 'Ratings',
+  ratings: 'Interviews',
   activity: 'Activity',
 };
 
@@ -261,6 +263,8 @@ export function CandidatePage({
           </div>
         </div>
       )}
+
+      {tab === 'resume' && <ResumeTab data={data} requisitionId={requisitionId} applicationId={line.id} actorId={actorId} code={line.code} reloadKey={reloadKey} />}
 
       {tab === 'screening' && (
         <div className={styles.columns}>

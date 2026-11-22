@@ -31,7 +31,8 @@ import { AssignDialog } from './AssignDialog';
 import { Chip, PriorityChip } from '../ui/Chip';
 import { C } from '../ui/colors';
 import { ScoreTile, StatusBanner } from '../ui/Parts';
-import type { HomeData, Outcome, RatingsData, TaOsData } from '../../data/types';
+import type { HomeData, InterviewLevel, InterviewRow, Outcome, RatingsData, TaOsData } from '../../data/types';
+import { CandidateInterviews } from './CandidateInterviews';
 import { OUTCOMES } from '../../data/types';
 import { RATING_WORD, formatDue, formatWhen, plural } from '../../domain/format';
 import { agreement, buildGrid, outcomeBlocker, ratingsCandidates, recordOutcome } from '../../domain/ratings';
@@ -85,8 +86,9 @@ const OUTCOME_NOTE: Record<Outcome, string> = {
 type Message = { intent: 'success' | 'error'; text: string };
 
 /**
- * One application's ratings, on the candidate page's Ratings tab: interviewers, their scorecards side by side per
- * criterion (never totalled, averaged or ranked), their notes, and the hiring manager's outcome.
+ * One application's interviews, on the candidate page's Interviews tab: the plan by level with each interviewer's
+ * rating and feedback side by side (never totalled, averaged or ranked), older scorecards where a requisition still
+ * has them, and the hiring manager's outcome.
  */
 export function CandidateRatings({
   data,
@@ -119,14 +121,16 @@ export function CandidateRatings({
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [assignError, setAssignError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [plan, setPlan] = useState<{ levels: InterviewLevel[]; interviews: InterviewRow[] }>({ levels: [], interviews: [] });
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([data.loadRatings(requisitionId), data.loadHome(requisitionId)])
-      .then(([r, h]) => {
+    Promise.all([data.loadRatings(requisitionId), data.loadHome(requisitionId), data.listLevels(requisitionId), data.listInterviews(requisitionId)])
+      .then(([r, h, levels, interviews]) => {
         if (cancelled) return;
         setRatings(r);
         setHome(h);
+        setPlan({ levels, interviews });
       })
       .catch((e: unknown) => !cancelled && setMessage({ intent: 'error', text: errorText(e) }));
     return () => {
@@ -211,7 +215,7 @@ export function CandidateRatings({
     setBusy(true);
     setFormError(null);
     try {
-      await recordOutcome(data, { applicationId: current.id, kitId: grid?.kit?.id ?? null, decision, reason, actorId });
+      await recordOutcome(data, { applicationId: current.id, kitId: grid?.kit?.id ?? publishedKit?.id ?? null, decision, reason, actorId });
       setMessage({ intent: 'success', text: `${decision} recorded for ${current.code}.` });
       changed();
     } catch (e) {
@@ -224,7 +228,12 @@ export function CandidateRatings({
   const submitted = grid?.columns.filter((c) => c.submitted) ?? [];
   const pendingCols = grid?.columns.filter((c) => !c.submitted) ?? [];
   const differ = grid?.rows.filter((r) => r.mustHave && agreement(r.cells) === 'differ') ?? [];
-  const blocker = grid ? outcomeBlocker(grid) : null;
+  // Interviews (ADR 0011) replace scorecards; a requisition that still has scorecards keeps showing them.
+  const mine = current ? plan.interviews.filter((v) => v.applicationId === current.id) : [];
+  const fedBack = mine.filter((v) => v.status === 'Feedback submitted');
+  const waiting = mine.filter((v) => v.status === 'Scheduled');
+  const legacy = (grid?.columns.length ?? 0) > 0;
+  const blocker = fedBack.length > 0 ? null : legacy && grid ? outcomeBlocker(grid) : publishedKit ? 'The outcome is recorded once at least one interviewer has given feedback.' : 'No interview kit yet. Publish the interview kit, then schedule the interviews.';
   const queueOf = (id: string) => ratings.applications.find((c) => c.id === id)?.queue ?? null;
 
   return (
@@ -235,25 +244,42 @@ export function CandidateRatings({
         </MessageBar>
       )}
       <Body1 className={styles.muted}>
-        Interviewers: submit your own scorecard before opening this tab, so your ratings stay independent. Outcomes are recorded by the hiring manager
-        {hm ? `, ${hm}` : ''}.
+        Outcomes are recorded by the hiring manager{hm ? `, ${hm}` : ''}, from the interviewers' ratings and feedback.
       </Body1>
       {!current || !grid ? (
         <SectionCard title="Not in interviews yet">
-          <Body1 className={styles.muted}>Move this candidate to Interview on the Screening tab, then add interviewers here.</Body1>
+          <Body1 className={styles.muted}>Move this candidate to Interview on the Screening tab, then schedule their interviews here.</Body1>
         </SectionCard>
       ) : (
         <div className={styles.main}>
-          <div className={styles.head}>
-            <h2 className={styles.h2}>
-              Interview kit v{grid.kit?.version ?? '—'} · {plural(submitted.length, 'scorecard')} submitted
-            </h2>
-            <Button appearance="secondary" icon={<PersonAdd16Regular />} disabled={busy} onClick={() => void openAssign()}>
-              Add interviewer
-            </Button>
-          </div>
+          <CandidateInterviews
+            data={data}
+            requisitionId={requisitionId}
+            applicationId={current.id}
+            code={current.code}
+            queue={queueOf(current.id)}
+            actorId={actorId}
+            levels={plan.levels}
+            interviews={plan.interviews}
+            kit={publishedKit}
+            users={{ ...ratings.users, ...(home?.users ?? {}) }}
+            onChanged={(text) => {
+              setMessage({ intent: 'success', text });
+              changed();
+            }}
+          />
+          {legacy && (
+            <div className={styles.head}>
+              <h2 className={styles.h2}>
+                Scorecards · interview kit v{grid.kit?.version ?? '—'} · {plural(submitted.length, 'scorecard')} submitted
+              </h2>
+              <Button appearance="secondary" icon={<PersonAdd16Regular />} disabled={busy} onClick={() => void openAssign()}>
+                Add scorecard
+              </Button>
+            </div>
+          )}
 
-          {queueOf(current.id) !== 'Interview' && (
+          {legacy && queueOf(current.id) !== 'Interview' && (
             <StatusBanner tone="waiting" lead={`${current.code} is in the ${queueOf(current.id) ?? 'Unscreened'} queue, not Interview.`}>
               It has an interviewer assigned. Move it to Interview on the Screening tab, or remove the pending scorecard.
             </StatusBanner>
@@ -411,9 +437,9 @@ export function CandidateRatings({
                   Your decision, recorded with your name and reason. The AI made no recommendation here; the ratings above are the only inputs this page shows.
                   {!isHm && hm ? ` This is ${hm}'s decision as hiring manager.` : ''}
                 </Body1>
-                {pendingCols.length > 0 && (
-                  <StatusBanner tone="waiting" lead={`${plural(pendingCols.length, 'scorecard')} still pending.`}>
-                    Recording now decides without {pendingCols.length === 1 ? 'it' : 'them'}.
+                {pendingCols.length + waiting.length > 0 && (
+                  <StatusBanner tone="waiting" lead={`${plural(pendingCols.length + waiting.length, 'interviewer')} still to give feedback.`}>
+                    Recording now decides without {pendingCols.length + waiting.length === 1 ? 'it' : 'them'}.
                   </StatusBanner>
                 )}
                 <div role="radiogroup" aria-label="Outcome" className={styles.options}>

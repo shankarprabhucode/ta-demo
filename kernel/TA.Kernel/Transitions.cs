@@ -13,6 +13,9 @@ public enum Scope
 
     /// <summary>One one-way video interview of an application (ADR 0003); its label is the video interview status.</summary>
     VideoInterview,
+
+    /// <summary>One interview of an application at one level, with one interviewer (ADR 0011); its label is the interview status.</summary>
+    Interview,
 }
 
 public sealed class TransitionRule
@@ -80,6 +83,14 @@ public static class Transitions
         public const string Withdrawn = "Withdrawn";
     }
 
+    /// <summary>An assigned interview (ADR 0011): scheduled, then the interviewer's feedback, or cancelled.</summary>
+    public static class InterviewStatus
+    {
+        public const string Scheduled = "Scheduled";
+        public const string FeedbackSubmitted = "Feedback submitted";
+        public const string Cancelled = "Cancelled";
+    }
+
     /// <summary>The From value of a row whose status has never been set (a requisition just created).</summary>
     private const string NoValue = "";
 
@@ -107,6 +118,7 @@ public static class Transitions
         new TransitionRule(Scope.Requisition, new[] { Status.CriteriaLocked }, "StartScreening", new[] { Status.Screening }),
         new TransitionRule(Scope.Requisition, new[] { Status.Screening }, "StartInterviews", new[] { Status.Interviewing }),
         new TransitionRule(Scope.Requisition, new[] { Status.Interviewing }, "AllScorecardsIn", new[] { Status.DecisionPending }),
+        new TransitionRule(Scope.Requisition, new[] { Status.Interviewing }, "AllFeedbackIn", new[] { Status.DecisionPending }),
         new TransitionRule(Scope.Requisition, new[] { Status.DecisionPending }, "CloseRequisition", new[] { Status.Closed }),
 
         new TransitionRule(Scope.Application, new[] { Queue.Unscreened }, "Triage", ScreenedQueues),
@@ -121,6 +133,10 @@ public static class Transitions
         new TransitionRule(Scope.VideoInterview, new[] { VideoStatus.Submitted }, "MarkReviewed", new[] { VideoStatus.Reviewed }),
         new TransitionRule(Scope.VideoInterview, new[] { VideoStatus.Invited, VideoStatus.InProgress }, "Expire", new[] { VideoStatus.Expired }),
         new TransitionRule(Scope.VideoInterview, new[] { VideoStatus.Invited, VideoStatus.InProgress }, "Withdraw", new[] { VideoStatus.Withdrawn }),
+
+        new TransitionRule(Scope.Interview, new[] { NoValue }, "Schedule", new[] { InterviewStatus.Scheduled }),
+        new TransitionRule(Scope.Interview, new[] { InterviewStatus.Scheduled }, "SubmitFeedback", new[] { InterviewStatus.FeedbackSubmitted }),
+        new TransitionRule(Scope.Interview, new[] { InterviewStatus.Scheduled }, "Cancel", new[] { InterviewStatus.Cancelled }),
     };
 
     /// <summary>
@@ -163,6 +179,7 @@ public static class Transitions
     public static readonly IReadOnlyList<string> HumanActions = new[]
     {
         "LockCriteria", "RequestChanges", "MoveToInterview", "PutOnHold", "ReturnToReview", "CloseRequisition", "MarkReviewed",
+        "Schedule", "SubmitFeedback", "Cancel", "AllFeedbackIn",
     };
 
     /// <summary>Throws when <paramref name="action"/> is a person's decision and no person is named.</summary>
@@ -172,6 +189,55 @@ public static class Transitions
         {
             throw new TransitionNotAllowedException($"{action} records a person's decision and needs the person (ActorId).");
         }
+    }
+
+    /// <summary>
+    /// Whether an application move also starts interviews on its requisition: the first candidate a person moves to
+    /// Interview takes a Screening requisition to Interviewing (StartInterviews). The interview kit is built straight after
+    /// the lock, so building it no longer moves the requisition.
+    /// </summary>
+    public static bool StartsInterviews(string applicationAction, string requisitionStatus)
+    {
+        return applicationAction == "MoveToInterview" && requisitionStatus == Status.Screening;
+    }
+
+    /// <summary>SubmitFeedback needs the interviewer's overall rating and written feedback (rule 9: both are theirs).</summary>
+    public static void CheckFeedback(bool hasRating, string? feedback)
+    {
+        if (!hasRating)
+        {
+            throw new TransitionNotAllowedException("Choose an overall rating before submitting the feedback.");
+        }
+
+        if (string.IsNullOrWhiteSpace(feedback))
+        {
+            throw new TransitionNotAllowedException("Write the feedback before submitting: what you heard that supports the rating.");
+        }
+    }
+
+    /// <summary>Schedule needs the application shortlisted (Interview queue) on a requisition that is interviewing.</summary>
+    public static void CheckSchedule(string applicationQueue, string requisitionStatus)
+    {
+        if (applicationQueue != Queue.Interview)
+        {
+            var queue = string.IsNullOrWhiteSpace(applicationQueue) ? Queue.Unscreened : applicationQueue;
+            throw new TransitionNotAllowedException($"Only a candidate in the Interview queue can be scheduled; this one is in {queue}.");
+        }
+
+        if (requisitionStatus != Status.Interviewing)
+        {
+            throw new TransitionNotAllowedException($"Interviews are scheduled while the requisition is Interviewing; it is {requisitionStatus}.");
+        }
+    }
+
+    /// <summary>
+    /// Whether every interview on a requisition that was not cancelled has its feedback, with at least one: then a person
+    /// may move it to Decision pending (AllFeedbackIn).
+    /// </summary>
+    public static bool AllFeedbackIn(IEnumerable<string> interviewStatuses)
+    {
+        var live = interviewStatuses.Where(s => s != InterviewStatus.Cancelled).ToList();
+        return live.Count > 0 && live.All(s => s == InterviewStatus.FeedbackSubmitted);
     }
 
     /// <summary>LockCriteria only records a lock a person made: the latest criteria version must already be Locked.</summary>

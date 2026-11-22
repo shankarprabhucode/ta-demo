@@ -5,7 +5,7 @@ import { usePage } from '../components/page/styles';
 import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { StatusBanner } from '../components/ui/Parts';
-import type { CalendarEvent, HomeData, InboxMessage, TaOsData, TaskRow } from '../data/types';
+import type { CalendarEvent, HomeData, InboxMessage, MyInterviewRow, TaOsData, TaskRow } from '../data/types';
 import { eventsOn, linkEvent, sameDay, suggestedSubject, timeRange, weekOf, weekRange, type LinkedEvent } from '../domain/calendar';
 import { plural } from '../domain/format';
 import { workLists, type WorkItem, type WorkTarget } from '../domain/tasks';
@@ -68,25 +68,31 @@ const short = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' 
 
 /**
  * Calendar (ADR 0010): the person's Outlook calendar a week at a time, read only. An event that names a requisition
- * or candidate code is an interview and opens that candidate; task and scorecard due dates show on their day.
+ * or candidate code is an interview and opens that candidate; task and scorecard due dates, and interviews planned in
+ * TA OS (ADR 0011), show on their day.
  */
 export function Calendar({ data, actorId, reloadKey, onOpen }: { data: TaOsData; actorId: string | null; reloadKey: number; onOpen: (target: WorkTarget) => void }) {
   const styles = useStyles();
   const page = usePage();
   const [anchor, setAnchor] = useState(() => new Date());
   const [homes, setHomes] = useState<HomeData[] | null>(null);
-  const [work, setWork] = useState<{ messages: InboxMessage[]; tasks: TaskRow[] }>({ messages: [], tasks: [] });
+  const [work, setWork] = useState<{ messages: InboxMessage[]; tasks: TaskRow[]; interviews: MyInterviewRow[] }>({ messages: [], tasks: [], interviews: [] });
   // The week each answer was for, so a week still loading shows the spinner rather than the last week's events.
   const [loaded, setLoaded] = useState<{ week: string; events: CalendarEvent[]; error: string | null } | null>(null);
 
   useEffect(() => {
     if (!actorId) return;
     let cancelled = false;
-    Promise.all([data.loadAllRequisitions(), data.listInboxMessages().catch(() => []), data.listTasks(actorId).catch(() => [])])
-      .then(([h, messages, tasks]) => {
+    Promise.all([
+      data.loadAllRequisitions(),
+      data.listInboxMessages().catch(() => []),
+      data.listTasks(actorId).catch(() => []),
+      data.listMyInterviews(actorId).catch(() => []),
+    ])
+      .then(([h, messages, tasks, interviews]) => {
         if (cancelled) return;
         setHomes(h);
-        setWork({ messages, tasks });
+        setWork({ messages, tasks, interviews });
       })
       .catch(() => !cancelled && setHomes([]));
     return () => {
@@ -113,7 +119,7 @@ export function Calendar({ data, actorId, reloadKey, onOpen }: { data: TaOsData;
   const linked = useMemo(() => (events && homes ? events.map((e) => linkEvent(e, homes)) : []), [events, homes]);
   const dueItems = useMemo(() => {
     if (!homes) return [];
-    const lists = workLists({ homes, messages: work.messages, tasks: work.tasks, viewerId: actorId, now });
+    const lists = workLists({ homes, messages: work.messages, tasks: work.tasks, viewerId: actorId, now, interviews: work.interviews });
     return [...lists.overdue, ...lists.today, ...lists.upcoming].filter((i) => i.dueAt && (i.kind === 'mine' || i.kind === 'scorecard'));
   }, [homes, work, actorId, now]);
   const interviews = linked.filter((e) => e.interview).length;
@@ -223,7 +229,7 @@ function DueCard({ item, onOpen }: { item: WorkItem; onOpen: (target: WorkTarget
   const styles = useStyles();
   return (
     <button type="button" className={styles.due} onClick={() => onOpen(item.open)}>
-      <Caption1 className={styles.muted}>{item.kind === 'scorecard' ? 'Scorecard due' : 'Task due'}</Caption1>
+      <Caption1 className={styles.muted}>{item.id.startsWith('interview:') ? 'Interview' : item.kind === 'scorecard' ? 'Scorecard due' : 'Task due'}</Caption1>
       <Text size={200} weight="semibold">
         {item.title}
       </Text>

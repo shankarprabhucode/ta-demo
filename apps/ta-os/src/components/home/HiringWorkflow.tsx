@@ -1,7 +1,7 @@
 import { Button, Caption1, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { Checkmark16Filled } from '@fluentui/react-icons';
 import type { AiAction } from '../../data/types';
-import type { StepState, StepTab, WorkflowStep } from '../../domain/workflow';
+import type { Stage, StepState, StepTab, WorkflowStep } from '../../domain/workflow';
 import { Chip, QueueChip } from '../ui/Chip';
 import { C } from '../ui/colors';
 
@@ -49,7 +49,21 @@ const useStyles = makeStyles({
   blocked: { color: '#767676' },
   chips: { display: 'flex', flexWrap: 'wrap', gap: '4px' },
   action: { paddingTop: '2px' },
+  stage: {
+    display: 'flex',
+    alignItems: 'baseline',
+    gap: tokens.spacingHorizontalS,
+    padding: '16px 0 6px',
+    borderTop: `1px solid ${C.divider}`,
+    ':first-child': { borderTop: 'none', paddingTop: 0 },
+  },
+  firstInStage: { borderTop: 'none', paddingTop: '6px' },
+  stageName: { fontSize: '12px', fontWeight: tokens.fontWeightSemibold, letterSpacing: '0.04em', textTransform: 'uppercase', color: C.muted },
 });
+
+const STAGE_NOTE: Partial<Record<Stage, string>> = {
+  'Define the role': 'One process: locking the criteria builds the interview kit, then the JD rewrite.',
+};
 
 const STATE: Record<StepState, { chip: 'met' | 'partly' | 'stage' | 'neutral'; text: string }> = {
   done: { chip: 'met', text: 'Done' },
@@ -59,8 +73,8 @@ const STATE: Record<StepState, { chip: 'met' | 'partly' | 'stage' | 'neutral'; t
 };
 
 /**
- * The hiring workflow as a numbered checklist, in the order a recruiter walks it: each step says where it stands and
- * offers the one thing to do next. AI drafts; nothing goes live without the human decision.
+ * The hiring workflow as a checklist in stages, in the order a recruiter walks it, numbered within each stage: each step
+ * says where it stands and offers the one thing to do next. AI drafts; nothing goes live without the human decision.
  */
 export function HiringWorkflow({
   steps,
@@ -81,8 +95,21 @@ export function HiringWorkflow({
     <ol className={styles.list} aria-label="Hiring workflow">
       {steps.map((s, i) => {
         const runningHere = s.action?.kind === 'ai' && running === s.action.action;
-        return (
-          <li key={s.tab} className={styles.row} aria-label={s.title}>
+        const opens = i === 0 || steps[i - 1]!.stage !== s.stage;
+        const inStage = steps.filter((x) => x.stage === s.stage);
+        const n = inStage.indexOf(s) + 1;
+        return [
+          opens && (
+            <li key={`stage-${s.stage}`} className={styles.stage} aria-label={s.stage}>
+              <span className={styles.stageName}>{s.stage}</span>
+              <Caption1 className={styles.muted}>
+                {inStage.length > 1 ? `${inStage.filter((x) => x.state === 'done').length} of ${inStage.length} done` : ''}
+                {inStage.length > 1 && STAGE_NOTE[s.stage] ? ' · ' : ''}
+                {STAGE_NOTE[s.stage] ?? ''}
+              </Caption1>
+            </li>
+          ),
+          <li key={s.tab} className={mergeClasses(styles.row, opens && styles.firstInStage)} aria-label={s.title}>
             <span
               className={mergeClasses(
                 styles.badge,
@@ -92,7 +119,7 @@ export function HiringWorkflow({
               )}
               aria-hidden
             >
-              {s.state === 'done' ? <Checkmark16Filled /> : i + 1}
+              {s.state === 'done' ? <Checkmark16Filled /> : n}
             </span>
             <div className={styles.text}>
               <div className={styles.head}>
@@ -131,8 +158,8 @@ export function HiringWorkflow({
                 </Button>
               )}
             </div>
-          </li>
-        );
+          </li>,
+        ];
       })}
     </ol>
   );

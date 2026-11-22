@@ -80,7 +80,7 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource {
+export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, InterviewDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource {
   currentUserId(): Promise<string | null>;
   /** The signed-in person's display name, for "Viewing as". */
   userName(userId: string): Promise<string | null>;
@@ -98,6 +98,12 @@ export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDat
   addExistingCandidate(requisitionId: string, candidateId: string): Promise<string>;
   /** A newer resume for an application: read and redacted again; matching re-screens it. */
   uploadResume(requisitionId: string, applicationId: string, file: File): Promise<void>;
+  /** The newest resume on an application: its redacted text, which is what every prompt reads, and the original's name. */
+  loadResume(applicationId: string): Promise<ResumeView | null>;
+  /** The original resume file, with personal data: the app logs the view (logResumeView) before it shows it. */
+  downloadResumeFile(resumeId: string): Promise<Uint8Array | null>;
+  /** An Access row in the Activity log: who opened this application's original resume, and when. */
+  logResumeView(requisitionId: string, applicationId: string, actorId: string | null): Promise<void>;
   /** Undoes a mistaken add: only an Unscreened application with no scorecard and no outcome; refuses otherwise. */
   removeApplication(applicationId: string): Promise<void>;
   /** The recruiter who owns a candidate on this requisition; null clears it. Not a status or queue, so the app writes it. */
@@ -118,6 +124,16 @@ export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDat
   removeTeamMember(memberId: string): Promise<void>;
   /** Makes a hiring team member the primary hiring manager or recruiter; the previous primary joins the team in their place. */
   makePrimary(requisitionId: string, memberId: string): Promise<void>;
+}
+
+export interface ResumeView {
+  id: string;
+  /** The original file's name; null when the resume has no file. */
+  fileName: string | null;
+  /** Personal data replaced by placeholders; null until it is read and redacted. */
+  redactedText: string | null;
+  parseStatus: 'Pending' | 'Parsed' | 'Failed' | null;
+  createdAt: string | null;
 }
 
 /**
@@ -144,7 +160,7 @@ export type RequisitionStatus = (typeof STATUSES)[number];
 export const AI_ACTIONS = ['Extract criteria', 'Optimize JD', 'Build market brief', 'Run matching', 'Build interview kit', 'Fetch market data'] as const;
 export type AiAction = (typeof AI_ACTIONS)[number];
 
-export const LOG_KINDS = ['Transition', 'Decision', 'Outcome', 'Reminder', 'Error'] as const;
+export const LOG_KINDS = ['Transition', 'Decision', 'Outcome', 'Reminder', 'Error', 'Access'] as const;
 export type LogKind = (typeof LOG_KINDS)[number];
 
 export interface RequisitionDetail {
@@ -213,6 +229,8 @@ export interface HomeData {
   scorecards: { submitted: number; pending: number; oldestPendingAt?: string | null };
   /** Every scorecard on the requisition: who, for whom, on which kit version, due when. Never its ratings. */
   cards: ScorecardSummary[];
+  /** Every interview on the requisition (ADR 0011), for who still owes feedback. Its rating is not used here. */
+  interviews?: InterviewRow[];
   /** Display names of the users the page mentions, by system user id. */
   users: Record<string, string>;
   /** People on the requisition besides its primary hiring manager and recruiter (ADR 0006). */
@@ -245,7 +263,7 @@ export interface RunState {
   rowVersion: string | null;
 }
 
-export type RequisitionAction = 'AllScorecardsIn' | 'CloseRequisition';
+export type RequisitionAction = 'AllScorecardsIn' | 'AllFeedbackIn' | 'CloseRequisition';
 
 export interface HomeDataSource {
   loadHome(requisitionId: string): Promise<HomeData>;
@@ -436,6 +454,8 @@ export interface KitQuestionRow {
   gapReason: string | null;
   ordinal: number;
   rubric: Rubric;
+  /** The interview level it is asked at (ADR 0011); null: every level. */
+  levelId: string | null;
   rowVersion: string | null;
 }
 
@@ -448,6 +468,8 @@ export interface KitContent {
 export interface KitQuestionEdit {
   text: string;
   rubric: Rubric;
+  /** The interview level; null: every level. Left out: unchanged. */
+  levelId?: string | null;
 }
 
 export type KitDecision = 'Publish' | 'RequestChanges';
@@ -471,6 +493,80 @@ export interface KitDataSource {
   deleteKitQuestion(questionId: string): Promise<void>;
   /** Runs the "TA - App kit decision" flow: the Teams kit card's publish and request-changes steps. */
   decideKit(request: KitDecisionRequest): Promise<{ result: string; message: string }>;
+}
+
+// Interview levels and interviews (ADR 0011)
+
+export interface InterviewLevel {
+  id: string;
+  name: string;
+  ordinal: number;
+  lengthMinutes: number | null;
+  focus: string | null;
+}
+
+export interface InterviewLevelInput {
+  name: string;
+  lengthMinutes: number | null;
+  focus: string | null;
+}
+
+export const INTERVIEW_STATUSES = ['Scheduled', 'Feedback submitted', 'Cancelled'] as const;
+export type InterviewStatus = (typeof INTERVIEW_STATUSES)[number];
+
+/** One interview: an application at one level, with one interviewer and a date. Its rating is the interviewer's alone. */
+export interface InterviewRow {
+  id: string;
+  requisitionId: string;
+  applicationId: string;
+  levelId: string;
+  interviewerId: string | null;
+  scheduledAt: string | null;
+  status: InterviewStatus | null;
+  kitId: string | null;
+  rating: Rating | null;
+  feedback: string | null;
+  submittedAt: string | null;
+  rowVersion: string | null;
+}
+
+/** An interview on the interviewer's own lists (My day, Tasks, Calendar), across requisitions. */
+export interface MyInterviewRow extends InterviewRow {
+  requisitionCode: string;
+  roleTitle: string;
+  candidateCode: string;
+  level: string;
+}
+
+export interface NewInterview {
+  requisitionId: string;
+  applicationId: string;
+  levelId: string;
+  interviewerId: string;
+  scheduledAt: string;
+  kitId: string;
+  actorId: string | null;
+}
+
+export interface InterviewDataSource {
+  listLevels(requisitionId: string): Promise<InterviewLevel[]>;
+  addLevel(requisitionId: string, input: InterviewLevelInput): Promise<void>;
+  updateLevel(levelId: string, input: InterviewLevelInput): Promise<void>;
+  /** The levels in their new order (ordinal 1, 2, …). */
+  reorderLevels(levelIds: string[]): Promise<void>;
+  /** Refuses a level that has interviews. */
+  deleteLevel(levelId: string): Promise<void>;
+  listInterviews(requisitionId: string): Promise<InterviewRow[]>;
+  /** The person's interviews on every open requisition. */
+  listMyInterviews(userId: string): Promise<MyInterviewRow[]>;
+  /** Creates the interview, then ta_Transition Schedule; a refused one is removed again. No invitation is sent. */
+  scheduleInterview(input: NewInterview): Promise<void>;
+  /** A new interviewer or date for a scheduled interview: not a status, so the app writes it. */
+  rescheduleInterview(interviewId: string, change: { interviewerId: string; scheduledAt: string }): Promise<void>;
+  /** ta_Transition Cancel, with the reason. */
+  cancelInterview(interviewId: string, actorId: string | null, reason: string): Promise<void>;
+  /** The interviewer's rating and feedback, then ta_Transition SubmitFeedback, which checks both. */
+  submitFeedback(interviewId: string, feedback: { rating: Rating; feedback: string }, actorId: string | null): Promise<void>;
 }
 
 // Scorecard entry

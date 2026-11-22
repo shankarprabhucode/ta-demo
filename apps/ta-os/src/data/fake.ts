@@ -8,6 +8,8 @@ import type {
   BoardData,
   CriteriaVersionRow,
   CriterionDetail,
+  InterviewLevel,
+  InterviewRow,
   KitQuestionRow,
   KitVersionRow,
   OutcomeRow,
@@ -191,6 +193,7 @@ export function createFakeData(): TaOsData {
       pending: scorecards.filter((c) => !c.submitted).length,
     },
     cards: scorecards.map((c) => ({ id: c.id, applicationId: c.applicationId, interviewerId: c.interviewerId, submitted: c.submitted, dueAt: c.dueAt, kitVersion: 1 })),
+    interviews: structuredClone(interviews),
     users: people,
     team: structuredClone(team),
   });
@@ -248,6 +251,24 @@ export function createFakeData(): TaOsData {
     { id: 'kit2', version: 2, status: 'Proposed', criteriaVersionId: 'cv1', publishedBy: null, publishedAt: null, promptVersion: 'TA Interview kit v1', model: 'gpt-4.1', rowVersion: '1' },
     { id: 'kit1', version: 1, status: 'Published', criteriaVersionId: 'cv1', publishedBy: 'HR Manager 1 (synthetic)', publishedAt: '2026-11-04T10:00:00Z', promptVersion: 'TA Interview kit v1', model: 'gpt-4.1', rowVersion: '1' },
   ];
+  // REQ-0001's interview plan (ADR 0011): two levels; C-0005 had L1 with feedback, L2 is scheduled with Panel 2.
+  const levels: InterviewLevel[] = [
+    { id: 'lv1', name: 'L1 Technical', ordinal: 1, lengthMinutes: 60, focus: 'Kubernetes and Terraform in depth' },
+    { id: 'lv2', name: 'L2 Hiring manager', ordinal: 2, lengthMinutes: 45, focus: 'Team fit and the role' },
+  ];
+  const inDays = (days: number, hour: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    d.setHours(hour, 0, 0, 0);
+    return d.toISOString();
+  };
+  const interviews: InterviewRow[] = [
+    {
+      id: 'iv1', requisitionId: 'r1', applicationId: 'c5', levelId: 'lv1', interviewerId: 'p1', scheduledAt: inDays(-2, 10), status: 'Feedback submitted', kitId: 'kit2',
+      rating: '3 Meets', feedback: 'Walked through a cluster upgrade they led; clear on rollback.', submittedAt: inDays(-2, 12), rowVersion: '2',
+    },
+    { id: 'iv2', requisitionId: 'r1', applicationId: 'c5', levelId: 'lv2', interviewerId: 'p2', scheduledAt: inDays(0, 15), status: 'Scheduled', kitId: 'kit2', rating: null, feedback: null, submittedAt: null, rowVersion: '1' },
+  ];
   const rubric = (topic: string) => ({
     belowBar: `Cannot describe hands-on ${topic} work.`,
     partlyMeets: `Describes ${topic} work led by others.`,
@@ -255,9 +276,9 @@ export function createFakeData(): TaOsData {
     exceeds: `Explains trade-offs and what they would change in ${topic}.`,
   });
   const kitQuestions: KitQuestionRow[] = [
-    { id: 'kq1', kind: 'Question', text: 'Tell me about a production Kubernetes incident you handled.', criterionId: 'k1', applicationId: null, gapReason: null, ordinal: 1, rubric: rubric('Kubernetes'), rowVersion: '1' },
-    { id: 'kq2', kind: 'Question', text: 'How do you structure Terraform for several environments?', criterionId: 'k2', applicationId: null, gapReason: null, ordinal: 2, rubric: rubric('Terraform'), rowVersion: '1' },
-    { id: 'kp1', kind: 'Probe', text: 'Which Terraform modules did you write yourself?', criterionId: 'k2', applicationId: 'c5', gapReason: 'Partly met: mentions Terraform without scope', ordinal: 3, rubric: rubric('Terraform'), rowVersion: '1' },
+    { id: 'kq1', kind: 'Question', text: 'Tell me about a production Kubernetes incident you handled.', criterionId: 'k1', applicationId: null, gapReason: null, ordinal: 1, rubric: rubric('Kubernetes'), levelId: 'lv1', rowVersion: '1' },
+    { id: 'kq2', kind: 'Question', text: 'How do you structure Terraform for several environments?', criterionId: 'k2', applicationId: null, gapReason: null, ordinal: 2, rubric: rubric('Terraform'), levelId: null, rowVersion: '1' },
+    { id: 'kp1', kind: 'Probe', text: 'Which Terraform modules did you write yourself?', criterionId: 'k2', applicationId: 'c5', gapReason: 'Partly met: mentions Terraform without scope', ordinal: 3, rubric: rubric('Terraform'), levelId: null, rowVersion: '1' },
   ];
 
   const briefs: BriefVersionRow[] = [
@@ -489,10 +510,63 @@ export function createFakeData(): TaOsData {
       Object.assign(q, edit, { rowVersion: String(Number(q.rowVersion ?? '0') + 1) });
     },
     createKitQuestion: async (_req, _kit, criterionId, ordinal, edit) => {
-      kitQuestions.push({ id: `kq${kitQuestions.length + 100}`, kind: 'Question', criterionId, applicationId: null, gapReason: null, ordinal, ...edit, rowVersion: '1' });
+      kitQuestions.push({ id: `kq${kitQuestions.length + 100}`, kind: 'Question', criterionId, applicationId: null, gapReason: null, ordinal, ...edit, levelId: edit.levelId ?? null, rowVersion: '1' });
     },
     deleteKitQuestion: async (id) => {
       kitQuestions.splice(kitQuestions.findIndex((q) => q.id === id), 1);
+    },
+    listLevels: async () => structuredClone([...levels].sort((a, b) => a.ordinal - b.ordinal)),
+    addLevel: async (_id, input) => {
+      if (levels.some((l) => l.name.toLowerCase() === input.name.trim().toLowerCase())) throw new Error(`There is already a level called ${input.name.trim()}.`);
+      levels.push({ id: `lv${levels.length + 10}`, ordinal: Math.max(0, ...levels.map((l) => l.ordinal)) + 1, ...input, name: input.name.trim() });
+    },
+    updateLevel: async (id, input) => {
+      Object.assign(levels.find((l) => l.id === id)!, { ...input, name: input.name.trim() });
+    },
+    reorderLevels: async (ids) => {
+      ids.forEach((id, i) => Object.assign(levels.find((l) => l.id === id)!, { ordinal: i + 1 }));
+    },
+    deleteLevel: async (id) => {
+      if (interviews.some((v) => v.levelId === id)) throw new Error('This level has interviews. Cancel them first; a level with interviews stays.');
+      levels.splice(levels.findIndex((l) => l.id === id), 1);
+    },
+    listInterviews: async () => structuredClone(interviews),
+    listMyInterviews: async (userId) =>
+      interviews
+        .filter((v) => v.interviewerId === userId)
+        .map((v) => ({
+          ...structuredClone(v),
+          requisitionCode: 'REQ-0001',
+          roleTitle: detail.name,
+          candidateCode: board.applications.find((c) => c.id === v.applicationId)?.code ?? '',
+          level: levels.find((l) => l.id === v.levelId)?.name ?? '',
+        })),
+    scheduleInterview: async (input) => {
+      const app = board.applications.find((c) => c.id === input.applicationId);
+      if (app?.queue !== 'Interview') throw new Error(`Only a candidate in the Interview queue can be scheduled; this one is in ${app?.queue ?? 'Unscreened'}.`);
+      interviews.push({
+        id: `iv${interviews.length + 10}`, requisitionId: input.requisitionId, applicationId: input.applicationId, levelId: input.levelId, interviewerId: input.interviewerId,
+        scheduledAt: input.scheduledAt, status: 'Scheduled', kitId: input.kitId, rating: null, feedback: null, submittedAt: null, rowVersion: '1',
+      });
+      log.push({ ...entry(`l${log.length + 1}`, 'Transition', 'Schedule', null, 'Scheduled', input.actorId, 'App', new Date().toISOString()), applicationId: input.applicationId, artifact: 'Interview' });
+    },
+    rescheduleInterview: async (id, change) => {
+      const v = interviews.find((x) => x.id === id)!;
+      if (v.status !== 'Scheduled') throw new Error('Only a scheduled interview can be moved.');
+      Object.assign(v, change);
+    },
+    cancelInterview: async (id, actorId, reason) => {
+      const v = interviews.find((x) => x.id === id)!;
+      if (v.status !== 'Scheduled') throw new Error(`Cancel is not allowed from '${v.status}' on Interview.`);
+      v.status = 'Cancelled';
+      log.push({ ...entry(`l${log.length + 1}`, 'Transition', 'Cancel', 'Scheduled', 'Cancelled', actorId, 'App', new Date().toISOString()), applicationId: v.applicationId, artifact: 'Interview', comment: reason });
+    },
+    submitFeedback: async (id, fb, actorId) => {
+      const v = interviews.find((x) => x.id === id)!;
+      if (v.status !== 'Scheduled') throw new Error(`SubmitFeedback is not allowed from '${v.status}' on Interview.`);
+      if (!fb.feedback.trim()) throw new Error('Write the feedback before submitting: what you heard that supports the rating.');
+      Object.assign(v, { rating: fb.rating, feedback: fb.feedback.trim(), status: 'Feedback submitted', submittedAt: new Date().toISOString() });
+      log.push({ ...entry(`l${log.length + 1}`, 'Transition', 'SubmitFeedback', 'Scheduled', 'Feedback submitted', actorId, 'App', new Date().toISOString()), applicationId: v.applicationId, artifact: 'Interview' });
     },
     decideKit: async (req) => {
       const k = kits.find((x) => x.id === req.interviewKitId);
@@ -600,6 +674,17 @@ export function createFakeData(): TaOsData {
       jds.unshift({ id: `jd${version}x`, version, kind: 'Original', status: 'Draft', basedOnId: null, text, changeSummary: null, approvedBy: null, approvedAt: null, promptVersion: null, model: null, rowVersion: '1', fileName });
     },
     uploadResume: async () => undefined,
+    loadResume: async (applicationId) => ({
+      id: `res-${applicationId}`,
+      fileName: null,
+      redactedText: `[NAME]\n[EMAIL] · [PHONE] · [CITY]\n\nSummary\nCloud engineer with 6 years on Azure: landing zones, AKS and Terraform.\n\nExperience\nSenior cloud engineer, [EMPLOYER], 2021 to now\n- Built the Azure landing zone for 40 subscriptions with Terraform and policy as code.\n- Ran AKS clusters for 30 services; cut deployment time from a day to an hour with GitHub Actions.`,
+      parseStatus: 'Parsed',
+      createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    }),
+    downloadResumeFile: async () => null,
+    logResumeView: async (_id, applicationId, actorId) => {
+      log.push({ ...entry(`l${log.length + 1}`, 'Access', 'ViewOriginalResume', null, null, actorId, 'App', new Date().toISOString()), applicationId });
+    },
     addTeamMember: async (id, userId, role) => {
       const name = (people as Record<string, string>)[userId] ?? 'Someone';
       if (id === 'r1' && ((role === 'Hiring manager' && detail.hiringManagerId === userId) || (role === 'Recruiter' && detail.recruiterId === userId)))

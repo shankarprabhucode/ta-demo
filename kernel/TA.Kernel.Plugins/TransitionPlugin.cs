@@ -7,7 +7,7 @@ using Microsoft.Xrm.Sdk.Query;
 namespace TA.Kernel.Plugins;
 
 /// <summary>
-/// Custom API ta_Transition. Inputs: Scope ("Requisition" | "Application" | "VideoInterview"), TargetId, Action, To (Triage and Advance),
+/// Custom API ta_Transition. Inputs: Scope ("Requisition" | "Application" | "VideoInterview" | "Interview"), TargetId, Action, To (Triage and Advance),
 /// ActorId (empty for flows), Source ("App" | "Card" | "Flow" | "Kernel"), Comment, CorrelationId.
 /// Action "Advance" walks a requisition forward to To through the allowed rules, one log row per step.
 /// Outputs: From, To, LogId (the last log row; empty when nothing changed).
@@ -64,6 +64,11 @@ public sealed class TransitionPlugin : IPlugin
             {
                 Transitions.CheckLock(IsLocked(LatestCriteriaVersion(service, targetId)));
             }
+
+            if (scope == Scope.Requisition && action == "AllFeedbackIn" && !Transitions.AllFeedbackIn(InterviewStatuses(service, targetId)))
+            {
+                throw new TransitionNotAllowedException("Some interviews are still waiting for feedback: submit or cancel each one first.");
+            }
         }
         catch (TransitionNotAllowedException ex)
         {
@@ -71,6 +76,15 @@ public sealed class TransitionPlugin : IPlugin
         }
 
         var outcome = Apply(service, scope, targetId, action, requestedTo, actorId, source, comment, correlationId);
+
+        if (scope == Scope.Application && outcome.RequisitionId is Guid requisitionId)
+        {
+            var status = service.Retrieve("ta_requisition", requisitionId, new ColumnSet("ta_status")).GetAttributeValue<OptionSetValue>("ta_status");
+            if (status is not null && Transitions.StartsInterviews(action, Choices.Label(Choices.RequisitionStatus, status.Value)))
+            {
+                Apply(service, Scope.Requisition, requisitionId, "StartInterviews", null, actorId, source, "The first candidate was moved to Interview.", correlationId);
+            }
+        }
 
         context.OutputParameters["From"] = outcome.From;
         context.OutputParameters["To"] = outcome.To;
@@ -178,6 +192,12 @@ public sealed class TransitionPlugin : IPlugin
                 choice = Choices.Queue;
                 columns = new ColumnSet(column, "ta_requisition", "ta_correlationid");
                 break;
+            case Scope.Interview:
+                table = "ta_interview";
+                column = "ta_interviewstatus";
+                choice = Choices.InterviewStatus;
+                columns = new ColumnSet(column, "ta_requisition", "ta_application", "ta_overallrating", "ta_feedback", "ta_correlationid");
+                break;
             default:
                 table = "ta_videointerview";
                 column = "ta_videointerviewstatus";
@@ -193,7 +213,7 @@ public sealed class TransitionPlugin : IPlugin
         var applicationId = scope switch
         {
             Scope.Application => targetId,
-            Scope.VideoInterview => row.GetAttributeValue<EntityReference>("ta_application")?.Id,
+            Scope.VideoInterview or Scope.Interview => row.GetAttributeValue<EntityReference>("ta_application")?.Id,
             _ => (Guid?)null,
         };
 
@@ -204,6 +224,16 @@ public sealed class TransitionPlugin : IPlugin
             if (scope == Scope.VideoInterview && action == "Invite")
             {
                 CheckInvite(service, requisitionId, applicationId);
+            }
+
+            if (scope == Scope.Interview && action == "Schedule")
+            {
+                CheckSchedule(service, requisitionId, applicationId);
+            }
+
+            if (scope == Scope.Interview && action == "SubmitFeedback")
+            {
+                Transitions.CheckFeedback(row.GetAttributeValue<OptionSetValue>("ta_overallrating") is not null, row.GetAttributeValue<string>("ta_feedback"));
             }
         }
         catch (TransitionNotAllowedException ex)
@@ -232,6 +262,11 @@ public sealed class TransitionPlugin : IPlugin
             }
         }
 
+        if (scope == Scope.Interview && to == Transitions.InterviewStatus.FeedbackSubmitted)
+        {
+            update["ta_submittedat"] = DateTime.UtcNow;
+        }
+
         service.Update(update);
 
         var logId = Log.Write(
@@ -246,10 +281,10 @@ public sealed class TransitionPlugin : IPlugin
             source,
             comment,
             correlationId ?? row.GetAttributeValue<string>("ta_correlationid"),
-            scope == Scope.VideoInterview ? "Video interview" : null,
-            scope == Scope.VideoInterview ? targetId : (Guid?)null);
+            scope == Scope.VideoInterview ? "Video interview" : scope == Scope.Interview ? "Interview" : null,
+            scope == Scope.VideoInterview || scope == Scope.Interview ? targetId : (Guid?)null);
 
-        return new Outcome(from, to, logId);
+        return new Outcome(from, to, logId, requisitionId);
     }
 
     /// <summary>Invite needs the application shortlisted (Interview queue) on an interviewing requisition.</summary>
@@ -267,6 +302,33 @@ public sealed class TransitionPlugin : IPlugin
             status is null ? string.Empty : Choices.Label(Choices.RequisitionStatus, status.Value));
     }
 
+    /// <summary>Schedule needs the application shortlisted (Interview queue) on an interviewing requisition.</summary>
+    private static void CheckSchedule(IOrganizationService service, Guid requisitionId, Guid? applicationId)
+    {
+        if (applicationId is null)
+        {
+            throw new TransitionNotAllowedException("An interview needs its application before it can be scheduled.");
+        }
+
+        var queue = service.Retrieve("ta_application", applicationId.Value, new ColumnSet("ta_queue")).GetAttributeValue<OptionSetValue>("ta_queue");
+        var status = service.Retrieve("ta_requisition", requisitionId, new ColumnSet("ta_status")).GetAttributeValue<OptionSetValue>("ta_status");
+        Transitions.CheckSchedule(
+            queue is null ? string.Empty : Choices.Label(Choices.Queue, queue.Value),
+            status is null ? string.Empty : Choices.Label(Choices.RequisitionStatus, status.Value));
+    }
+
+    /// <summary>The status of every active interview on a requisition, for AllFeedbackIn.</summary>
+    private static IEnumerable<string> InterviewStatuses(IOrganizationService service, Guid requisitionId)
+    {
+        var query = new QueryExpression("ta_interview") { ColumnSet = new ColumnSet("ta_interviewstatus") };
+        query.Criteria.AddCondition("ta_requisition", ConditionOperator.Equal, requisitionId);
+        query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+        return service.RetrieveMultiple(query).Entities
+            .Select(e => e.GetAttributeValue<OptionSetValue>("ta_interviewstatus"))
+            .Select(v => v is null ? string.Empty : Choices.Label(Choices.InterviewStatus, v.Value))
+            .ToList();
+    }
+
     private static string? Optional(IPluginExecutionContext context, string name)
     {
         return context.InputParameters.Contains(name) && context.InputParameters[name] is string s && s.Length > 0 ? s : null;
@@ -275,11 +337,12 @@ public sealed class TransitionPlugin : IPlugin
     /// <summary>Result of a transition. A plain class: net462 has no System.ValueTuple and the sandbox loads no extra assemblies.</summary>
     internal sealed class Outcome
     {
-        public Outcome(string from, string to, Guid? logId)
+        public Outcome(string from, string to, Guid? logId, Guid? requisitionId = null)
         {
             From = from;
             To = to;
             LogId = logId;
+            RequisitionId = requisitionId;
         }
 
         public string From { get; }
@@ -287,5 +350,8 @@ public sealed class TransitionPlugin : IPlugin
         public string To { get; }
 
         public Guid? LogId { get; }
+
+        /// <summary>The requisition the row belongs to.</summary>
+        public Guid? RequisitionId { get; }
     }
 }

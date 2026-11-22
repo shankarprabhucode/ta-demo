@@ -13,7 +13,7 @@
 | Criteria locked | ReopenCriteria | Criteria review | App button; creates a new Criteria version copied from the locked one |
 | Criteria locked | StartScreening | Screening | App button |
 | Screening | ReopenCriteria | Criteria review | App button; candidates are re-screened on the next lock |
-| Screening | StartInterviews | Interviewing | App button; builds the kit |
+| Screening | StartInterviews | Interviewing | `ta_Transition`, when a person moves the first candidate to Interview (`Transitions.StartsInterviews`); logged with that person as actor |
 | Interviewing | AllScorecardsIn | Decision pending | A person, from the Home button in the code app once every scorecard is submitted (not raised automatically: Decision pending stops AI work and new kits) |
 | Decision pending | CloseRequisition | Closed | App button (Home in the code app) |
 
@@ -21,7 +21,7 @@
 
 In the POC the requisition moves forward when a person clicks a button, not from app buttons per transition. The
 requisition flows call `ta_Transition` with action `Advance` and a target: Criteria review (Extract criteria),
-Screening (Run matching) or Interviewing (Build interview kit). The kernel (`Transitions.AdvancePath`) applies the
+Screening (Run matching) or Criteria locked (Build interview kit, which runs straight after the lock). The kernel (`Transitions.AdvancePath`) applies the
 forward rules above in order, one log row each, and does nothing if the requisition is already at or past the target,
 with one exception: Extract criteria on a Criteria locked or Screening requisition is ReopenCriteria (a person asked
 for new criteria). Decision pending and Closed refuse all AI work. Criteria locked (the card's Lock), Screening and
@@ -81,3 +81,16 @@ Only must-have criteria count. The Needs review conditions are checked first, th
 | Parse failed, no evidence items, or a must-have quote failed verification | Needs review |
 
 Quote verification: the quote must appear verbatim in the redacted text after whitespace normalisation. A failed quote sets `Quote verified = No` and `Verdict = Unclear`, whatever the model said.
+
+## Interview (ADR 0011)
+
+| From | Action | To | Raised by |
+|---|---|---|---|
+| (no status) | Schedule | Scheduled | The recruiter in the app; needs the application in Interview and the requisition Interviewing (`Transitions.CheckSchedule`) |
+| Scheduled | SubmitFeedback | Feedback submitted | The interviewer (app or card); needs an overall rating and feedback (`Transitions.CheckFeedback`) |
+| Scheduled | Cancel | Cancelled | The recruiter in the app, with a reason |
+
+A requisition moves from Interviewing to Decision pending with **AllFeedbackIn**, pressed by a person once every
+interview that was not cancelled has its feedback (`Transitions.AllFeedbackIn`, checked by `ta_Transition`).
+AllScorecardsIn stays for requisitions that still use scorecards.
+

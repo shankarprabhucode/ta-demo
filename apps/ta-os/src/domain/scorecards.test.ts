@@ -22,6 +22,7 @@ const question = (over: Partial<KitQuestionRow>): KitQuestionRow => ({
   gapReason: null,
   ordinal: 1,
   rubric,
+  levelId: null,
   rowVersion: '1',
   ...over,
 });

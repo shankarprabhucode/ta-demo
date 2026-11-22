@@ -1,4 +1,5 @@
 import {
+  Badge,
   Body1,
   Button,
   Caption1,
@@ -10,6 +11,7 @@ import {
   DialogSurface,
   DialogTitle,
   Field,
+  Select,
   Text,
   Textarea,
   makeStyles,
@@ -62,6 +64,7 @@ export function QuestionCard({
   question,
   label,
   note,
+  level,
   editable,
   onEdit,
   onDelete,
@@ -69,6 +72,8 @@ export function QuestionCard({
   question: KitQuestionRow;
   label: string;
   note?: string | null;
+  /** The interview level it is asked at; null: every level. Undefined hides the chip (no levels planned). */
+  level?: string | null;
   editable: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -88,6 +93,13 @@ export function QuestionCard({
         )}
       </div>
       {note && <Caption1 className={styles.muted}>{note}</Caption1>}
+      {level !== undefined && (
+        <div>
+          <Badge appearance="outline" color={level ? 'brand' : 'informative'} size="small">
+            {level ?? 'Every level'}
+          </Badge>
+        </div>
+      )}
       <div>
         <Button size="small" appearance="transparent" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? 'Hide rubric' : 'Show rubric · 4 levels'}
@@ -110,6 +122,7 @@ export function QuestionCard({
 export function KitEditDialog({
   question,
   criterion,
+  levels,
   busy,
   error,
   onSave,
@@ -118,6 +131,8 @@ export function KitEditDialog({
   /** Null adds a question on `criterion`. */
   question: KitQuestionRow | null;
   criterion?: string;
+  /** The requisition's interview levels, to pick the one the question is asked at. */
+  levels: { id: string; name: string }[];
   busy: boolean;
   error: string | null;
   onSave: (edit: KitQuestionEdit) => void;
@@ -125,7 +140,9 @@ export function KitEditDialog({
 }) {
   const styles = useStyles();
   const [edit, setEdit] = useState<KitQuestionEdit>(
-    question ? { text: question.text, rubric: { ...question.rubric } } : { text: '', rubric: { belowBar: '', partlyMeets: '', meets: '', exceeds: '' } },
+    question
+      ? { text: question.text, rubric: { ...question.rubric }, levelId: question.levelId }
+      : { text: '', rubric: { belowBar: '', partlyMeets: '', meets: '', exceeds: '' }, levelId: null },
   );
   const [empty, setEmpty] = useState(false);
   return (
@@ -147,6 +164,18 @@ export function KitEditDialog({
                 }}
               />
             </Field>
+            {levels.length > 0 && question?.kind !== 'Probe' && (
+              <Field label="Asked at" hint="The interview level this question belongs to.">
+                <Select value={edit.levelId ?? ''} onChange={(_, d) => setEdit({ ...edit, levelId: d.value || null })}>
+                  <option value="">Every level</option>
+                  {levels.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             {LEVELS.map((l) => (
               <Field key={l.key} label={l.label}>
                 <Textarea

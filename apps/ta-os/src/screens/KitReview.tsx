@@ -28,7 +28,8 @@ import { usePage } from '../components/page/styles';
 import { StatusBanner } from '../components/ui/Parts';
 import { KitDecisionDialog, KitEditDialog, QuestionCard } from '../components/kit/KitParts';
 import { StartAiStep } from '../components/page/StartAiStep';
-import type { KitContent, KitDecision, KitQuestionEdit, KitQuestionRow, KitVersionRow, TaOsData, HomeData } from '../data/types';
+import type { InterviewLevel, InterviewRow, KitContent, KitDecision, KitQuestionEdit, KitQuestionRow, KitVersionRow, TaOsData, HomeData } from '../data/types';
+import { LevelsPanel } from '../components/kit/LevelsPanel';
 import { addKitQuestion, canDecideKit, canEditKit, decideKit, probeGroups, questionGroups, removeKitQuestion, saveKitQuestion } from '../domain/kit';
 
 const useStyles = makeStyles({
@@ -69,9 +70,19 @@ export function KitReview({
   const [loads, setLoads] = useState(0);
   const reload = useCallback(() => setLoads((n) => n + 1), []);
   const [cards, setCards] = useState<HomeData['cards']>([]);
+  const [levels, setLevels] = useState<InterviewLevel[]>([]);
+  const [interviews, setInterviews] = useState<InterviewRow[]>([]);
 
   useEffect(() => {
     let cancelled = false;
+    // The interview levels are the requisition's, not a kit version's: planned and edited on any version.
+    Promise.all([data.listLevels(requisitionId), data.listInterviews(requisitionId)])
+      .then(([l, v]) => {
+        if (cancelled) return;
+        setLevels(l);
+        setInterviews(v);
+      })
+      .catch((e: unknown) => !cancelled && setMessage({ intent: 'error', text: errorText(e) }));
     // Scorecards still pending on an older kit, for the version warning.
     data
       .loadHome(requisitionId)
@@ -117,9 +128,10 @@ export function KitReview({
             requisitionId={requisitionId}
             action="Build interview kit"
             title="No interview kit yet"
-            text="The AI drafts interview questions and a four-level rating guide for each locked criterion, and follow-up probes for each candidate's evidence gaps. You review and publish it before interviewers get it."
+            text="The AI drafts interview questions and a four-level rating guide for each locked criterion as soon as the criteria are locked, and follow-up probes for each candidate's evidence gaps. The recruiter edits it, assigns questions to interview levels and publishes it before interviewers get it."
             onDone={reload}
           />
+          <LevelsPanel data={data} requisitionId={requisitionId} levels={levels} interviews={interviews} onChanged={reload} />
         </div>
       </div>
     );
@@ -226,6 +238,16 @@ export function KitReview({
             </MessageBarBody>
           </MessageBar>
         )}
+        <LevelsPanel
+          data={data}
+          requisitionId={requisitionId}
+          levels={levels}
+          interviews={interviews}
+          onChanged={(text) => {
+            setMessage({ intent: 'success', text });
+            setLoads((n) => n + 1);
+          }}
+        />
         {!content ? (
           <Spinner label="Loading questions" />
         ) : (
@@ -247,6 +269,7 @@ export function KitReview({
                       key={question.id}
                       question={question}
                       label={`Question ${i + 1} on ${g.criterion}`}
+                      level={levels.length ? (levels.find((l) => l.id === question.levelId)?.name ?? null) : undefined}
                       editable={editable}
                       onEdit={() => {
                         setDialogError(null);
@@ -314,7 +337,7 @@ export function KitReview({
         )}
       </div>
       {open && (
-        <DecisionBar text="Review the questions and rubrics, then publish so interviewers can use them.">
+        <DecisionBar text="The recruiter fills in the kit: edit the questions and rubrics, assign each question to a level, then publish so interviewers can use it.">
           <Button
             disabled={busy}
             onClick={() => {
@@ -340,6 +363,7 @@ export function KitReview({
         <KitEditDialog
           question={'id' in editing ? editing : null}
           criterion={'id' in editing ? undefined : editing.criterion}
+          levels={[...levels].sort((a, b) => a.ordinal - b.ordinal)}
           busy={busy}
           error={dialogError}
           onSave={(e) => void onSave(e)}

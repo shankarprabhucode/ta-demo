@@ -70,7 +70,10 @@ export function awaitingOutcome(home: HomeData): HomeData['applications'] {
 /** Scorecards for a candidate, and whether every one is in. */
 export function scorecardsFor(home: HomeData, applicationId: string) {
   const cards = home.cards.filter((c) => c.applicationId === applicationId);
-  return { cards, ready: cards.length > 0 && cards.every((c) => c.submitted) };
+  // Interviews (ADR 0011) count like scorecards: every one not cancelled needs its feedback.
+  const interviews = (home.interviews ?? []).filter((v) => v.applicationId === applicationId && v.status !== 'Cancelled');
+  const total = cards.length + interviews.length;
+  return { cards, ready: total > 0 && cards.every((c) => c.submitted) && interviews.every((v) => v.status === 'Feedback submitted') };
 }
 
 /** The newest published kit version, which every in-flight scorecard should be on. */
@@ -173,19 +176,19 @@ export function decisions(home: HomeData, now: Date): Decision[] {
   if (ready.length > 0) {
     push('RecordOutcome', hm, {
       title: `Record outcome for ${codeList(ready.map((c) => c.code))}`,
-      scope: `Every scorecard is in for ${ready.length === 1 ? 'this candidate' : 'these candidates'}`,
+      scope: `All feedback is in for ${ready.length === 1 ? 'this candidate' : 'these candidates'}`,
       target: { kind: 'ratings' },
-      verb: 'Open ratings',
+      verb: 'Open interviews',
       since: ready.map((c) => c.since),
     });
   }
   if (blocked.length > 0) {
     push('RecordOutcome', hm, {
       title: `Record outcome for ${codeList(blocked.map((c) => c.code))}`,
-      scope: ready.length > 0 ? `${codeList(ready.map((c) => c.code))} already has every scorecard in` : 'Unlocks once scorecards are in',
+      scope: ready.length > 0 ? `${codeList(ready.map((c) => c.code))} already has all feedback in` : 'Unlocks once the feedback is in',
       blocker: outcomeBlocker(home, blocked.map((c) => c.id)),
       target: { kind: 'ratings' },
-      verb: 'Open ratings',
+      verb: 'Open interviews',
       since: blocked.map((c) => c.since),
     });
   }
@@ -204,11 +207,18 @@ export function outcomeBlocker(home: HomeData, candidateIds: string[]): string {
     const due = pending.map((c) => c.dueAt).filter((d): d is string => !!d).sort()[0];
     if (due) parts.push(`earliest due ${formatDue(due)}`);
   }
-  if (without.length > 0) parts.push(`${plural(without.length, 'candidate')} without an interviewer`);
+  const waiting = (home.interviews ?? []).filter((v) => candidateIds.includes(v.applicationId) && v.status === 'Scheduled');
+  if (waiting.length > 0) {
+    const who = [...new Set(waiting.map((v) => (v.interviewerId && home.users[v.interviewerId]) || 'an interviewer'))];
+    parts.push(`${plural(waiting.length, 'interview')} waiting for feedback from ${who.join(', ')}`);
+  }
+  const planned = new Set((home.interviews ?? []).filter((v) => v.status !== 'Cancelled').map((v) => v.applicationId));
+  const noOne = without.filter((id) => !planned.has(id));
+  if (noOne.length > 0) parts.push(`${plural(noOne.length, 'candidate')} without an interviewer`);
   const kit = publishedKitVersion(home);
   const older = kit === null ? [] : pending.filter((c) => c.kitVersion !== null && c.kitVersion < kit);
   if (older.length > 0) parts.push(`${plural(older.length, 'interviewer')} still on kit v${older[0]!.kitVersion}`);
-  return parts.join(' · ') || 'Waiting on scorecards';
+  return parts.join(' · ') || 'Waiting on feedback';
 }
 
 export interface WaitingGroup {

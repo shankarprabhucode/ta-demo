@@ -266,6 +266,17 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             *COMMON,
         ],
     ),
+    # A level of interview the recruiter plans for a requisition: L1 Technical, L2 Hiring manager, HR (ADR 0011).
+    "Interview level": (
+        100,
+        [
+            REQ,
+            whole("Ordinal"),
+            whole("Length minutes"),
+            text("Focus", 500),
+            *COMMON,
+        ],
+    ),
     "Kit question": (
         400,
         [
@@ -275,6 +286,8 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             choice("Kind", "Question kind"),
             lookup("Application", "Application"),
             lookup("Evidence item", "Evidence item"),
+            # The level the question is asked at (ADR 0011); empty: every level.
+            lookup("Interview level", "Interview level"),
             text("Gap reason", 500),
             whole("Ordinal"),
             text("Rubric below bar", 1000),
@@ -305,6 +318,24 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             lookup("Criterion", "Criterion"),
             choice("Rating", "Rating"),
             memo("Evidence heard", 2000),
+        ],
+    ),
+    # One interview of one application at one level, with one interviewer and a date (ADR 0011). TA OS sends no
+    # invitation. The status only through ta_Transition; the rating and feedback are the interviewer's alone.
+    "Interview": (
+        200,
+        [
+            REQ,
+            lookup("Application", "Application", required=True),
+            lookup("Interview level", "Interview level", required=True),
+            user("Interviewer"),
+            dt("Scheduled at"),
+            choice("Interview status", "Interview status"),
+            lookup("Interview kit", "Interview kit"),
+            choice("Overall rating", "Rating"),
+            memo("Feedback", 4000),
+            dt("Submitted at"),
+            *COMMON,
         ],
     ),
     # A one-way video interview of one application (ADR 0003). Written only by the interview API; its status only by

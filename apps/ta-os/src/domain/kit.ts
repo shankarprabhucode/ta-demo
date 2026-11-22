@@ -64,6 +64,7 @@ export function validateKitEdit(edit: KitQuestionEdit): KitQuestionEdit {
   const clean = {
     text: edit.text.trim(),
     rubric: { belowBar: r.belowBar.trim(), partlyMeets: r.partlyMeets.trim(), meets: r.meets.trim(), exceeds: r.exceeds.trim() },
+    ...(edit.levelId !== undefined ? { levelId: edit.levelId } : {}),
   };
   if (!clean.text) throw new InvalidKitEditError('The question cannot be empty.');
   if (clean.text.length > 400) throw new InvalidKitEditError('The question is limited to 400 characters.');

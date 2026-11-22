@@ -33,7 +33,8 @@
 | Finding category | Availability, Pay, Scarce skills |
 | Market metric | Candidate pool, Median pay, Pay p25, Pay p75, Time to fill, Scarcity |
 | Parse status | Pending, Parsed, Failed |
-| Log kind | Transition, Decision, Outcome, Reminder, Error |
+| Interview status | Scheduled, Feedback submitted, Cancelled |
+| Log kind | Transition, Decision, Outcome, Reminder, Error, Access (who opened an original resume) |
 | Action source | App, Card, Flow, Kernel |
 | Question kind | Question, Probe |
 | Requested action | Extract criteria, Build market brief, Parse resume, Run matching, Build interview kit, Optimize JD, Fetch market data |

@@ -1,5 +1,5 @@
-import type { ArtifactVersion, AiAction, HomeData, HomeDataSource, LogKind, LogRow, Queue, RequisitionAction, RequisitionStatus, RunState } from '../data/types';
-import { QUEUES, STATUSES } from '../data/types';
+import type { ArtifactVersion, AiAction, HomeData, InterviewRow, HomeDataSource, LogKind, LogRow, Queue, RequisitionAction, RequisitionStatus, RunState } from '../data/types';
+import { AI_ACTIONS, QUEUES, STATUSES } from '../data/types';
 
 /** Position on the status track; -1 before the requisition is opened. */
 export function stageIndex(status: RequisitionStatus | null): number {
@@ -121,7 +121,7 @@ export function suggestedActions(status: RequisitionStatus | null): AiAction[] {
     case 'Criteria review':
       return ['Extract criteria', 'Build market brief'];
     case 'Criteria locked':
-      return ['Build market brief', 'Run matching', 'Optimize JD'];
+      return ['Build interview kit', 'Optimize JD', 'Run matching', 'Build market brief'];
     case 'Screening':
       return ['Run matching', 'Build interview kit', 'Build market brief'];
     case 'Interviewing':
@@ -177,6 +177,12 @@ export function runFinished(started: RunState, now: RunState): boolean {
   return !now.requestedAction && (now.lastRun !== started.lastRun || now.rowVersion !== started.rowVersion);
 }
 
+/** The next action a finished run pressed in the same process (the kit presses Optimize JD), to follow it; else null. */
+export function chainedTo(started: RunState, now: RunState): AiAction | null {
+  const next = now.requestedAction;
+  return next && next !== started.requestedAction && (AI_ACTIONS as readonly string[]).includes(next) ? (next as AiAction) : null;
+}
+
 export interface StatusAction {
   action: RequisitionAction;
   label: string;
@@ -189,8 +195,24 @@ export interface StatusAction {
  * The person's next status step, if any: Interviewing moves to Decision pending once every scorecard is submitted,
  * and Decision pending can be closed. ta_Transition decides whether the move is allowed.
  */
-export function statusAction(home: HomeData): StatusAction | null {
+export function statusAction(home: HomeData, interviews: InterviewRow[] = []): StatusAction | null {
   const { submitted, pending } = home.scorecards;
+  // Interviews (ADR 0011) replace scorecards: with any interview, every one not cancelled needs its feedback.
+  if (home.requisition.status === 'Interviewing' && interviews.length > 0) {
+    const live = interviews.filter((v) => v.status !== 'Cancelled');
+    const waiting = live.filter((v) => v.status !== 'Feedback submitted').length;
+    return {
+      action: 'AllFeedbackIn',
+      label: 'All feedback is in',
+      enabled: live.length > 0 && waiting === 0,
+      note:
+        live.length === 0
+          ? 'Every interview is cancelled. Schedule interviews on the candidates first.'
+          : waiting > 0
+            ? `${waiting} ${waiting === 1 ? 'interview is' : 'interviews are'} still waiting for feedback.`
+            : 'Moves the requisition to Decision pending. AI actions stop there, so schedule any further interviews first.',
+    };
+  }
   if (home.requisition.status === 'Interviewing') {
     const ready = pending === 0 && submitted > 0;
     return {
@@ -199,7 +221,7 @@ export function statusAction(home: HomeData): StatusAction | null {
       enabled: ready,
       note:
         submitted === 0 && pending === 0
-          ? 'No scorecards yet. Assign interviewers on the Ratings tab.'
+          ? 'No interviews yet. Schedule them on each candidate\'s Interviews tab.'
           : pending > 0
             ? `${pending} ${pending === 1 ? 'scorecard is' : 'scorecards are'} still pending.`
             : 'Moves the requisition to Decision pending. AI actions stop there, so assign any further interviewers first.',

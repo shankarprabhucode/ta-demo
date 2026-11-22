@@ -65,11 +65,14 @@ describe('Requisition overview', () => {
     renderApp();
     const flow = await screen.findByRole('list', { name: 'Hiring workflow' });
     expect(within(flow).getAllByRole('listitem').map((r) => r.getAttribute('aria-label'))).toEqual([
+      'Define the role',
       'Job description',
       'Criteria',
-      'Market brief',
-      'Screening',
       'Interview kit',
+      'Know the market',
+      'Market brief',
+      'Screen candidates',
+      'Screening',
     ]);
     // Locked criteria offer no re-extract; the brief waiting on a person offers its review (domain/workflow.test.ts covers which is primary).
     expect(within(flow).queryByRole('button', { name: 'Extract criteria' })).toBeNull();
@@ -182,8 +185,8 @@ describe('Requisition candidates', () => {
   it('opens a candidate as a page with tabs: overview, then the evidence on Screening, then activity', async () => {
     const record = await openCandidate('C-0003');
     const sections = within(screen.getByRole('tablist', { name: 'C-0003 sections' }));
-    expect(sections.getAllByRole('tab')).toHaveLength(5);
-    for (const name of ['Overview', 'Screening', 'Video interview', 'Ratings', 'Activity']) expect(sections.getByRole('tab', { name })).toBeTruthy();
+    expect(sections.getAllByRole('tab')).toHaveLength(6);
+    for (const name of ['Overview', 'Resume', 'Screening', 'Video interview', 'Interviews', 'Activity']) expect(sections.getByRole('tab', { name })).toBeTruthy();
     expect(sections.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
     expect(await within(record).findByLabelText('Evidence by criterion')).toBeTruthy();
     expect(within(record).getByText('Panel 2 (synthetic)')).toBeTruthy();
@@ -387,7 +390,7 @@ describe('Criteria review', () => {
 });
 
 async function openRatings(code = 'C-0005') {
-  await openCandidate(code, 'Ratings');
+  await openCandidate(code, 'Interviews');
   // The signed-in hiring manager also interviews C-0005 and has not submitted: look anyway.
   const anyway = screen.queryByRole('button', { name: 'Show ratings anyway' });
   if (anyway) fireEvent.click(anyway);
@@ -404,7 +407,7 @@ describe('Your scorecard on the candidate page', () => {
   });
 
   it('asks you to submit your own scorecard before showing the others, and lets you look anyway', async () => {
-    await openCandidate('C-0005', 'Ratings');
+    await openCandidate('C-0005', 'Interviews');
     expect(await screen.findByText('Submit your scorecard first')).toBeTruthy();
     expect(screen.queryByRole('table', { name: 'Ratings side by side' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show ratings anyway' }));
@@ -436,14 +439,14 @@ describe('Ratings', () => {
       </FluentProvider>,
     );
     expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
-    expect(within(screen.getByRole('tablist', { name: 'C-0005 sections' })).getByRole('tab', { name: 'Ratings', selected: true })).toBeTruthy();
+    expect(within(screen.getByRole('tablist', { name: 'C-0005 sections' })).getByRole('tab', { name: 'Interviews', selected: true })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Candidates', selected: true })).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Show ratings anyway' }));
     expect(await screen.findByRole('table', { name: 'Ratings side by side' })).toBeTruthy();
   });
 
   it('flags a candidate with an interviewer who is outside Interview', async () => {
-    await openCandidate('C-0003', 'Ratings');
+    await openCandidate('C-0003', 'Interviews');
     expect(await screen.findByText('C-0003 is in the Unclear queue, not Interview.')).toBeTruthy();
   });
 
@@ -463,7 +466,7 @@ describe('Ratings', () => {
 
 describe('Ratings without scorecards', () => {
   it('explains instead of offering the outcome form', async () => {
-    await openCandidate('C-0006', 'Ratings');
+    await openCandidate('C-0006', 'Interviews');
     const outcome = await screen.findByRole('region', { name: 'Outcome' });
     expect(within(outcome).getByText(/No scorecard is submitted yet/)).toBeTruthy();
     expect(within(outcome).queryByRole('button', { name: 'Record outcome' })).toBeNull();
@@ -528,7 +531,7 @@ describe('Interview kit', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish kit' }));
     expect(await screen.findByText('Interview kit v2 published.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Publish kit' })).toBeNull());
-    expect(screen.queryByRole('button', { name: /^Edit (?!details)/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit (?!details|L\d)/ })).toBeNull();
   });
 
   it('edits a rubric level before publishing', async () => {
@@ -587,7 +590,7 @@ describe('My scorecards', () => {
 describe('Assigning interviewers', () => {
   it('adds an interviewer as pending and removes a pending one after confirming', async () => {
     await openRatings();
-    fireEvent.click(screen.getByRole('button', { name: 'Add interviewer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add scorecard' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('combobox', { name: 'Interviewer' }));
     fireEvent.click(await screen.findByRole('option', { name: 'TA Lead 1 (synthetic)' }));
@@ -605,7 +608,7 @@ describe('Assigning interviewers', () => {
 
   it('refuses a second scorecard for the same interviewer', async () => {
     await openRatings();
-    fireEvent.click(screen.getByRole('button', { name: 'Add interviewer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add scorecard' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('combobox', { name: 'Interviewer' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Panel 1 (synthetic)' }));
@@ -630,9 +633,9 @@ describe('Home status step', () => {
   it('shows what blocks Decision instead of a disabled button', async () => {
     renderApp();
     const next = await screen.findByRole('list', { name: 'Next actions' });
-    expect(within(next).getAllByRole('listitem').at(-1)!.textContent).toMatch(/still pending from/);
+    expect(within(next).getAllByRole('listitem').at(-1)!.textContent).toMatch(/Record outcome.*(still pending from|waiting for feedback from)/);
     expect(screen.queryByRole('button', { name: 'Move to Decision' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'All scorecards are in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All feedback is in' })).toBeNull();
   });
 });
 
@@ -1194,5 +1197,46 @@ describe('Workspace', () => {
     const interview = await screen.findByRole('button', { name: /REQ-0001 · C-0005 interview/ });
     fireEvent.click(interview);
     expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
+  });
+});
+
+describe('Interviews by level (ADR 0011)', () => {
+  it("shows a candidate's levels with each interviewer's rating and feedback side by side, and no figures", async () => {
+    await openCandidate('C-0005', 'Interviews');
+    // The signed-in hiring manager also has an older scorecard pending for C-0005.
+    fireEvent.click(await screen.findByRole('button', { name: 'Show ratings anyway' }));
+    const l1 = await screen.findByRole('region', { name: 'L1 Technical' });
+    expect(within(l1).getByText('Panel 1 (synthetic)')).toBeTruthy();
+    expect(within(l1).getByText('Meets')).toBeTruthy();
+    expect(within(l1).getByText(/cluster upgrade they led/)).toBeTruthy();
+    const l2 = screen.getByRole('region', { name: 'L2 Hiring manager' });
+    expect(within(l2).getByText('Scheduled')).toBeTruthy();
+    expect(screen.queryByText(/\b(average|total|score|rank)\b/i)).toBeNull();
+  });
+
+  it('schedules a level with an interviewer and a date', async () => {
+    await openCandidate('C-0006', 'Interviews');
+    const l1 = await screen.findByRole('region', { name: 'L1 Technical' });
+    fireEvent.click(within(l1).getByRole('button', { name: 'Schedule L1 Technical' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Schedule L1 Technical for C-0006' });
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Interviewer' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Panel 1 (synthetic)' }));
+    fireEvent.change(within(dialog).getByLabelText(/Date/), { target: { value: '2026-12-02' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
+    expect(await screen.findByText('L1 Technical for C-0006 scheduled.')).toBeTruthy();
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'L1 Technical' })).getByText('Scheduled')).toBeTruthy());
+  });
+
+  it('plans levels on the kit page and assigns a question to one', async () => {
+    await openKit();
+    const levels = await screen.findByRole('list', { name: 'Interview levels' });
+    expect(within(levels).getAllByRole('listitem').map((l) => l.getAttribute('aria-label'))).toEqual(['L1 Technical', 'L2 Hiring manager']);
+    fireEvent.click(screen.getByRole('button', { name: 'Add level' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add interview level' });
+    fireEvent.change(within(dialog).getByLabelText(/Name/), { target: { value: 'HR' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add level' }));
+    expect(await screen.findByText('HR added.')).toBeTruthy();
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Interview levels' })).getAllByRole('listitem')).toHaveLength(3));
+    expect(screen.getAllByText('L1 Technical').length).toBeGreaterThan(1);
   });
 });

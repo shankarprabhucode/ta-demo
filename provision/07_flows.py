@@ -1357,7 +1357,9 @@ def flow_interview_kit(prompts: dict[str, str]) -> dict:
         ),
     ]
     try_actions = [
-        advance("Interviewing"),
+        # The kit is built right after the lock (Define the role), before screening: it needs locked criteria and moves
+        # nothing further. Interviewing starts when a person moves the first candidate to Interview (ta_Transition).
+        advance("Criteria locked"),
         *latest_criteria(must_have_only=False),
         ("Select_criteria", select("@outputs('List_criteria')?['body/value']", CRITERIA_JSON)),
         ("Select_criterion_ids", select("@outputs('List_criteria')?['body/value']", "@item()?['ta_criterionid']")),
@@ -1420,13 +1422,24 @@ def flow_interview_kit(prompts: dict[str, str]) -> dict:
         ("For_each_application", foreach("@outputs('List_interview_applications')?['body/value']", probes_per_application)),
         *supersede_open("ta_interviewkits", "ta_interviewkitid", "Create_kit"),
         mark_proposed("ta_interviewkits", "outputs('Create_kit')?['body/ta_interviewkitid']"),
+        # Next in Define the role: Optimize JD, when these locked criteria have no rewrite yet.
+        (
+            "List_lock_rewrites",
+            list_rows(
+                "ta_jdversions",
+                f"_ta_requisition_value eq {REQ} and ta_kind eq 'Optimized' "
+                f"and _ta_criteriaversion_value eq @{{{first('List_criteria_versions', 'ta_criteriaversionid')}}}",
+                top=1,
+            ),
+        ),
     ]
+    optimize_next = f"@if(equals(length(outputs('List_lock_rewrites')?['body/value']), 0), {v('Requested action', 'Optimize JD')}, null)"
     summary = (
         "kit v@{outputs('Compose_version')} with @{length(body('Parse_questions')?['questions'])} questions and probes for "
         "@{length(outputs('List_interview_applications')?['body/value'])} applications in Interview"
     )
     actions = {"Try": scope(try_actions)}
-    actions.update(dict(finish("ta_requisitions", REQ, "Build interview kit", summary)))
+    actions.update(dict(finish("ta_requisitions", REQ, "Build interview kit", summary, {"ta_requestedaction": optimize_next})))
     return definition(row_trigger("ta_requisition", "ta_requestedaction", "Build interview kit"), actions)
 
 

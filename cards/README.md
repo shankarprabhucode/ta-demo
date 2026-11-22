@@ -1,14 +1,15 @@
 # Adaptive Card templates
 
-Six cards: five decisions that show "agent proposes, human approves", and the scorecard each interviewer fills in (ADR 0009). Everything else is an app screen.
+Six cards: five decisions that show "agent proposes, human approves", and the interview feedback each interviewer gives (ADR 0009, ADR 0011). Everything else is an app screen.
 
 | File | Who gets it | Decision |
 |---|---|---|
 | `criteria-review.json` | Hiring manager | Lock criteria or request changes |
 | `market-brief.json` | Recruiter | Acknowledge the brief |
 | `candidate-evidence.json` | Recruiter | Move to interview or put on hold |
-| `kit-ready.json` | Hiring manager | Publish the kit or request changes |
-| `scorecard.json` | Each interviewer | Rate each criterion with the evidence heard, then submit |
+| `kit-ready.json` | Recruiter (ADR 0011) | Publish the kit or request changes |
+| `interview-feedback.json` | Each interviewer, per scheduled interview | One overall rating and the feedback, then submit (ADR 0011) |
+| `scorecard.json` | Each interviewer (older requisitions) | Rate each criterion with the evidence heard, then submit |
 | `record-outcome.json` | Hiring manager | Proceed, hold or close an application |
 
 `scorecard.json` is built in the flow: its `${criteriaBlocks}` is a list of containers, one per criterion of the kit,

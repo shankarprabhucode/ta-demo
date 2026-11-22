@@ -66,6 +66,8 @@ export function activityLine(row: LogRow, users: Record<string, string>, codes: 
       return { ...base, provenance: 'automated', sentence: `Reminder sent${action ? `: ${action}` : ''}` };
     case 'Error':
       return { ...base, provenance: 'error', sentence: `${action || 'A flow'} failed` };
+    case 'Access':
+      return { ...base, provenance: 'human', sentence: `${who} opened ${code}'s original resume` };
     default: {
       if (row.applicationId) {
         const video = row.artifact === 'Video interview' ? VIDEO[action] : undefined;

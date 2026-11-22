@@ -2,7 +2,7 @@ import { Body1, Button, Caption1, MessageBar, MessageBarBody, Spinner, makeStyle
 import { Sparkle20Regular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import type { AiAction, HomeData, RunState, TaOsData } from '../../data/types';
-import { aiActionStates, runFinished, startAction, stopAction } from '../../domain/home';
+import { aiActionStates, chainedTo, runFinished, startAction, stopAction } from '../../domain/home';
 import { RunningNote } from './RunningNote';
 import { SectionCard } from './Page';
 import { C } from '../ui/colors';
@@ -70,6 +70,14 @@ export function StartAiStep({
       data
         .readRun(requisitionId)
         .then((now) => {
+          const next = chainedTo(run.started, now);
+          if (next) {
+            // This step's draft is in and the process goes on (the kit presses Optimize JD): show the draft.
+            clearInterval(timer);
+            setRun(null);
+            onDone();
+            return;
+          }
           if (!runFinished(run.started, now)) return;
           clearInterval(timer);
           setRun(null);

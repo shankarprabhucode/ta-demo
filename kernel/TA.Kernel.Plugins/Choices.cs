@@ -18,10 +18,11 @@ internal static class Choices
     public static readonly IReadOnlyList<string> Verdict = new[] { "Met", "Partly met", "Unclear" };
     public static readonly IReadOnlyList<string> CriterionType = new[] { "Must have", "Nice to have" };
     public static readonly IReadOnlyList<string> ParseStatus = new[] { "Pending", "Parsed", "Failed" };
-    public static readonly IReadOnlyList<string> LogKind = new[] { "Transition", "Decision", "Outcome", "Reminder", "Error" };
+    public static readonly IReadOnlyList<string> LogKind = new[] { "Transition", "Decision", "Outcome", "Reminder", "Error", "Access" };
     public static readonly IReadOnlyList<string> ActionSource = new[] { "App", "Card", "Flow", "Kernel" };
     public static readonly IReadOnlyList<string> MarketMetric = MarketVerifier.Metrics;
     public static readonly IReadOnlyList<string> VideoInterviewStatus = new[] { "Invited", "In progress", "Submitted", "Reviewed", "Expired", "Withdrawn" };
+    public static readonly IReadOnlyList<string> InterviewStatus = new[] { "Scheduled", "Feedback submitted", "Cancelled" };
 
     public static int Value(IReadOnlyList<string> choice, string label)
     {

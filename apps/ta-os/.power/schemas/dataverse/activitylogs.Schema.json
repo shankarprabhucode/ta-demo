@@ -442,16 +442,19 @@
             "Decision",
             "Outcome",
             "Reminder",
-            "Error"
+            "Error",
+            "Access"
           ],
           "x-ms-enum-values": [
             710000000,
             710000001,
             710000002,
             710000003,
-            710000004
+            710000004,
+            710000005
           ],
           "Color": [
+            null,
             null,
             null,
             null,

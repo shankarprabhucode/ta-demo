@@ -404,6 +404,26 @@
           "x-ms-read-only": true,
           "maxLength": 850
         },
+        "ta_interviewlevel": {
+          "type": "string",
+          "title": "Interview level",
+          "x-ms-dataverse-attribute": "ta_interviewlevel",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ta_interviewlevel",
+          "x-ms-dataverse-navigation-properties": [
+            "ta_interviewlevel"
+          ]
+        },
+        "ta_interviewlevelname": {
+          "type": "string",
+          "title": "ta_interviewlevelname",
+          "x-ms-dataverse-attribute": "ta_interviewlevelname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_interviewlevelName",
+          "x-ms-dataverse-attribute-of": "ta_interviewlevel",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
         "ta_kind": {
           "type": "string",
           "title": "Kind",

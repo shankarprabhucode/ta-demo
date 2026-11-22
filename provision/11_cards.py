@@ -452,6 +452,28 @@ def lock_steps(
                 source=source,
             ),
         ),
+        # Define the role is one process: the lock presses Build interview kit, whose success presses Optimize JD (07).
+        # Only when no other AI action is waiting, so a run already under way is never cut short.
+        ("Read_requested", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}} and ta_requestedaction eq null")),
+        (
+            "If_free",
+            condition(
+                {"and": [{"greater": ["@length(outputs('Read_requested')?['body/value'])", 0]}]},
+                [
+                    (
+                        "Start_kit",
+                        update_row(
+                            "ta_requisitions",
+                            f"@{{{req_id}}}",
+                            {
+                                "ta_requestedaction": v("Requested action", "Build interview kit"),
+                                "ta_lastrun": f"Build interview kit: started after the criteria v@{{{version}}} lock at @{{utcNow()}}",
+                            },
+                        ),
+                    )
+                ],
+            ),
+        ),
     ]
     refused = {
         # ta_Transition refused (for example a closed requisition): the version goes back to Draft (Proposed would post
@@ -1414,6 +1436,101 @@ def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
     return definition(trigger, actions)
 
 
+def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
+    """A scheduled interview (ADR 0011): the feedback card to its interviewer, with the level's questions and this
+    candidate's probes behind a toggle, one overall rating and the feedback. On submit it writes nothing unless the
+    interview is still Scheduled with the same interviewer; then the rating and feedback, and ta_Transition
+    SubmitFeedback, which checks both and logs it. A changed date or interviewer posts no new card."""
+    req_id, iv_id, app_id = T("_ta_requisition_value"), T("ta_interviewid"), T("_ta_application_value")
+    kit = "first(outputs('Get_kit')?['body/value'])"
+    level = "first(outputs('Get_level')?['body/value'])"
+    interviewer = "first(outputs('Get_interviewer')?['body/value'])"
+    now = "first(outputs('Get_interview_now')?['body/value'])"
+    probe = v("Question kind", "Probe")
+    url = (
+        f"concat('{code_app}?page=queues&reqId=', {req_id}, '&applicationId=', {app_id})"
+        if code_app
+        else record_url(app_url, "ta_interview", iv_id)
+    )
+    # The level's questions, the ones for every level, and this candidate's probes.
+    mine = (
+        f"@or(and(not(equals(item()?['ta_kind'], {probe})), or(empty(item()?['_ta_interviewlevel_value']), "
+        f"equals(item()?['_ta_interviewlevel_value'], {T('_ta_interviewlevel_value')}))), equals(item()?['_ta_application_value'], {app_id}))"
+    )
+    values = {
+        **common(req_id, f"string(coalesce({T('versionnumber')}, ''))", iv_id),
+        "applicationId": app_id,
+        "candidateCode": CANDIDATE_CODE,
+        "levelName": f"coalesce({level}?['ta_name'], 'Interview')",
+        "whenText": f"if(empty({T('ta_scheduledat')}), 'No date', formatDateTime({T('ta_scheduledat')}, 'd MMM yyyy, HH:mm'))",
+        "kitVersion": f"string(coalesce({kit}?['ta_version'], '?'))",
+        "questionsText": f"if(empty(body('Select_lines')), 'No questions for this level in the kit.', join(body('Select_lines'), {NL}))",
+        "ratingChoices": "json('" + json.dumps([{"title": r, "value": str(v("Rating", r))} for r in RATINGS]) + "')",
+        "interviewUrl": url,
+    }
+    submit = [
+        (
+            "Write_feedback",
+            update_row(
+                "ta_interviews",
+                f"@{{{iv_id}}}",
+                {"ta_overallrating": f"@int({CLICK}?['rating'])", "ta_feedback": f"@{{trim(coalesce({CLICK}?['feedback'], ''))}}"},
+            ),
+        ),
+        ("Submit_feedback", transition("Interview", iv_id, "SubmitFeedback", None, "'Submitted on the Teams card'")),
+    ]
+    try_actions = [
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+        ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{T('_ta_interviewkit_value')}}}", None, 1)),
+        ("Get_level", list_rows("ta_interviewlevels", f"ta_interviewlevelid eq @{{{T('_ta_interviewlevel_value')}}}", None, 1)),
+        ("Get_interviewer", list_rows("systemusers", f"systemuserid eq @{{{T('_ta_interviewer_value')}}}", None, 1)),
+        (
+            "List_questions",
+            list_rows(
+                "ta_kitquestions", f"_ta_interviewkit_value eq @{{{T('_ta_interviewkit_value')}}} and statecode eq 0", "ta_ordinal asc"
+            ),
+        ),
+        ("Filter_questions", filter_array("@outputs('List_questions')?['body/value']", mine)),
+        (
+            "Select_lines",
+            select(
+                "@body('Filter_questions')", f"@concat('- ', if(equals(item()?['ta_kind'], {probe}), 'Probe: ', ''), item()?['ta_name'])"
+            ),
+        ),
+        *application_candidate_steps(app_id),
+        ("Compose_card", compose(card("interview-feedback", values, raw=frozenset({"ratingChoices"})))),
+        (
+            "Post_card",
+            post_card(
+                f"{interviewer}?['domainname']", "Received. TA OS is saving your feedback; if it cannot, you will get a message saying why."
+            ),
+        ),
+        ("Check_click", check_click()),
+        ("Get_actor", list_rows("systemusers", "azureactivedirectoryobjectid eq @{body('Post_card')?['responder']?['objectId']}", None, 1)),
+        ("Get_interview_now", list_rows("ta_interviews", f"ta_interviewid eq @{{{iv_id}}}", None, 1)),
+        (
+            "If_still_scheduled",
+            condition(
+                {
+                    "and": [
+                        {"equals": [f"@{now}?['ta_interviewstatus']", v("Interview status", "Scheduled")]},
+                        {"equals": [f"@{now}?['_ta_interviewer_value']", f"@{T('_ta_interviewer_value')}"]},
+                    ]
+                },
+                submit,
+                not_recorded(
+                    "stale",
+                    "Your feedback was not recorded",
+                    "'This interview was cancelled, already has feedback, or was given to another interviewer in TA OS.'",
+                ),
+            ),
+        ),
+    ]
+    when = f"@and(equals({T('ta_interviewstatus')}, {v('Interview status', 'Scheduled')}), not(empty({T('_ta_interviewer_value')})))"
+    trigger = row_trigger("ta_interview", "ta_interviewstatus", when, message=4)
+    return definition(trigger, with_catch(try_actions, "Interview feedback", req_id))
+
+
 def kit_decision_steps(
     req_id: str, kit_id: str, version: str, comment: str, source: str
 ) -> tuple[list[tuple[str, dict]], list[tuple[str, dict]]]:
@@ -1456,7 +1573,8 @@ def flow_kit_ready(app_url: str, code_app: str | None = None) -> dict:
     }
     publish, changes = kit_decision_steps(req_id, kit_id, version, comment_of(), "Card")
     try_actions = [
-        *people_steps(req_id, "manager"),
+        # The recruiter fills in and publishes the kit (ADR 0011).
+        *people_steps(req_id, "recruiter"),
         ("List_questions", list_rows("ta_kitquestions", f"_ta_interviewkit_value eq @{{{kit_id}}}", "ta_ordinal asc")),
         ("Filter_questions", filter_array("@outputs('List_questions')?['body/value']", f"@{is_question}")),
         ("Filter_probes", filter_array("@outputs('List_questions')?['body/value']", f"@not({is_question})")),
@@ -1795,13 +1913,18 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
         ),
         (
             "TA - Card kit ready",
-            "Interview kit Proposed -> card to the hiring manager: publish or request changes",
+            "Interview kit Proposed -> card to the recruiter: publish or request changes (ADR 0011)",
             flow_kit_ready(app_url, code_app),
         ),
         (
             "TA - Card scorecard",
             "New pending scorecard -> scorecard card to its interviewer: rate each criterion with the evidence heard, submit (ADR 0009)",
             flow_scorecard_card(app_url, code_app),
+        ),
+        (
+            "TA - Card interview feedback",
+            "Interview scheduled -> feedback card to its interviewer: one overall rating and the feedback, submit (ADR 0011)",
+            flow_interview_feedback(app_url, code_app),
         ),
         (
             "TA - Card record outcome",

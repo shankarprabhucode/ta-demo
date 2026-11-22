@@ -11,9 +11,9 @@ import { ActivityList } from '../components/ui/ActivityList';
 import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { StatusBanner } from '../components/ui/Parts';
-import type { AiAction, HomeData, Requisition, RunState, TaOsData, TeamRole } from '../data/types';
+import type { AiAction, HomeData, InterviewRow, Requisition, RunState, TaOsData, TeamRole } from '../data/types';
 import { daysSince, readableTimes } from '../domain/format';
-import { aiActionStates, runFinished, runStatusAction, startAction, statusAction, stopAction } from '../domain/home';
+import { aiActionStates, chainedTo, runFinished, runStatusAction, startAction, statusAction, stopAction } from '../domain/home';
 import { RunningNote } from '../components/page/RunningNote';
 import { decisions, rolesOn, type Decision } from '../domain/work';
 
@@ -75,6 +75,7 @@ export function RequisitionHome({
   const page = usePage();
   const [home, setHome] = useState<HomeData | null>(null);
   const [leftOut, setLeftOut] = useState<string[]>([]);
+  const [interviews, setInterviews] = useState<InterviewRow[]>([]);
   const [loads, setLoads] = useState(0);
   const [run, setRun] = useState<{ action: string; started: RunState; at: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,6 +84,11 @@ export function RequisitionHome({
 
   useEffect(() => {
     let cancelled = false;
+    // For the Interviewing step: all feedback in (ADR 0011).
+    data
+      .listInterviews(requisitionId)
+      .then((v) => !cancelled && setInterviews(v))
+      .catch(() => undefined);
     data
       .loadHome(requisitionId)
       .then((h) => {
@@ -135,6 +141,13 @@ export function RequisitionHome({
       data
         .readRun(requisitionId)
         .then((now) => {
+          const next = chainedTo(run.started, now);
+          if (next) {
+            // The same process goes on (the kit presses Optimize JD): show the new draft, follow the next step.
+            setRun({ action: next, started: now, at: clock() });
+            setLoads((n) => n + 1);
+            return;
+          }
           if (!runFinished(run.started, now)) return;
           clearInterval(timer);
           setRun(null);
@@ -180,7 +193,7 @@ export function RequisitionHome({
   };
 
   const onStatusStep = async (comment: string) => {
-    const step = home ? statusAction(home) : null;
+    const step = home ? statusAction(home, interviews) : null;
     if (!home || !step) return;
     setBusy(true);
     setMessage(null);
@@ -216,7 +229,7 @@ export function RequisitionHome({
     .map((l) => l.occurredAt)
     .sort()
     .at(-1);
-  const step = statusAction(home);
+  const step = statusAction(home, interviews);
   const mine = all.filter((d) => d.assigneeId === actorId && !d.blocker);
 
   // Every open decision once: yours that are ready first, then others' that are ready, then what is blocked and why.
@@ -237,11 +250,11 @@ export function RequisitionHome({
           <LifecycleRail status={r.status} day={daysSince(stageStart, now)} />
         </section>
 
-        {step && !(step.action === 'AllScorecardsIn' && !step.enabled) && (
+        {step && !((step.action === 'AllScorecardsIn' || step.action === 'AllFeedbackIn') && !step.enabled) && (
           <StatusBanner
             tone="info"
             label="Next stage"
-            lead={step.action === 'AllScorecardsIn' ? 'Every scorecard is in.' : 'The requisition is at Decision.'}
+            lead={step.action === 'AllScorecardsIn' ? 'Every scorecard is in.' : step.action === 'AllFeedbackIn' ? 'All interview feedback is in.' : 'The requisition is at Decision.'}
             actions={<StatusStep step={step} busy={busy} onConfirm={(c) => void onStatusStep(c)} />}
           >
             {step.note}

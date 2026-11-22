@@ -59,7 +59,7 @@ CHOICES: dict[str, list[str]] = {
         "Open roles",
     ],
     "Parse status": ["Pending", "Parsed", "Failed"],
-    "Log kind": ["Transition", "Decision", "Outcome", "Reminder", "Error"],
+    "Log kind": ["Transition", "Decision", "Outcome", "Reminder", "Error", "Access"],
     "Action source": ["App", "Card", "Flow", "Kernel"],
     "Question kind": ["Question", "Probe"],
     # The conscious call to action: a person picks one of these on the row and saves; one flow per value.
@@ -79,6 +79,8 @@ CHOICES: dict[str, list[str]] = {
     # A one-way video interview's session (ADR 0003), never a verdict; only ta_Transition writes it. The order matches
     # Choices.VideoInterviewStatus in the kernel plugins.
     "Video interview status": ["Invited", "In progress", "Submitted", "Reviewed", "Expired", "Withdrawn"],
+    # An assigned interview (ADR 0011): only ta_Transition writes it; the order matches Choices.InterviewStatus.
+    "Interview status": ["Scheduled", "Feedback submitted", "Cancelled"],
     # A person's own task (ADR 0010).
     "Task priority": ["High", "Normal", "Low"],
     "Task status": ["Open", "Done"],
@@ -337,7 +339,9 @@ def refresh_access(refresh_token: str, scope: str) -> dict:
 def browser_login(env_url: str, account: str | None = None) -> tuple[str, str | None]:
     """Interactive browser sign-in (authorization code + PKCE on a localhost redirect), the same flow as `az login`.
     Returns the access and refresh tokens; `account` pre-fills the sign-in page and any other account is refused."""
-    authority = "https://login.microsoftonline.com/organizations/oauth2/v2.0/"
+    # With an account, sign in to its own tenant: a browser already signed in to another tenant cannot answer for it.
+    tenant = account.split("@", 1)[1] if account and "@" in account else "organizations"
+    authority = f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/"
     scope = env_url.rstrip("/") + "/.default openid offline_access"
     verifier = base64.urlsafe_b64encode(secrets.token_bytes(48)).rstrip(b"=").decode()
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()

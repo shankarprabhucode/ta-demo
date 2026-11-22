@@ -5649,6 +5649,20 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "ta_interviewlevels": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_interviewlevelid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "ta_interviews": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_interviewid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "ta_jdversions": {
     "tableId": "",
     "version": "",

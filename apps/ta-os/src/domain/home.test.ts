@@ -9,6 +9,7 @@ import {
   pendingDecisions,
   queueCounts,
   runFinished,
+  chainedTo,
   stageIndex,
   StaleRequisitionError,
   startAction,
@@ -171,6 +172,13 @@ describe('startAction', () => {
     expect(runFinished(started, { requestedAction: 'Run matching', lastRun: 'old', rowVersion: '6' })).toBe(false);
     expect(runFinished(started, { requestedAction: null, lastRun: 'Matched 8 candidates', rowVersion: '7' })).toBe(true);
   });
+
+  it('follows the next step when a run presses it (the kit presses Optimize JD)', () => {
+    const started: RunState = { requestedAction: 'Build interview kit', lastRun: 'old', rowVersion: '5' };
+    expect(chainedTo(started, { requestedAction: 'Optimize JD', lastRun: 'Build interview kit: kit v1', rowVersion: '6' })).toBe('Optimize JD');
+    expect(chainedTo(started, { requestedAction: 'Build interview kit', lastRun: 'old', rowVersion: '6' })).toBeNull();
+    expect(chainedTo(started, { requestedAction: null, lastRun: 'done', rowVersion: '6' })).toBeNull();
+  });
 });
 
 describe('statusAction', () => {
@@ -178,9 +186,18 @@ describe('statusAction', () => {
     home({ requisition: { ...home().requisition, status: 'Interviewing' }, scorecards });
 
   it('offers Decision pending only once every scorecard is submitted', () => {
-    expect(statusAction(interviewing({ submitted: 0, pending: 0 }))).toMatchObject({ enabled: false, note: expect.stringContaining('No scorecards') });
+    expect(statusAction(interviewing({ submitted: 0, pending: 0 }))).toMatchObject({ enabled: false, note: expect.stringContaining('No interviews yet') });
     expect(statusAction(interviewing({ submitted: 2, pending: 1 }))).toMatchObject({ enabled: false, note: '1 scorecard is still pending.' });
     expect(statusAction(interviewing({ submitted: 3, pending: 0 }))).toMatchObject({ action: 'AllScorecardsIn', enabled: true });
+    // With interviews (ADR 0011), all feedback in is the step; cancelled ones do not count.
+    const iv = (status: 'Scheduled' | 'Feedback submitted' | 'Cancelled') => ({
+      id: status, requisitionId: 'r1', applicationId: 'a', levelId: 'l', interviewerId: 'p', scheduledAt: null, status,
+      kitId: 'k', rating: null, feedback: null, submittedAt: null, rowVersion: null,
+    });
+    expect(statusAction(interviewing({ submitted: 0, pending: 0 }), [iv('Feedback submitted'), iv('Scheduled')])).toMatchObject({
+      action: 'AllFeedbackIn', enabled: false, note: '1 interview is still waiting for feedback.',
+    });
+    expect(statusAction(interviewing({ submitted: 0, pending: 0 }), [iv('Feedback submitted'), iv('Cancelled')])).toMatchObject({ action: 'AllFeedbackIn', enabled: true });
   });
 
   it('offers Close in Decision pending and names candidates without an outcome', () => {

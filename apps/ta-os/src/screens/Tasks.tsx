@@ -26,7 +26,7 @@ import { SectionCard } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import { C } from '../components/ui/colors';
 import { WorkRow } from '../components/work/WorkRow';
-import type { HomeData, InboxMessage, MyInterview, TaOsData, TaskInput, TaskPriority, TaskRow } from '../data/types';
+import type { HomeData, InboxMessage, MyInterview, MyInterviewRow, TaOsData, TaskInput, TaskPriority, TaskRow } from '../data/types';
 import { TASK_PRIORITIES } from '../data/types';
 import { plural } from '../domain/format';
 import { WORK_KINDS, myScope, pendingWithTeam, taskProblems, workLists, type WorkItem, type WorkKind, type WorkTarget } from '../domain/tasks';
@@ -88,6 +88,7 @@ export function Tasks({
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [scorecards, setScorecards] = useState<MyInterview[]>([]);
+  const [interviews, setInterviews] = useState<MyInterviewRow[]>([]);
   const [tab, setTab] = useState<TasksView>(view);
   const [reqFilter, setReqFilter] = useState('');
   const [kindFilter, setKindFilter] = useState<WorkKind | ''>('');
@@ -103,13 +104,15 @@ export function Tasks({
       data.listInboxMessages().catch(() => []),
       data.listTasks(actorId),
       data.listAllMyScorecards(actorId).catch(() => []),
+      data.listMyInterviews(actorId).catch(() => []),
     ])
-      .then(([h, m, t, s]) => {
+      .then(([h, m, t, s, v]) => {
         if (cancelled) return;
         setHomes(h);
         setMessages(m);
         setTasks(t);
         setScorecards(s);
+        setInterviews(v);
       })
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
     return () => {
@@ -119,8 +122,8 @@ export function Tasks({
 
   const now = useMemo(() => new Date(), [loads]); // eslint-disable-line react-hooks/exhaustive-deps
   const lists = useMemo(
-    () => (homes ? workLists({ homes, messages, tasks, viewerId: actorId, now, scorecards }) : null),
-    [homes, messages, tasks, actorId, now, scorecards],
+    () => (homes ? workLists({ homes, messages, tasks, viewerId: actorId, now, scorecards, interviews }) : null),
+    [homes, messages, tasks, actorId, now, scorecards, interviews],
   );
 
   const run = async (work: () => Promise<void>) => {

@@ -25,11 +25,14 @@ Shape of every flow:
 - **Try scope:** the steps below. Every AI step is an AI Builder prompt from `prompts/`, its output parsed with the
   schema from `schemas/`; each row created carries `Prompt version`, `Model` and `Correlation id`.
 - **Advance (requisition flows, first step):** `ta_Transition` with action `Advance` moves `Status` forward to
-  Criteria review (Extract criteria), Screening (Run matching) or Interviewing (Build interview kit), one logged
+  Criteria review (Extract criteria), Screening (Run matching) or Criteria locked (Build interview kit), one logged
   transition per step, with the person who clicked as actor. It does nothing if the requisition is already at or past
   the target (Extract criteria on a locked requisition reopens the criteria), and refuses Decision pending and Closed.
   Run matching and Build interview kit stop here, before any AI call, while the latest criteria version is not Locked.
   Matching, the kit and the brief read only criteria with `Included in lock` = Yes.
+- **Define the role (one process):** the lock (card or app) presses Build interview kit when no other AI action is
+  waiting; the kit flow's success presses Optimize JD when the locked criteria have no rewrite yet. A person still
+  publishes the kit and approves the JD. Interviewing starts when a person moves the first candidate to Interview.
 - **Artifact status:** Extract criteria, Build market brief and Build interview kit create their artifact as Draft and
   mark it Proposed as their last step, which sends its decision card (step 11). Extract criteria marks older Proposed
   or Draft criteria versions Superseded. The kit binds only criterion, evidence and gap ids it gave the prompt.
@@ -64,6 +67,7 @@ nothing and the clicker gets `cards/not-recorded.json` saying why.
 
 | Flow | Trigger | Does |
 |---|---|---|
+| `TA - Card interview feedback` (step 11) | Interview added or modified with Interview status Scheduled and an interviewer (ADR 0011) | Posts `cards/interview-feedback.json` to the interviewer and waits: the level, the date, the kit's questions for that level (and for every level) and this candidate's probes behind a toggle, then Overall rating and Feedback. On submit it re-reads the interview: if it is no longer Scheduled with the same interviewer, it writes nothing and posts `cards/not-recorded.json`. Otherwise it writes the rating and feedback and calls `ta_Transition` (Scope Interview, `SubmitFeedback`), which checks both, sets Submitted at and logs the row. A new date or interviewer posts no new card. Idempotency key: the interview id and its Scheduled status. A failure is an Error row on the requisition. |
 | `TA - Card scorecard` (step 11) | Scorecard created (or set back) with Scorecard status Pending and an interviewer | Posts `cards/scorecard.json` to the interviewer and waits: one block per criterion of the kit's criteria version (rubric meets line, questions and this candidate's probes behind a toggle, Rating, Evidence heard), then Overall notes. On submit it re-reads the scorecard: if it is no longer Pending with the same interviewer, or a must-have is unrated, or a rating has no evidence, it writes nothing and posts `cards/scorecard-not-saved.json` naming why. Otherwise it creates or updates one Scorecard item per criterion, sets Overall notes, Submitted and Submitted at, and logs a Decision row (`SubmitScorecard`, source Card, actor = the responder). Submitted fires `TA - Card record outcome`. Idempotency key: the scorecard id and its Pending status. The two rules are also in the app (`apps/ta-os/src/domain/scorecards.ts`, `submitProblems`): change both together. A failure is an Error row on the requisition. |
 
 It replaces `TA - Notify scorecard assigned` (a link-only notice), which step 11 turns off.

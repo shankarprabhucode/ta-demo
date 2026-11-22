@@ -28,6 +28,7 @@ export interface Ta_kitquestionsBase {
   "ta_evidenceitem@odata.bind"?: string;
   ta_gapreason?: string;
   "ta_interviewkit@odata.bind"?: string;
+  "ta_interviewlevel@odata.bind"?: string;
   ta_kind?: Ta_kitquestionsta_kind;
   ta_kitquestionid: string;
   ta_name?: string;
@@ -71,6 +72,8 @@ export interface Ta_kitquestions extends Ta_kitquestionsBase {
   _ta_evidenceitem_value?: string;
   ta_interviewkit?: object;
   _ta_interviewkit_value?: string;
+  ta_interviewlevel?: object;
+  _ta_interviewlevel_value?: string;
   ta_requisition?: object;
   _ta_requisition_value?: string;
 }

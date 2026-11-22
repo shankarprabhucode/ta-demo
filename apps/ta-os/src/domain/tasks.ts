@@ -1,4 +1,4 @@
-import type { HomeData, InboxMessage, MyInterview, TaskPriority, TaskRow } from '../data/types';
+import type { HomeData, InboxMessage, MyInterview, MyInterviewRow, TaskPriority, TaskRow } from '../data/types';
 import { formatDay } from './format';
 import type { PendingTarget } from './home';
 import { decisions, SLA_DAYS, splitWork, type Decision, type WaitingGroup } from './work';
@@ -13,7 +13,7 @@ export type WorkKind = 'mine' | 'decision' | 'scorecard' | 'inbox';
 export const WORK_KINDS: readonly { kind: WorkKind; label: string }[] = [
   { kind: 'mine', label: 'Personal tasks' },
   { kind: 'decision', label: 'Decisions' },
-  { kind: 'scorecard', label: 'Scorecards' },
+  { kind: 'scorecard', label: 'Interviews and scorecards' },
   { kind: 'inbox', label: 'Inbox emails' },
 ];
 
@@ -177,6 +177,35 @@ export function submittedScorecardItems(cards: MyInterview[]): WorkItem[] {
     }));
 }
 
+/**
+ * The viewer's interviews (ADR 0011): a scheduled one is due at its time and, once that has passed, asks for the
+ * feedback; one with feedback goes to Done. Cancelled ones are left out.
+ */
+export function interviewItems(mine: MyInterviewRow[], now: Date): WorkItem[] {
+  return mine
+    .filter((v) => v.status !== 'Cancelled')
+    .map((v) => {
+      const done = v.status === 'Feedback submitted';
+      const passed = !!v.scheduledAt && new Date(v.scheduledAt) <= now;
+      const due = whenDue(v.scheduledAt, now);
+      return {
+        id: `interview:${v.id}`,
+        kind: 'scorecard' as const,
+        title: done ? `Feedback for ${v.candidateCode}, ${v.level}` : passed ? `Give your feedback for ${v.candidateCode}, ${v.level}` : `Interview ${v.candidateCode}, ${v.level}`,
+        detail: v.scheduledAt ? `Interview ${formatDay(v.scheduledAt)}` : 'No date',
+        reqId: v.requisitionId,
+        reqLabel: `${v.requisitionCode} ${v.roleTitle}`,
+        dueAt: v.scheduledAt,
+        ...(done ? { when: 'someday' as const, dueText: v.submittedAt ? `Submitted ${formatDay(v.submittedAt)}` : 'Submitted' } : due),
+        priority: 'Normal' as const,
+        done,
+        doneAt: v.submittedAt,
+        verb: done ? undefined : passed ? 'Give feedback' : 'Open',
+        open: { kind: 'candidate' as const, reqId: v.requisitionId, applicationId: v.applicationId },
+      };
+    });
+}
+
 /** Inbox messages waiting for a person; due two days after they arrived. */
 export function inboxItems(messages: InboxMessage[], now: Date): WorkItem[] {
   return messages
@@ -261,6 +290,8 @@ export function workLists(input: {
   now: Date;
   /** The viewer's scorecards; the submitted ones go to Done. */
   scorecards?: MyInterview[];
+  /** The viewer's interviews (ADR 0011); the ones with feedback go to Done. */
+  interviews?: MyInterviewRow[];
 }): WorkLists {
   const { homes, messages, tasks, viewerId, now } = input;
   const all = [
@@ -269,6 +300,7 @@ export function workLists(input: {
     ...scorecardItems(homes, viewerId, now),
     ...inboxItems(messages, now),
     ...submittedScorecardItems(input.scorecards ?? []),
+    ...interviewItems(input.interviews ?? [], now),
   ];
   const open = sortWork(all.filter((i) => !i.done));
   return {

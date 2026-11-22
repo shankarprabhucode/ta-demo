@@ -28,7 +28,7 @@ Twenty-three tables, grouped by area. Column types are Dataverse designer types.
 
 ### 2. Activity log (`ta_activitylog`)
 
-Append-only. One row for every transition, human decision, outcome, reminder and flow error.
+Append-only. One row for every transition, human decision, outcome, reminder, flow error and opening of an original resume (Kind Access, Action `ViewOriginalResume`, written by the app).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -248,6 +248,45 @@ Created by the recruiter in the app, one per interviewer per application. No tot
 | Criterion | Lookup Criterion | |
 | Rating | Choice: Rating | Entered by the interviewer only |
 | Evidence heard | Multiline text 2000 | |
+
+Scorecards and their items stay readable on requisitions that used them and are no longer created: interviews
+replace them (ADR 0011).
+
+### 14a. Interview level (`ta_interviewlevel`)
+
+A level of interview the recruiter plans for a requisition (ADR 0011): `L1 Technical`, `L2 Hiring manager`, `HR`.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 100 | The level as people say it |
+| Requisition | Lookup Requisition | Parental |
+| Ordinal | Whole number | The order the levels are held in |
+| Length minutes | Whole number | |
+| Focus | Text 500 | What this level is for, in a sentence |
+| Correlation id | Text 64 | |
+
+Kit question gains **Interview level** (lookup, optional): the level the question is asked at; empty means every level.
+
+### 14b. Interview (`ta_interview`)
+
+One interview of one application at one level, with one interviewer and a date (ADR 0011). Written by the code app
+and the feedback card; TA OS sends no invitation. Interview status only through `ta_Transition` (Scope `Interview`:
+Schedule, SubmitFeedback, Cancel).
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 200 | `C-0317 L1 Technical, <interviewer>` |
+| Requisition | Lookup Requisition | Parental |
+| Application | Lookup Application | Required |
+| Interview level | Lookup Interview level | Required |
+| Interviewer | Lookup User | One per interview; a panel is several interviews at one level |
+| Scheduled at | Date and time | Entered by the recruiter |
+| Interview status | Choice: Interview status | Scheduled, Feedback submitted, Cancelled |
+| Interview kit | Lookup Interview kit | The published kit version used |
+| Overall rating | Choice: Rating | The interviewer's only; never totalled, averaged or ranked |
+| Feedback | Multiline text 4000 | Required with the rating (`Transitions.CheckFeedback`) |
+| Submitted at | Date and time | Set by `ta_Transition` |
+| Correlation id | Text 64 | |
 
 Outcomes (Proceed, Hold, Close per application) are rows in Activity log with `Kind = Outcome`; there is no separate table.
 

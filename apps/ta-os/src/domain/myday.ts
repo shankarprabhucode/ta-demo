@@ -1,5 +1,6 @@
-import type { CalendarEvent, HomeData, InboxMessage, TaskRow } from '../data/types';
+import type { CalendarEvent, HomeData, InboxMessage, MyInterviewRow, TaskRow } from '../data/types';
 import { eventsOn, linkEvent, type LinkedEvent } from './calendar';
+import { interviewsOn } from './interviews';
 import { stageOf, type Stage } from './stages';
 import { NEEDS_PERSON, scorecardItems, workLists, type WorkItem } from './tasks';
 import { decisions, splitWork, type Decision } from './work';
@@ -16,6 +17,8 @@ export interface MyDay {
   interviews: LinkedEvent[];
   /** The viewer's scorecards due today. */
   scorecardsToday: WorkItem[];
+  /** The viewer's interviews planned in TA OS for today (ADR 0011), whether or not Outlook has them. */
+  planned: MyInterviewRow[];
   overdue: WorkItem[];
   /** Due today, not overdue: decisions on their last day, tasks, scorecards, Inbox items. */
   today: WorkItem[];
@@ -73,9 +76,10 @@ export function buildMyDay(input: {
   events: CalendarEvent[];
   viewerId: string | null;
   now: Date;
+  interviews?: MyInterviewRow[];
 }): MyDay {
   const { homes, messages, tasks, events, viewerId, now } = input;
-  const lists = workLists({ homes, messages, tasks, viewerId, now });
+  const lists = workLists({ homes, messages, tasks, viewerId, now, interviews: input.interviews });
   const label = (h: HomeData) => `${h.requisition.code} ${h.requisition.name}`;
   return {
     inbox: {
@@ -92,6 +96,7 @@ export function buildMyDay(input: {
       now,
     ).filter((e) => e.interview),
     scorecardsToday: scorecardItems(homes, viewerId, now).filter((i) => i.when === 'today'),
+    planned: interviewsOn(input.interviews ?? [], now),
     overdue: lists.overdue,
     today: lists.today,
     later: [...lists.upcoming, ...lists.someday],

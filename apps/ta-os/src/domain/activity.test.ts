@@ -17,6 +17,7 @@ describe('activity sentences', () => {
     expect(line({ kind: 'Transition', action: 'MoveToInterview', actorId: 'rec', applicationId: 'c1' })).toBe('Recruiter 1 moved C-1001 to Interview');
     expect(line({ kind: 'Transition', action: 'StartScreening', from: 'Criteria locked', to: 'Screening' })).toBe('Stage moved from Criteria to Screening');
     expect(line({ kind: 'Outcome', action: 'Proceed', actorId: 'hm', applicationId: 'c1', comment: 'Strong panel' })).toBe('Hiring Manager 1 recorded Proceed for C-1001');
+    expect(line({ kind: 'Access', action: 'ViewOriginalResume', actorId: 'rec', applicationId: 'c1' })).toBe("Recruiter 1 opened C-1001's original resume");
   });
 
   it('words video interview steps, crediting the candidate for their own steps', () => {

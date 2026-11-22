@@ -22,19 +22,20 @@ const home = (over: Partial<HomeData> = {}): HomeData => ({
 const steps = (h: HomeData) => workflowSteps(h, aiActionStates(h));
 
 describe('workflowSteps', () => {
-  it('starts with the uploaded JD, then offers criteria as the one next step; the rest wait for the lock', () => {
+  it('starts with Define the role (JD, criteria, kit), offers criteria as the one next step; the rest wait for the lock', () => {
     const s = steps(home());
-    expect(s.map((x) => [x.title, x.state])).toEqual([
-      ['Job description', 'done'],
-      ['Criteria', 'ready'],
-      ['Market brief', 'blocked'],
-      ['Screening', 'blocked'],
-      ['Interview kit', 'blocked'],
+    expect(s.map((x) => [x.stage, x.title, x.state])).toEqual([
+      ['Define the role', 'Job description', 'done'],
+      ['Define the role', 'Criteria', 'ready'],
+      ['Define the role', 'Interview kit', 'blocked'],
+      ['Know the market', 'Market brief', 'blocked'],
+      ['Screen candidates', 'Screening', 'blocked'],
     ]);
     expect(s[0]!.summary).toMatch(/^Original JD uploaded and being read on /);
-    expect(s[0]!.detail).toBe('The AI rewrite comes after the criteria are locked.');
+    expect(s[0]!.detail).toBe('Locking the criteria starts the rest: the AI builds the interview kit, then rewrites the JD. A person approves each.');
     expect(s[1]).toMatchObject({ action: { kind: 'ai', action: 'Extract criteria' }, primary: true });
-    expect(s[3]!.summary).toBe('Starts once the criteria are locked.');
+    expect(s[2]!.summary).toBe('Built by the AI as soon as the criteria are locked.');
+    expect(s[4]!.summary).toBe('Starts once the criteria are locked.');
     expect(s.filter((x) => x.primary)).toHaveLength(1);
   });
 
@@ -48,7 +49,7 @@ describe('workflowSteps', () => {
     const s = steps(home({ jd: { id: 'j1', table: 'ta_jdversion', version: 1, status: null, decidedAt: null, decidedById: null }, criteria: locked }));
     expect(s[1]!.summary).toMatch(/^v2 locked by Hiring Manager 1 on /);
     expect(s[0]).toMatchObject({ state: 'ready', action: { kind: 'ai', action: 'Optimize JD' } });
-    expect(s[3]!.summary).toBe('No candidates yet. Add them on Candidates, or they arrive from the Inbox.');
+    expect(s[4]!.summary).toBe('No candidates yet. Add them on Candidates, or they arrive from the Inbox.');
   });
 
   it('shows screening as candidates and queues, with matching while some are unmatched', () => {
@@ -63,8 +64,8 @@ describe('workflowSteps', () => {
         ],
       } as Partial<HomeData>),
     );
-    expect(s[3]).toMatchObject({ state: 'ready', summary: '2 candidates, 1 not matched yet.', action: { kind: 'ai', action: 'Run matching' } });
-    expect(s[3]!.queues!.map((q) => q.queue)).toEqual(['Unscreened', 'Interview']);
+    expect(s[4]).toMatchObject({ state: 'ready', summary: '2 candidates, 1 not matched yet.', action: { kind: 'ai', action: 'Run matching' } });
+    expect(s[4]!.queues!.map((q) => q.queue)).toEqual(['Unscreened', 'Interview']);
   });
 
   it("goes by the JD's kind, not its number: an uploaded JD numbered v2 is still the original, and Optimize JD is offered", () => {

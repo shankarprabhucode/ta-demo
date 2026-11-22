@@ -30,6 +30,8 @@ NAV: list[tuple[str, list[tuple[str, ...]]]] = [
             ("Applications to review", "Application", "TA OS: applications to review"),
             ("Candidates", "Candidate"),
             ("My scorecards", "Scorecard", "TA OS: my scorecards to submit"),
+            ("Interviews", "Interview"),
+            ("Interview levels", "Interview level"),
         ],
     ),
     ("Reference", [("Market fetches", "Market fetch"), ("Market data", "Market data point"), ("Activity log", "Activity log")]),

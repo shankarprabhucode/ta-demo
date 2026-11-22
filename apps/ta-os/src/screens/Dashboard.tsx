@@ -8,7 +8,7 @@ import { C } from '../components/ui/colors';
 import { brand } from '../theme';
 import { DecisionRow, StatusBanner } from '../components/ui/Parts';
 import { WorkRow } from '../components/work/WorkRow';
-import type { CalendarEvent, HomeData, InboxMessage, TaOsData, TaskRow } from '../data/types';
+import type { CalendarEvent, HomeData, InboxMessage, MyInterviewRow, TaOsData, TaskRow } from '../data/types';
 import { suggestedSubject, timeRange } from '../domain/calendar';
 import { daysSince, formatDay, formatToday, plural } from '../domain/format';
 import { governanceAlerts } from '../domain/governance';
@@ -135,6 +135,7 @@ export function Dashboard({
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [interviews, setInterviews] = useState<MyInterviewRow[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,11 +145,16 @@ export function Dashboard({
       (m) => !cancelled && setMessages(m),
       () => undefined,
     );
-    if (actorId)
+    if (actorId) {
       void data.listTasks(actorId).then(
         (t) => !cancelled && setTasks(t),
         () => undefined,
       );
+      void data.listMyInterviews(actorId).then(
+        (v) => !cancelled && setInterviews(v),
+        () => undefined,
+      );
+    }
     data
       .listCalendarEvents(today.toISOString(), tomorrow.toISOString())
       .then((e) => !cancelled && setEvents(e))
@@ -188,8 +194,8 @@ export function Dashboard({
     return { open, scope, scoped, work: splitWork(all, actorId), alerts: scope.flatMap(governanceAlerts), all };
   }, [homes, actorId, now]);
   const day = useMemo(
-    () => (homes ? buildMyDay({ homes, messages, tasks, events, viewerId: actorId, now }) : null),
-    [homes, messages, tasks, events, actorId, now],
+    () => (homes ? buildMyDay({ homes, messages, tasks, events, viewerId: actorId, now, interviews }) : null),
+    [homes, messages, tasks, events, actorId, now, interviews],
   );
 
   if (error) {
@@ -213,6 +219,8 @@ export function Dashboard({
   const unscreened = day.inbox.unscreened.reduce((n, u) => n + u.count, 0);
   const inboxCount = day.inbox.messages.length + unscreened;
   const waitingCount = work.waiting.reduce((n, g) => n + g.decisions.length, 0);
+  // Interviews planned in TA OS today that the Outlook calendar does not already show for that candidate.
+  const unplanned = day.planned.filter((v) => !day.interviews.some((e) => e.interview?.applicationId === v.applicationId));
   // My tasks: each item once. Overdue first, then new applicants, then today, then the next few; the rest are on Tasks.
   const LIST_LIMIT = 8;
   const pending = [...day.overdue, ...day.today, ...day.later];
@@ -273,7 +281,7 @@ export function Dashboard({
               ['My tasks', openCount, 'open', `${day.overdue.length} overdue · ${day.today.length} due today`, day.overdue.length > 0],
               [
                 "Today's interviews",
-                day.interviews.length,
+                day.interviews.length + unplanned.length,
                 'calendar',
                 calendarError ? 'calendar unavailable' : `${plural(day.scorecardsToday.length, 'scorecard')} due today`,
                 false,
@@ -302,10 +310,36 @@ export function Dashboard({
         )}
         <div className={styles.cols}>
           <div className={styles.main}>
-            <SectionCard title="Today's interviews" aside={<Caption1 className={styles.muted}>From your Outlook calendar</Caption1>}>
+            <SectionCard title="Today's interviews" aside={<Caption1 className={styles.muted}>From TA OS and your Outlook calendar</Caption1>}>
+              {unplanned.length > 0 && (
+                <ul className={styles.agenda} aria-label="Interviews planned in TA OS">
+                  {unplanned.map((v) => (
+                    <li key={v.id} className={styles.agendaRow}>
+                      <Text weight="semibold">{new Date(v.scheduledAt!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                      <div className={styles.cell}>
+                        <Text>
+                          {v.candidateCode} · {v.level}
+                        </Text>
+                        <Caption1 className={styles.muted}>
+                          {v.requisitionCode} {v.roleTitle}
+                        </Caption1>
+                      </div>
+                      <span className={styles.chips}>
+                        <Button
+                          size="small"
+                          appearance={new Date(v.scheduledAt!) <= now ? 'primary' : 'secondary'}
+                          onClick={() => onOpenWork({ kind: 'candidate', reqId: v.requisitionId, applicationId: v.applicationId })}
+                        >
+                          {new Date(v.scheduledAt!) <= now ? 'Give feedback' : 'Candidate'}
+                        </Button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {calendarError ? (
                 <Body1 className={styles.muted}>Your Outlook calendar could not be read ({calendarError}).</Body1>
-              ) : day.interviews.length === 0 ? (
+              ) : day.interviews.length === 0 && unplanned.length > 0 ? null : day.interviews.length === 0 ? (
                 <Body1 className={styles.muted}>
                   No interviews in your calendar today. TA OS spots one by the code in the invitation, for example “{suggestedSubject('REQ-1000', 'C-0001')}”.
                 </Body1>

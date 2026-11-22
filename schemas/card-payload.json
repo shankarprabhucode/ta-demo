@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Adaptive Card action payload",
-  "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself.",
+  "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself. The interview feedback card carries rating and feedback (ADR 0011).",
   "type": "object",
   "required": [
     "cardId",
@@ -21,7 +21,8 @@
         "candidate-evidence",
         "kit-ready",
         "record-outcome",
-        "scorecard"
+        "scorecard",
+        "interview-feedback"
       ]
     },
     "reqId": {
@@ -38,7 +39,8 @@
         "Evidence version",
         "Interview kit",
         "Scorecard",
-        "Outcome"
+        "Outcome",
+        "Interview"
       ]
     },
     "artifactId": {
@@ -61,7 +63,8 @@
         "PutOnHold",
         "Publish",
         "RecordOutcome",
-        "SubmitScorecard"
+        "SubmitScorecard",
+        "SubmitFeedback"
       ]
     },
     "correlationId": {
@@ -97,6 +100,16 @@
       "type": "string",
       "maxLength": 4000,
       "description": "Scorecard card: the interviewer's overall notes"
+    },
+    "rating": {
+      "type": "string",
+      "maxLength": 16,
+      "description": "Interview feedback card: the Rating choice value of the overall rating"
+    },
+    "feedback": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "Interview feedback card: what the interviewer heard"
     }
   }
 }
