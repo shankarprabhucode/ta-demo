@@ -1,0 +1,12 @@
+<customapirequestparameter uniquename="ApplicationId">
+  <description default="ApplicationId">
+    <label description="ApplicationId" languagecode="1033" />
+  </description>
+  <displayname default="ApplicationId">
+    <label description="ApplicationId" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isoptional>1</isoptional>
+  <name>ta_CheckWatchlist.ApplicationId</name>
+  <type>10</type>
+</customapirequestparameter>

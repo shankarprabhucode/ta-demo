@@ -7,20 +7,20 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab name="quick" id="{25A114B1-ECB7-457B-B5E5-7319758131DC}" verticallayout="true" showlabel="false" expanded="true">
+        <tab name="quick" id="{D0A8D63F-9F06-4EED-9D71-0E6C86830617}" verticallayout="true" showlabel="false" expanded="true">
           <labels>
             <label description="Quick view" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="quick_section" id="{454CB5DF-2805-4993-B7F6-F3F448AD1A21}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
+                <section name="quick_section" id="{FF197BDB-0624-4CE5-B7C7-CF630D13C5A4}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
                   <labels>
                     <label description="Quick view" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{5073D60E-FCFF-4B55-95D2-CDDDBB725288}" showlabel="true" locklevel="0">
+                      <cell id="{072C0BC0-CE57-4D63-8477-5FE2AB302097}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Resume" languagecode="1033" />
                         </labels>
@@ -28,7 +28,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{0E511DB3-85DA-4E14-9A72-02BA1AC9A875}" showlabel="true" locklevel="0">
+                      <cell id="{9AE10453-7791-4D00-AA15-A0DF171EF2DD}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Criteria version" languagecode="1033" />
                         </labels>
@@ -36,7 +36,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{D991419E-AC11-42EA-B4FC-C24E196FC642}" showlabel="true" locklevel="0">
+                      <cell id="{97E75D1B-CED8-4499-B226-F732754B09F4}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Triage reason" languagecode="1033" />
                         </labels>
@@ -44,11 +44,11 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{007CB23E-2F3D-45E8-93E8-D429869A6B84}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{7AB84CB5-5932-4D7B-8BFD-2C87A7227028}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Evidence" languagecode="1033" />
                         </labels>
-                        <control id="grid_ev_items" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{694F0926-1811-4633-B454-602B092ED3EC}">
+                        <control id="grid_ev_items" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{F9EFAAA6-B23A-43E6-B132-D87475591EDC}">
                           <parameters>
                             <ViewId>b3bf9713-abd8-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>

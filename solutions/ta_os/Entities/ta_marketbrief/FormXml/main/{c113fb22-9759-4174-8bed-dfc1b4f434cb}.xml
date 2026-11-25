@@ -7,24 +7,24 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab name="overview" id="{83AD241C-E684-45FA-AA8C-A73D1470A3B0}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+        <tab name="overview" id="{8EA56299-DC5C-4C3A-A009-81B625196F31}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
           <labels>
             <label description="Overview" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="overview_0" id="{F3E5B930-0F03-416E-A40E-12F6B9E0F9C5}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_0" id="{507B260D-C464-4E93-A608-0AB8682A2F71}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Findings" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{2BDAD8D4-5C48-4E68-852C-FCDD05EFE62E}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{1B2D61E5-6F29-4C61-9EF3-C281DDECCD17}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Findings" languagecode="1033" />
                         </labels>
-                        <control id="grid_brief_findings" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{B0E367A6-762A-484D-AB77-326F1069D5FE}">
+                        <control id="grid_brief_findings" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{5FF07704-F2AA-4CB9-8C44-5E48954F4534}">
                           <parameters>
                             <ViewId>b1bf9713-abd8-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>
@@ -53,13 +53,13 @@
                     <row />
                   </rows>
                 </section>
-                <section name="overview_1" id="{D4F7C451-8A24-475B-AF1F-84A34D352240}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_1" id="{4106756A-6EAD-4B06-AF1F-B722E605C466}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="What was asked (no candidate data is sent)" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{2B416D5A-AA51-44AD-A73C-AE917E0CAB6C}" showlabel="true" locklevel="0">
+                      <cell id="{31E0C46C-F34A-493C-804B-673440AB3CAC}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Query summary" languagecode="1033" />
                         </labels>
@@ -68,19 +68,19 @@
                     </row>
                   </rows>
                 </section>
-                <section name="overview_2" id="{AC06D615-FD29-442D-A662-6A6B636D8611}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_2" id="{5007B468-1434-4575-8A01-A1233F32C597}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Acknowledgement" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{74414765-2658-4CB5-B291-298201B45133}" showlabel="true" locklevel="0">
+                      <cell id="{3CA23CA2-97EE-4F81-99E7-1D0A37FF1CA5}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Version status" languagecode="1033" />
                         </labels>
                         <control id="ta_versionstatus" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_versionstatus" disabled="false" />
                       </cell>
-                      <cell id="{53A95446-F773-4193-8168-9FE670AFD097}" showlabel="true" locklevel="0">
+                      <cell id="{FB900F69-F36E-4236-96F2-5EB2139D7D4B}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Acknowledged by" languagecode="1033" />
                         </labels>
@@ -88,13 +88,13 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{718F7415-74C2-44BB-906C-65C83DF8A7C0}" showlabel="true" locklevel="0">
+                      <cell id="{2EA3D153-2C05-4836-8296-0B4196DC055E}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Acknowledged at" languagecode="1033" />
                         </labels>
                         <control id="ta_acknowledgedat" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="ta_acknowledgedat" disabled="false" />
                       </cell>
-                      <cell id="{114D47A5-6144-414A-A653-7341B2EE0D18}" showlabel="false" userspacer="true">
+                      <cell id="{FFABBCA7-B39C-4AF0-8F19-A4E5087E37B0}" showlabel="false" userspacer="true">
                         <labels>
                           <label description="" languagecode="1033" />
                         </labels>
@@ -102,19 +102,19 @@
                     </row>
                   </rows>
                 </section>
-                <section name="overview_3" id="{59D448AE-D3A4-4FC8-B64E-97C741F57BD6}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_3" id="{2405E689-BC0E-4AF8-9B2D-C9BA299A826B}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Source" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{D2904737-A02B-49DC-BDB7-F75C9908D5F1}" showlabel="true" locklevel="0">
+                      <cell id="{CF96A861-EDCB-4601-B643-FA74DE175240}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Criteria version" languagecode="1033" />
                         </labels>
                         <control id="ta_criteriaversion" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_criteriaversion" disabled="false" />
                       </cell>
-                      <cell id="{6AA705D4-2B83-4633-93BC-E37BD253FB03}" showlabel="true" locklevel="0">
+                      <cell id="{270A1368-5659-4251-8084-15D749F43A91}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Market fetch" languagecode="1033" />
                         </labels>
@@ -122,13 +122,13 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{40711E87-C544-40B7-8472-05FB04672641}" showlabel="true" locklevel="0">
+                      <cell id="{CB760758-C3A6-4118-9C40-0B05218ECA65}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Prompt version" languagecode="1033" />
                         </labels>
                         <control id="ta_promptversion" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_promptversion" disabled="false" />
                       </cell>
-                      <cell id="{A6C614BC-4916-4CDC-A3F6-2F99080F7FE9}" showlabel="true" locklevel="0">
+                      <cell id="{5AE1E6DB-E4DD-4E45-971D-CFD25BEA7E2C}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Model" languagecode="1033" />
                         </labels>
@@ -142,28 +142,28 @@
           </columns>
         </tab>
       </tabs>
-      <header id="{46744E20-BBBC-4FE5-8517-502069D463EB}" celllabelposition="Top" columns="1111" labelwidth="115" celllabelalignment="Left">
+      <header id="{6882914B-1D43-4D6A-A592-BDAF27D7B90B}" celllabelposition="Top" columns="1111" labelwidth="115" celllabelalignment="Left">
         <rows>
           <row>
-            <cell id="{5AC77F73-AF7B-4454-B03C-96FA606AB6F1}" showlabel="true" locklevel="0">
+            <cell id="{5BE6991B-2EFA-4B49-8D26-D879B37DC8C7}" showlabel="true" locklevel="0">
               <labels>
                 <label description="Requisition" languagecode="1033" />
               </labels>
               <control id="header_ta_requisition" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_requisition" disabled="false" />
             </cell>
-            <cell id="{401A9754-7AC6-4F2A-8D09-A77F33720698}" showlabel="true" locklevel="0">
+            <cell id="{53BBBCBE-E6C3-43C7-A20A-2BA1D1FF9386}" showlabel="true" locklevel="0">
               <labels>
                 <label description="Version" languagecode="1033" />
               </labels>
               <control id="header_ta_version" classid="{C6D124CA-7EDA-4a60-AEA9-7FB8D318B68F}" datafieldname="ta_version" disabled="false" />
             </cell>
-            <cell id="{6243E825-71B7-4D4B-8C02-471B22211E7D}" showlabel="true" locklevel="0">
+            <cell id="{82A9510E-8FB9-4DE2-8401-7AA9920E7F16}" showlabel="true" locklevel="0">
               <labels>
                 <label description="Version status" languagecode="1033" />
               </labels>
               <control id="header_ta_versionstatus" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_versionstatus" disabled="false" />
             </cell>
-            <cell id="{6F5B1B15-2F74-45E4-A51A-71D13B19C634}" showlabel="true" locklevel="0">
+            <cell id="{637BA61A-02E8-4924-BF04-0354BDB92144}" showlabel="true" locklevel="0">
               <labels>
                 <label description="Acknowledged by" languagecode="1033" />
               </labels>

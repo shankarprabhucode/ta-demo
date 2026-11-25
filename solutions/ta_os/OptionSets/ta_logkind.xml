@@ -38,5 +38,10 @@
         <label description="Access" languagecode="1033" />
       </labels>
     </option>
+    <option value="710000006" IsHidden="0">
+      <labels>
+        <label description="Watchlist" languagecode="1033" />
+      </labels>
+    </option>
   </options>
 </optionset>

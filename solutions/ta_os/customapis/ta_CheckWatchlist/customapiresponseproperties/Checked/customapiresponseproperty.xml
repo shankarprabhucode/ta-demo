@@ -1,0 +1,11 @@
+<customapiresponseproperty uniquename="Checked">
+  <description default="Checked">
+    <label description="Checked" languagecode="1033" />
+  </description>
+  <displayname default="Checked">
+    <label description="Checked" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <name>ta_CheckWatchlist.Checked</name>
+  <type>7</type>
+</customapiresponseproperty>

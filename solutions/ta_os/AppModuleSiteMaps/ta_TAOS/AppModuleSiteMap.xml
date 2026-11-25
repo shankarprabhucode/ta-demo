@@ -59,6 +59,11 @@
             <Title LCID="1033" Title="Market data" />
           </Titles>
         </SubArea>
+        <SubArea Id="sub_watchlist" Entity="ta_watchlistentry">
+          <Titles>
+            <Title LCID="1033" Title="Watchlist" />
+          </Titles>
+        </SubArea>
         <SubArea Id="sub_activity_log" Entity="ta_activitylog">
           <Titles>
             <Title LCID="1033" Title="Activity log" />

@@ -26,6 +26,7 @@
   <EntityRelationship Name="business_unit_ta_task" />
   <EntityRelationship Name="business_unit_ta_videoanswer" />
   <EntityRelationship Name="business_unit_ta_videointerview" />
+  <EntityRelationship Name="business_unit_ta_watchlistentry" />
   <EntityRelationship Name="FileAttachment_ta_inboxmessage_ta_attachment" />
   <EntityRelationship Name="FileAttachment_ta_jdversion_ta_sourcefile" />
   <EntityRelationship Name="FileAttachment_ta_resume_ta_originalfile" />
@@ -81,6 +82,8 @@
   <EntityRelationship Name="lk_ta_videoanswer_modifiedby" />
   <EntityRelationship Name="lk_ta_videointerview_createdby" />
   <EntityRelationship Name="lk_ta_videointerview_modifiedby" />
+  <EntityRelationship Name="lk_ta_watchlistentry_createdby" />
+  <EntityRelationship Name="lk_ta_watchlistentry_modifiedby" />
   <EntityRelationship Name="owner_ta_activitylog" />
   <EntityRelationship Name="owner_ta_application" />
   <EntityRelationship Name="owner_ta_candidate" />
@@ -107,6 +110,7 @@
   <EntityRelationship Name="owner_ta_task" />
   <EntityRelationship Name="owner_ta_videoanswer" />
   <EntityRelationship Name="owner_ta_videointerview" />
+  <EntityRelationship Name="owner_ta_watchlistentry" />
   <EntityRelationship Name="ta_application_activitylog_application" />
   <EntityRelationship Name="ta_application_evidenceversion_application" />
   <EntityRelationship Name="ta_application_inboxmessage_application" />
@@ -175,6 +179,7 @@
   <EntityRelationship Name="ta_scorecard_scorecarditem_scorecard" />
   <EntityRelationship Name="ta_systemuser_activitylog_actor" />
   <EntityRelationship Name="ta_systemuser_application_recruiter" />
+  <EntityRelationship Name="ta_systemuser_application_watchlistdecidedby" />
   <EntityRelationship Name="ta_systemuser_criteriaversion_lockedby" />
   <EntityRelationship Name="ta_systemuser_hiringteammember_user" />
   <EntityRelationship Name="ta_systemuser_inboxsource_recruiter" />
@@ -214,6 +219,7 @@
   <EntityRelationship Name="team_ta_task" />
   <EntityRelationship Name="team_ta_videoanswer" />
   <EntityRelationship Name="team_ta_videointerview" />
+  <EntityRelationship Name="team_ta_watchlistentry" />
   <EntityRelationship Name="user_ta_activitylog" />
   <EntityRelationship Name="user_ta_application" />
   <EntityRelationship Name="user_ta_candidate" />
@@ -240,4 +246,5 @@
   <EntityRelationship Name="user_ta_task" />
   <EntityRelationship Name="user_ta_videoanswer" />
   <EntityRelationship Name="user_ta_videointerview" />
+  <EntityRelationship Name="user_ta_watchlistentry" />
 </EntityRelationships>

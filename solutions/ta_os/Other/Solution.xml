@@ -6,7 +6,7 @@
       <LocalizedName description="TA OS" languagecode="1033" />
     </LocalizedNames>
     <Descriptions />
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>taos</UniqueName>
@@ -105,6 +105,7 @@
       <RootComponent type="1" schemaName="ta_task" behavior="0" />
       <RootComponent type="1" schemaName="ta_videoanswer" behavior="0" />
       <RootComponent type="1" schemaName="ta_videointerview" behavior="0" />
+      <RootComponent type="1" schemaName="ta_watchlistentry" behavior="0" />
       <RootComponent type="29" id="{028bee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{10fceb2d-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{188bee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
@@ -172,11 +173,14 @@
       <RootComponent type="9" schemaName="ta_verdict" behavior="0" />
       <RootComponent type="9" schemaName="ta_versionstatus" behavior="0" />
       <RootComponent type="9" schemaName="ta_videointerviewstatus" behavior="0" />
+      <RootComponent type="9" schemaName="ta_watchlist" behavior="0" />
+      <RootComponent type="9" schemaName="ta_watchlistdecision" behavior="0" />
+      <RootComponent type="9" schemaName="ta_watchliststatus" behavior="0" />
       <RootComponent type="91" id="{edf425e0-6fd8-f111-b1ea-70a8a510fe8d}" schemaName="TA.Kernel.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=e7e93d00777976b8" behavior="0" />
     </RootComponents>
     <MissingDependencies>
       <MissingDependency>
-        <Required type="1" schemaName="systemuser" displayName="SystemUser" parentSchemaName="" solution="msdyn_PowerAdminSettingsEmail (2.2.3573.1)" />
+        <Required type="1" schemaName="systemuser" displayName="SystemUser" parentSchemaName="" solution="msdyn_PowerAdminSettingsEmail (2.2.3602.4)" />
         <Dependent type="1" schemaName="systemuser" displayName="SystemUser" />
       </MissingDependency>
       <MissingDependency>

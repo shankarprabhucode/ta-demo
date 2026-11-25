@@ -223,6 +223,11 @@
           "entitySetName": "ta_interviews",
           "logicalName": "ta_interview",
           "isHidden": false
+        },
+        "watchlistentrys": {
+          "entitySetName": "ta_watchlistentrys",
+          "logicalName": "ta_watchlistentry",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

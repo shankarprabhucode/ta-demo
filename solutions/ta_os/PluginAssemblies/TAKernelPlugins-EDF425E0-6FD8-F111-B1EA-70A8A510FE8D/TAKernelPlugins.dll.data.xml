@@ -17,5 +17,8 @@
     <PluginType AssemblyQualifiedName="TA.Kernel.Plugins.VerifyMarketPlugin, TA.Kernel.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=e7e93d00777976b8" PluginTypeId="97f18246-92dc-f111-b1ea-70a8a510fe8d" Name="TA.Kernel.Plugins.VerifyMarketPlugin">
       <FriendlyName>VerifyMarketPlugin</FriendlyName>
     </PluginType>
+    <PluginType AssemblyQualifiedName="TA.Kernel.Plugins.WatchlistPlugin, TA.Kernel.Plugins, Version=1.0.0.0, Culture=neutral, PublicKeyToken=e7e93d00777976b8" PluginTypeId="78c469a0-07e9-f111-b1ec-70a8a510fe8d" Name="TA.Kernel.Plugins.WatchlistPlugin">
+      <FriendlyName>WatchlistPlugin</FriendlyName>
+    </PluginType>
   </PluginTypes>
 </PluginAssembly>

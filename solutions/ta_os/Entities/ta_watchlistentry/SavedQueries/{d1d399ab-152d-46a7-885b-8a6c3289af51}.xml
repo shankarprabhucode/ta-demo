@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{d1d399ab-152d-46a7-885b-8a6c3289af51}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_watchlistentryid">
+          <cell name="ta_name" width="250" />
+          <cell name="ta_list" width="150" />
+          <cell name="ta_colourcode" width="150" />
+          <cell name="ta_dnhstatus" width="150" />
+          <cell name="ta_alsoknownas" width="150" />
+          <cell name="ta_city" width="150" />
+          <cell name="ta_state" width="150" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_watchlistentry">
+          <attribute name="ta_watchlistentryid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_list" />
+          <attribute name="ta_colourcode" />
+          <attribute name="ta_dnhstatus" />
+          <attribute name="ta_alsoknownas" />
+          <attribute name="ta_city" />
+          <attribute name="ta_state" />
+          <order attribute="ta_name" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.4</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Watchlist entrys" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

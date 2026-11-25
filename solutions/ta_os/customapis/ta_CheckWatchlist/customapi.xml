@@ -1,0 +1,18 @@
+<customapi uniquename="ta_CheckWatchlist">
+  <allowedcustomprocessingsteptype>0</allowedcustomprocessingsteptype>
+  <bindingtype>0</bindingtype>
+  <description default="Checks applications' redacted resumes against the watchlists, or records a person's decision on a hit (ADR 0012).">
+    <label description="Checks applications' redacted resumes against the watchlists, or records a person's decision on a hit (ADR 0012)." languagecode="1033" />
+  </description>
+  <displayname default="ta_CheckWatchlist">
+    <label description="ta_CheckWatchlist" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isfunction>0</isfunction>
+  <isprivate>0</isprivate>
+  <name>ta_CheckWatchlist</name>
+  <plugintypeid>
+    <plugintypeexportkey>78c469a0-07e9-f111-b1ec-70a8a510fe8d</plugintypeexportkey>
+  </plugintypeid>
+  <workflowsdkstepenabled>0</workflowsdkstepenabled>
+</customapi>
