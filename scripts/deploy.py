@@ -2,13 +2,15 @@
 
   python scripts/deploy.py --env-url https://<org>.crm<n>.dynamics.com [--zip dist/TAOS_managed.zip] [--settings FILE]
 
-Needs only `pac` signed in to the target tenant (`pac auth create --environment <url>`); no other sign-in.
+Needs `pac` signed in to the target tenant (`pac auth create --environment <url>`) and one browser sign-in (step 4).
 1. Reads the target's environment id (`pac org who`).
 2. Fills the deployment settings: each connection reference gets the target's connection for its connector
    (`pac connection list`; the one connection of that kind, or the one named in --settings), and ta_CodeAppUrl gets the
    TA OS code app's link in the target. Stops, saying what to create, when a connection is missing or ambiguous.
 3. Imports the solution (`pac solution import --activate-plugins --publish-changes`) with those settings.
-4. Checks: every TA flow on, the code app and the agent present; then lists what is left by hand.
+4. Signs in once in the browser: associates each TA flow with the TA OS code app, so the flows' owner needs Power Apps
+   Premium only (in-context flows), not Power Automate Premium; then turns on the TA flows that are off.
+5. Checks: every TA flow on, the code app and the agent present; then lists what is left by hand.
 Safe to rerun: a newer or equal version is imported again over the same components.
 """
 
@@ -108,19 +110,23 @@ def deployed_code_app(env_url: str, scratch: Path) -> str | None:
     return row.group(1) if row else None
 
 
-def turn_on_flows(env_url: str, account: str | None) -> None:
-    """Turn on every TA flow that is off. A re-import does not (it activates a flow only the first time), and pac has no
-    command for it, so this is a Dataverse update with the provision/ scripts' sign-in. A flow that cannot run (licence,
-    capacity, a missing connection) stays off and says why."""
+def sign_in(env_url: str, account: str | None):
+    """The provision/ scripts' browser sign-in, for the steps pac has no command for; None (reported) when it fails."""
     sys.path.insert(0, str(REPO / "provision"))
     try:
         import dv  # noqa: PLC0415
 
         token, refresh = dv.browser_login(env_url, account)
-        client = dv.Dataverse(env_url, token, refresh_token=refresh)
+        return dv.Dataverse(env_url, token, refresh_token=refresh)
     except Exception as exc:  # noqa: BLE001 (a blocked sign-in is reported, not fatal)
-        print(f"turn on flows   skipped: the Dataverse sign-in failed ({str(exc)[:200]}); turn them on in Power Automate")
-        return
+        print(f"sign-in         failed ({str(exc)[:200]}); turn the flows on and associate them in Power Automate")
+        return None
+
+
+def turn_on_flows(client) -> None:
+    """Turn on every TA flow that is off. A re-import does not (it activates a flow only the first time), and pac has no
+    command for it, so this is a Dataverse update. A flow that cannot run (licence, capacity, a missing connection) stays
+    off and says why."""
     rows = client.get_all(
         "workflows?$select=workflowid,name,statecode&$filter=category eq 5 and startswith(name,'TA - ') and statecode eq 0"
     )
@@ -133,6 +139,25 @@ def turn_on_flows(env_url: str, account: str | None) -> None:
         except RuntimeError as exc:
             reason = re.search(r'"message":"([^"]+)', str(exc))
             print(f"stays off       {row['name']}: {(reason.group(1) if reason else str(exc))[:160]}")
+
+
+def associate_flows(client, env_id: str, app: str) -> list[str]:
+    """Associate every TA flow with the TA OS code app, so a flow owner with Power Apps Premium covers them as in-context
+    flows (no Power Automate Premium). The Flow admin API call behind Add-AdminFlowPowerAppContext; the flow is named by
+    its workflow resourceid, the app by its Power Apps id (the model-driven app is refused). Safe to repeat. Returns the
+    flows it could not associate."""
+    url = "https://api.flow.microsoft.com/providers/Microsoft.ProcessSimple/scopes/admin/environments/{}/flows/{}/associateBillingContext?api-version=2016-11-01"
+    missed = []
+    rows = client.get_all("workflows?$select=name,resourceid&$filter=category eq 5 and startswith(name,'TA - ')")
+    for row in rows:
+        try:
+            client.admin_post(url.format(env_id, row["resourceid"]), {"contextLinkType": "unifiedApp", "contextLinkId": app})
+        except RuntimeError as exc:
+            reason = re.search(r'"message":"([^"]+)', str(exc))
+            print(f"not associated  {row['name']}: {(reason.group(1) if reason else str(exc))[:160]}")
+            missed.append(row["name"])
+    print(f"associated      {len(rows) - len(missed)} of {len(rows)} TA flows with the TA OS app")
+    return missed
 
 
 def check(env_url: str, scratch: Path) -> list[str]:
@@ -156,8 +181,9 @@ def check(env_url: str, scratch: Path) -> list[str]:
     if required_off:
         notes.append(
             f"{len(required_off)} flows are off ({', '.join(sorted(required_off)[:4])}...). Turning one on in Power Automate shows why; "
-            "the reasons are above (stays off). Usually the flows' owner has no Power Automate Premium licence (or the environment "
-            "no pay-as-you-go plan), and the agent tools need Copilot Studio capacity. Once fixed: make deploy ... CHECK=1."
+            "the reasons are above (stays off). Usually the flows' owner has neither Power Apps Premium (with the flows "
+            "associated to the app) nor Power Automate Premium, and the agent tools need Copilot Studio capacity. "
+            "Once fixed: make deploy ... CHECK=1."
         )
     app = deployed_code_app(env_url, scratch)
     if app is None:
@@ -173,7 +199,7 @@ def main() -> None:
     p.add_argument("--zip", type=Path, default=REPO / "dist" / "TAOS_managed.zip")
     p.add_argument("--settings", type=Path, help="Deployment settings to start from (default deploy/settings.template.json)")
     p.add_argument("--check-only", action="store_true", help="Skip the import; turn flows on and run the checks")
-    p.add_argument("--account", help="Account for the Dataverse sign-in that turns flows on (a browser opens once)")
+    p.add_argument("--account", help="Account for the sign-in that turns flows on and associates them (a browser opens once)")
     args = p.parse_args()
     scratch = REPO / "dist"
     scratch.mkdir(exist_ok=True)
@@ -207,8 +233,19 @@ def main() -> None:
                 "solution", "import", "--environment", args.env_url, "--path", str(args.zip), "--settings-file", str(filled),
                 "--activate-plugins", "--publish-changes", "--async", "--max-async-wait-time", "60",
             )  # fmt: skip
-    turn_on_flows(args.env_url, args.account)
+    client = sign_in(args.env_url, args.account)
+    missed: list[str] = []
+    if client is not None:
+        # Associated first: a flow whose owner has Power Apps Premium only can be turned on once it is in context.
+        app = deployed_code_app(args.env_url, scratch)
+        missed = associate_flows(client, env_id, app) if app else []
+        turn_on_flows(client)
     notes = check(args.env_url, scratch)
+    if client is None or missed:
+        notes.append(
+            "associate the TA flows with the TA OS app (Power Automate > the flow > Associated apps > Edit > TA OS), so the "
+            "owner's Power Apps Premium licence covers them" + (f": {', '.join(missed[:4])}..." if missed else "")
+        )
     print("\nstill by hand (docs/build/09-deploy.md, part C):")
     for note in [
         *notes,

@@ -150,6 +150,23 @@ class Dataverse:
                 return None
             raise RuntimeError(f"GET {url.split('?')[0]} -> {e.code}: {e.read().decode(errors='replace')[:300]}") from None
 
+    def admin_post(self, url: str, body: dict) -> None:
+        """POST on a Power Platform admin API; raises when no refresh token or the call fails."""
+        token = self._admin_token(urllib.parse.urlparse(url).hostname or "")
+        if token is None:
+            raise RuntimeError("the admin APIs need the browser sign-in")
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(body).encode(),
+            headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120):
+                pass
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"POST {url.split('?')[0]} -> {e.code}: {e.read().decode(errors='replace')[:300]}") from None
+
     def _admin_token(self, host: str) -> str | None:
         resource = ADMIN_RESOURCES.get(host)
         if resource is None or self.refresh_token is None:

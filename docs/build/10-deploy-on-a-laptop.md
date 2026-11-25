@@ -61,7 +61,8 @@ What it prints, in order:
    connection      ta_dataverse / ta_teams -> your connections; ta_outlook "none" is fine
    app link        ta_CodeAppUrl -> https://apps.powerapps.com/play/e/.../app/...
    importing       several minutes; then "importing again to set it" (the app's id is new here)
-   (browser opens once: sign in again - this turns the flows on)
+   (browser opens once: sign in again - this associates the flows with the app and turns them on)
+   associated      TA flows with the TA OS app        (so your Power Apps Premium licence covers them)
    turned on       one line per flow
    stays off       a flow that cannot run, with Microsoft's reason
    flows           e.g. "25 on, 6 off"
@@ -73,8 +74,9 @@ Expected "stays off":
 Anything else that stays off: read its reason. "MissingAdequateQuotaPolicy" = licence (Part 1, 5);
 "ApiPolicyConnectorActionViolation" = connector policy (Part 1, 3). Fix, then turn the rest on:
        deploy.cmd https://<org>.crm<n>.dynamics.com you@company.com check
-If the sign-in that turns flows on is blocked by the company, turn them on by hand:
-   make.powerautomate.com > Solutions > TA OS > Cloud flows > each flow > Turn on.
+If that sign-in is blocked by the company, do it by hand for each flow:
+   make.powerautomate.com > Solutions > TA OS > Cloud flows > the flow > Associated apps > Edit > TA OS > Save,
+   then Turn on.
 
 
 PART 5 - BY HAND AFTER THE DEPLOY (10 minutes)

@@ -22,8 +22,10 @@ the five agent tools (the tenant had no Copilot Credits) and Inbox intake (no Ou
    action**, Microsoft Teams, Office 365 Outlook (with **Send an HTTP request**, used by the Inbox), AI Builder and
    Copilot Studio. If the environment is in an environment group with an Advanced Connector Policy, the two Dataverse
    actions must be allowed there.
-3. Licences and capacity: the account that owns the flows has **Power Automate Premium** (or the environment is on a
-   **pay-as-you-go** plan): every flow uses the premium Dataverse connector, and in a Sandbox they stay off without it.
+3. Licences and capacity: the account that owns the flows has **Power Apps Premium** (`make deploy` associates every
+   flow with the TA OS app, so they are in-context flows the owner's Power Apps licence covers), or **Power Automate
+   Premium**, or the environment is on a **pay-as-you-go** plan: every flow uses the premium Dataverse connector, and in
+   a Sandbox they stay off without one of these.
    **AI Builder credits** and **Copilot Credits** allocated to the environment (the agent's tool flows need the latter).
    Every person who opens TA OS needs **Power Apps Premium** (or per-app): in a Sandbox the app otherwise stops at "You
    need a Power Apps license to use this app" (a Developer environment like TA-Dev never asks).
@@ -45,8 +47,10 @@ the five agent tools (the tenant had no Copilot Credits) and Inbox intake (no Ou
      file: copy `deploy/settings.template.json`, put the connection ids in, pass `SETTINGS=<file>`)
    - sets `ta_CodeAppUrl` to the TA OS app in the target, so every Teams card links to the target's app
    - imports the managed solution, turns on plug-ins and flows, publishes
-   - turns on every flow that can run (a browser sign-in opens once; if the tenant blocks it, turn them on in Power
-     Automate > Solutions > TA OS); a flow that cannot run stays off and says why (licence, capacity, connection)
+   - signs in once in the browser, associates every TA flow with the TA OS code app (the Flow admin API call behind
+     `Add-AdminFlowPowerAppContext`), then turns on every flow that can run; a flow that cannot run stays off and says
+     why (licence, capacity, connection). If the tenant blocks the sign-in, do both in Power Automate > Solutions >
+     TA OS > each flow: Associated apps > Edit > TA OS, then Turn on
    - checks the code app is there, then lists what is left by hand
    - after fixing a licence or connection: `make deploy ... CHECK=1` turns the rest on without importing again
 5. Run it again for a newer release; it upgrades in place.
