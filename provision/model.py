@@ -159,6 +159,14 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             lookup("Current resume", "Resume"),  # the newest parsed resume, set by Parse resume
             # the recruiter who owns this candidate, one of the requisition's recruiters; set in the app, empty until then
             user("Recruiter"),
+            # The watchlist check (ADR 0012): written by the kernel (ta_Redact, ta_CheckWatchlist), decided by a person.
+            choice("Watchlist status", "Watchlist status"),
+            memo("Watchlist hits", 10000),
+            dt("Watchlist checked at"),
+            choice("Watchlist decision", "Watchlist decision"),
+            text("Watchlist reason", 1000),
+            user("Watchlist decided by"),
+            dt("Watchlist decided at"),
             *COMMON,
         ],
     ),
@@ -460,6 +468,24 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             choice("Task status", "Task status"),
             memo("Notes", 4000),
             dt("Completed at"),
+            *COMMON,
+        ],
+    ),
+    # An employer or university the TA team does not accept (ADR 0012), loaded from its watchlists in the code app.
+    # Reference data, no requisition data, so no parental lookup. The kernel checks every redacted resume against it.
+    "Watchlist entry": (
+        400,
+        [
+            choice("List", "Watchlist"),
+            memo("Also known as", 2000),  # alternate names, one per ";" or line
+            text("Entry type", 100),  # Company or Institution, as the list says
+            memo("Address", 2000),
+            text("City", 100),
+            text("State", 100),
+            text("Colour code", 50),
+            text("DNH status", 50),
+            text("Listed at", 50),  # the list's own timestamp, as written
+            text("Serial", 20),
             *COMMON,
         ],
     ),

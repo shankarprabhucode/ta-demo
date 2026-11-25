@@ -130,6 +130,13 @@ Alternate key `ta_requisition_candidate` (Requisition + Candidate): one applicat
 | Current evidence version | Lookup Evidence version | |
 | Current resume | Lookup Resume | Newest resume that parsed and redacted cleanly; set by `TA - Parse resume` |
 | Recruiter | Lookup User | The recruiter who owns this candidate: the requisition's primary recruiter or a recruiter on its hiring team. Set on the Candidates grid; empty until assigned. Not a status or queue, so the app writes it |
+| Watchlist status | Choice: Watchlist status | Clear, Possible match, Match: the kernel's check of the newest redacted resume against the watchlists (ADR 0012). Written only by the kernel |
+| Watchlist hits | Multiline text 10000 | JSON: entries checked and each hit (entry, list, colour, DNH, matched name, the resume line) |
+| Watchlist checked at | Date and time | |
+| Watchlist decision | Choice: Watchlist decision | Cleared or Confirmed, by a person through `ta_CheckWatchlist`; kept while a re-check finds the same entries |
+| Watchlist reason | Text 1000 | Required to clear |
+| Watchlist decided by | Lookup User | |
+| Watchlist decided at | Date and time | |
 | Correlation id | Text 64 | |
 
 ### 8. Resume (`ta_resume`)
@@ -497,6 +504,28 @@ code app; never a decision, never changes status or queue.
 | Task status | Choice Task status | Open, Done |
 | Notes | Multiline text 4000 | |
 | Completed at | Date and time | Set when Done |
+| Correlation id | Text 64 | |
+
+## Watchlists (ADR 0012)
+
+### 25. Watchlist entry (`ta_watchlistentry`)
+
+An employer or university the TA team does not accept. Reference data: no requisition data, so no parental lookup.
+Written only by the code app's Watchlist page, which replaces one list at a time; the kernel reads it.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 400 | Name of the establishment, university or company |
+| List | Choice: Watchlist | India employer, India university, USA company |
+| Also known as | Multiline text 2000 | Alternate names, split on ";", "\|", "/" or line breaks |
+| Entry type | Text 100 | Company or Institution, as the sheet says |
+| Address | Multiline text 2000 | |
+| City | Text 100 | USA list |
+| State | Text 100 | USA list |
+| Colour code | Text 50 | As written (red, amber…) |
+| DNH status | Text 50 | As written |
+| Listed at | Text 50 | The sheet's timestamp, as written |
+| Serial | Text 20 | Sr. No |
 | Correlation id | Text 64 | |
 
 ---

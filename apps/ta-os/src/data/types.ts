@@ -80,7 +80,8 @@ export interface TransitionResult {
   to: string;
 }
 
-export interface TaOsData extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, InterviewDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource {
+export interface TaOsData
+  extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, InterviewDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource, WatchlistDataSource {
   currentUserId(): Promise<string | null>;
   /** The signed-in person's display name, for "Viewing as". */
   userName(userId: string): Promise<string | null>;
@@ -160,7 +161,7 @@ export type RequisitionStatus = (typeof STATUSES)[number];
 export const AI_ACTIONS = ['Extract criteria', 'Optimize JD', 'Build market brief', 'Run matching', 'Build interview kit', 'Fetch market data'] as const;
 export type AiAction = (typeof AI_ACTIONS)[number];
 
-export const LOG_KINDS = ['Transition', 'Decision', 'Outcome', 'Reminder', 'Error', 'Access'] as const;
+export const LOG_KINDS = ['Transition', 'Decision', 'Outcome', 'Reminder', 'Error', 'Access', 'Watchlist'] as const;
 export type LogKind = (typeof LOG_KINDS)[number];
 
 export interface RequisitionDetail {
@@ -944,4 +945,69 @@ export interface WorkspaceDataSource {
   deleteTask(id: string): Promise<void>;
   /** The signed-in person's Outlook events from `start` to `end` (ISO), through the Office 365 Outlook connector. */
   listCalendarEvents(start: string, end: string): Promise<CalendarEvent[]>;
+}
+
+// The employer and university watchlists (ADR 0012). The kernel checks each redacted resume; a person decides on a hit.
+export const WATCHLISTS = ['India employer', 'India university', 'USA company'] as const;
+export type WatchlistName = (typeof WATCHLISTS)[number];
+export const WATCHLIST_STATUSES = ['Clear', 'Possible match', 'Match'] as const;
+export type WatchlistStatus = (typeof WATCHLIST_STATUSES)[number];
+export const WATCHLIST_DECISIONS = ['Cleared', 'Confirmed'] as const;
+export type WatchlistDecision = (typeof WATCHLIST_DECISIONS)[number];
+
+/** One watchlist entry found in a resume, as the kernel wrote it. */
+export interface WatchlistHit {
+  entryId: string;
+  list: WatchlistName | null;
+  entry: string;
+  /** The name or alias that matched. */
+  matched: string;
+  strength: 'Match' | 'Possible match';
+  /** The redacted resume line holding it. */
+  line: string;
+  colour: string | null;
+  dnh: string | null;
+}
+
+/** An application's watchlist check and the person's decision on it. */
+export interface WatchlistFlag {
+  /** Null until the kernel has checked a redacted resume. */
+  status: WatchlistStatus | null;
+  hits: WatchlistHit[];
+  /** How many entries the check ran against. */
+  entries: number | null;
+  checkedAt: string | null;
+  decision: WatchlistDecision | null;
+  reason: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+}
+
+export interface NewWatchlistEntry {
+  list: WatchlistName;
+  name: string;
+  aliases: string | null;
+  entryType: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  colour: string | null;
+  dnh: string | null;
+  listedAt: string | null;
+  serial: string | null;
+}
+
+export interface WatchlistEntryRow extends NewWatchlistEntry {
+  id: string;
+}
+
+export interface WatchlistDataSource {
+  readWatchlistFlag(applicationId: string): Promise<WatchlistFlag>;
+  /** ta_CheckWatchlist with a decision: the kernel checks it and writes the Activity log row. */
+  decideWatchlist(applicationId: string, decision: WatchlistDecision, reason: string, actorId: string | null): Promise<void>;
+  listWatchlistEntries(): Promise<WatchlistEntryRow[]>;
+  /** Replaces one list's entries with a new upload (reference data, written by the app). */
+  replaceWatchlist(list: WatchlistName, entries: Omit<NewWatchlistEntry, 'list'>[], onProgress?: (done: number, total: number) => void): Promise<void>;
+  /** ta_CheckWatchlist with nothing: every application with a redacted resume is checked again. Returns how many. */
+  recheckWatchlist(): Promise<number>;
 }

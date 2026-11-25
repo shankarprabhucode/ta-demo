@@ -18,7 +18,8 @@ export const Ta_activitylogsta_kind = {
   710000002: 'Outcome',
   710000003: 'Reminder',
   710000004: 'Error',
-  710000005: 'Access'
+  710000005: 'Access',
+  710000006: 'Watchlist'
 } as const;
 export type Ta_activitylogsta_kind = keyof typeof Ta_activitylogsta_kind;
 export const Ta_activitylogsta_source = {

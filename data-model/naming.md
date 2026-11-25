@@ -34,20 +34,23 @@
 | Market metric | Candidate pool, Median pay, Pay p25, Pay p75, Time to fill, Scarcity |
 | Parse status | Pending, Parsed, Failed |
 | Interview status | Scheduled, Feedback submitted, Cancelled |
-| Log kind | Transition, Decision, Outcome, Reminder, Error, Access (who opened an original resume) |
+| Log kind | Transition, Decision, Outcome, Reminder, Error, Access (who opened an original resume), Watchlist (a check found a hit, ADR 0012) |
 | Action source | App, Card, Flow, Kernel |
 | Question kind | Question, Probe |
 | Requested action | Extract criteria, Build market brief, Parse resume, Run matching, Build interview kit, Optimize JD, Fetch market data |
 | Team role | Hiring manager, Recruiter, Coordinator |
 | Inbox status | Received, Matched, Unmatched, No resume, Imported, Already applied, Dismissed, Failed |
 | Video interview status | Invited, In progress, Submitted, Reviewed, Expired, Withdrawn |
+| Watchlist status | Clear, Possible match, Match |
+| Watchlist decision | Cleared, Confirmed |
+| Watchlist | India employer, India university, USA company |
 
 ## Flows, prompts, cards, kernel
 
 - Flows: `TA - <What it does>`, one per Requested action value, e.g. `TA - Extract criteria`.
 - AI Builder prompts: `TA <Purpose> v<N>`, e.g. `TA Extract criteria v1`. Never edit a released prompt; create v2.
 - Cards: `cards/<decision>.json`.
-- Custom APIs: `ta_Redact`, `ta_Screen`, `ta_Transition`.
+- Custom APIs: `ta_Redact`, `ta_Screen`, `ta_Transition`, `ta_VerifyMarket`, `ta_CheckWatchlist`.
 
 ## Demo users
 

@@ -22,6 +22,17 @@ export const Ta_applicationsta_queue = {
   710000006: 'Hold'
 } as const;
 export type Ta_applicationsta_queue = keyof typeof Ta_applicationsta_queue;
+export const Ta_applicationsta_watchlistdecision = {
+  710000000: 'Cleared',
+  710000001: 'Confirmed'
+} as const;
+export type Ta_applicationsta_watchlistdecision = keyof typeof Ta_applicationsta_watchlistdecision;
+export const Ta_applicationsta_watchliststatus = {
+  710000000: 'Clear',
+  710000001: 'Possible match',
+  710000002: 'Match'
+} as const;
+export type Ta_applicationsta_watchliststatus = keyof typeof Ta_applicationsta_watchliststatus;
 
 export interface Ta_applicationsBase {
   importsequencenumber?: number;
@@ -38,6 +49,13 @@ export interface Ta_applicationsBase {
   ta_queue?: Ta_applicationsta_queue;
   "ta_recruiter@odata.bind"?: string;
   "ta_requisition@odata.bind"?: string;
+  ta_watchlistcheckedat?: string;
+  ta_watchlistdecidedat?: string;
+  "ta_watchlistdecidedby@odata.bind"?: string;
+  ta_watchlistdecision?: Ta_applicationsta_watchlistdecision;
+  ta_watchlisthits?: string;
+  ta_watchlistreason?: string;
+  ta_watchliststatus?: Ta_applicationsta_watchliststatus;
   timezoneruleversionnumber?: number;
   utcconversiontimezonecode?: number;
 }
@@ -49,6 +67,8 @@ export interface Ta_applications extends Ta_applicationsBase {
   statecodename?: string;
   statuscodename?: string;
   ta_queuename?: string;
+  ta_watchlistdecisionname?: string;
+  ta_watchliststatusname?: string;
   versionnumber?: number;
   createdby?: object;
   _createdby_value?: string;
@@ -74,4 +94,6 @@ export interface Ta_applications extends Ta_applicationsBase {
   _ta_recruiter_value?: string;
   ta_requisition?: object;
   _ta_requisition_value?: string;
+  ta_watchlistdecidedby?: object;
+  _ta_watchlistdecidedby_value?: string;
 }

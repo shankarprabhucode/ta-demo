@@ -65,6 +65,12 @@ public sealed class TransitionPlugin : IPlugin
                 Transitions.CheckLock(IsLocked(LatestCriteriaVersion(service, targetId)));
             }
 
+            if (scope == Scope.Application && action == "MoveToInterview")
+            {
+                var watchlist = WatchlistCheck.Read(service, targetId);
+                Watchlist.CheckMoveToInterview(watchlist.Status, watchlist.Decision);
+            }
+
             if (scope == Scope.Requisition && action == "AllFeedbackIn" && !Transitions.AllFeedbackIn(InterviewStatuses(service, targetId)))
             {
                 throw new TransitionNotAllowedException("Some interviews are still waiting for feedback: submit or cancel each one first.");

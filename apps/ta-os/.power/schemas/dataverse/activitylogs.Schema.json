@@ -443,7 +443,8 @@
             "Outcome",
             "Reminder",
             "Error",
-            "Access"
+            "Access",
+            "Watchlist"
           ],
           "x-ms-enum-values": [
             710000000,
@@ -451,9 +452,11 @@
             710000002,
             710000003,
             710000004,
-            710000005
+            710000005,
+            710000006
           ],
           "Color": [
+            null,
             null,
             null,
             null,

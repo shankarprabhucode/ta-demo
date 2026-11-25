@@ -59,7 +59,7 @@ CHOICES: dict[str, list[str]] = {
         "Open roles",
     ],
     "Parse status": ["Pending", "Parsed", "Failed"],
-    "Log kind": ["Transition", "Decision", "Outcome", "Reminder", "Error", "Access"],
+    "Log kind": ["Transition", "Decision", "Outcome", "Reminder", "Error", "Access", "Watchlist"],
     "Action source": ["App", "Card", "Flow", "Kernel"],
     "Question kind": ["Question", "Probe"],
     # The conscious call to action: a person picks one of these on the row and saves; one flow per value.
@@ -84,6 +84,10 @@ CHOICES: dict[str, list[str]] = {
     # A person's own task (ADR 0010).
     "Task priority": ["High", "Normal", "Low"],
     "Task status": ["Open", "Done"],
+    # The watchlist check (ADR 0012); the order matches Watchlist.Statuses, Decisions and Lists in the kernel.
+    "Watchlist status": ["Clear", "Possible match", "Match"],
+    "Watchlist decision": ["Cleared", "Confirmed"],
+    "Watchlist": ["India employer", "India university", "USA company"],
 }
 
 

@@ -12,6 +12,7 @@ export * as TA_AppbriefacknowledgeModel from './models/TA_AppbriefacknowledgeMod
 export * as TA_AppcriteriadecisionModel from './models/TA_AppcriteriadecisionModel';
 export * as TA_AppkitdecisionModel from './models/TA_AppkitdecisionModel';
 export * as TA_ApprecordoutcomeModel from './models/TA_ApprecordoutcomeModel';
+export * as Ta_CheckWatchlistModel from './models/Ta_CheckWatchlistModel';
 export * as Ta_TransitionModel from './models/Ta_TransitionModel';
 export * as Ta_activitylogsModel from './models/Ta_activitylogsModel';
 export * as Ta_applicationsModel from './models/Ta_applicationsModel';
@@ -39,6 +40,7 @@ export * as Ta_scorecardsModel from './models/Ta_scorecardsModel';
 export * as Ta_tasksModel from './models/Ta_tasksModel';
 export * as Ta_videoanswersModel from './models/Ta_videoanswersModel';
 export * as Ta_videointerviewsModel from './models/Ta_videointerviewsModel';
+export * as Ta_watchlistentrysModel from './models/Ta_watchlistentrysModel';
 export * as WhoAmIModel from './models/WhoAmIModel';
 
 // Services
@@ -49,6 +51,7 @@ export * from './services/TA_AppbriefacknowledgeService';
 export * from './services/TA_AppcriteriadecisionService';
 export * from './services/TA_AppkitdecisionService';
 export * from './services/TA_ApprecordoutcomeService';
+export * from './services/Ta_CheckWatchlistService';
 export * from './services/Ta_TransitionService';
 export * from './services/Ta_activitylogsService';
 export * from './services/Ta_applicationsService';
@@ -76,4 +79,5 @@ export * from './services/Ta_scorecardsService';
 export * from './services/Ta_tasksService';
 export * from './services/Ta_videoanswersService';
 export * from './services/Ta_videointerviewsService';
+export * from './services/Ta_watchlistentrysService';
 export * from './services/WhoAmIService';

@@ -8,7 +8,8 @@ namespace TA.Kernel.Plugins;
 
 /// <summary>
 /// Custom API ta_Redact. Input: ResumeId. Reads Parsed text, writes Redacted text, Redaction map, Parse status,
-/// Redaction version. Output: ParseStatus, PlaceholderCount.
+/// Redaction version, then checks the resume's application against the watchlists (ADR 0012). Output: ParseStatus,
+/// PlaceholderCount.
 /// </summary>
 public sealed class RedactPlugin : IPlugin
 {
@@ -19,7 +20,7 @@ public sealed class RedactPlugin : IPlugin
         var service = factory.CreateOrganizationService(null);
 
         var resumeId = Guid.Parse((string)context.InputParameters["ResumeId"]);
-        var resume = service.Retrieve("ta_resume", resumeId, new ColumnSet("ta_parsedtext"));
+        var resume = service.Retrieve("ta_resume", resumeId, new ColumnSet("ta_parsedtext", "ta_application", "ta_correlationid"));
         var parsed = resume.GetAttributeValue<string>("ta_parsedtext");
 
         var update = new Entity("ta_resume", resumeId);
@@ -44,6 +45,11 @@ public sealed class RedactPlugin : IPlugin
         update["ta_parsestatus"] = new OptionSetValue(Choices.Value(Choices.ParseStatus, "Parsed"));
         update["ta_parseerror"] = null;
         service.Update(update);
+
+        if (resume.GetAttributeValue<EntityReference>("ta_application") is { } application)
+        {
+            WatchlistCheck.Run(service, application.Id, WatchlistCheck.Entries(service), resume.GetAttributeValue<string>("ta_correlationid"));
+        }
 
         context.OutputParameters["ParseStatus"] = "Parsed";
         context.OutputParameters["PlaceholderCount"] = result.Map.Count;

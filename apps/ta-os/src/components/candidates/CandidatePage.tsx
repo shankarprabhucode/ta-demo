@@ -25,6 +25,7 @@ import { SectionCard } from '../page/Page';
 import { usePage } from '../page/styles';
 import { CandidateRatings } from '../ratings/CandidateRatings';
 import { ResumeTab } from './ResumeTab';
+import { WatchlistPanel } from './WatchlistPanel';
 import { ActivityList } from '../ui/ActivityList';
 import { Chip, QueueChip, VerdictChip } from '../ui/Chip';
 import { C } from '../ui/colors';
@@ -257,6 +258,7 @@ export function CandidatePage({
             </SectionCard>
           </div>
           <div className={styles.column}>
+            <WatchlistPanel data={data} applicationId={line.id} actorId={actorId} reloadKey={reloadKey} onDecided={onChanged} />
             <Scorecards line={line} home={home} mine={mine} onOpenScorecard={onOpenScorecard} onOpenRatings={() => onTab('ratings')} />
             <Outcome line={line} />
             <OtherApplications others={others} onOpenApplication={onOpenApplication} />
@@ -293,6 +295,7 @@ export function CandidatePage({
             </SectionCard>
           </div>
           <div className={styles.column}>
+            <WatchlistPanel data={data} applicationId={line.id} actorId={actorId} reloadKey={reloadKey} onDecided={onChanged} />
             <QueueDecision data={data} actorId={actorId} candidate={screened ?? null} code={line.code} onMoved={onChanged} />
           </div>
         </div>

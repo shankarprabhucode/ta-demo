@@ -34,7 +34,15 @@ NAV: list[tuple[str, list[tuple[str, ...]]]] = [
             ("Interview levels", "Interview level"),
         ],
     ),
-    ("Reference", [("Market fetches", "Market fetch"), ("Market data", "Market data point"), ("Activity log", "Activity log")]),
+    (
+        "Reference",
+        [
+            ("Market fetches", "Market fetch"),
+            ("Market data", "Market data point"),
+            ("Watchlist", "Watchlist entry"),
+            ("Activity log", "Activity log"),
+        ],
+    ),
     ("Inbox", [("Inbox messages", "Inbox message"), ("Inbox sources", "Inbox source")]),
     ("Video interviews", [("Video interviews", "Video interview"), ("Video answers", "Video answer")]),
 ]

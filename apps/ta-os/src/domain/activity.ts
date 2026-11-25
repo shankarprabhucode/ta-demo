@@ -59,7 +59,10 @@ export function activityLine(row: LogRow, users: Record<string, string>, codes: 
 
   switch (row.kind) {
     case 'Decision':
+      if (action === 'WatchlistDecision') return { ...base, sentence: `${who} ${row.to === 'Cleared' ? 'cleared' : 'confirmed'} the watchlist hit on ${code}` };
       return { ...base, sentence: `${who} ${VERBS[action] ?? action.toLowerCase()} ${artifactName(row)}` };
+    case 'Watchlist':
+      return { ...base, provenance: 'automated', sentence: `Watchlist check found a ${(row.to || 'possible match').toLowerCase()} on ${code}` };
     case 'Outcome':
       return { ...base, sentence: `${who} recorded ${action || 'an outcome'} for ${code}`, missingReason: !base.note };
     case 'Reminder':

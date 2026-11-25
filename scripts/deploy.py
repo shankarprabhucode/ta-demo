@@ -46,7 +46,7 @@ def pac(*args: str, check: bool = True) -> str:
 
 
 def environment_id(env_url: str) -> str:
-    match = re.search(r"Environment ID:\s+([0-9a-f-]{36})", pac("org", "who", "--environment", env_url))
+    match = re.search(r"Environment ID:\s+((?:Default-)?[0-9a-f-]{36})", pac("org", "who", "--environment", env_url))
     if not match:
         sys.exit(f"could not read the environment id of {env_url}: is pac signed in to its tenant? pac auth create --environment {env_url}")
     return match.group(1)

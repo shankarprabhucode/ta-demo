@@ -29,6 +29,8 @@ import type {
   TaOsData,
   TransitionRequest,
   TransitionResult,
+  WatchlistEntryRow,
+  WatchlistFlag,
 } from './types';
 
 /**
@@ -81,6 +83,36 @@ export function createFakeData(): TaOsData {
     { id: 't2', userId: 'u3', role: 'Hiring manager' },
   ];
   const run: RunState = { requestedAction: null, lastRun: 'Extract criteria: criteria v1 with 3 criteria', rowVersion: '1' };
+  let watchEntries: WatchlistEntryRow[] = [
+    { id: 'w1', list: 'India employer', name: 'Brightpath Infosystems Pvt Ltd', aliases: 'Brightpath Infosys', entryType: 'Company', address: null, city: 'Pune', state: null, colour: 'Red', dnh: 'Yes', listedAt: '2026-10-01', serial: '1' },
+    { id: 'w2', list: 'India university', name: 'Northvale University of Science and Technology', aliases: null, entryType: 'Institution', address: null, city: null, state: null, colour: 'Amber', dnh: 'No', listedAt: '2026-09-12', serial: '1' },
+  ];
+  const watchFlags = new Map<string, WatchlistFlag>([
+    [
+      'c3',
+      {
+        status: 'Match',
+        hits: [
+          {
+            entryId: 'w1',
+            list: 'India employer',
+            entry: 'Brightpath Infosystems Pvt Ltd',
+            matched: 'Brightpath Infosystems Pvt Ltd',
+            strength: 'Match',
+            line: 'Platform engineer, Brightpath Infosystems Private Limited (2019-2022)',
+            colour: 'Red',
+            dnh: 'Yes',
+          },
+        ],
+        entries: 2,
+        checkedAt: '2026-11-20T09:00:00Z',
+        decision: null,
+        reason: null,
+        decidedBy: null,
+        decidedAt: null,
+      },
+    ],
+  ]);
   const log: LogRow[] = [
     entry('l1', 'Transition', 'Open', '', 'Draft', 'u1', 'App', '2026-11-01T09:00:00Z'),
     entry('l2', 'Transition', 'SubmitCriteria', 'Draft', 'Criteria review', null, 'Flow', '2026-11-01T09:05:00Z'),
@@ -800,9 +832,36 @@ export function createFakeData(): TaOsData {
         artifact: 'Video interview',
       });
     },
+    // Watchlists (ADR 0012): two invented entries, and C-0003 hit by one of them.
+    async readWatchlistFlag(applicationId) {
+      return structuredClone(watchFlags.get(applicationId) ?? { ...NO_FLAG, status: 'Clear', entries: watchEntries.length, checkedAt: '2026-11-20T09:00:00Z' });
+    },
+    async decideWatchlist(applicationId, decision, reason, actorId) {
+      const flag = watchFlags.get(applicationId);
+      if (!actorId) throw new Error('A watchlist decision is a person\'s: it needs the actor.');
+      if (!flag || (flag.status !== 'Match' && flag.status !== 'Possible match')) throw new Error('There is no watchlist hit to decide on.');
+      if (decision === 'Cleared' && !reason.trim()) throw new Error('Say why the hit is cleared.');
+      const before = flag.decision ?? flag.status;
+      Object.assign(flag, { decision, reason: reason.trim() || null, decidedBy: actorId, decidedAt: new Date().toISOString() });
+      log.push({ ...entry(`l${log.length + 1}`, 'Decision', 'WatchlistDecision', before, decision, actorId, 'App', new Date().toISOString()), applicationId, comment: reason || null });
+    },
+    async listWatchlistEntries() {
+      return watchEntries.map((e) => ({ ...e }));
+    },
+    async replaceWatchlist(list, entries, onProgress) {
+      watchEntries = [...watchEntries.filter((e) => e.list !== list), ...entries.map((e, i) => ({ ...e, list, id: `w-${list}-${i}` }))];
+      onProgress?.(entries.length, entries.length);
+    },
+    async recheckWatchlist() {
+      return board.applications.length;
+    },
     transition: async (req: TransitionRequest): Promise<TransitionResult> => {
       const c = board.applications.find((x) => x.id === req.applicationId);
       if (!c) throw new Error('Candidate not found');
+      const watch = watchFlags.get(req.applicationId);
+      if (req.action === 'MoveToInterview' && watch && watch.status !== 'Clear' && watch.decision !== 'Cleared') {
+        throw new Error('This candidate has a watchlist hit: review it and record a decision before moving them to Interview.');
+      }
       const from = c.queue ?? 'Unscreened';
       c.queue = req.action === 'MoveToInterview' ? 'Interview' : req.action === 'PutOnHold' ? 'Hold' : 'Needs review';
       c.rowVersion = String(Number(c.rowVersion ?? '0') + 1);
@@ -811,6 +870,8 @@ export function createFakeData(): TaOsData {
     },
   };
 }
+
+const NO_FLAG: WatchlistFlag = { status: null, hits: [], entries: null, checkedAt: null, decision: null, reason: null, decidedBy: null, decidedAt: null };
 
 function entry(
   id: string,

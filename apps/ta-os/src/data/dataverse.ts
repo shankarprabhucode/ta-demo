@@ -39,6 +39,11 @@ import { Ta_inboxmessagesService } from '../generated/services/Ta_inboxmessagesS
 import { Ta_inboxsourcesService } from '../generated/services/Ta_inboxsourcesService';
 import { Ta_tasksta_priority, Ta_tasksta_taskstatus, type Ta_tasks } from '../generated/models/Ta_tasksModel';
 import { Ta_tasksService } from '../generated/services/Ta_tasksService';
+import { Ta_CheckWatchlistService } from '../generated/services/Ta_CheckWatchlistService';
+import { Ta_watchlistentrysService } from '../generated/services/Ta_watchlistentrysService';
+import { Ta_watchlistentrysta_list, type Ta_watchlistentrys } from '../generated/models/Ta_watchlistentrysModel';
+import { Ta_applicationsta_watchlistdecision, Ta_applicationsta_watchliststatus } from '../generated/models/Ta_applicationsModel';
+import { parseHits } from '../domain/watchlist';
 import { Ta_videointerviewsta_videointerviewstatus } from '../generated/models/Ta_videointerviewsModel';
 import { Ta_marketfetchesService } from '../generated/services/Ta_marketfetchesService';
 import { Ta_videoanswersService } from '../generated/services/Ta_videoanswersService';
@@ -62,6 +67,9 @@ import type {
   TaskPriority,
   TaskRow,
   TaskStatus,
+  WatchlistDecision,
+  WatchlistFlag,
+  WatchlistName,
   CriterionFlag,
   ArtifactVersion,
   BriefContent,
@@ -99,9 +107,10 @@ import type {
 /** Every artifact table shares the Version status choice; the criteria table's map serves for all four. */
 const VERSION_STATUS = Ta_criteriaversionsta_versionstatus;
 const LOG_LIMIT = 200;
-// Log kind Access, added after the generated model; its value follows Error's.
+// Log kinds Access and Watchlist (ADR 0012), added after the generated model; their values follow Error's.
 const ACCESS_KIND = 710000005;
-const LOG_KIND: Record<number, string> = { ...Ta_activitylogsta_kind, [ACCESS_KIND]: 'Access' };
+const WATCHLIST_KIND = 710000006;
+const LOG_KIND: Record<number, string> = { ...Ta_activitylogsta_kind, [ACCESS_KIND]: 'Access', [WATCHLIST_KIND]: 'Watchlist' };
 
 /** Dataverse through the generated services. Reads only; every move goes through ta_Transition. */
 export function createDataverseData(): TaOsData {
@@ -1705,6 +1714,98 @@ export function createDataverseData(): TaOsData {
       unwrap(await Ta_tasksService.delete(guid(id)), 'the task');
     },
 
+    // Watchlists (ADR 0012). The entries are reference data the app writes; the check and the decision are the kernel's.
+    async readWatchlistFlag(applicationId) {
+      const a = unwrap(
+        await Ta_applicationsService.get(guid(applicationId), {
+          select: ['ta_watchliststatus', 'ta_watchlisthits', 'ta_watchlistcheckedat', 'ta_watchlistdecision', 'ta_watchlistreason', '_ta_watchlistdecidedby_value', 'ta_watchlistdecidedat'],
+        }),
+        'the watchlist check',
+      );
+      const { entries, hits } = parseHits(a.ta_watchlisthits);
+      return {
+        status: a.ta_watchliststatus !== undefined ? (Ta_applicationsta_watchliststatus[a.ta_watchliststatus] as WatchlistFlag['status']) : null,
+        hits,
+        entries,
+        checkedAt: a.ta_watchlistcheckedat ?? null,
+        decision: a.ta_watchlistdecision !== undefined ? (Ta_applicationsta_watchlistdecision[a.ta_watchlistdecision] as WatchlistDecision) : null,
+        reason: a.ta_watchlistreason ?? null,
+        decidedBy: a._ta_watchlistdecidedby_value ?? null,
+        decidedAt: a.ta_watchlistdecidedat ?? null,
+      };
+    },
+
+    async decideWatchlist(applicationId, decision, reason, actorId) {
+      unwrap(
+        await Ta_CheckWatchlistService.ta_CheckWatchlist(guid(applicationId), decision, reason.trim() || undefined, actorId ? guid(actorId) : undefined, 'App', crypto.randomUUID()),
+        'ta_CheckWatchlist',
+      );
+    },
+
+    async listWatchlistEntries() {
+      const rows = unwrap(
+        await Ta_watchlistentrysService.getAll({ select: WATCHLIST_COLUMNS, filter: 'statecode eq 0', orderBy: ['ta_name asc'] }),
+        'the watchlists',
+      );
+      return rows.map((r) => ({
+        id: r.ta_watchlistentryid,
+        list: r.ta_list !== undefined ? (Ta_watchlistentrysta_list[r.ta_list] as WatchlistName) : 'India employer',
+        name: r.ta_name ?? '',
+        aliases: r.ta_alsoknownas ?? null,
+        entryType: r.ta_entrytype ?? null,
+        address: r.ta_address ?? null,
+        city: r.ta_city ?? null,
+        state: r.ta_state ?? null,
+        colour: r.ta_colourcode ?? null,
+        dnh: r.ta_dnhstatus ?? null,
+        listedAt: r.ta_listedat ?? null,
+        serial: r.ta_serial ?? null,
+      }));
+    },
+
+    async replaceWatchlist(list, entries, onProgress) {
+      const value = choiceValue(Ta_watchlistentrysta_list, list);
+      const old = unwrap(
+        await Ta_watchlistentrysService.getAll({ select: ['ta_watchlistentryid'], filter: `ta_list eq ${value}` }),
+        'the watchlist',
+      );
+      const total = old.length + entries.length;
+      let done = 0;
+      const tick = () => onProgress?.(++done, total);
+      await inBatches(old, async (r) => {
+        unwrap(await Ta_watchlistentrysService.delete(r.ta_watchlistentryid), 'an old watchlist entry');
+        tick();
+      });
+      const correlationId = crypto.randomUUID();
+      const cut = (v: string | null, n: number) => (v === null ? undefined : v.slice(0, n));
+      await inBatches(entries, async (e) => {
+        unwrap(
+          await Ta_watchlistentrysService.create({
+            statecode: 0,
+            ta_name: e.name.slice(0, 400),
+            ta_list: value,
+            ta_alsoknownas: cut(e.aliases, 2000),
+            ta_entrytype: cut(e.entryType, 100),
+            ta_address: cut(e.address, 2000),
+            ta_city: cut(e.city, 100),
+            ta_state: cut(e.state, 100),
+            ta_colourcode: cut(e.colour, 50),
+            ta_dnhstatus: cut(e.dnh, 50),
+            ta_listedat: cut(e.listedAt, 50),
+            ta_serial: cut(e.serial, 20),
+            ta_correlationid: correlationId,
+          } as Parameters<typeof Ta_watchlistentrysService.create>[0]),
+          `the watchlist entry ${e.name}`,
+        );
+        tick();
+      });
+    },
+
+    async recheckWatchlist() {
+      const out = unwrap(await Ta_CheckWatchlistService.ta_CheckWatchlist(undefined, undefined, undefined, undefined, 'App', crypto.randomUUID()), 'ta_CheckWatchlist');
+      return Number(out.Checked ?? 0);
+    },
+
     // The person's own calendar through their Office 365 Outlook connection; times come back in UTC. The connector
     // accepts only some Graph paths (not /me/calendarView), so ask the default calendar's view, which expands
     // recurring meetings; if that is refused too, take events that start in the range (no recurring occurrences).
@@ -2049,6 +2150,28 @@ function taskFields(input: TaskInput) {
 
 function taskPriorityValue(priority: TaskPriority): Ta_tasksta_priority {
   return Number(Object.entries(Ta_tasksta_priority).find(([, label]) => label === priority)![0]) as Ta_tasksta_priority;
+}
+
+const WATCHLIST_COLUMNS: (keyof Ta_watchlistentrys)[] = [
+  'ta_watchlistentryid',
+  'ta_name',
+  'ta_list',
+  'ta_alsoknownas',
+  'ta_entrytype',
+  'ta_address',
+  'ta_city',
+  'ta_state',
+  'ta_colourcode',
+  'ta_dnhstatus',
+  'ta_listedat',
+  'ta_serial',
+];
+
+/** Runs the work a few rows at a time: a list of hundreds is saved without one call per row in sequence. */
+async function inBatches<T>(rows: T[], work: (row: T) => Promise<void>, size = 8): Promise<void> {
+  for (let i = 0; i < rows.length; i += size) {
+    await Promise.all(rows.slice(i, i + size).map(work));
+  }
 }
 
 function taskStatusValue(status: TaskStatus): Ta_tasksta_taskstatus {

@@ -37,7 +37,7 @@ the kit, or counted by triage. Extract criteria marks older Proposed and Draft v
 | From | Action | To | Raised by |
 |---|---|---|---|
 | Unscreened | Triage | Strong evidence, Mixed, Unclear or Needs review | `ta_Screen` |
-| Any screened queue or Hold | MoveToInterview | Interview | Recruiter, card or app |
+| Any screened queue or Hold | MoveToInterview | Interview | Recruiter, card or app; refused while a watchlist hit is undecided or confirmed (ADR 0012) |
 | Any screened queue or Interview | PutOnHold | Hold | Recruiter, card or app; reason required |
 | Hold | ReturnToReview | Needs review | App |
 | Any except Unscreened | Retriage | Unscreened | Flow, when a new criteria version is locked |
