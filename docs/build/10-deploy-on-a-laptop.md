@@ -21,8 +21,9 @@ PART 1 - BEFORE THE DAY (ask the environment's admin; 09-environment-checklist.m
        check that group too.
 [ ] 4. Power Apps code apps ON: admin center > Environments > the environment > Settings > Product > Features
        > Power Apps code apps.
-[ ] 5. Licences: whoever opens TA OS has Power Apps Premium (or per-app); the flow account has Power Automate
-       Premium. (A Developer environment does not ask for these from its owner; a Sandbox does.)
+[ ] 5. Licences: whoever opens TA OS has Power Apps Premium (or per-app), the flow account included: the deploy
+       associates every flow with the TA OS app, so no Power Automate Premium is needed. (A Developer environment
+       does not ask for these from its owner; a Sandbox does.)
 [ ] 6. AI Builder credits for the environment; Copilot Credits too if the assistant is to work.
 
 
