@@ -101,8 +101,8 @@ export function LevelsPanel({
       }
     >
       <Caption1 className={styles.muted}>
-        The rounds each shortlisted candidate goes through, in order. A recruiter screen has a screening form; assign each kit question below to an
-        interview level. Interviews are scheduled per level on the candidate's Interviews tab.
+        The rounds each shortlisted candidate goes through, in order. A recruiter screen has a screening form; at every round the interviewer recommends
+        Move ahead, Hold or Reject with feedback. Interviews are scheduled per round on the candidate's Interviews tab.
       </Caption1>
       {error && !editing && <Body1 role="alert">{error}</Body1>}
       {sorted.length === 0 ? (

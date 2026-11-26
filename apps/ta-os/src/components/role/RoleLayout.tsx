@@ -1,5 +1,5 @@
-import { Caption1, Spinner, Text, makeStyles, mergeClasses } from '@fluentui/react-components';
-import { ArrowRight16Regular, Briefcase20Regular, DataTrending20Regular, DocumentText20Regular, ShieldCheckmark20Regular } from '@fluentui/react-icons';
+import { Button, Caption1, Spinner, Text, makeStyles, mergeClasses } from '@fluentui/react-components';
+import { ArrowLeft16Regular, DataTrending20Regular, DocumentText20Regular, ShieldCheckmark20Regular } from '@fluentui/react-icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { HomeData, TaOsData } from '../../data/types';
 import { aiActionStates } from '../../domain/home';
@@ -11,12 +11,13 @@ const useStyles = makeStyles({
   root: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
   bar: { backgroundColor: '#F3F4F6', padding: '16px 24px 0' },
   inner: { width: '100%', maxWidth: '1392px', margin: '0 auto' },
+  back: { marginBottom: '8px', marginLeft: '-8px' },
   sections: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(3, minmax(0, 1fr)) auto',
+    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
     gap: '12px',
-    // On a phone: the three sections in one compact row, the kit link under them.
-    '@media (max-width: 760px)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' },
+    // On a phone: the three sections in one compact row.
+    '@media (max-width: 760px)': { gap: '8px' },
   },
   section: {
     textAlign: 'left',
@@ -53,22 +54,6 @@ const useStyles = makeStyles({
     WebkitBoxOrient: 'vertical',
     '@media (max-width: 760px)': { display: 'none' },
   },
-  kit: {
-    font: 'inherit',
-    cursor: 'pointer',
-    alignSelf: 'stretch',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    padding: '0 12px',
-    border: `1px dashed ${C.borderStrong}`,
-    borderRadius: '8px',
-    backgroundColor: 'transparent',
-    color: C.link,
-    whiteSpace: 'nowrap',
-    ':hover': { color: C.linkHover, textDecoration: 'underline' },
-    '@media (max-width: 760px)': { gridColumn: '1 / -1', padding: '8px 12px' },
-  },
   body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
 });
 
@@ -80,8 +65,8 @@ const ICON: Record<RoleSection, ReactNode> = {
 const TITLE: Record<RoleSection, string> = { jd: 'Job description', criteria: 'Criteria', market: 'Market brief' };
 
 /**
- * The Role tab: the job description, the criteria drawn from it and the market brief, one section at a time, each with
- * where it stands (the Overview's workflow steps). Each section is its own page with its own decision bar; this only
+ * The job description, the criteria drawn from it and the market brief, opened from Overview one at a time, each with
+ * where it stands (the Overview's workflow steps) and a way back to Overview. Each section is its own page with its own decision bar; this only
  * switches between them, so nothing about approving, locking or acknowledging changes.
  */
 export function RoleLayout({
@@ -90,7 +75,7 @@ export function RoleLayout({
   reloadKey,
   section,
   onSection,
-  onOpenInterviews,
+  onBack,
   children,
 }: {
   data: TaOsData;
@@ -99,7 +84,8 @@ export function RoleLayout({
   /** null: open the section that needs a person, else the one the AI can start, else the job description. */
   section: RoleSection | null;
   onSection: (section: RoleSection) => void;
-  onOpenInterviews: () => void;
+  /** Back to Overview, where these sections are opened from. */
+  onBack: () => void;
   children: ReactNode;
 }) {
   const styles = useStyles();
@@ -130,6 +116,11 @@ export function RoleLayout({
   return (
     <div className={styles.root}>
       <div className={styles.bar}>
+        <div className={styles.inner}>
+          <Button appearance="transparent" size="small" icon={<ArrowLeft16Regular />} className={styles.back} onClick={onBack}>
+            Overview
+          </Button>
+        </div>
         <nav className={mergeClasses(styles.inner, styles.sections)} aria-label="Role sections">
           {ROLE_SECTIONS.map((tab) => {
             const step = role.find((s) => s.tab === tab);
@@ -158,11 +149,6 @@ export function RoleLayout({
               </button>
             );
           })}
-          <button type="button" className={styles.kit} onClick={onOpenInterviews}>
-            <Briefcase20Regular />
-            Interview questions
-            <ArrowRight16Regular />
-          </button>
         </nav>
       </div>
       <div className={styles.body}>{section ? children : <Spinner label="Opening the role" />}</div>

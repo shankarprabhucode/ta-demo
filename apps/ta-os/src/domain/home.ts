@@ -62,14 +62,6 @@ export function pendingDecisions(home: HomeData): PendingDecision[] {
       target: { kind: 'queues' },
     });
   }
-  if (home.kit?.status === 'Proposed') {
-    out.push({
-      role: 'Hiring manager',
-      person: manager,
-      text: `Publish interview kit v${home.kit.version}`,
-      target: { kind: 'kit' },
-    });
-  }
   const decided = new Set(home.log.filter((l) => l.kind === 'Outcome' && l.applicationId).map((l) => l.applicationId));
   const awaiting = home.applications.filter((c) => c.queue === 'Interview' && !decided.has(c.id));
   if (awaiting.length > 0) {
@@ -121,11 +113,11 @@ export function suggestedActions(status: RequisitionStatus | null): AiAction[] {
     case 'Criteria review':
       return ['Extract criteria', 'Build market brief'];
     case 'Criteria locked':
-      return ['Build interview kit', 'Optimize JD', 'Run matching', 'Build market brief'];
+      return ['Optimize JD', 'Run matching', 'Build market brief'];
     case 'Screening':
-      return ['Run matching', 'Build interview kit', 'Build market brief'];
+      return ['Run matching', 'Build market brief'];
     case 'Interviewing':
-      return ['Build interview kit', 'Run matching'];
+      return ['Run matching'];
     default:
       return [];
   }
@@ -177,7 +169,7 @@ export function runFinished(started: RunState, now: RunState): boolean {
   return !now.requestedAction && (now.lastRun !== started.lastRun || now.rowVersion !== started.rowVersion);
 }
 
-/** The next action a finished run pressed in the same process (the kit presses Optimize JD), to follow it; else null. */
+/** The next action a finished run pressed in the same process (the criteria lock presses Optimize JD), to follow it; else null. */
 export function chainedTo(started: RunState, now: RunState): AiAction | null {
   const next = now.requestedAction;
   return next && next !== started.requestedAction && (AI_ACTIONS as readonly string[]).includes(next) ? (next as AiAction) : null;
@@ -278,13 +270,12 @@ export function isRewrite(jd: ArtifactVersion | null): boolean {
 }
 
 export function aiActionStates(home: HomeData): AiActionState[] {
-  const { requisition: r, criteria, jd, brief, kit, applications } = home;
+  const { requisition: r, criteria, jd, brief, applications } = home;
   const stopped = r.status === 'Decision pending' || r.status === 'Closed';
   const locked = criteria?.status === 'Locked';
   const notLocked = 'Not available · needs locked criteria.';
   const unscreened = applications.filter((c) => !c.queue || c.queue === 'Unscreened').length;
   const unclear = applications.filter((c) => c.queue === 'Unclear').length;
-  const interviewing = applications.filter((c) => c.queue === 'Interview').length;
   const optimized = isRewrite(jd);
   const date = (at: string | null | undefined) => (at ? ` ${formatDayShort(at)}` : '');
 
@@ -313,13 +304,7 @@ export function aiActionStates(home: HomeData): AiActionState[] {
       : applications.length === 0
         ? { action: 'Run matching', available: false, context: 'Not available · no resumes uploaded yet.' }
         : { action: 'Run matching', available: true, context: `${unscreened} not matched yet · ${unclear} unclear.` },
-    !locked
-      ? { action: 'Build interview kit', available: false, context: notLocked }
-      : kit?.status === 'Proposed'
-        ? { action: 'Build interview kit', available: false, context: `Not available · kit v${kit.version} is waiting to be published.` }
-        : kit?.status === 'Published'
-          ? { action: 'Build interview kit', available: true, context: `Kit v${kit.version} is published · a rebuild drafts v${kit.version + 1} for review.` }
-          : { action: 'Build interview kit', available: true, context: `Questions, rubrics and probes for ${interviewing} interview candidate${interviewing === 1 ? '' : 's'}.` },
+    // No interview kit for interviewers (ADR 0015): Build interview kit is no longer offered.
   ];
 
   const stop = 'Not available · AI actions stop once the requisition reaches Decision.';
@@ -335,9 +320,7 @@ export function aiActionStates(home: HomeData): AiActionState[] {
           ? 'Optimize JD'
           : !brief
             ? 'Build market brief'
-            : locked && !kit && interviewing > 0
-              ? 'Build interview kit'
-              : null;
+            : null;
   return shown.map((s) => ({ ...s, primary: s.available && s.action === wanted }));
 }
 

@@ -34,7 +34,6 @@ async function showInterviews(data: ReturnType<typeof createFakeData>, onChanged
       actorId="u2"
       levels={await data.listLevels('r1')}
       interviews={await data.listInterviews('r1')}
-      kit={{ id: 'kit2', version: 2 }}
       users={{ u2: 'Recruiter 1 (synthetic)' }}
       onChanged={onChanged}
     />,

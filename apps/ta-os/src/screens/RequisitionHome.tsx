@@ -1,5 +1,5 @@
 import { Button, Caption1, MessageBar, MessageBarBody, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { History20Regular, People20Regular, TaskListSquareLtr20Regular } from '@fluentui/react-icons';
+import { People20Regular, TaskListSquareLtr20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { HiringWorkflow } from '../components/home/HiringWorkflow';
 import { workflowSteps } from '../domain/workflow';
@@ -7,7 +7,6 @@ import { LifecycleRail } from '../components/home/LifecycleRail';
 import { StatusStep } from '../components/home/StatusStep';
 import { SectionCard } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
-import { ActivityList } from '../components/ui/ActivityList';
 import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { StatusBanner } from '../components/ui/Parts';
@@ -160,7 +159,6 @@ export function RequisitionHome({
   }, [data, requisitionId, run]);
 
   const all = useMemo(() => (home ? decisions(home, now) : []), [home, now]);
-  const codes = useMemo(() => Object.fromEntries((home?.applications ?? []).map((c) => [c.id, c.code])), [home]);
 
   const onRun = async (action: AiAction) => {
     if (!home) return;
@@ -311,17 +309,6 @@ export function RequisitionHome({
           {r.lastRun && <Caption1 className={styles.lastRun}>Last AI run: {readableTimes(r.lastRun)}</Caption1>}
         </SectionCard>
 
-        <SectionCard
-          title="Activity"
-          icon={<History20Regular />}
-          aside={
-            <Button appearance="transparent" onClick={() => onOpen('activity')}>
-              Full activity log
-            </Button>
-          }
-        >
-          <ActivityList log={home.log} users={home.users} codes={codes} limit={6} />
-        </SectionCard>
       </div>
     </div>
   );

@@ -13,7 +13,7 @@ export type StepState = 'done' | 'waiting' | 'ready' | 'blocked';
 
 export type StepAction = { kind: 'ai'; action: AiAction; label: string } | { kind: 'open'; label: string };
 
-/** Define the role is one process: the JD, the criteria drawn from it and the kit built from them, in that order. */
+/** Define the role is one process: the JD and the criteria drawn from it, in that order. */
 export type Stage = 'Define the role' | 'Know the market' | 'Screen candidates';
 const STAGE: Record<StepTab, Stage> = { jd: 'Define the role', criteria: 'Define the role', kit: 'Define the role', market: 'Know the market', queues: 'Screen candidates' };
 
@@ -39,13 +39,12 @@ const drafted = (a: ArtifactVersion) => `v${a.version} drafted by AI${a.createdA
 const why = (s: AiActionState | undefined) => (s ? s.context.replace(/^Not available · /, '').replace(/^./, (c) => c.toUpperCase()) : '');
 
 /**
- * The hiring workflow as a recruiter walks it (ADR 0004, ADR 0010): Define the role (the job description, the criteria
- * drawn from it and the interview kit built from them: the lock starts the kit, and the kit the JD rewrite), then the
- * market brief and screening. Each step says where it stands and the one thing to do next: an AI action that drafts, or
+ * The hiring workflow as a recruiter walks it (ADR 0004, ADR 0010): Define the role (the job description and the
+ * criteria drawn from it: the lock starts the JD rewrite), then the market brief and screening. Each step says where it stands and the one thing to do next: an AI action that drafts, or
  * the person's review that decides. Nothing goes live without that decision.
  */
 export function workflowSteps(home: HomeData, ai: AiActionState[], leftOut: string[] = []): WorkflowStep[] {
-  const { jd, criteria, brief, kit, applications } = home;
+  const { jd, criteria, brief, applications } = home;
   const state = (action: AiAction) => ai.find((a) => a.action === action);
   const aiStep = (action: AiAction, label: string): StepAction | null => (state(action)?.available ? { kind: 'ai', action, label } : null);
   const locked = criteria?.status === 'Locked';
@@ -65,7 +64,7 @@ export function workflowSteps(home: HomeData, ai: AiActionState[], leftOut: stri
         ? 'The AI can rewrite it from the locked criteria for a person to approve.'
         : locked
           ? null
-          : 'Locking the criteria starts the rest: the AI builds the interview kit, then rewrites the JD. A person approves each.',
+          : 'Locking the criteria starts the JD rewrite. A person approves it.',
       action: optimize ?? { kind: 'open', label: 'View JD' },
     });
   } else if (jd.status === 'Approved') {
@@ -98,35 +97,7 @@ export function workflowSteps(home: HomeData, ai: AiActionState[], leftOut: stri
     steps.push({ tab: 'criteria', title: 'Criteria', state: 'waiting', summary: `${drafted(criteria)}, waiting for the hiring manager to lock.`, detail: null, action: { kind: 'open', label: 'Review and lock' } });
   }
 
-  // 3. Interview questions (the kit): optional since ADR 0015; questions and rubrics per criterion, published by the recruiter.
-  const kitVersion = kit?.status === 'Published' ? kit.version : null;
-  const olderKit = kitVersion === null ? 0 : home.cards.filter((c) => !c.submitted && c.kitVersion !== null && c.kitVersion < kitVersion).length;
-  if (!kit) {
-    const build = aiStep('Build interview kit', 'Build interview kit');
-    steps.push({
-      tab: 'kit',
-      title: 'Interview questions',
-      state: build ? 'ready' : 'blocked',
-      summary: build
-        ? 'Optional. The AI drafts questions and a rubric for each criterion.'
-        : locked
-          ? why(state('Build interview kit'))
-          : 'Built by the AI as soon as the criteria are locked.',
-      detail: null,
-      action: build,
-    });
-  } else if (kit.status === 'Published') {
-    steps.push({
-      tab: 'kit',
-      title: 'Interview questions',
-      state: 'done',
-      summary: `v${kit.version} published ${by(home, kit)}.`,
-      detail: olderKit > 0 ? `${plural(olderKit, 'interviewer')} still on an older kit.` : null,
-      action: { kind: 'open', label: 'View kit' },
-    });
-  } else {
-    steps.push({ tab: 'kit', title: 'Interview questions', state: 'waiting', summary: `${drafted(kit)}, waiting to be published.`, detail: null, action: { kind: 'open', label: 'Review and publish' } });
-  }
+  // No interview kit step: interviewers give a recommendation and feedback, without a kit (ADR 0015).
 
   // 4. Market brief: advisory, acknowledged rather than approved.
   if (!brief) {

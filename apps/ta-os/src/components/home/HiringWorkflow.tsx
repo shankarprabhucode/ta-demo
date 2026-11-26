@@ -63,7 +63,7 @@ const useStyles = makeStyles({
 });
 
 const STAGE_NOTE: Partial<Record<Stage, string>> = {
-  'Define the role': 'One process: locking the criteria builds the interview kit, then the JD rewrite.',
+  'Define the role': 'One process: locking the criteria starts the JD rewrite.',
 };
 
 const STATE = STEP_STATE;

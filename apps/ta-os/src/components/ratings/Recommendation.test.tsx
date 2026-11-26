@@ -7,7 +7,7 @@ import { CandidateInterviews } from './CandidateInterviews';
 
 afterEach(cleanup);
 
-async function show(data: ReturnType<typeof createFakeData>, opts: { actorId: string; applicationId: string; code: string; kit: { id: string; version: number } | null }) {
+async function show(data: ReturnType<typeof createFakeData>, opts: { actorId: string; applicationId: string; code: string }) {
   render(
     <FluentProvider theme={webLightTheme}>
       <CandidateInterviews
@@ -19,7 +19,6 @@ async function show(data: ReturnType<typeof createFakeData>, opts: { actorId: st
         actorId={opts.actorId}
         levels={await data.listLevels('r1')}
         interviews={await data.listInterviews('r1')}
-        kit={opts.kit}
         users={{ p1: 'Panel 1 (synthetic)', p2: 'Panel 2 (synthetic)' }}
         onChanged={vi.fn()}
       />
@@ -28,16 +27,16 @@ async function show(data: ReturnType<typeof createFakeData>, opts: { actorId: st
 }
 
 describe('interviewer recommendation (ADR 0015)', () => {
-  it('asks for Move ahead, Hold or Reject and feedback, with the kit questions as optional guidance', async () => {
+  it('asks only for Move ahead, Hold or Reject and feedback, with no interview kit', async () => {
     const data = createFakeData();
     const submit = vi.spyOn(data, 'submitFeedback');
-    await show(data, { actorId: 'p2', applicationId: 'c5', code: 'C-0005', kit: { id: 'kit2', version: 2 } });
+    await show(data, { actorId: 'p2', applicationId: 'c5', code: 'C-0005' });
 
     fireEvent.click(await screen.findByRole('button', { name: 'Give feedback' }));
     const dialog = await screen.findByRole('dialog', { name: /Your feedback: C-0005, L2 Hiring manager/ });
     expect(within(dialog).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Move ahead', 'Hold', 'Reject']);
     expect(within(dialog).queryByText(/Below bar|Exceeds/)).toBeNull();
-    expect(await within(dialog).findByText(/Interview questions for this round/)).toBeTruthy();
+    expect(within(dialog).queryByText(/Interview questions|rubric/i)).toBeNull();
 
     const send = within(dialog).getByRole('button', { name: 'Submit feedback' }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
@@ -49,16 +48,16 @@ describe('interviewer recommendation (ADR 0015)', () => {
 
   it('shows each recommendation as words, never a count', async () => {
     const data = createFakeData();
-    await show(data, { actorId: 'u2', applicationId: 'c5', code: 'C-0005', kit: { id: 'kit2', version: 2 } });
+    await show(data, { actorId: 'u2', applicationId: 'c5', code: 'C-0005' });
     const l1 = await screen.findByRole('region', { name: 'L1 Technical' });
     expect(within(l1).getByText('Move ahead')).toBeTruthy();
     expect(screen.queryByText(/\d+ (of \d+ )?(say|recommend)|\baverage\b|\btotal\b/i)).toBeNull();
   });
 
-  it('schedules an interview with no interview kit', async () => {
+  it('schedules an interview without any interview kit', async () => {
     const data = createFakeData();
     const schedule = vi.spyOn(data, 'scheduleInterview');
-    await show(data, { actorId: 'u2', applicationId: 'c6', code: 'C-0006', kit: null });
+    await show(data, { actorId: 'u2', applicationId: 'c6', code: 'C-0006' });
     expect(screen.queryByText(/Publish the interview kit/)).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Schedule L1 Technical' }));
     const dialog = await screen.findByRole('dialog', { name: 'Schedule L1 Technical for C-0006' });

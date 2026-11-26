@@ -7,7 +7,7 @@ import { StartAiStep } from './StartAiStep';
 
 afterEach(cleanup);
 
-const show = (action: 'Build interview kit' | 'Extract criteria', data = createFakeData()) => {
+const show = (action: 'Run matching' | 'Extract criteria', data = createFakeData()) => {
   render(
     <FluentProvider theme={webLightTheme}>
       <StartAiStep data={data} requisitionId="r1" action={action} title="Empty" text="What this step is for." onDone={() => undefined} />
@@ -20,10 +20,10 @@ describe('StartAiStep', () => {
   it('offers the AI action when it can run, presses it, and says it is running', async () => {
     const data = createFakeData();
     const press = vi.spyOn(data, 'requestAction');
-    show('Build interview kit', data);
-    fireEvent.click(await screen.findByRole('button', { name: 'Build interview kit' }));
-    expect(await screen.findByText(/^Build interview kit is running/)).toBeTruthy();
-    expect(press).toHaveBeenCalledWith('r1', 'Build interview kit');
+    show('Run matching', data);
+    fireEvent.click(await screen.findByRole('button', { name: 'Run matching' }));
+    expect(await screen.findByText(/^Run matching is running/)).toBeTruthy();
+    expect(press).toHaveBeenCalledWith('r1', 'Run matching');
   });
 
   it('stops a request so it can be run again', async () => {
@@ -31,10 +31,10 @@ describe('StartAiStep', () => {
     // A request nothing picks up: the flow is off, so Requested action stays set.
     vi.spyOn(data, 'requestAction').mockImplementation(async () => {});
     const clear = vi.spyOn(data, 'clearAction');
-    show('Build interview kit', data);
-    fireEvent.click(await screen.findByRole('button', { name: 'Build interview kit' }));
+    show('Run matching', data);
+    fireEvent.click(await screen.findByRole('button', { name: 'Run matching' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
-    expect(await screen.findByRole('button', { name: 'Build interview kit' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Run matching' })).toBeTruthy();
     expect(clear).toHaveBeenCalledWith('r1');
   });
 

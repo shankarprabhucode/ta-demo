@@ -1,6 +1,7 @@
 # ADR 0015: Interviewer recommendation, and the interview kit made optional
 
-Date: 2026-11-25. Status: accepted (2026-11-25, project owner: "go ahead and make all of these changes"). Amends ADR
+Date: 2026-11-25. Status: accepted (2026-11-25, project owner: "go ahead and make all of these changes"); amended the
+same day (see "No interview kit for interviewers"). Amends ADR
 0011 (the overall rating becomes a recommendation; interviews no longer need a kit) and ADR 0014 (the recruiter screen
 ends with the same recommendation). Rewords non-negotiable rule 4.
 
@@ -44,6 +45,19 @@ included, the interviewer gives a recommendation and written feedback, in the ap
 the kit version. The click payload carries `recommendation` (the choice value) and `feedback`; `schemas/card-payload.json`
 adds `recommendation` and keeps `rating` for cards posted before this change. `TA - Card interview feedback` writes
 `ta_recommendation` and looks up the kit's questions only through a placeholder id when the interview has none.
+
+## No interview kit for interviewers (amendment, 2026-11-25)
+
+The owner then asked to remove the optional interview questions: "we don't want interview kit for interviewers". So:
+
+- The requisition's **Interviews** tab shows only the rounds and the recruiter screen's form. The kit page (questions,
+  rubrics, probes, Publish kit) is gone from the app, and Role has no Interview questions link.
+- Overview no longer lists an Interview questions step, offers Build interview kit, or asks anyone to publish a kit.
+- The interviewer's feedback form and the Teams feedback card show no questions: only the recommendation and the
+  feedback. New interviews carry no kit.
+- **The criteria lock now presses Optimize JD** (card and app), instead of Build interview kit, whose success used to
+  press Optimize JD. `TA - Build interview kit`, its prompt and the kit tables stay in the solution, unused; existing
+  kits stay readable in the back office. Removing them is a later clean-up, with the owner's OK.
 
 ## Rule change (CLAUDE.md)
 

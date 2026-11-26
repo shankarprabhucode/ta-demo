@@ -261,7 +261,6 @@ export function CandidateRatings({
             actorId={actorId}
             levels={plan.levels}
             interviews={plan.interviews}
-            kit={publishedKit}
             users={{ ...ratings.users, ...(home?.users ?? {}) }}
             onChanged={(text) => {
               setMessage({ intent: 'success', text });

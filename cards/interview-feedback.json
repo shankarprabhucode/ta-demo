@@ -6,8 +6,6 @@
     { "type": "TextBlock", "text": "${reqCode} · ${roleTitle}", "isSubtle": true, "wrap": true },
     { "type": "TextBlock", "text": "Your interview with ${candidateCode}: ${levelName}", "size": "Large", "weight": "Bolder", "wrap": true },
     { "type": "FactSet", "facts": [{ "title": "When", "value": "${whenText}" }] },
-    { "type": "ActionSet", "actions": [{ "type": "Action.ToggleVisibility", "title": "Show the interview questions", "targetElements": ["questions"] }] },
-    { "type": "Container", "id": "questions", "isVisible": false, "items": [{ "type": "TextBlock", "text": "${questionsText}", "wrap": true, "size": "Small" }] },
     {
       "type": "TextBlock",
       "text": "After the interview, recommend Move ahead, Hold or Reject, and say what you heard that supports it. It is a recommendation: the hiring manager records the outcome. Yours stays your own: the other interviewers' show in TA OS only after you submit.",

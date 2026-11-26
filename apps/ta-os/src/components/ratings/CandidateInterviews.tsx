@@ -79,7 +79,6 @@ export function CandidateInterviews({
   actorId,
   levels,
   interviews,
-  kit,
   users,
   onChanged,
 }: {
@@ -91,8 +90,6 @@ export function CandidateInterviews({
   actorId: string | null;
   levels: InterviewLevel[];
   interviews: InterviewRow[];
-  /** The newest published kit, if any: its questions are optional guidance for the interviewer (ADR 0015). */
-  kit: { id: string; version: number } | null;
   users: Record<string, string>;
   onChanged: (message: string) => void;
 }) {
@@ -252,7 +249,7 @@ export function CandidateInterviews({
               () =>
                 scheduling.interview
                   ? data.rescheduleInterview(scheduling.interview.id, { interviewerId: interviewerId!, scheduledAt: new Date(`${date}T${time || '09:00'}:00`).toISOString() })
-                  : scheduleInterview(data, { requisitionId, applicationId, levelId: scheduling.level.id, kitId: kit?.id ?? null, actorId, interviewerId, date, time }),
+                  : scheduleInterview(data, { requisitionId, applicationId, levelId: scheduling.level.id, kitId: null, actorId, interviewerId, date, time }),
               `${scheduling.level.name} for ${code} ${scheduling.interview ? 'changed' : 'scheduled'}.`,
               () => setScheduling(null),
             )
@@ -300,10 +297,6 @@ export function CandidateInterviews({
       )}
       {giving && !isScreen(levels.find((l) => l.id === giving.levelId)) && (
         <FeedbackDialog
-          data={data}
-          requisitionId={requisitionId}
-          kitId={giving.kitId ?? kit?.id ?? null}
-          interview={giving}
           code={code}
           level={levels.find((l) => l.id === giving.levelId)?.name ?? 'Interview'}
           busy={busy}
@@ -428,10 +421,6 @@ function CancelDialog({ label, busy, error, onConfirm, onCancel }: { label: stri
 }
 
 function FeedbackDialog({
-  data,
-  requisitionId,
-  kitId,
-  interview,
   code,
   level,
   busy,
@@ -439,10 +428,6 @@ function FeedbackDialog({
   onSubmit,
   onCancel,
 }: {
-  data: TaOsData;
-  requisitionId: string;
-  kitId: string | null;
-  interview: InterviewRow;
   code: string;
   level: string;
   busy: boolean;
@@ -453,28 +438,6 @@ function FeedbackDialog({
   const styles = useStyles();
   const [recommendation, setRecommendation] = useState<Recommendation | null>(null);
   const [feedback, setFeedback] = useState('');
-  const [questions, setQuestions] = useState<string[] | null>(null);
-
-  // The kit's questions for this round and this candidate's probes: optional guidance, when there is a kit.
-  useEffect(() => {
-    if (!kitId) return;
-    let cancelled = false;
-    data
-      .loadKit(requisitionId, { id: kitId, criteriaVersionId: null })
-      .then((c) => {
-        if (cancelled) return;
-        const asked = c.questions
-          .filter((q) => (q.kind === 'Probe' ? q.applicationId === interview.applicationId : !q.levelId || q.levelId === interview.levelId))
-          .sort((a, b) => a.ordinal - b.ordinal)
-          .map((q) => (q.kind === 'Probe' ? `Probe: ${q.text}` : q.text));
-        setQuestions(asked);
-      })
-      .catch(() => !cancelled && setQuestions([]));
-    return () => {
-      cancelled = true;
-    };
-  }, [data, requisitionId, kitId, interview.applicationId, interview.levelId]);
-
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && onCancel()}>
       <DialogSurface>
@@ -487,18 +450,6 @@ function FeedbackDialog({
               Your recommendation and what you heard that supports it. It is a recommendation: the hiring manager records the outcome. Submitted feedback
               cannot be changed.
             </Caption1>
-            {questions && questions.length > 0 && (
-              <details>
-                <summary>Interview questions for this round ({questions.length})</summary>
-                <ul aria-label="Interview questions">
-                  {questions.map((q, i) => (
-                    <li key={i}>
-                      <Caption1>{q}</Caption1>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
             <RecommendationPicker value={recommendation} onChange={setRecommendation} />
             <Field label="Feedback" required>
               <Textarea value={feedback} rows={5} resize="vertical" maxLength={4000} onChange={(_, d) => setFeedback(d.value)} />

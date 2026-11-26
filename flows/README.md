@@ -30,9 +30,10 @@ Shape of every flow:
   the target (Extract criteria on a locked requisition reopens the criteria), and refuses Decision pending and Closed.
   Run matching and Build interview kit stop here, before any AI call, while the latest criteria version is not Locked.
   Matching, the kit and the brief read only criteria with `Included in lock` = Yes.
-- **Define the role (one process):** the lock (card or app) presses Build interview kit when no other AI action is
-  waiting; the kit flow's success presses Optimize JD when the locked criteria have no rewrite yet. A person still
-  publishes the kit and approves the JD. Interviewing starts when a person moves the first candidate to Interview.
+- **Define the role (one process):** the lock (card or app) presses Optimize JD when no other AI action is waiting. A
+  person approves the JD. There is no interview kit for interviewers (ADR 0015): `TA - Build interview kit` stays in the
+  solution but nothing presses it and the app does not offer it. Interviewing starts when a person moves the first
+  candidate to Interview.
 - **Artifact status:** Extract criteria, Build market brief and Build interview kit create their artifact as Draft and
   mark it Proposed as their last step, which sends its decision card (step 11). Extract criteria marks older Proposed
   or Draft criteria versions Superseded. The kit binds only criterion, evidence and gap ids it gave the prompt.

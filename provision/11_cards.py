@@ -452,7 +452,7 @@ def lock_steps(
                 source=source,
             ),
         ),
-        # Define the role is one process: the lock presses Build interview kit, whose success presses Optimize JD (07).
+        # Define the role is one process: the lock presses Optimize JD (no interview kit for interviewers, ADR 0015).
         # Only when no other AI action is waiting, so a run already under way is never cut short.
         ("Read_requested", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}} and ta_requestedaction eq null")),
         (
@@ -461,13 +461,13 @@ def lock_steps(
                 {"and": [{"greater": ["@length(outputs('Read_requested')?['body/value'])", 0]}]},
                 [
                     (
-                        "Start_kit",
+                        "Start_rewrite",
                         update_row(
                             "ta_requisitions",
                             f"@{{{req_id}}}",
                             {
-                                "ta_requestedaction": v("Requested action", "Build interview kit"),
-                                "ta_lastrun": f"Build interview kit: started after the criteria v@{{{version}}} lock at @{{utcNow()}}",
+                                "ta_requestedaction": v("Requested action", "Optimize JD"),
+                                "ta_lastrun": f"Optimize JD: started after the criteria v@{{{version}}} lock at @{{utcNow()}}",
                             },
                         ),
                     )
@@ -1450,26 +1450,18 @@ NO_KIT = "00000000-0000-0000-0000-000000000000"  # an interview with no kit (ADR
 
 
 def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
-    """A scheduled interview (ADR 0011, 0015): the feedback card to its interviewer, with the kit's questions for the
-    level and this candidate's probes behind a toggle when there is a kit, then a recommendation (Move ahead, Hold,
-    Reject) and the feedback. On submit it writes nothing unless the interview is still Scheduled with the same
-    interviewer; then the recommendation and feedback, and ta_Transition SubmitFeedback, which checks both and logs it.
-    A changed date or interviewer posts no new card."""
+    """A scheduled interview (ADR 0011, 0015): the feedback card to its interviewer, with a recommendation (Move ahead,
+    Hold, Reject) and the feedback; no interview kit. On submit it writes nothing unless the interview is still
+    Scheduled with the same interviewer; then the recommendation and feedback, and ta_Transition SubmitFeedback, which
+    checks both and logs it. A changed date or interviewer posts no new card."""
     req_id, iv_id, app_id = T("_ta_requisition_value"), T("ta_interviewid"), T("_ta_application_value")
     level = "first(outputs('Get_level')?['body/value'])"
     interviewer = "first(outputs('Get_interviewer')?['body/value'])"
     now = "first(outputs('Get_interview_now')?['body/value'])"
-    kit_id = f"coalesce({T('_ta_interviewkit_value')}, '{NO_KIT}')"
-    probe = v("Question kind", "Probe")
     url = (
         f"concat('{code_app}?page=queues&reqId=', {req_id}, '&applicationId=', {app_id})"
         if code_app
         else record_url(app_url, "ta_interview", iv_id)
-    )
-    # The level's questions, the ones for every level, and this candidate's probes.
-    mine = (
-        f"@or(and(not(equals(item()?['ta_kind'], {probe})), or(empty(item()?['_ta_interviewlevel_value']), "
-        f"equals(item()?['_ta_interviewlevel_value'], {T('_ta_interviewlevel_value')}))), equals(item()?['_ta_application_value'], {app_id}))"
     )
     values = {
         **common(req_id, f"string(coalesce({T('versionnumber')}, ''))", iv_id),
@@ -1477,7 +1469,6 @@ def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
         "candidateCode": CANDIDATE_CODE,
         "levelName": f"coalesce({level}?['ta_name'], 'Interview')",
         "whenText": f"if(empty({T('ta_scheduledat')}), 'No date', formatDateTime({T('ta_scheduledat')}, 'd MMM yyyy, HH:mm'))",
-        "questionsText": f"if(empty(body('Select_lines')), 'No interview questions for this round.', join(body('Select_lines'), {NL}))",
         "recommendationChoices": "json('"
         + json.dumps([{"title": r, "value": str(v("Recommendation", r))} for r in RECOMMENDATIONS])
         + "')",
@@ -1498,17 +1489,6 @@ def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
         ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
         ("Get_level", list_rows("ta_interviewlevels", f"ta_interviewlevelid eq @{{{T('_ta_interviewlevel_value')}}}", None, 1)),
         ("Get_interviewer", list_rows("systemusers", f"systemuserid eq @{{{T('_ta_interviewer_value')}}}", None, 1)),
-        (
-            "List_questions",
-            list_rows("ta_kitquestions", f"_ta_interviewkit_value eq @{{{kit_id}}} and statecode eq 0", "ta_ordinal asc"),
-        ),
-        ("Filter_questions", filter_array("@outputs('List_questions')?['body/value']", mine)),
-        (
-            "Select_lines",
-            select(
-                "@body('Filter_questions')", f"@concat('- ', if(equals(item()?['ta_kind'], {probe}), 'Probe: ', ''), item()?['ta_name'])"
-            ),
-        ),
         *application_candidate_steps(app_id),
         ("Compose_card", compose(card("interview-feedback", values, raw=frozenset({"recommendationChoices"})))),
         (

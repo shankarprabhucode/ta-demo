@@ -61,7 +61,7 @@ const home = (over: Partial<HomeData> = {}): HomeData => ({
 });
 
 describe('pendingDecisions', () => {
-  it('lists the five kinds of decision the agent lists, with who they wait on', () => {
+  it('lists the kinds of decision the agent lists, with who they wait on, and never an interview kit', () => {
     const items = pendingDecisions(
       home({
         criteria: { id: 'cv', table: 'ta_criteriaversion', version: 2, status: 'Proposed', decidedAt: null, decidedById: null },
@@ -81,14 +81,12 @@ describe('pendingDecisions', () => {
       ['HR Manager 1', 'Review and lock criteria v2'],
       ['TA Admin 1', 'Acknowledge market brief v1'],
       ['TA Admin 1', 'Move to interview or hold: C-0001, C-0002'],
-      ['HR Manager 1', 'Publish interview kit v1'],
       ['HR Manager 1', 'Record the outcome once scorecards are in: C-0003'],
     ]);
     expect(items[0].target).toEqual({ kind: 'criteria' });
     expect(items[1].target).toEqual({ kind: 'market' });
     expect(items[2].target).toEqual({ kind: 'queues' });
-    expect(items[3].target).toEqual({ kind: 'kit' });
-    expect(items[4].target).toEqual({ kind: 'ratings' });
+    expect(items[3].target).toEqual({ kind: 'ratings' });
   });
 
   it('asks the hiring manager to approve a proposed optimized JD', () => {
@@ -253,7 +251,7 @@ describe('aiActionStates', () => {
     });
     expect(s['Extract criteria']!.context).toBe('Not available · criteria v11 are locked.');
     expect(s['Optimize JD']).toMatchObject({ available: false, context: 'Not available · already approved (JD v2).' });
-    expect(s['Build interview kit']).toMatchObject({ available: false, primary: false });
+    expect(s['Build interview kit']).toBeUndefined();
     expect(Object.values(s).filter((x) => x.primary)).toHaveLength(1);
   });
 
