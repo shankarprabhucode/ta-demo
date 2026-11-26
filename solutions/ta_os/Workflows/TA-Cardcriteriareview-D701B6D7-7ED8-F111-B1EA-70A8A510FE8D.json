@@ -400,7 +400,7 @@
               "inputs": {
                 "content": "@body('Post_card')?['data']",
                 "schema": {
-                  "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself. The interview feedback card carries rating and feedback (ADR 0011).",
+                  "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself. The interview feedback card carries recommendation and feedback (ADR 0011, 0015).",
                   "type": "object",
                   "required": [
                     "cardId",
@@ -503,7 +503,12 @@
                     "rating": {
                       "type": "string",
                       "maxLength": 16,
-                      "description": "Interview feedback card: the Rating choice value of the overall rating"
+                      "description": "Interview feedback card before ADR 0015: the Rating choice value of the overall rating"
+                    },
+                    "recommendation": {
+                      "type": "string",
+                      "maxLength": 16,
+                      "description": "Interview feedback card (ADR 0015): the Recommendation choice value (Move ahead, Hold or Reject)"
                     },
                     "feedback": {
                       "type": "string",

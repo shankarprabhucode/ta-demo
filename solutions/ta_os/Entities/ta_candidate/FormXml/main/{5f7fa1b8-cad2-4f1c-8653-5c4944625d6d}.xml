@@ -7,26 +7,26 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab name="overview" id="{77D1F053-B497-4D1A-B7D3-F8818EA05D92}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+        <tab name="overview" id="{757E7438-4E2B-47A7-AC71-3D6268FA816B}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
           <labels>
             <label description="Overview" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="overview_0" id="{72485AED-A167-4212-B466-F6B28B91D6EF}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_0" id="{869F1230-BCDB-4CA0-8645-D45321D41ED1}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Candidate" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{DDBD19B8-36D3-4B06-AAEF-AC136142A207}" showlabel="true" locklevel="0">
+                      <cell id="{75C60D41-2ECF-4DBD-94E3-C432BB6BE497}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Candidate" languagecode="1033" />
                         </labels>
                         <control id="ta_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_name" disabled="false" />
                       </cell>
-                      <cell id="{09EE8352-DC9F-4281-97EE-2AAF3FF70161}" showlabel="true" locklevel="0">
+                      <cell id="{D6D269B6-91B8-400F-A4C7-268E0EE970B1}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="External ref" languagecode="1033" />
                         </labels>
@@ -35,17 +35,17 @@
                     </row>
                   </rows>
                 </section>
-                <section name="overview_1" id="{CEB6A49F-5101-435D-A52A-FD0D3A30CE93}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_1" id="{C2465024-A887-4DBF-934F-736361116B14}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Applications" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{DBB10814-95C5-46C0-867E-54E3F1A89709}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{5E41CA34-AB14-4063-953F-5290836B4156}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Applications" languagecode="1033" />
                         </labels>
-                        <control id="grid_cand_applications" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{F8557AFC-AD6F-4C40-883B-924B434072C8}">
+                        <control id="grid_cand_applications" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{3E577EF9-0745-4855-AE15-F3CAFF8890D7}">
                           <parameters>
                             <ViewId>f898d5df-40db-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>
@@ -79,16 +79,16 @@
           </columns>
         </tab>
       </tabs>
-      <header id="{B7496945-9402-469B-8DC7-794A28B1CBC2}" celllabelposition="Top" columns="11" labelwidth="115" celllabelalignment="Left">
+      <header id="{DECC4D53-4AE9-4DD4-B9C5-A766291BF910}" celllabelposition="Top" columns="11" labelwidth="115" celllabelalignment="Left">
         <rows>
           <row>
-            <cell id="{3DAEF72F-12AB-4F54-BAFB-098C41B1709A}" showlabel="true" locklevel="0">
+            <cell id="{0F5D959D-B859-47FF-A194-EFD49B4BE3AE}" showlabel="true" locklevel="0">
               <labels>
                 <label description="Candidate code" languagecode="1033" />
               </labels>
               <control id="header_ta_candidatecode" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_candidatecode" disabled="false" />
             </cell>
-            <cell id="{A1C5B36C-35BF-4EE1-BC2B-AC17BA0617CD}" showlabel="true" locklevel="0">
+            <cell id="{4C1B47EF-6B2A-44C0-9159-C94ECAE79AA3}" showlabel="true" locklevel="0">
               <labels>
                 <label description="External ref" languagecode="1033" />
               </labels>

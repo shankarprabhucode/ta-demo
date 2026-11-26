@@ -43,7 +43,7 @@
                   "title": "interviewKitId",
                   "type": "string",
                   "x-ms-dynamically-added": true,
-                  "description": "The interview kit the scorecards were built on",
+                  "description": "The interview kit the scorecards were built on; empty when the interviews had no kit (ADR 0015)",
                   "x-ms-content-hint": "TEXT"
                 },
                 "decision": {
@@ -70,7 +70,6 @@
               },
               "required": [
                 "applicationId",
-                "interviewKitId",
                 "decision",
                 "actorId"
               ]
@@ -138,7 +137,7 @@
                 },
                 "parameters": {
                   "entityName": "ta_interviewkits",
-                  "$filter": "ta_interviewkitid eq @{triggerBody()?['interviewKitId']}",
+                  "$filter": "ta_interviewkitid eq @{if(empty(triggerBody()?['interviewKitId']), '00000000-0000-0000-0000-000000000000', triggerBody()?['interviewKitId'])}",
                   "$top": 1
                 },
                 "authentication": "@parameters('$authentication')"
@@ -225,7 +224,7 @@
                       },
                       "parameters": {
                         "entityName": "ta_activitylogs",
-                        "$filter": "_ta_application_value eq @{first(outputs('Get_application')?['body/value'])?['ta_applicationid']} and ta_artifactid eq '@{first(outputs('Get_kit')?['body/value'])?['ta_interviewkitid']}' and ta_kind eq 710000002",
+                        "$filter": "_ta_application_value eq @{first(outputs('Get_application')?['body/value'])?['ta_applicationid']} and ta_artifactid eq '@{coalesce(first(outputs('Get_kit')?['body/value'])?['ta_interviewkitid'], '00000000-0000-0000-0000-000000000000')}' and ta_kind eq 710000002",
                         "$top": 1
                       },
                       "authentication": "@parameters('$authentication')"
@@ -282,7 +281,7 @@
                             "item/ta_kind": 710000002,
                             "item/ta_action": "@{trim(coalesce(triggerBody()?['decision'], ''))}",
                             "item/ta_artifact": "Outcome",
-                            "item/ta_artifactid": "@{first(outputs('Get_kit')?['body/value'])?['ta_interviewkitid']}",
+                            "item/ta_artifactid": "@{coalesce(first(outputs('Get_kit')?['body/value'])?['ta_interviewkitid'], '00000000-0000-0000-0000-000000000000')}",
                             "item/ta_artifactversion": "@first(outputs('Get_kit')?['body/value'])?['ta_version']",
                             "item/ta_comment": "@{if(empty(trim(coalesce(triggerBody()?['reason'], ''))), '(no reason)', triggerBody()?['reason'])}",
                             "item/ta_source": 710000000,

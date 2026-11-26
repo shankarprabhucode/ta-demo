@@ -16,7 +16,7 @@
           <cell name="ta_interviewer" width="150" />
           <cell name="ta_scheduledat" width="150" />
           <cell name="ta_interviewstatus" width="150" />
-          <cell name="ta_overallrating" width="150" />
+          <cell name="ta_recommendation" width="150" />
         </row>
       </grid>
     </layoutxml>
@@ -31,7 +31,7 @@
           <attribute name="ta_interviewer" />
           <attribute name="ta_scheduledat" />
           <attribute name="ta_interviewstatus" />
-          <attribute name="ta_overallrating" />
+          <attribute name="ta_recommendation" />
           <order attribute="ta_name" descending="false" />
           <filter type="and">
             <condition attribute="statecode" operator="eq" value="0" />

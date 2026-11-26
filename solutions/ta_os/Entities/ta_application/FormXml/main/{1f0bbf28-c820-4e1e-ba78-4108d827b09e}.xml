@@ -7,26 +7,26 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab name="overview" id="{868E12BC-5013-4592-9FDF-B3BE7B96DD18}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+        <tab name="overview" id="{B26F9BC4-B5DE-49C7-BCB8-0ED90F555125}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
           <labels>
             <label description="Overview" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="overview_0" id="{595A87CC-DBCD-45C9-B292-71BD0836FA58}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_0" id="{E0B93319-D325-472E-B2B1-30CB7AF55AF1}" showlabel="true" showbar="false" columns="2" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Screening" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{34324F3A-D12A-401D-9E7D-86109E6BAF7B}" showlabel="true" locklevel="0">
+                      <cell id="{A47CD8B0-F963-464F-9B26-BB6859B0DDA9}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Application" languagecode="1033" />
                         </labels>
                         <control id="ta_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="ta_name" disabled="false" />
                       </cell>
-                      <cell id="{F20298AC-A426-4BD3-BD4D-2AEA058B5831}" showlabel="true" locklevel="0">
+                      <cell id="{BB9F77E3-B9A2-4E50-B432-151A81606E12}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Queue" languagecode="1033" />
                         </labels>
@@ -34,13 +34,13 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{CD67EF0F-C1FA-4558-933A-4B124B1F5FFA}" showlabel="true" locklevel="0">
+                      <cell id="{5C29056D-47F4-455C-A70E-C799406C3E73}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Candidate" languagecode="1033" />
                         </labels>
                         <control id="ta_candidate" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_candidate" disabled="false" />
                       </cell>
-                      <cell id="{11F45F4E-D22F-4651-90A6-C22D2BAC1E88}" showlabel="true" locklevel="0">
+                      <cell id="{28929DF3-9396-4A59-AD55-140E834808CD}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Requisition" languagecode="1033" />
                         </labels>
@@ -49,13 +49,13 @@
                     </row>
                   </rows>
                 </section>
-                <section name="overview_1" id="{D2C5C7DB-243F-4A5C-A3D4-638D7795D4A0}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_1" id="{42A6563E-FBC5-4C4D-89C2-681EEAC5E377}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Latest resume (redacted: what the AI reads)" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{7A84CD64-6F22-4032-BC16-F3555B8B18DD}" showlabel="true" locklevel="0">
+                      <cell id="{6B292DDD-0796-4705-8CAA-22238F93360F}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Current resume" languagecode="1033" />
                         </labels>
@@ -63,11 +63,11 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{DC9D1550-E0DE-470D-A5AF-042C26C0F88D}" showlabel="false" rowspan="1" colspan="1">
+                      <cell id="{AC06F26B-AD91-4FAE-8C91-FC6C884570C8}" showlabel="false" rowspan="1" colspan="1">
                         <labels>
                           <label description="TA OS: latest resume" languagecode="1033" />
                         </labels>
-                        <control id="qv_resume_latest" classid="{5C5600E0-1D6E-4205-A272-BEC85CA58F18}" datafieldname="ta_currentresume" uniqueid="{3EFC0AE5-8387-4799-8057-1327686AEB52}" disabled="true">
+                        <control id="qv_resume_latest" classid="{5C5600E0-1D6E-4205-A272-BEC85CA58F18}" datafieldname="ta_currentresume" uniqueid="{819FA0F4-7667-48D5-BC8F-F9630EF05069}" disabled="true">
                           <parameters>
                             <QuickForms>&lt;QuickFormIds&gt;&lt;QuickFormId entityname="ta_resume"&gt;d796f674-d0d8-f111-b1ea-70a8a510fe8d&lt;/QuickFormId&gt;&lt;/QuickFormIds&gt;</QuickForms>
                             <ControlMode>Edit</ControlMode>
@@ -77,17 +77,17 @@
                     </row>
                   </rows>
                 </section>
-                <section name="overview_2" id="{07136883-9A5F-468E-A449-A077BFB09CF6}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_2" id="{D8077AB9-35DA-4689-9A1B-0320B9FB3F0E}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Criteria in use (locked)" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{E056F1D2-4EA1-4E25-BB6B-51067FE12FEC}" showlabel="false" rowspan="1" colspan="1">
+                      <cell id="{6D5790BD-DCEB-491D-91D1-3555EE0B3C66}" showlabel="false" rowspan="1" colspan="1">
                         <labels>
                           <label description="TA OS: criteria in use" languagecode="1033" />
                         </labels>
-                        <control id="qv_criteria_in_use" classid="{5C5600E0-1D6E-4205-A272-BEC85CA58F18}" datafieldname="ta_requisition" uniqueid="{46DD1410-20FC-448E-B7D7-BCB750DF952F}" disabled="true">
+                        <control id="qv_criteria_in_use" classid="{5C5600E0-1D6E-4205-A272-BEC85CA58F18}" datafieldname="ta_requisition" uniqueid="{79E0F212-C982-478C-B223-CE6E5440BB23}" disabled="true">
                           <parameters>
                             <QuickForms>&lt;QuickFormIds&gt;&lt;QuickFormId entityname="ta_requisition"&gt;df96f674-d0d8-f111-b1ea-70a8a510fe8d&lt;/QuickFormId&gt;&lt;/QuickFormIds&gt;</QuickForms>
                             <ControlMode>Edit</ControlMode>
@@ -97,13 +97,13 @@
                     </row>
                   </rows>
                 </section>
-                <section name="overview_3" id="{C28913BB-27AF-4C73-A57C-B325B87E2C6C}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_3" id="{AFDC6134-8F2C-4517-B02A-D74FA48A7315}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Matching on the latest evidence" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{BFBF0870-26C0-4974-870E-6DC56F5E2E40}" showlabel="true" locklevel="0">
+                      <cell id="{143A9DAA-6BAB-440C-9A37-FEDF5D9015AB}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Current evidence" languagecode="1033" />
                         </labels>
@@ -111,11 +111,11 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{C92CA043-19C8-451E-9AA4-58BEEE3FFA8C}" showlabel="false" rowspan="1" colspan="1">
+                      <cell id="{FB2881E5-EACF-4AFC-ABEF-28B409F2AA94}" showlabel="false" rowspan="1" colspan="1">
                         <labels>
                           <label description="TA OS: latest matching" languagecode="1033" />
                         </labels>
-                        <control id="qv_evidence_latest" classid="{5C5600E0-1D6E-4205-A272-BEC85CA58F18}" datafieldname="ta_currentevidenceversion" uniqueid="{5606DB1F-C709-4484-BA82-78B49DBC506B}" disabled="true">
+                        <control id="qv_evidence_latest" classid="{5C5600E0-1D6E-4205-A272-BEC85CA58F18}" datafieldname="ta_currentevidenceversion" uniqueid="{B0A5E430-9D02-481B-9B09-5A73F4527053}" disabled="true">
                           <parameters>
                             <QuickForms>&lt;QuickFormIds&gt;&lt;QuickFormId entityname="ta_evidenceversion"&gt;e796f674-d0d8-f111-b1ea-70a8a510fe8d&lt;/QuickFormId&gt;&lt;/QuickFormIds&gt;</QuickForms>
                             <ControlMode>Edit</ControlMode>
@@ -125,17 +125,17 @@
                     </row>
                   </rows>
                 </section>
-                <section name="overview_4" id="{65170BE7-60F2-4A27-91A6-D2F72F9E79DD}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="overview_4" id="{E8FDC6EE-7AC4-439D-A092-00D2CFBC2227}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Evidence versions" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{D468DBB1-FBC1-415D-9FF4-F79045416177}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{B4A1A556-D7D4-4C74-8611-CBE9F7C4F804}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Evidence versions" languagecode="1033" />
                         </labels>
-                        <control id="grid_app_evidence" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{9619569B-EF58-4F69-BFE5-B609D81DD9F6}">
+                        <control id="grid_app_evidence" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{5BC6B0E5-2C39-4449-A376-F247A5BC4BBC}">
                           <parameters>
                             <ViewId>a10941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>
@@ -168,24 +168,24 @@
             </column>
           </columns>
         </tab>
-        <tab name="resume" id="{8828FABF-0E02-4DA0-8B0D-B3EC5AC45E95}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+        <tab name="resume" id="{884A0A39-5EF4-4BD2-86B5-70E1CAA2F966}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
           <labels>
             <label description="Resume" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="resume_0" id="{F81D76D6-B7D3-4F4F-9965-0D63862C2449}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="resume_0" id="{36C79BC6-7E55-44DF-BCC7-17556A690074}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Resumes" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{CD4C1F4C-E2F6-48FD-9613-8A8F496BAED7}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{B9D8E5E0-4B73-4A13-8DDB-CCD27F9ED897}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Resumes" languagecode="1033" />
                         </labels>
-                        <control id="grid_app_resumes" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{94F34802-87E8-495D-A0A4-1724F31C31EE}">
+                        <control id="grid_app_resumes" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{10369798-D168-4507-A44B-EA94AE5C240C}">
                           <parameters>
                             <ViewId>a30941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>
@@ -218,24 +218,24 @@
             </column>
           </columns>
         </tab>
-        <tab name="interviews" id="{773FA608-5EA8-4D20-B314-5CCC29EDB439}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+        <tab name="interviews" id="{71CF3EE4-C747-41B8-9133-406D632B4710}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
           <labels>
             <label description="Interviews" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="interviews_0" id="{D2A57866-E408-4E3D-BDFC-F199159ABB9F}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="interviews_0" id="{614D40D5-F345-425B-9782-591D71013925}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Probes for this application" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{5A18660E-6F13-4005-98D2-A06EDD171CAA}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{D19C0286-E997-41F3-AB57-2534B4786CBE}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Probes" languagecode="1033" />
                         </labels>
-                        <control id="grid_app_probes" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{196729C3-797D-4C2E-9EDE-FC47A2C03569}">
+                        <control id="grid_app_probes" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{00498EB0-B2BF-4485-BAF3-1F85CAF36E8B}">
                           <parameters>
                             <ViewId>a50941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>
@@ -264,17 +264,17 @@
                     <row />
                   </rows>
                 </section>
-                <section name="interviews_1" id="{1F19431C-CD04-4AA8-93E5-EDC109E8B154}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="interviews_1" id="{B96BFE67-7BB3-4A0A-B827-C81869557FD6}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Scorecards" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{91DD3452-0C8B-4661-8E27-56A1268B02F4}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{40463962-FC15-471E-AB2F-2328DF880CC3}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Scorecards" languagecode="1033" />
                         </labels>
-                        <control id="grid_app_scorecards" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{DA5B9E45-A4D1-4E85-B0FF-381A06906025}">
+                        <control id="grid_app_scorecards" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{25479F67-FF54-48E7-B864-210DA15AE0E1}">
                           <parameters>
                             <ViewId>a70941a7-aad8-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>
@@ -307,24 +307,24 @@
             </column>
           </columns>
         </tab>
-        <tab name="activity" id="{A1607100-74CB-4C85-BF7C-A658C3DE20F0}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
+        <tab name="activity" id="{C367AE1B-9F12-47CE-A5BC-0262020CEE2F}" IsUserDefined="1" verticallayout="true" showlabel="true" expanded="true">
           <labels>
             <label description="Activity" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="activity_0" id="{226F4DF9-EBB2-49EA-9903-6909EDC318EC}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
+                <section name="activity_0" id="{5C2717D3-1C6B-469C-A51D-B60C7A490848}" showlabel="true" showbar="false" columns="1" labelwidth="140" celllabelalignment="Left" celllabelposition="Top" layout="varwidth">
                   <labels>
                     <label description="Activity log" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{264DF393-4F81-4707-B420-62F8EFB54E0C}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{2C1E4E1B-E2A1-475E-8A1C-0D6E5545576C}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Activity log" languagecode="1033" />
                         </labels>
-                        <control id="grid_req_activity" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{ACFA2EEC-681E-4B18-B2AB-28AED728FE65}">
+                        <control id="grid_req_activity" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{571CCF44-4373-4F02-A251-F47713A84419}">
                           <parameters>
                             <ViewId>ae625774-a8d8-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>
@@ -358,28 +358,28 @@
           </columns>
         </tab>
       </tabs>
-      <header id="{90FDC900-4A9C-44D5-A582-1E8589C990B8}" celllabelposition="Top" columns="1111" labelwidth="115" celllabelalignment="Left">
+      <header id="{B5756FC8-21FF-4DD6-B91C-C3FB7F6B1090}" celllabelposition="Top" columns="1111" labelwidth="115" celllabelalignment="Left">
         <rows>
           <row>
-            <cell id="{037145FF-CBFE-43C4-A236-A312849F7547}" showlabel="true" locklevel="0">
+            <cell id="{4FC4B1D2-24D6-435D-9F31-60635F26930C}" showlabel="true" locklevel="0">
               <labels>
                 <label description="Candidate" languagecode="1033" />
               </labels>
               <control id="header_ta_candidate" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_candidate" disabled="false" />
             </cell>
-            <cell id="{D4F82DCD-2BB6-4382-B61C-0BFE5BF47528}" showlabel="true" locklevel="0">
+            <cell id="{B5AFF2D2-92A6-4689-BDCD-9B6E039E5326}" showlabel="true" locklevel="0">
               <labels>
                 <label description="Requisition" languagecode="1033" />
               </labels>
               <control id="header_ta_requisition" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_requisition" disabled="false" />
             </cell>
-            <cell id="{21CD86C9-5AC9-417C-B40A-56F5693BC4BF}" showlabel="true" locklevel="0">
+            <cell id="{6BD83F8C-B95C-4759-9F35-686ECDF3DFF6}" showlabel="true" locklevel="0">
               <labels>
                 <label description="Queue" languagecode="1033" />
               </labels>
               <control id="header_ta_queue" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_queue" disabled="false" />
             </cell>
-            <cell id="{F9F69A41-AD29-4612-88A8-C9D33DF8F361}" showlabel="true" locklevel="0">
+            <cell id="{9779E8BE-7A27-4555-B37D-42FC52A963EC}" showlabel="true" locklevel="0">
               <labels>
                 <label description="Current evidence" languagecode="1033" />
               </labels>

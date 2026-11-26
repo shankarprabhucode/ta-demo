@@ -85,27 +85,6 @@
               },
               "runAfter": {}
             },
-            "Get_kit": {
-              "type": "OpenApiConnection",
-              "inputs": {
-                "host": {
-                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
-                  "connectionName": "shared_commondataserviceforapps",
-                  "operationId": "ListRecords"
-                },
-                "parameters": {
-                  "entityName": "ta_interviewkits",
-                  "$filter": "ta_interviewkitid eq @{triggerOutputs()?['body/_ta_interviewkit_value']}",
-                  "$top": 1
-                },
-                "authentication": "@parameters('$authentication')"
-              },
-              "runAfter": {
-                "Get_requisition": [
-                  "Succeeded"
-                ]
-              }
-            },
             "Get_level": {
               "type": "OpenApiConnection",
               "inputs": {
@@ -122,7 +101,7 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Get_kit": [
+                "Get_requisition": [
                   "Succeeded"
                 ]
               }
@@ -158,7 +137,7 @@
                 },
                 "parameters": {
                   "entityName": "ta_kitquestions",
-                  "$filter": "_ta_interviewkit_value eq @{triggerOutputs()?['body/_ta_interviewkit_value']} and statecode eq 0",
+                  "$filter": "_ta_interviewkit_value eq @{coalesce(triggerOutputs()?['body/_ta_interviewkit_value'], '00000000-0000-0000-0000-000000000000')} and statecode eq 0",
                   "$orderby": "ta_ordinal asc"
                 },
                 "authentication": "@parameters('$authentication')"
@@ -260,10 +239,6 @@
                       {
                         "title": "When",
                         "value": "@{if(empty(triggerOutputs()?['body/ta_scheduledat']), 'No date', formatDateTime(triggerOutputs()?['body/ta_scheduledat'], 'd MMM yyyy, HH:mm'))}"
-                      },
-                      {
-                        "title": "Interview kit",
-                        "value": "v@{string(coalesce(first(outputs('Get_kit')?['body/value'])?['ta_version'], '?'))}"
                       }
                     ]
                   },
@@ -272,7 +247,7 @@
                     "actions": [
                       {
                         "type": "Action.ToggleVisibility",
-                        "title": "Show the questions",
+                        "title": "Show the interview questions",
                         "targetElements": [
                           "questions"
                         ]
@@ -286,7 +261,7 @@
                     "items": [
                       {
                         "type": "TextBlock",
-                        "text": "@{if(empty(body('Select_lines')), 'No questions for this level in the kit.', join(body('Select_lines'), decodeUriComponent('%0A')))}",
+                        "text": "@{if(empty(body('Select_lines')), 'No interview questions for this round.', join(body('Select_lines'), decodeUriComponent('%0A')))}",
                         "wrap": true,
                         "size": "Small"
                       }
@@ -294,18 +269,18 @@
                   },
                   {
                     "type": "TextBlock",
-                    "text": "After the interview, give one overall rating against the kit's rubric and what you heard that supports it. Your rating stays your own: the other interviewers' show in TA OS only after you submit.",
+                    "text": "After the interview, recommend Move ahead, Hold or Reject, and say what you heard that supports it. It is a recommendation: the hiring manager records the outcome. Yours stays your own: the other interviewers' show in TA OS only after you submit.",
                     "wrap": true,
                     "spacing": "Medium"
                   },
                   {
                     "type": "Input.ChoiceSet",
-                    "id": "rating",
-                    "label": "Overall rating",
+                    "id": "recommendation",
+                    "label": "Your recommendation",
                     "style": "expanded",
                     "isRequired": true,
-                    "errorMessage": "Choose a rating",
-                    "choices": "@json('[{\"title\": \"1 Below bar\", \"value\": \"710000000\"}, {\"title\": \"2 Partly meets\", \"value\": \"710000001\"}, {\"title\": \"3 Meets\", \"value\": \"710000002\"}, {\"title\": \"4 Exceeds\", \"value\": \"710000003\"}]')"
+                    "errorMessage": "Choose Move ahead, Hold or Reject",
+                    "choices": "@json('[{\"title\": \"Move ahead\", \"value\": \"710000000\"}, {\"title\": \"Hold\", \"value\": \"710000001\"}, {\"title\": \"Reject\", \"value\": \"710000002\"}]')"
                   },
                   {
                     "type": "Input.Text",
@@ -374,7 +349,7 @@
               "inputs": {
                 "content": "@body('Post_card')?['data']",
                 "schema": {
-                  "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself. The interview feedback card carries rating and feedback (ADR 0011).",
+                  "description": "Scorecard card clicks also carry rating_<criterion id> (the Rating choice value, or empty) and evidence_<criterion id> (the evidence heard, at most 2000 characters) for each criterion. They are not listed as patternProperties because Power Automate's Parse JSON refuses them; the scorecard flow checks them itself. The interview feedback card carries recommendation and feedback (ADR 0011, 0015).",
                   "type": "object",
                   "required": [
                     "cardId",
@@ -477,7 +452,12 @@
                     "rating": {
                       "type": "string",
                       "maxLength": 16,
-                      "description": "Interview feedback card: the Rating choice value of the overall rating"
+                      "description": "Interview feedback card before ADR 0015: the Rating choice value of the overall rating"
+                    },
+                    "recommendation": {
+                      "type": "string",
+                      "maxLength": 16,
+                      "description": "Interview feedback card (ADR 0015): the Recommendation choice value (Move ahead, Hold or Reject)"
                     },
                     "feedback": {
                       "type": "string",
@@ -565,7 +545,7 @@
                     "parameters": {
                       "entityName": "ta_interviews",
                       "recordId": "@{triggerOutputs()?['body/ta_interviewid']}",
-                      "item/ta_overallrating": "@int(body('Post_card')?['data']?['rating'])",
+                      "item/ta_recommendation": "@int(body('Post_card')?['data']?['recommendation'])",
                       "item/ta_feedback": "@{trim(coalesce(body('Post_card')?['data']?['feedback'], ''))}"
                     },
                     "authentication": "@parameters('$authentication')"
