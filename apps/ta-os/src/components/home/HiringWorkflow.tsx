@@ -1,7 +1,8 @@
 import { Button, Caption1, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { Checkmark16Filled } from '@fluentui/react-icons';
 import type { AiAction } from '../../data/types';
-import type { Stage, StepState, StepTab, WorkflowStep } from '../../domain/workflow';
+import type { Stage, StepTab, WorkflowStep } from '../../domain/workflow';
+import { STEP_STATE } from '../../domain/workflow';
 import { Chip, QueueChip } from '../ui/Chip';
 import { C } from '../ui/colors';
 
@@ -65,12 +66,7 @@ const STAGE_NOTE: Partial<Record<Stage, string>> = {
   'Define the role': 'One process: locking the criteria builds the interview kit, then the JD rewrite.',
 };
 
-const STATE: Record<StepState, { chip: 'met' | 'partly' | 'stage' | 'neutral'; text: string }> = {
-  done: { chip: 'met', text: 'Done' },
-  waiting: { chip: 'partly', text: 'Needs your review' },
-  ready: { chip: 'stage', text: 'Ready for AI' },
-  blocked: { chip: 'neutral', text: 'Not yet' },
-};
+const STATE = STEP_STATE;
 
 /**
  * The hiring workflow as a checklist in stages, in the order a recruiter walks it, numbered within each stage: each step

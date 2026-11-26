@@ -27,6 +27,8 @@ import { RequisitionHome, type RequisitionHeading } from './screens/RequisitionH
 import { ScreeningMatrix } from './screens/ScreeningMatrix';
 import { Tasks, type TasksView } from './screens/Tasks';
 import { ScreeningQuestions } from './screens/ScreeningQuestions';
+import { RoleLayout } from './components/role/RoleLayout';
+import type { RoleSection } from './domain/workflow';
 import { Watchlists } from './screens/Watchlists';
 import type { WorkTarget } from './domain/tasks';
 
@@ -90,7 +92,8 @@ export interface LaunchParams {
   /** A scorecard to open (the Teams scorecard notice links here). */
   scorecardId?: string | null;
   /**
-   * Which page to open. With a requisition: home (default), jd, criteria, market, queues, candidates, kit, ratings, activity or scorecards.
+   * Which page to open. With a requisition: home (default), role, jd, criteria, market (sections of Role), queues, candidates, kit,
+   * ratings, activity or scorecards.
    * Without one: dashboard (My day, the default), requisitions, candidates, interviews, inbox, calendar or tasks.
    */
   page?: string | null;
@@ -102,13 +105,14 @@ export interface LaunchParams {
   orgUrl?: string | null;
 }
 
-type Page = 'home' | 'jd' | 'criteria' | 'market' | 'queues' | 'candidates' | 'kit' | 'ratings' | 'activity' | 'scorecards';
-const PAGES: readonly Page[] = ['home', 'jd', 'criteria', 'market', 'queues', 'candidates', 'kit', 'ratings', 'activity', 'scorecards'];
+// 'role' opens the Role tab on the section that needs a person; 'jd', 'criteria' and 'market' open one of its sections,
+// so card links and saved places from before the Role tab still land in the right place.
+type Page = 'home' | 'role' | 'jd' | 'criteria' | 'market' | 'queues' | 'candidates' | 'kit' | 'ratings' | 'activity' | 'scorecards';
+const PAGES: readonly Page[] = ['home', 'role', 'jd', 'criteria', 'market', 'queues', 'candidates', 'kit', 'ratings', 'activity', 'scorecards'];
+const ROLE_PAGES: readonly Page[] = ['role', 'jd', 'criteria', 'market'];
 const TABS: [Page, string][] = [
   ['home', 'Overview'],
-  ['jd', 'Job description'],
-  ['criteria', 'Criteria'],
-  ['market', 'Market'],
+  ['role', 'Role'],
   ['queues', 'Screening'],
   ['candidates', 'Candidates'],
   ['kit', 'Interviews'],
@@ -361,7 +365,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
                   .join(' · ')}
               </div>
             )}
-            <TabList className={styles.tabs} selectedValue={page === 'ratings' ? 'candidates' : page} onTabSelect={(_, d) => setPage(d.value as Page)} aria-label="Requisition pages">
+            <TabList className={styles.tabs} selectedValue={page === 'ratings' ? 'candidates' : ROLE_PAGES.includes(page) ? 'role' : page} onTabSelect={(_, d) => setPage(d.value as Page)} aria-label="Requisition pages">
               {TABS.map(([value, label]) => (
                 <Tab key={value} value={value}>
                   {label}
@@ -440,8 +444,20 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           onLoaded={onLoaded}
         />
       )}
-      {reqId && page === 'jd' && <JdReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
-      {reqId && page === 'market' && <MarketBrief key={reqId} data={data} requisitionId={reqId} requisitionCode={current?.code ?? null} actorId={actorId} reloadKey={reloadKey} />}
+      {reqId && ROLE_PAGES.includes(page) && (
+        <RoleLayout
+          data={data}
+          requisitionId={reqId}
+          reloadKey={reloadKey}
+          section={page === 'role' ? null : (page as RoleSection)}
+          onSection={(s) => setPage(s)}
+          onOpenInterviews={() => setPage('kit')}
+        >
+          {page === 'jd' && <JdReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
+          {page === 'criteria' && <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
+          {page === 'market' && <MarketBrief key={reqId} data={data} requisitionId={reqId} requisitionCode={current?.code ?? null} actorId={actorId} reloadKey={reloadKey} />}
+        </RoleLayout>
+      )}
       {reqId && page === 'kit' && (
         <KitReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} onOpenCriteria={() => setPage('criteria')} />
       )}
@@ -455,7 +471,6 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           initialScorecardId={scorecardId}
         />
       )}
-      {reqId && page === 'criteria' && <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
       {/* Ratings has no tab of its own: it is the Ratings tab of a candidate on the Candidates tab. */}
       {reqId && (page === 'candidates' || page === 'ratings') && (
         <Candidates

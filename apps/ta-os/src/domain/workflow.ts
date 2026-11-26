@@ -178,3 +178,26 @@ export function workflowSteps(home: HomeData, ai: AiActionState[], leftOut: stri
   const primaryAt = first >= 0 ? first : steps.findIndex((s) => s.action?.kind === 'ai' && s.action.action === wanted);
   return steps.map((s, i) => ({ ...s, stage: STAGE[s.tab], primary: i === primaryAt }));
 }
+
+/** How a step's state reads, on Overview and the Role tab. */
+export const STEP_STATE: Record<StepState, { chip: 'met' | 'partly' | 'stage' | 'neutral'; text: string }> = {
+  done: { chip: 'met', text: 'Done' },
+  waiting: { chip: 'partly', text: 'Needs your review' },
+  ready: { chip: 'stage', text: 'Ready for AI' },
+  blocked: { chip: 'neutral', text: 'Not yet' },
+};
+
+/** The Role tab's sections: the job description, the criteria and the market brief, in that order. */
+export type RoleSection = 'jd' | 'criteria' | 'market';
+export const ROLE_SECTIONS: readonly RoleSection[] = ['jd', 'criteria', 'market'];
+
+/** The workflow steps the Role tab lists, one per section, in order. */
+export function roleSteps(steps: WorkflowStep[]): (WorkflowStep & { tab: RoleSection })[] {
+  return ROLE_SECTIONS.map((t) => steps.find((s) => s.tab === t)).filter((s): s is WorkflowStep & { tab: RoleSection } => !!s);
+}
+
+/** Where the Role tab opens: the first section waiting on a person, else the first the AI can start, else the JD. */
+export function firstRoleSection(steps: WorkflowStep[]): RoleSection {
+  const role = roleSteps(steps);
+  return (role.find((s) => s.state === 'waiting') ?? role.find((s) => s.state === 'ready'))?.tab ?? 'jd';
+}

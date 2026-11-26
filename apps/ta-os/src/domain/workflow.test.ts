@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeData } from '../data/types';
 import { aiActionStates } from './home';
-import { workflowSteps } from './workflow';
+import { firstRoleSection, roleSteps, workflowSteps, type WorkflowStep } from './workflow';
 
 const home = (over: Partial<HomeData> = {}): HomeData => ({
   requisition: {
@@ -76,5 +76,22 @@ describe('workflowSteps', () => {
     expect(s[0]!.summary).toMatch(/^Original JD received/);
     const rewrite = steps(home({ jd: { id: 'j3', table: 'ta_jdversion', version: 3, status: 'Proposed', decidedAt: null, decidedById: null, kind: 'Optimized' }, criteria: locked }));
     expect(rewrite[0]).toMatchObject({ state: 'waiting', action: { kind: 'open', label: 'Review and approve' } });
+  });
+});
+
+describe('Role tab', () => {
+  const step = (tab: WorkflowStep['tab'], state: WorkflowStep['state']): WorkflowStep => ({
+    tab, stage: 'Define the role', title: tab, state, summary: '', detail: null, action: null, primary: false,
+  });
+
+  it('lists the job description, the criteria and the market brief, in that order, and not the kit', () => {
+    const steps = [step('market', 'done'), step('kit', 'ready'), step('criteria', 'done'), step('jd', 'done')];
+    expect(roleSteps(steps).map((s) => s.tab)).toEqual(['jd', 'criteria', 'market']);
+  });
+
+  it('opens on what waits for a person, then what the AI can start, else the job description', () => {
+    expect(firstRoleSection([step('jd', 'done'), step('criteria', 'ready'), step('market', 'waiting')])).toBe('market');
+    expect(firstRoleSection([step('jd', 'done'), step('criteria', 'ready'), step('market', 'blocked')])).toBe('criteria');
+    expect(firstRoleSection([step('jd', 'done'), step('criteria', 'done'), step('market', 'done')])).toBe('jd');
   });
 });

@@ -25,13 +25,13 @@ async function openQueues() {
 }
 
 describe('App shell', () => {
-  it('shows the requisition with its stage, people and the eight tabs, and who is viewing', async () => {
+  it('shows the requisition with its stage, people and the six tabs, and who is viewing', async () => {
     renderApp();
     expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0001 Platform Engineer (synthetic)' })).toBeTruthy();
     expect(await screen.findByText(/Hiring manager: HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
     const tabs = within(screen.getByRole('tablist', { name: 'Requisition pages' }));
-    expect(tabs.getAllByRole('tab')).toHaveLength(8);
-    for (const name of ['Overview', 'Job description', 'Criteria', 'Market', 'Screening', 'Candidates', 'Interviews', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
+    for (const name of ['Overview', 'Role', 'Screening', 'Candidates', 'Interviews', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
+    expect(tabs.getAllByRole('tab')).toHaveLength(6);
     // Ratings is a tab of each candidate, not of the requisition.
     expect(tabs.queryByRole('tab', { name: 'Ratings' })).toBeNull();
     expect(tabs.queryByRole('tab', { name: 'My scorecards' })).toBeNull();
@@ -317,9 +317,15 @@ describe('Requisition candidates', () => {
   });
 });
 
+/** The Role tab (job description, criteria, market brief), then one of its sections. */
+async function openRoleSection(title: 'Job description' | 'Criteria' | 'Market brief') {
+  fireEvent.click(await screen.findByRole('tab', { name: 'Role' }));
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}(,|$)`) }));
+}
+
 async function openCriteria() {
   renderApp();
-  fireEvent.click(await screen.findByRole('tab', { name: 'Criteria' }));
+  await openRoleSection('Criteria');
   return screen.findByLabelText('Criterion 4');
 }
 
@@ -642,7 +648,7 @@ describe('Home status step', () => {
 describe('Market brief', () => {
   it('keeps the inputs behind View inputs, shows figures from the source, and flags a sentence that disagrees', async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Market' }));
+    await openRoleSection('Market brief');
     const sent = await screen.findByRole('region', { name: 'What was sent' });
     expect(within(sent).queryByText(/Platform Engineer · Senior · Toronto/)).toBeNull();
     fireEvent.click(within(sent).getByRole('button', { name: 'View inputs' }));
@@ -663,7 +669,7 @@ describe('Market brief', () => {
 
   it('says when the web data was fetched, why figures were dropped, and refetches', async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Market' }));
+    await openRoleSection('Market brief');
     const market = await screen.findByRole('region', { name: 'Market data' });
     expect(await within(market).findByText(/^Fetched /)).toBeTruthy();
     expect(within(market).getByText(/3 figures kept, 1 dropped/)).toBeTruthy();
@@ -679,7 +685,7 @@ describe('Market brief', () => {
 
   it('acknowledges and becomes read-only', async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Market' }));
+    await openRoleSection('Market brief');
     fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Acknowledge' }));
@@ -691,7 +697,7 @@ describe('Market brief', () => {
 describe('JD review', () => {
   async function openJd() {
     renderApp();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Job description' }));
+    await openRoleSection('Job description');
     return screen.findByRole('article', { name: 'JD v2' });
   }
 
@@ -769,7 +775,8 @@ describe('Dashboard', () => {
     renderLanding();
     const list = await screen.findByRole('list', { name: 'My tasks' });
     fireEvent.click(within(list).getByRole('button', { name: 'Review criteria' }));
-    expect(await screen.findByRole('tab', { name: 'Criteria', selected: true })).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: 'Role', selected: true })).toBeTruthy();
+    expect((await screen.findByRole('button', { name: /^Criteria(,|$)/ })).getAttribute('aria-current')).toBe('page');
   });
 
   it('lists only the requisitions you recruit for or hire on', async () => {
@@ -953,7 +960,7 @@ describe('Hiring team', () => {
 describe('New JD version', () => {
   it('adds a revised original JD', async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Job description' }));
+    await openRoleSection('Job description');
     fireEvent.click(await screen.findByRole('button', { name: 'New JD version' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Job description/ }), { target: { value: 'A revised synthetic job description.' } });
@@ -963,7 +970,7 @@ describe('New JD version', () => {
 
   it('adds one from an uploaded file, which shows as being read', async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Job description' }));
+    await openRoleSection('Job description');
     fireEvent.click(await screen.findByRole('button', { name: 'New JD version' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Upload file' }));
@@ -984,7 +991,7 @@ describe('New JD version', () => {
 
   it('pastes a .txt file in for review', async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Job description' }));
+    await openRoleSection('Job description');
     fireEvent.click(await screen.findByRole('button', { name: 'New JD version' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Upload file' }));
@@ -1006,7 +1013,7 @@ describe('Requisitions list', () => {
     expect(within(table).getByText('REQ-0002 Data analyst (synthetic)')).toBeTruthy();
     const row = within(table).getByText('REQ-0001 Platform Engineer (synthetic)').closest('tr')!;
     expect(within(row).getByText('Interviewing')).toBeTruthy();
-    expect(screen.queryByRole('tab', { name: 'Criteria' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Role' })).toBeNull();
   });
 
   it('searches, opens a requisition and comes back', async () => {
@@ -1240,5 +1247,32 @@ describe('Interviews by level (ADR 0011)', () => {
     expect(await screen.findByText('HR added.')).toBeTruthy();
     await waitFor(() => expect(within(screen.getByRole('list', { name: 'Interview levels' })).getAllByRole('listitem')).toHaveLength(3));
     expect(screen.getAllByText('L1 Technical').length).toBeGreaterThan(1);
+  });
+});
+
+describe('Role tab', () => {
+  it('joins the job description, criteria and market brief, each with where it stands, and opens on what waits for you', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Role' }));
+    const nav = await screen.findByRole('navigation', { name: 'Role sections' });
+    // REQ-0001's market brief waits on a person; the criteria are locked.
+    await waitFor(() => expect(within(nav).getByRole('button', { name: 'Market brief, Needs your review' }).getAttribute('aria-current')).toBe('page'));
+    expect(await screen.findByRole('button', { name: 'Acknowledge' })).toBeTruthy();
+    expect(within(nav).getByRole('button', { name: 'Criteria, Done' })).toBeTruthy();
+    fireEvent.click(within(nav).getByRole('button', { name: /^Job description/ }));
+    expect(await screen.findByRole('button', { name: /Approve JD/ })).toBeTruthy();
+    expect(within(nav).getByRole('button', { name: /^Job description/ }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(within(nav).getByRole('button', { name: /Interview questions/ }));
+    expect(await screen.findByRole('tab', { name: 'Interviews', selected: true })).toBeTruthy();
+  });
+
+  it('opens a section from an older link to the Criteria page', async () => {
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <App data={createFakeData()} launch={{ reqId: 'r1', applicationId: null, page: 'criteria' }} />
+      </FluentProvider>,
+    );
+    expect(await screen.findByRole('tab', { name: 'Role', selected: true })).toBeTruthy();
+    expect((await screen.findByRole('button', { name: /^Criteria(,|$)/ })).getAttribute('aria-current')).toBe('page');
   });
 });
