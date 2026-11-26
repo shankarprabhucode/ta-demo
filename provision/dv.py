@@ -93,6 +93,8 @@ CHOICES: dict[str, list[str]] = {
     # The recruiter screening form (ADR 0014); the order matches ScreeningForm.RoundTypes and AnswerTypeList.
     "Round type": ["Interview", "Recruiter screen"],
     "Answer type": ["Text", "Number", "Yes or no", "Date", "Choice"],
+    # An interviewer's recommendation (ADR 0015); the order matches Transitions.Recommendations in the kernel.
+    "Recommendation": ["Move ahead", "Hold", "Reject"],
 }
 
 

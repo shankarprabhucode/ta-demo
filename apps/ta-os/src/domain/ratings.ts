@@ -154,7 +154,6 @@ export async function recordOutcome(
   const reason = input.reason.trim();
   if (!input.decision) throw new OutcomeRefusedError('Choose Proceed, Hold or Close.');
   if (!reason) throw new OutcomeRefusedError('Enter a reason. Every outcome is recorded with the reason for it.');
-  if (!input.kitId) throw new OutcomeRefusedError('This candidate has no interview kit, so there is nothing to decide on yet.');
   if (!input.actorId) throw new OutcomeRefusedError('Your user could not be identified. Reload the app and try again.');
   const out = await data.recordOutcome({
     applicationId: input.applicationId,

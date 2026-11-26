@@ -323,9 +323,9 @@ export function createFakeData(): TaOsData {
   const interviews: InterviewRow[] = [
     {
       id: 'iv1', requisitionId: 'r1', applicationId: 'c5', levelId: 'lv1', interviewerId: 'p1', scheduledAt: inDays(-2, 10), status: 'Feedback submitted', kitId: 'kit2',
-      rating: '3 Meets', feedback: 'Walked through a cluster upgrade they led; clear on rollback.', submittedAt: inDays(-2, 12), rowVersion: '2',
+      rating: null, recommendation: 'Move ahead', feedback: 'Walked through a cluster upgrade they led; clear on rollback.', submittedAt: inDays(-2, 12), rowVersion: '2',
     },
-    { id: 'iv2', requisitionId: 'r1', applicationId: 'c5', levelId: 'lv2', interviewerId: 'p2', scheduledAt: inDays(0, 15), status: 'Scheduled', kitId: 'kit2', rating: null, feedback: null, submittedAt: null, rowVersion: '1' },
+    { id: 'iv2', requisitionId: 'r1', applicationId: 'c5', levelId: 'lv2', interviewerId: 'p2', scheduledAt: inDays(0, 15), status: 'Scheduled', kitId: 'kit2', rating: null, recommendation: null, feedback: null, submittedAt: null, rowVersion: '1' },
   ];
   const rubric = (topic: string) => ({
     belowBar: `Cannot describe hands-on ${topic} work.`,
@@ -605,7 +605,7 @@ export function createFakeData(): TaOsData {
       if (app?.queue !== 'Interview') throw new Error(`Only a candidate in the Interview queue can be scheduled; this one is in ${app?.queue ?? 'Unscreened'}.`);
       interviews.push({
         id: `iv${interviews.length + 10}`, requisitionId: input.requisitionId, applicationId: input.applicationId, levelId: input.levelId, interviewerId: input.interviewerId,
-        scheduledAt: input.scheduledAt, status: 'Scheduled', kitId: input.kitId, rating: null, feedback: null, submittedAt: null, rowVersion: '1',
+        scheduledAt: input.scheduledAt, status: 'Scheduled', kitId: input.kitId, rating: null, recommendation: null, feedback: null, submittedAt: null, rowVersion: '1',
       });
       log.push({ ...entry(`l${log.length + 1}`, 'Transition', 'Schedule', null, 'Scheduled', input.actorId, 'App', new Date().toISOString()), applicationId: input.applicationId, artifact: 'Interview' });
     },
@@ -623,12 +623,12 @@ export function createFakeData(): TaOsData {
     submitFeedback: async (id, fb, actorId) => {
       const v = interviews.find((x) => x.id === id)!;
       if (v.status !== 'Scheduled') throw new Error(`SubmitFeedback is not allowed from '${v.status}' on Interview.`);
-      if (!fb.feedback.trim()) throw new Error('Write the feedback before submitting: what you heard that supports the rating.');
+      if (!fb.feedback.trim()) throw new Error('Write the feedback before submitting: what you heard that supports your recommendation.');
       if (isScreen(levels.find((l) => l.id === v.levelId))) {
         const problems = formProblems(roundQuestions.filter((q) => q.levelId === v.levelId), answersOf(screeningAnswers, v.id));
         if (Object.keys(problems).length) throw new Error('The screening form is not complete.');
       }
-      Object.assign(v, { rating: fb.rating, feedback: fb.feedback.trim(), status: 'Feedback submitted', submittedAt: new Date().toISOString() });
+      Object.assign(v, { recommendation: fb.recommendation, feedback: fb.feedback.trim(), status: 'Feedback submitted', submittedAt: new Date().toISOString() });
       log.push({ ...entry(`l${log.length + 1}`, 'Transition', 'SubmitFeedback', 'Scheduled', 'Feedback submitted', actorId, 'App', new Date().toISOString()), applicationId: v.applicationId, artifact: 'Interview' });
     },
     listStandardQuestions: async () => structuredClone([...standardQuestions].sort((a, b) => a.ordinal - b.ordinal)),

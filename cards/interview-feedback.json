@@ -5,29 +5,23 @@
   "body": [
     { "type": "TextBlock", "text": "${reqCode} · ${roleTitle}", "isSubtle": true, "wrap": true },
     { "type": "TextBlock", "text": "Your interview with ${candidateCode}: ${levelName}", "size": "Large", "weight": "Bolder", "wrap": true },
-    {
-      "type": "FactSet",
-      "facts": [
-        { "title": "When", "value": "${whenText}" },
-        { "title": "Interview kit", "value": "v${kitVersion}" }
-      ]
-    },
-    { "type": "ActionSet", "actions": [{ "type": "Action.ToggleVisibility", "title": "Show the questions", "targetElements": ["questions"] }] },
+    { "type": "FactSet", "facts": [{ "title": "When", "value": "${whenText}" }] },
+    { "type": "ActionSet", "actions": [{ "type": "Action.ToggleVisibility", "title": "Show the interview questions", "targetElements": ["questions"] }] },
     { "type": "Container", "id": "questions", "isVisible": false, "items": [{ "type": "TextBlock", "text": "${questionsText}", "wrap": true, "size": "Small" }] },
     {
       "type": "TextBlock",
-      "text": "After the interview, give one overall rating against the kit's rubric and what you heard that supports it. Your rating stays your own: the other interviewers' show in TA OS only after you submit.",
+      "text": "After the interview, recommend Move ahead, Hold or Reject, and say what you heard that supports it. It is a recommendation: the hiring manager records the outcome. Yours stays your own: the other interviewers' show in TA OS only after you submit.",
       "wrap": true,
       "spacing": "Medium"
     },
     {
       "type": "Input.ChoiceSet",
-      "id": "rating",
-      "label": "Overall rating",
+      "id": "recommendation",
+      "label": "Your recommendation",
       "style": "expanded",
       "isRequired": true,
-      "errorMessage": "Choose a rating",
-      "choices": "${ratingChoices}"
+      "errorMessage": "Choose Move ahead, Hold or Reject",
+      "choices": "${recommendationChoices}"
     },
     {
       "type": "Input.Text",

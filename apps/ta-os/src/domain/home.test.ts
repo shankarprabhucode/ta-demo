@@ -192,7 +192,7 @@ describe('statusAction', () => {
     // With interviews (ADR 0011), all feedback in is the step; cancelled ones do not count.
     const iv = (status: 'Scheduled' | 'Feedback submitted' | 'Cancelled') => ({
       id: status, requisitionId: 'r1', applicationId: 'a', levelId: 'l', interviewerId: 'p', scheduledAt: null, status,
-      kitId: 'k', rating: null, feedback: null, submittedAt: null, rowVersion: null,
+      kitId: 'k', rating: null, recommendation: null, feedback: null, submittedAt: null, rowVersion: null,
     });
     expect(statusAction(interviewing({ submitted: 0, pending: 0 }), [iv('Feedback submitted'), iv('Scheduled')])).toMatchObject({
       action: 'AllFeedbackIn', enabled: false, note: '1 interview is still waiting for feedback.',

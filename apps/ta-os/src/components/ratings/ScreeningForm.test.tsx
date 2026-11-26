@@ -73,7 +73,7 @@ describe('recruiter screening form', () => {
     const interview = (await data.listInterviews('r1')).find((v) => v.levelId !== 'lv1' && v.levelId !== 'lv2')!;
     const question = (await data.listRoundQuestions('r1'))[0]!;
     await data.saveScreeningAnswers(interview, [{ question, answer: '30' }], 'u2');
-    await expect(data.submitFeedback(interview.id, { rating: '3 Meets', feedback: 'ok' }, 'u2')).rejects.toThrow(/screening form is not complete/);
+    await expect(data.submitFeedback(interview.id, { recommendation: 'Move ahead', feedback: 'ok' }, 'u2')).rejects.toThrow(/screening form is not complete/);
     expect((await data.listScreeningAnswers('r1')).map((a) => a.answer)).toEqual(['30']);
   });
 

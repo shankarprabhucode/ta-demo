@@ -296,9 +296,10 @@ Schedule, SubmitFeedback, Cancel).
 | Interviewer | Lookup User | One per interview; a panel is several interviews at one level |
 | Scheduled at | Date and time | Entered by the recruiter |
 | Interview status | Choice: Interview status | Scheduled, Feedback submitted, Cancelled |
-| Interview kit | Lookup Interview kit | The published kit version used |
-| Overall rating | Choice: Rating | The interviewer's only; never totalled, averaged or ranked |
-| Feedback | Multiline text 4000 | Required with the rating (`Transitions.CheckFeedback`) |
+| Interview kit | Lookup Interview kit | The published kit version used; empty when there is none (ADR 0015) |
+| Overall rating | Choice: Rating | Interviews submitted before ADR 0015 only |
+| Recommendation | Choice: Recommendation | Move ahead, Hold, Reject: the interviewer's only; never a decision, never counted (ADR 0015) |
+| Feedback | Multiline text 4000 | Required with the recommendation (`Transitions.CheckFeedback`) |
 | Submitted at | Date and time | Set by `ta_Transition` |
 | Correlation id | Text 64 | |
 

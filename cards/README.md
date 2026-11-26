@@ -8,7 +8,7 @@ Six cards: five decisions that show "agent proposes, human approves", and the in
 | `market-brief.json` | Recruiter | Acknowledge the brief |
 | `candidate-evidence.json` | Recruiter | Move to interview or put on hold |
 | `kit-ready.json` | Recruiter (ADR 0011) | Publish the kit or request changes |
-| `interview-feedback.json` | Each interviewer, per scheduled interview | One overall rating and the feedback, then submit (ADR 0011) |
+| `interview-feedback.json` | Each interviewer, per scheduled interview | A recommendation (Move ahead, Hold, Reject) and the feedback, then submit (ADR 0011, ADR 0015) |
 | `scorecard.json` | Each interviewer (older requisitions) | Rate each criterion with the evidence heard, then submit |
 | `record-outcome.json` | Hiring manager | Proceed, hold or close an application |
 

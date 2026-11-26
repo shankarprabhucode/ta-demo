@@ -324,7 +324,7 @@ VIEWS: dict[str, list[str]] = {
     "Interview level": ["Requisition", "Ordinal", "Round type", "Length minutes"],
     "Screening question": ["Ordinal", "Answer type", "Required"],
     "Screening answer": ["Application", "Interview", "Answer", "Answered at"],
-    "Interview": ["Application", "Interview level", "Interviewer", "Scheduled at", "Interview status", "Overall rating"],
+    "Interview": ["Application", "Interview level", "Interviewer", "Scheduled at", "Interview status", "Recommendation"],
     "Video interview": ["Application", "Video interview status", "Expires at", "Submitted at", "Reviewed at"],
     "Video answer": ["Video interview", "Ordinal", "Kit question", "Answer ended at"],
     "Market fetch": ["Requisition", "Fetched at", "Kept", "Dropped"],

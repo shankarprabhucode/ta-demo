@@ -1,9 +1,9 @@
-import type { InterviewDataSource, InterviewLevel, InterviewRow, MyInterviewRow, NewInterview, Rating } from '../data/types';
+import type { InterviewDataSource, InterviewLevel, InterviewRow, MyInterviewRow, NewInterview, Recommendation } from '../data/types';
 
 /**
  * Interview levels and assigned interviews (ADR 0011). The recruiter plans the levels and assigns each interview to
- * one interviewer with a date; the interviewer gives one overall rating and feedback. Ratings are shown side by side,
- * never totalled, averaged or ranked (rule 4). ta_Transition owns the status; these checks only say why early.
+ * one interviewer with a date; the interviewer recommends Move ahead, Hold or Reject with written feedback (ADR 0015).
+ * Recommendations are shown side by side, never counted, totalled or ranked (rule 4); the hiring manager decides. ta_Transition owns the status; these checks only say why early.
  */
 
 export class InterviewRefusedError extends Error {}
@@ -27,10 +27,9 @@ export function candidatePlan(levels: InterviewLevel[], interviews: InterviewRow
 }
 
 /** Why an interview cannot be scheduled yet, in the recruiter's words; null when it can. */
-export function scheduleBlocker(input: { queue: string | null; kitId: string | null; levels: number }): string | null {
+export function scheduleBlocker(input: { queue: string | null; levels: number }): string | null {
   if (input.queue !== 'Interview') return `Move the candidate to Interview first; they are in ${input.queue ?? 'Unscreened'}.`;
-  if (!input.kitId) return 'Publish the interview kit first, so the interviewer has the questions.';
-  if (input.levels === 0) return 'Plan the interview levels on the Interview kit page first.';
+  if (input.levels === 0) return 'Plan the interview rounds on the Interviews tab first.';
   return null;
 }
 
@@ -43,13 +42,13 @@ export async function scheduleInterview(data: InterviewDataSource, input: Omit<N
   await data.scheduleInterview({ ...input, interviewerId: input.interviewerId, scheduledAt: scheduledAt.toISOString() });
 }
 
-/** Submits the interviewer's own rating and feedback; both are required, and the kernel checks again. */
-export async function submitFeedback(data: InterviewDataSource, interview: InterviewRow, rating: Rating | null, feedback: string, actorId: string | null) {
+/** Submits the interviewer's own recommendation and feedback; both are required, and the kernel checks again. */
+export async function submitFeedback(data: InterviewDataSource, interview: InterviewRow, recommendation: Recommendation | null, feedback: string, actorId: string | null) {
   if (!actorId || actorId !== interview.interviewerId) throw new InterviewRefusedError('Only the interviewer gives the feedback for this interview.');
   if (interview.status !== 'Scheduled') throw new InterviewRefusedError(`This interview is ${interview.status?.toLowerCase() ?? 'not scheduled'}.`);
-  if (!rating) throw new InterviewRefusedError('Choose an overall rating before submitting the feedback.');
-  if (!feedback.trim()) throw new InterviewRefusedError('Write the feedback before submitting: what you heard that supports the rating.');
-  await data.submitFeedback(interview.id, { rating, feedback: feedback.trim() }, actorId);
+  if (!recommendation) throw new InterviewRefusedError('Choose a recommendation before submitting the feedback: Move ahead, Hold or Reject.');
+  if (!feedback.trim()) throw new InterviewRefusedError('Write the feedback before submitting: what you heard that supports your recommendation.');
+  await data.submitFeedback(interview.id, { recommendation, feedback: feedback.trim() }, actorId);
 }
 
 /** Mirrors Transitions.AllFeedbackIn: every interview not cancelled has its feedback, with at least one. */

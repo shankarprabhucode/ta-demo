@@ -5,7 +5,7 @@ import { InterviewRefusedError, allFeedbackIn, candidatePlan, feedbackDue, inter
 
 const row = (over: Partial<InterviewRow>): InterviewRow => ({
   id: 'v', requisitionId: 'r1', applicationId: 'a1', levelId: 'l1', interviewerId: 'p1', scheduledAt: '2026-11-20T10:00:00Z', status: 'Scheduled',
-  kitId: 'k1', rating: null, feedback: null, submittedAt: null, rowVersion: '1', ...over,
+  kitId: 'k1', rating: null, recommendation: null, feedback: null, submittedAt: null, rowVersion: '1', ...over,
 });
 const mine = (over: Partial<InterviewRow>): MyInterviewRow => ({ ...row(over), requisitionCode: 'REQ-1', roleTitle: 'Role', candidateCode: 'C-1', level: 'L1' });
 const levels: InterviewLevel[] = [
@@ -22,10 +22,10 @@ describe('interview plan', () => {
   });
 
   it('says why an interview cannot be scheduled yet', () => {
-    expect(scheduleBlocker({ queue: 'Hold', kitId: 'k', levels: 2 })).toMatch(/Move the candidate to Interview first; they are in Hold/);
-    expect(scheduleBlocker({ queue: 'Interview', kitId: null, levels: 2 })).toMatch(/Publish the interview kit/);
-    expect(scheduleBlocker({ queue: 'Interview', kitId: 'k', levels: 0 })).toMatch(/Plan the interview levels/);
-    expect(scheduleBlocker({ queue: 'Interview', kitId: 'k', levels: 1 })).toBeNull();
+    expect(scheduleBlocker({ queue: 'Hold', levels: 2 })).toMatch(/Move the candidate to Interview first; they are in Hold/);
+    expect(scheduleBlocker({ queue: 'Interview', levels: 0 })).toMatch(/Plan the interview rounds/);
+    // No kit needed (ADR 0015).
+    expect(scheduleBlocker({ queue: 'Interview', levels: 1 })).toBeNull();
   });
 
   it('moves a level up or down, and leaves the ends alone', () => {
@@ -46,14 +46,14 @@ describe('scheduling and feedback', () => {
     expect((await data.listInterviews('r1')).some((v) => v.applicationId === 'c6' && v.status === 'Scheduled')).toBe(true);
   });
 
-  it('takes feedback only from the interviewer, with a rating and words', async () => {
+  it('takes feedback only from the interviewer, with a recommendation and words', async () => {
     const data = createFakeData();
     const v = (await data.listInterviews('r1')).find((x) => x.id === 'iv2')!;
-    await expect(submitFeedback(data, v, '3 Meets', 'Good', 'u2')).rejects.toThrow('Only the interviewer');
-    await expect(submitFeedback(data, v, null, 'Good', 'p2')).rejects.toThrow('overall rating');
-    await expect(submitFeedback(data, v, '3 Meets', '  ', 'p2')).rejects.toThrow('Write the feedback');
-    await submitFeedback(data, v, '4 Exceeds', 'Clear ownership of the platform roadmap.', 'p2');
-    expect((await data.listInterviews('r1')).find((x) => x.id === 'iv2')).toMatchObject({ status: 'Feedback submitted', rating: '4 Exceeds' });
+    await expect(submitFeedback(data, v, 'Move ahead', 'Good', 'u2')).rejects.toThrow('Only the interviewer');
+    await expect(submitFeedback(data, v, null, 'Good', 'p2')).rejects.toThrow('Move ahead, Hold or Reject');
+    await expect(submitFeedback(data, v, 'Hold', '  ', 'p2')).rejects.toThrow('Write the feedback');
+    await submitFeedback(data, v, 'Move ahead', 'Clear ownership of the platform roadmap.', 'p2');
+    expect((await data.listInterviews('r1')).find((x) => x.id === 'iv2')).toMatchObject({ status: 'Feedback submitted', recommendation: 'Move ahead' });
   });
 
   it('knows when all feedback is in, ignoring cancelled interviews', () => {

@@ -726,7 +726,7 @@ def flow_app_criteria_decision() -> dict:
 
 OUTCOME_INPUTS = {
     "applicationId": "The application the screen showed",
-    "interviewKitId": "The interview kit the scorecards were built on",
+    "interviewKitId": "The interview kit the scorecards were built on; empty when the interviews had no kit (ADR 0015)",
     "decision": "Proceed, Hold or Close",
     "reason": "The person's reason; required for every outcome",
     "actorId": "System user id of the person who decided",
@@ -738,10 +738,11 @@ def flow_app_record_outcome() -> dict:
     decision, an outcome without a reason, and a second outcome for the same application and kit."""
     app_row = "first(outputs('Get_application')?['body/value'])"
     kit_row = "first(outputs('Get_kit')?['body/value'])"
+    # No kit (ADR 0015): the outcome is still one per application, recorded against the empty id.
     req_id, app_id, kit_id, kit_version = (
         f"{app_row}?['_ta_requisition_value']",
         f"{app_row}?['ta_applicationid']",
-        f"{kit_row}?['ta_interviewkitid']",
+        f"coalesce({kit_row}?['ta_interviewkitid'], '{NO_KIT}')",
         f"{kit_row}?['ta_version']",
     )
     decision = f"trim(coalesce({TB('decision')}, ''))"
@@ -768,7 +769,15 @@ def flow_app_record_outcome() -> dict:
     needs_reason = {"and": [{"equals": [f"@empty(trim(coalesce({TB('reason')}, '')))", True]}]}
     try_actions = [
         ("Get_application", list_rows("ta_applications", f"ta_applicationid eq @{{{TB('applicationId')}}}", None, 1)),
-        ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{TB('interviewKitId')}}}", None, 1)),
+        (
+            "Get_kit",
+            list_rows(
+                "ta_interviewkits",
+                f"ta_interviewkitid eq @{{if(empty({TB('interviewKitId')}), '{NO_KIT}', {TB('interviewKitId')})}}",
+                None,
+                1,
+            ),
+        ),
         ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
         ("Get_actor", list_rows("systemusers", f"systemuserid eq @{{{TB('actorId')}}}", None, 1)),
         (
@@ -779,7 +788,7 @@ def flow_app_record_outcome() -> dict:
             },
         ),
     ]
-    return app_flow(try_actions, req_id, "App record outcome", OUTCOME_INPUTS, ["applicationId", "interviewKitId", "decision", "actorId"])
+    return app_flow(try_actions, req_id, "App record outcome", OUTCOME_INPUTS, ["applicationId", "decision", "actorId"])
 
 
 KIT_INPUTS = {
@@ -1436,16 +1445,21 @@ def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
     return definition(trigger, actions)
 
 
+RECOMMENDATIONS = ["Move ahead", "Hold", "Reject"]
+NO_KIT = "00000000-0000-0000-0000-000000000000"  # an interview with no kit (ADR 0015) looks up a row that does not exist
+
+
 def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
-    """A scheduled interview (ADR 0011): the feedback card to its interviewer, with the level's questions and this
-    candidate's probes behind a toggle, one overall rating and the feedback. On submit it writes nothing unless the
-    interview is still Scheduled with the same interviewer; then the rating and feedback, and ta_Transition
-    SubmitFeedback, which checks both and logs it. A changed date or interviewer posts no new card."""
+    """A scheduled interview (ADR 0011, 0015): the feedback card to its interviewer, with the kit's questions for the
+    level and this candidate's probes behind a toggle when there is a kit, then a recommendation (Move ahead, Hold,
+    Reject) and the feedback. On submit it writes nothing unless the interview is still Scheduled with the same
+    interviewer; then the recommendation and feedback, and ta_Transition SubmitFeedback, which checks both and logs it.
+    A changed date or interviewer posts no new card."""
     req_id, iv_id, app_id = T("_ta_requisition_value"), T("ta_interviewid"), T("_ta_application_value")
-    kit = "first(outputs('Get_kit')?['body/value'])"
     level = "first(outputs('Get_level')?['body/value'])"
     interviewer = "first(outputs('Get_interviewer')?['body/value'])"
     now = "first(outputs('Get_interview_now')?['body/value'])"
+    kit_id = f"coalesce({T('_ta_interviewkit_value')}, '{NO_KIT}')"
     probe = v("Question kind", "Probe")
     url = (
         f"concat('{code_app}?page=queues&reqId=', {req_id}, '&applicationId=', {app_id})"
@@ -1463,9 +1477,10 @@ def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
         "candidateCode": CANDIDATE_CODE,
         "levelName": f"coalesce({level}?['ta_name'], 'Interview')",
         "whenText": f"if(empty({T('ta_scheduledat')}), 'No date', formatDateTime({T('ta_scheduledat')}, 'd MMM yyyy, HH:mm'))",
-        "kitVersion": f"string(coalesce({kit}?['ta_version'], '?'))",
-        "questionsText": f"if(empty(body('Select_lines')), 'No questions for this level in the kit.', join(body('Select_lines'), {NL}))",
-        "ratingChoices": "json('" + json.dumps([{"title": r, "value": str(v("Rating", r))} for r in RATINGS]) + "')",
+        "questionsText": f"if(empty(body('Select_lines')), 'No interview questions for this round.', join(body('Select_lines'), {NL}))",
+        "recommendationChoices": "json('"
+        + json.dumps([{"title": r, "value": str(v("Recommendation", r))} for r in RECOMMENDATIONS])
+        + "')",
         "interviewUrl": url,
     }
     submit = [
@@ -1474,21 +1489,18 @@ def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
             update_row(
                 "ta_interviews",
                 f"@{{{iv_id}}}",
-                {"ta_overallrating": f"@int({CLICK}?['rating'])", "ta_feedback": f"@{{trim(coalesce({CLICK}?['feedback'], ''))}}"},
+                {"ta_recommendation": f"@int({CLICK}?['recommendation'])", "ta_feedback": f"@{{trim(coalesce({CLICK}?['feedback'], ''))}}"},
             ),
         ),
         ("Submit_feedback", transition("Interview", iv_id, "SubmitFeedback", None, "'Submitted on the Teams card'")),
     ]
     try_actions = [
         ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
-        ("Get_kit", list_rows("ta_interviewkits", f"ta_interviewkitid eq @{{{T('_ta_interviewkit_value')}}}", None, 1)),
         ("Get_level", list_rows("ta_interviewlevels", f"ta_interviewlevelid eq @{{{T('_ta_interviewlevel_value')}}}", None, 1)),
         ("Get_interviewer", list_rows("systemusers", f"systemuserid eq @{{{T('_ta_interviewer_value')}}}", None, 1)),
         (
             "List_questions",
-            list_rows(
-                "ta_kitquestions", f"_ta_interviewkit_value eq @{{{T('_ta_interviewkit_value')}}} and statecode eq 0", "ta_ordinal asc"
-            ),
+            list_rows("ta_kitquestions", f"_ta_interviewkit_value eq @{{{kit_id}}} and statecode eq 0", "ta_ordinal asc"),
         ),
         ("Filter_questions", filter_array("@outputs('List_questions')?['body/value']", mine)),
         (
@@ -1498,7 +1510,7 @@ def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
             ),
         ),
         *application_candidate_steps(app_id),
-        ("Compose_card", compose(card("interview-feedback", values, raw=frozenset({"ratingChoices"})))),
+        ("Compose_card", compose(card("interview-feedback", values, raw=frozenset({"recommendationChoices"})))),
         (
             "Post_card",
             post_card(

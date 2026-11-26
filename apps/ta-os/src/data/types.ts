@@ -412,7 +412,8 @@ export interface RatingsData {
 
 export interface OutcomeRequest {
   applicationId: string;
-  interviewKitId: string;
+  /** The published kit, or null when the interviews had none (ADR 0015). */
+  interviewKitId: string | null;
   decision: Outcome;
   reason: string | null;
   actorId: string;
@@ -485,7 +486,7 @@ export interface KitDecisionRequest {
 
 export interface KitDataSource {
   listKits(requisitionId: string): Promise<KitVersionRow[]>;
-  loadKit(requisitionId: string, kit: KitVersionRow): Promise<KitContent>;
+  loadKit(requisitionId: string, kit: Pick<KitVersionRow, 'id' | 'criteriaVersionId'>): Promise<KitContent>;
   readKitQuestionVersion(questionId: string): Promise<string | null>;
   updateKitQuestion(questionId: string, edit: KitQuestionEdit): Promise<void>;
   /** A question a person adds on one criterion of a kit that is not published yet. */
@@ -519,6 +520,10 @@ export interface InterviewLevelInput {
   roundType?: RoundType;
 }
 
+/** What an interviewer recommends (ADR 0015): never a decision, never counted, totalled or ranked. */
+export const RECOMMENDATIONS = ['Move ahead', 'Hold', 'Reject'] as const;
+export type Recommendation = (typeof RECOMMENDATIONS)[number];
+
 export const INTERVIEW_STATUSES = ['Scheduled', 'Feedback submitted', 'Cancelled'] as const;
 export type InterviewStatus = (typeof INTERVIEW_STATUSES)[number];
 
@@ -532,7 +537,9 @@ export interface InterviewRow {
   scheduledAt: string | null;
   status: InterviewStatus | null;
   kitId: string | null;
+  /** Interviews submitted before ADR 0015 only. */
   rating: Rating | null;
+  recommendation: Recommendation | null;
   feedback: string | null;
   submittedAt: string | null;
   rowVersion: string | null;
@@ -552,7 +559,8 @@ export interface NewInterview {
   levelId: string;
   interviewerId: string;
   scheduledAt: string;
-  kitId: string;
+  /** The published kit, when there is one; interviews no longer need one (ADR 0015). */
+  kitId: string | null;
   actorId: string | null;
 }
 
@@ -573,8 +581,8 @@ export interface InterviewDataSource {
   rescheduleInterview(interviewId: string, change: { interviewerId: string; scheduledAt: string }): Promise<void>;
   /** ta_Transition Cancel, with the reason. */
   cancelInterview(interviewId: string, actorId: string | null, reason: string): Promise<void>;
-  /** The interviewer's rating and feedback, then ta_Transition SubmitFeedback, which checks both. */
-  submitFeedback(interviewId: string, feedback: { rating: Rating; feedback: string }, actorId: string | null): Promise<void>;
+  /** The interviewer's recommendation and feedback, then ta_Transition SubmitFeedback, which checks both. */
+  submitFeedback(interviewId: string, feedback: { recommendation: Recommendation; feedback: string }, actorId: string | null): Promise<void>;
 }
 
 // Recruiter screening form (ADR 0014)

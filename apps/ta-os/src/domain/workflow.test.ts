@@ -27,7 +27,7 @@ describe('workflowSteps', () => {
     expect(s.map((x) => [x.stage, x.title, x.state])).toEqual([
       ['Define the role', 'Job description', 'done'],
       ['Define the role', 'Criteria', 'ready'],
-      ['Define the role', 'Interview kit', 'blocked'],
+      ['Define the role', 'Interview questions', 'blocked'],
       ['Know the market', 'Market brief', 'blocked'],
       ['Screen candidates', 'Screening', 'blocked'],
     ]);

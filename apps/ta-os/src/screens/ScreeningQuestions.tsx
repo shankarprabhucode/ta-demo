@@ -17,7 +17,7 @@ const useStyles = makeStyles({
 
 /**
  * The TA team's standard recruiter screening questions (ADR 0014). A requisition's Recruiter screen round copies them on
- * the Interview kit page; later changes here do not change a round that already has them.
+ * the Interviews tab; later changes here do not change a round that already has them.
  */
 export function ScreeningQuestions({ data, reloadKey }: { data: TaOsData; reloadKey: number }) {
   const styles = useStyles();
@@ -61,7 +61,7 @@ export function ScreeningQuestions({ data, reloadKey }: { data: TaOsData; reload
         <div className={styles.headText}>
           <h1 className={styles.h1}>Screening questions</h1>
           <Body1 className={styles.muted}>
-            The standard questions a recruiter asks on every screening call. Add them to a requisition's Recruiter screen round on its Interview kit page,
+            The standard questions a recruiter asks on every screening call. Add them to a requisition's Recruiter screen round on its Interviews tab,
             next to the role's own questions. Answers are facts from the call: they are never scored, ranked or read by the AI.
           </Body1>
         </div>

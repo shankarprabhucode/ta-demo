@@ -20,8 +20,8 @@ import {
 } from '@fluentui/react-components';
 import { CalendarAdd16Regular, PeopleTeam20Regular } from '@fluentui/react-icons';
 import { useEffect, useId, useState } from 'react';
-import type { InterviewLevel, InterviewRow, Rating, ScreeningAnswerRow, ScreeningQuestionRow, TaOsData } from '../../data/types';
-import { RATINGS } from '../../data/types';
+import type { InterviewLevel, InterviewRow, Recommendation, ScreeningAnswerRow, ScreeningQuestionRow, TaOsData } from '../../data/types';
+import { RECOMMENDATIONS } from '../../data/types';
 import { RATING_WORD, formatWhen } from '../../domain/format';
 import { candidatePlan, scheduleBlocker, scheduleInterview, submitFeedback } from '../../domain/interviews';
 import { answersOf, isScreen, roundQuestions, screenWarning } from '../../domain/screeningForm';
@@ -61,13 +61,14 @@ const useStyles = makeStyles({
 });
 
 const STATUS_CHIP = { Scheduled: 'stage', 'Feedback submitted': 'met', Cancelled: 'neutral' } as const;
+const RECOMMENDATION_CHIP = { 'Move ahead': 'met', Hold: 'partly', Reject: 'notMet' } as const;
 
 type Person = { id: string; name: string };
 
 /**
- * One candidate's interviews, level by level (ADR 0011): who interviews them and when, set by the recruiter, and each
- * interviewer's overall rating and feedback, side by side and never totalled. An interviewer who still owes feedback
- * sees only their own, so their rating stays independent.
+ * One candidate's interviews, round by round (ADR 0011, 0015): who interviews them and when, set by the recruiter, and
+ * each interviewer's recommendation (Move ahead, Hold, Reject) and feedback, side by side and never counted. An
+ * interviewer who still owes feedback sees only their own, so their recommendation stays independent.
  */
 export function CandidateInterviews({
   data,
@@ -90,7 +91,7 @@ export function CandidateInterviews({
   actorId: string | null;
   levels: InterviewLevel[];
   interviews: InterviewRow[];
-  /** The newest published kit, which new interviews use. */
+  /** The newest published kit, if any: its questions are optional guidance for the interviewer (ADR 0015). */
   kit: { id: string; version: number } | null;
   users: Record<string, string>;
   onChanged: (message: string) => void;
@@ -103,7 +104,7 @@ export function CandidateInterviews({
   const [people, setPeople] = useState<Person[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const blocker = scheduleBlocker({ queue, kitId: kit?.id ?? null, levels: levels.length });
+  const blocker = scheduleBlocker({ queue, levels: levels.length });
   const owesFeedback = plan.some((p) => p.interviews.some((v) => v.interviewerId === actorId && v.status === 'Scheduled'));
   const who = (id: string | null) => (id && users[id]) || people.find((p) => p.id === id)?.name || 'Interviewer';
   const [screening, setScreening] = useState<{ questions: ScreeningQuestionRow[]; answers: ScreeningAnswerRow[] } | null>(null);
@@ -153,7 +154,8 @@ export function CandidateInterviews({
     <SectionCard title="Interviews" icon={<PeopleTeam20Regular />}>
       <Caption1 className={styles.muted}>
         The recruiter assigns each level to an interviewer with a date; send the invitation from Outlook or Teams with “{code}” in the subject. Each interviewer
-        gives one overall rating and feedback. Ratings are shown side by side, never totalled or averaged.
+        recommends Move ahead, Hold or Reject with written feedback; the hiring manager records the outcome. Recommendations are shown side by side, never
+        counted or totalled.
       </Caption1>
       {blocker && <Body1 className={styles.muted}>{blocker}</Body1>}
       {owesFeedback && (
@@ -196,7 +198,12 @@ export function CandidateInterviews({
                             <Caption1 className={styles.muted}>Submitted. Shown once your feedback is in.</Caption1>
                           ) : (
                             <>
-                              {v.rating && (
+                              {v.recommendation && (
+                                <span className={styles.line}>
+                                  <Chip kind={RECOMMENDATION_CHIP[v.recommendation]}>{v.recommendation}</Chip>
+                                </span>
+                              )}
+                              {!v.recommendation && v.rating && (
                                 <span className={styles.line}>
                                   <ScoreTile rating={v.rating} />
                                   <Text>{RATING_WORD[v.rating]}</Text>
@@ -245,7 +252,7 @@ export function CandidateInterviews({
               () =>
                 scheduling.interview
                   ? data.rescheduleInterview(scheduling.interview.id, { interviewerId: interviewerId!, scheduledAt: new Date(`${date}T${time || '09:00'}:00`).toISOString() })
-                  : scheduleInterview(data, { requisitionId, applicationId, levelId: scheduling.level.id, kitId: kit!.id, actorId, interviewerId, date, time }),
+                  : scheduleInterview(data, { requisitionId, applicationId, levelId: scheduling.level.id, kitId: kit?.id ?? null, actorId, interviewerId, date, time }),
               `${scheduling.level.name} for ${code} ${scheduling.interview ? 'changed' : 'scheduled'}.`,
               () => setScheduling(null),
             )
@@ -270,7 +277,7 @@ export function CandidateInterviews({
           initial={answersOf(screening.answers, giving.id)}
           busy={busy}
           error={error}
-          rating={(value, onChange) => <RatingPicker value={value} onChange={onChange} />}
+          recommendation={(value, onChange) => <RecommendationPicker value={value} onChange={onChange} />}
           onSave={(answers) =>
             void run(
               () => data.saveScreeningAnswers(giving, roundQuestions(screening.questions, giving.levelId).map((q) => ({ question: q, answer: answers[q.id] ?? '' })), actorId),
@@ -278,11 +285,11 @@ export function CandidateInterviews({
               () => setGiving(null),
             )
           }
-          onSubmit={(answers, rating, feedback) =>
+          onSubmit={(answers, recommendation, feedback) =>
             void run(
               async () => {
                 await data.saveScreeningAnswers(giving, roundQuestions(screening.questions, giving.levelId).map((q) => ({ question: q, answer: answers[q.id] ?? '' })), actorId);
-                await submitFeedback(data, giving, rating, feedback, actorId);
+                await submitFeedback(data, giving, recommendation, feedback, actorId);
               },
               `The recruiter screen for ${code} is submitted.`,
               () => setGiving(null),
@@ -293,12 +300,16 @@ export function CandidateInterviews({
       )}
       {giving && !isScreen(levels.find((l) => l.id === giving.levelId)) && (
         <FeedbackDialog
+          data={data}
+          requisitionId={requisitionId}
+          kitId={giving.kitId ?? kit?.id ?? null}
+          interview={giving}
           code={code}
           level={levels.find((l) => l.id === giving.levelId)?.name ?? 'Interview'}
           busy={busy}
           error={error}
-          onSubmit={(rating, feedback) =>
-            void run(() => submitFeedback(data, giving, rating, feedback, actorId), `Your feedback for ${code} is submitted.`, () => setGiving(null))
+          onSubmit={(recommendation, feedback) =>
+            void run(() => submitFeedback(data, giving, recommendation, feedback, actorId), `Your feedback for ${code} is submitted.`, () => setGiving(null))
           }
           onCancel={() => setGiving(null)}
         />
@@ -417,6 +428,10 @@ function CancelDialog({ label, busy, error, onConfirm, onCancel }: { label: stri
 }
 
 function FeedbackDialog({
+  data,
+  requisitionId,
+  kitId,
+  interview,
   code,
   level,
   busy,
@@ -424,16 +439,42 @@ function FeedbackDialog({
   onSubmit,
   onCancel,
 }: {
+  data: TaOsData;
+  requisitionId: string;
+  kitId: string | null;
+  interview: InterviewRow;
   code: string;
   level: string;
   busy: boolean;
   error: string | null;
-  onSubmit: (rating: Rating | null, feedback: string) => void;
+  onSubmit: (recommendation: Recommendation | null, feedback: string) => void;
   onCancel: () => void;
 }) {
   const styles = useStyles();
-  const [rating, setRating] = useState<Rating | null>(null);
+  const [recommendation, setRecommendation] = useState<Recommendation | null>(null);
   const [feedback, setFeedback] = useState('');
+  const [questions, setQuestions] = useState<string[] | null>(null);
+
+  // The kit's questions for this round and this candidate's probes: optional guidance, when there is a kit.
+  useEffect(() => {
+    if (!kitId) return;
+    let cancelled = false;
+    data
+      .loadKit(requisitionId, { id: kitId, criteriaVersionId: null })
+      .then((c) => {
+        if (cancelled) return;
+        const asked = c.questions
+          .filter((q) => (q.kind === 'Probe' ? q.applicationId === interview.applicationId : !q.levelId || q.levelId === interview.levelId))
+          .sort((a, b) => a.ordinal - b.ordinal)
+          .map((q) => (q.kind === 'Probe' ? `Probe: ${q.text}` : q.text));
+        setQuestions(asked);
+      })
+      .catch(() => !cancelled && setQuestions([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [data, requisitionId, kitId, interview.applicationId, interview.levelId]);
+
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && onCancel()}>
       <DialogSurface>
@@ -442,8 +483,23 @@ function FeedbackDialog({
             Your feedback: {code}, {level}
           </DialogTitle>
           <DialogContent className={styles.form}>
-            <Caption1 className={styles.muted}>One overall rating against the kit's rubric, and what you heard that supports it. Submitted feedback cannot be changed.</Caption1>
-            <RatingPicker value={rating} onChange={setRating} />
+            <Caption1 className={styles.muted}>
+              Your recommendation and what you heard that supports it. It is a recommendation: the hiring manager records the outcome. Submitted feedback
+              cannot be changed.
+            </Caption1>
+            {questions && questions.length > 0 && (
+              <details>
+                <summary>Interview questions for this round ({questions.length})</summary>
+                <ul aria-label="Interview questions">
+                  {questions.map((q, i) => (
+                    <li key={i}>
+                      <Caption1>{q}</Caption1>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <RecommendationPicker value={recommendation} onChange={setRecommendation} />
             <Field label="Feedback" required>
               <Textarea value={feedback} rows={5} resize="vertical" maxLength={4000} onChange={(_, d) => setFeedback(d.value)} />
             </Field>
@@ -453,7 +509,7 @@ function FeedbackDialog({
             <Button appearance="secondary" disabled={busy} onClick={onCancel}>
               Cancel
             </Button>
-            <Button appearance="primary" disabled={busy || !rating || !feedback.trim()} onClick={() => onSubmit(rating, feedback)}>
+            <Button appearance="primary" disabled={busy || !recommendation || !feedback.trim()} onClick={() => onSubmit(recommendation, feedback)}>
               Submit feedback
             </Button>
           </DialogActions>
@@ -463,17 +519,16 @@ function FeedbackDialog({
   );
 }
 
-/** The one overall rating, against the kit's rubric: the interviewer's alone (rule 9). */
-function RatingPicker({ value, onChange }: { value: Rating | null; onChange: (rating: Rating) => void }) {
+/** The interviewer's recommendation (ADR 0015): theirs alone (rule 9), never a decision, never counted. */
+function RecommendationPicker({ value, onChange }: { value: Recommendation | null; onChange: (recommendation: Recommendation) => void }) {
   const styles = useStyles();
   const name = useId();
   return (
-    <div role="radiogroup" aria-label="Overall rating" className={styles.options}>
-      {RATINGS.map((r) => (
+    <div role="radiogroup" aria-label="Your recommendation" className={styles.options}>
+      {RECOMMENDATIONS.map((r) => (
         <label key={r} className={mergeClasses(styles.option, value === r && styles.optionOn)}>
-          <input className={styles.radio} type="radio" name={name} value={r} checked={value === r} onChange={() => onChange(r)} aria-label={RATING_WORD[r]} />
-          <ScoreTile rating={r} />
-          <Text>{RATING_WORD[r]}</Text>
+          <input className={styles.radio} type="radio" name={name} value={r} checked={value === r} onChange={() => onChange(r)} aria-label={r} />
+          <Text>{r}</Text>
         </label>
       ))}
     </div>

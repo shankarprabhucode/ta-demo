@@ -19,7 +19,7 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { useState, type ReactNode } from 'react';
-import type { Rating, ScreeningAnswerRow, ScreeningQuestionRow } from '../../data/types';
+import type { Recommendation, ScreeningAnswerRow, ScreeningQuestionRow } from '../../data/types';
 import { MAX_ANSWER_LENGTH, answerHint, formProblems, parseChoices, showAnswer } from '../../domain/screeningForm';
 import { C } from '../ui/colors';
 
@@ -51,7 +51,7 @@ export function ScreenAnswers({ questions, answers }: { questions: ScreeningQues
 
 /**
  * The recruiter screening form for one interview (ADR 0014): one answer per question, saved as the call goes, then
- * submitted with the overall rating and feedback. ta_Transition refuses the submit while a required answer is missing.
+ * submitted with the recommendation and feedback. ta_Transition refuses the submit while a required answer is missing.
  */
 export function ScreeningFormDialog({
   code,
@@ -60,7 +60,7 @@ export function ScreeningFormDialog({
   initial,
   busy,
   error,
-  rating,
+  recommendation,
   onSave,
   onSubmit,
   onCancel,
@@ -71,15 +71,15 @@ export function ScreeningFormDialog({
   initial: Record<string, string>;
   busy: boolean;
   error: string | null;
-  /** The overall rating picker, shared with the interview feedback form. */
-  rating: (value: Rating | null, onChange: (value: Rating) => void) => ReactNode;
+  /** The recommendation picker, shared with the interview feedback form. */
+  recommendation: (value: Recommendation | null, onChange: (value: Recommendation) => void) => ReactNode;
   onSave: (answers: Record<string, string>) => void;
-  onSubmit: (answers: Record<string, string>, rating: Rating, feedback: string) => void;
+  onSubmit: (answers: Record<string, string>, recommendation: Recommendation, feedback: string) => void;
   onCancel: () => void;
 }) {
   const styles = useStyles();
   const [answers, setAnswers] = useState<Record<string, string>>(initial);
-  const [chosen, setChosen] = useState<Rating | null>(null);
+  const [chosen, setChosen] = useState<Recommendation | null>(null);
   const [feedback, setFeedback] = useState('');
   const [tried, setTried] = useState(false);
   const problems = formProblems(questions, answers);
@@ -96,7 +96,7 @@ export function ScreeningFormDialog({
             <Caption1 className={styles.muted}>
               Record what the candidate says on the call. Save as you go; submit once every required question is answered. Submitted answers cannot be changed.
             </Caption1>
-            {questions.length === 0 && <Body1>This round has no screening questions yet. Add them on the Interview kit page.</Body1>}
+            {questions.length === 0 && <Body1>This round has no screening questions yet. Add them on the requisition's Interviews tab.</Body1>}
             {questions.map((q) => (
               <Field
                 key={q.id}
@@ -108,9 +108,9 @@ export function ScreeningFormDialog({
                 <AnswerInput question={q} value={answers[q.id] ?? ''} onChange={(v) => set(q.id, v)} />
               </Field>
             ))}
-            <Text weight="semibold">Overall</Text>
-            {rating(chosen, setChosen)}
-            <Field label="Feedback" required hint="Your summary of the call: what supports the rating">
+            <Text weight="semibold">Your recommendation</Text>
+            {recommendation(chosen, setChosen)}
+            <Field label="Feedback" required hint="Your summary of the call: what supports your recommendation">
               <Textarea value={feedback} rows={4} resize="vertical" maxLength={4000} onChange={(_, d) => setFeedback(d.value)} />
             </Field>
             {error && <Body1 role="alert">{error}</Body1>}

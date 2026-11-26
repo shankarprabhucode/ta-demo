@@ -47,6 +47,7 @@
 | Match status | Suggested, Added, Dismissed |
 | Round type | Interview, Recruiter screen |
 | Answer type | Text, Number, Yes or no, Date, Choice |
+| Recommendation | Move ahead, Hold, Reject |
 
 ## Flows, prompts, cards, kernel
 

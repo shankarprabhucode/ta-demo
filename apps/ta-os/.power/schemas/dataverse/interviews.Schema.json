@@ -516,6 +516,41 @@
           "x-ms-dataverse-attribute-of": "ta_overallrating",
           "x-ms-read-only": true
         },
+        "ta_recommendation": {
+          "type": "string",
+          "title": "Recommendation",
+          "x-ms-dataverse-attribute": "ta_recommendation",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "ta_recommendation",
+          "enum": [
+            "Move ahead",
+            "Hold",
+            "Reject"
+          ],
+          "x-ms-enum-values": [
+            710000000,
+            710000001,
+            710000002
+          ],
+          "Color": [
+            null,
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "f7e6d5fb-49e9-f111-b1ec-70a8a510fe8d",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Recommendation",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "ta_recommendationname": {
+          "type": "string",
+          "title": "ta_recommendationname",
+          "x-ms-dataverse-attribute": "ta_recommendationname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "ta_recommendationName",
+          "x-ms-dataverse-attribute-of": "ta_recommendation",
+          "x-ms-read-only": true
+        },
         "ta_requisition": {
           "type": "string",
           "title": "Requisition",

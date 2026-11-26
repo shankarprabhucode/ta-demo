@@ -8,7 +8,7 @@ const level = (id: string, ordinal: number, roundType: InterviewLevel['roundType
 });
 const interview = (over: Partial<InterviewRow>): InterviewRow => ({
   id: 'v', requisitionId: 'r1', applicationId: 'a1', levelId: 'screen', interviewerId: 'u', scheduledAt: null, status: 'Scheduled', kitId: 'k',
-  rating: null, feedback: null, submittedAt: null, rowVersion: '1', ...over,
+  rating: null, recommendation: null, feedback: null, submittedAt: null, rowVersion: '1', ...over,
 });
 
 describe('recruiter screening form', () => {

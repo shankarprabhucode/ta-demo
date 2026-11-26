@@ -111,7 +111,7 @@ const TABS: [Page, string][] = [
   ['market', 'Market'],
   ['queues', 'Screening'],
   ['candidates', 'Candidates'],
-  ['kit', 'Interview kit'],
+  ['kit', 'Interviews'],
   ['activity', 'Activity'],
 ];
 // The workspace (ADR 0010): My day keeps the key 'dashboard', so older links and saved places still open it.

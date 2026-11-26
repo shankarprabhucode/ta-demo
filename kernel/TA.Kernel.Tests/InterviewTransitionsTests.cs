@@ -34,12 +34,19 @@ public class InterviewTransitionsTests
     }
 
     [Fact]
-    public void Feedback_needs_a_rating_and_written_feedback()
+    public void Feedback_needs_a_recommendation_and_written_feedback()
     {
-        Transitions.CheckFeedback(hasRating: true, feedback: "Clear on AKS upgrades.");
-        Assert.Throws<TransitionNotAllowedException>(() => Transitions.CheckFeedback(hasRating: false, feedback: "Good"));
-        Assert.Throws<TransitionNotAllowedException>(() => Transitions.CheckFeedback(hasRating: true, feedback: "  "));
-        Assert.Throws<TransitionNotAllowedException>(() => Transitions.CheckFeedback(hasRating: true, feedback: null));
+        Transitions.CheckFeedback(hasRecommendation: true, feedback: "Clear on AKS upgrades.");
+        var none = Assert.Throws<TransitionNotAllowedException>(() => Transitions.CheckFeedback(hasRecommendation: false, feedback: "Good"));
+        Assert.Contains("Move ahead, Hold or Reject", none.Message);
+        Assert.Throws<TransitionNotAllowedException>(() => Transitions.CheckFeedback(hasRecommendation: true, feedback: "  "));
+        Assert.Throws<TransitionNotAllowedException>(() => Transitions.CheckFeedback(hasRecommendation: true, feedback: null));
+    }
+
+    [Fact]
+    public void An_interviewer_recommends_one_of_three_and_never_scores()
+    {
+        Assert.Equal(new[] { "Move ahead", "Hold", "Reject" }, Transitions.Recommendations);
     }
 
     [Fact]

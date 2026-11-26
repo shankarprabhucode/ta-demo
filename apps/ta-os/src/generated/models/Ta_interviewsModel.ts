@@ -25,6 +25,12 @@ export const Ta_interviewsta_overallrating = {
   710000003: '4 Exceeds'
 } as const;
 export type Ta_interviewsta_overallrating = keyof typeof Ta_interviewsta_overallrating;
+export const Ta_interviewsta_recommendation = {
+  710000000: 'Move ahead',
+  710000001: 'Hold',
+  710000002: 'Reject'
+} as const;
+export type Ta_interviewsta_recommendation = keyof typeof Ta_interviewsta_recommendation;
 
 export interface Ta_interviewsBase {
   importsequencenumber?: number;
@@ -41,6 +47,7 @@ export interface Ta_interviewsBase {
   ta_interviewstatus?: Ta_interviewsta_interviewstatus;
   ta_name?: string;
   ta_overallrating?: Ta_interviewsta_overallrating;
+  ta_recommendation?: Ta_interviewsta_recommendation;
   "ta_requisition@odata.bind"?: string;
   ta_scheduledat?: string;
   ta_submittedat?: string;
@@ -56,6 +63,7 @@ export interface Ta_interviews extends Ta_interviewsBase {
   statuscodename?: string;
   ta_interviewstatusname?: string;
   ta_overallratingname?: string;
+  ta_recommendationname?: string;
   versionnumber?: number;
   createdby?: object;
   _createdby_value?: string;

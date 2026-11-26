@@ -233,7 +233,7 @@ export function CandidateRatings({
   const fedBack = mine.filter((v) => v.status === 'Feedback submitted');
   const waiting = mine.filter((v) => v.status === 'Scheduled');
   const legacy = (grid?.columns.length ?? 0) > 0;
-  const blocker = fedBack.length > 0 ? null : legacy && grid ? outcomeBlocker(grid) : publishedKit ? 'The outcome is recorded once at least one interviewer has given feedback.' : 'No interview kit yet. Publish the interview kit, then schedule the interviews.';
+  const blocker = fedBack.length > 0 ? null : legacy && grid ? outcomeBlocker(grid) : 'The outcome is recorded once at least one interviewer has given feedback.';
   const queueOf = (id: string) => ratings.applications.find((c) => c.id === id)?.queue ?? null;
 
   return (

@@ -31,7 +31,7 @@ describe('App shell', () => {
     expect(await screen.findByText(/Hiring manager: HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
     const tabs = within(screen.getByRole('tablist', { name: 'Requisition pages' }));
     expect(tabs.getAllByRole('tab')).toHaveLength(8);
-    for (const name of ['Overview', 'Job description', 'Criteria', 'Market', 'Screening', 'Candidates', 'Interview kit', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
+    for (const name of ['Overview', 'Job description', 'Criteria', 'Market', 'Screening', 'Candidates', 'Interviews', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
     // Ratings is a tab of each candidate, not of the requisition.
     expect(tabs.queryByRole('tab', { name: 'Ratings' })).toBeNull();
     expect(tabs.queryByRole('tab', { name: 'My scorecards' })).toBeNull();
@@ -68,7 +68,7 @@ describe('Requisition overview', () => {
       'Define the role',
       'Job description',
       'Criteria',
-      'Interview kit',
+      'Interview questions',
       'Know the market',
       'Market brief',
       'Screen candidates',
@@ -475,7 +475,7 @@ describe('Ratings without scorecards', () => {
 
 async function openKit() {
   renderApp();
-  fireEvent.click(await screen.findByRole('tab', { name: 'Interview kit' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Interviews' }));
   return screen.findByRole('region', { name: 'Questions' });
 }
 
@@ -1201,17 +1201,19 @@ describe('Workspace', () => {
 });
 
 describe('Interviews by level (ADR 0011)', () => {
-  it("shows a candidate's levels with each interviewer's rating and feedback side by side, and no figures", async () => {
+  it("shows a candidate's levels with each interviewer's recommendation and feedback side by side, and no figures", async () => {
     await openCandidate('C-0005', 'Interviews');
     // The signed-in hiring manager also has an older scorecard pending for C-0005.
     fireEvent.click(await screen.findByRole('button', { name: 'Show ratings anyway' }));
     const l1 = await screen.findByRole('region', { name: 'L1 Technical' });
     expect(within(l1).getByText('Panel 1 (synthetic)')).toBeTruthy();
-    expect(within(l1).getByText('Meets')).toBeTruthy();
+    expect(within(l1).getByText('Move ahead')).toBeTruthy();
     expect(within(l1).getByText(/cluster upgrade they led/)).toBeTruthy();
     const l2 = screen.getByRole('region', { name: 'L2 Hiring manager' });
     expect(within(l2).getByText('Scheduled')).toBeTruthy();
     expect(screen.queryByText(/\b(average|total|score|rank)\b/i)).toBeNull();
+    // Recommendations are never counted (ADR 0015).
+    expect(screen.queryByText(/\d+ (of \d+ )?(say|recommend)/i)).toBeNull();
   });
 
   it('schedules a level with an interviewer and a date', async () => {

@@ -357,7 +357,9 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             dt("Scheduled at"),
             choice("Interview status", "Interview status"),
             lookup("Interview kit", "Interview kit"),
-            choice("Overall rating", "Rating"),
+            choice("Overall rating", "Rating"),  # interviews submitted before ADR 0015 only
+            # The interviewer's recommendation (ADR 0015): never a decision, never counted or ranked.
+            choice("Recommendation", "Recommendation"),
             memo("Feedback", 4000),
             dt("Submitted at"),
             *COMMON,

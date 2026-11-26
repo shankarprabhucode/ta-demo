@@ -123,15 +123,15 @@ export function KitReview({
     return (
       <div className={page.root}>
         <div className={page.page}>
+          <LevelsPanel data={data} requisitionId={requisitionId} levels={levels} interviews={interviews} onChanged={reload} />
           <StartAiStep
             data={data}
             requisitionId={requisitionId}
             action="Build interview kit"
-            title="No interview kit yet"
-            text="The AI drafts interview questions and a four-level rating guide for each locked criterion as soon as the criteria are locked, and follow-up probes for each candidate's evidence gaps. The recruiter edits it, assigns questions to interview levels and publishes it before interviewers get it."
+            title="Interview questions (optional)"
+            text="Interviews do not need these: an interviewer recommends Move ahead, Hold or Reject and writes feedback. If you want them, the AI drafts questions with a rating guide for each locked criterion, and probes for each candidate's evidence gaps; the recruiter edits and publishes them, and interviewers see them as guidance."
             onDone={reload}
           />
-          <LevelsPanel data={data} requisitionId={requisitionId} levels={levels} interviews={interviews} onChanged={reload} />
         </div>
       </div>
     );
@@ -206,9 +206,19 @@ export function KitReview({
             <MessageBarBody>{message.text}</MessageBarBody>
           </MessageBar>
         )}
+        <LevelsPanel
+          data={data}
+          requisitionId={requisitionId}
+          levels={levels}
+          interviews={interviews}
+          onChanged={(text) => {
+            setMessage({ intent: 'success', text });
+            setLoads((n) => n + 1);
+          }}
+        />
         <VersionHeader
           icon={<Briefcase24Regular />}
-          title="Interview kit"
+          title="Interview questions (optional)"
           label="Interview kit version"
           value={`Interview kit v${kit.version}`}
           selected={kit.id}
@@ -238,16 +248,6 @@ export function KitReview({
             </MessageBarBody>
           </MessageBar>
         )}
-        <LevelsPanel
-          data={data}
-          requisitionId={requisitionId}
-          levels={levels}
-          interviews={interviews}
-          onChanged={(text) => {
-            setMessage({ intent: 'success', text });
-            setLoads((n) => n + 1);
-          }}
-        />
         {!content ? (
           <Spinner label="Loading questions" />
         ) : (

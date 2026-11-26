@@ -201,17 +201,23 @@ public static class Transitions
         return applicationAction == "MoveToInterview" && requisitionStatus == Status.Screening;
     }
 
-    /// <summary>SubmitFeedback needs the interviewer's overall rating and written feedback (rule 9: both are theirs).</summary>
-    public static void CheckFeedback(bool hasRating, string? feedback)
+    /// <summary>
+    /// What an interviewer recommends after an interview (ADR 0015), the choice "Recommendation" in its order. A
+    /// recommendation, never a decision: the hiring manager records the outcome. Never counted, totalled or ranked.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Recommendations = new[] { "Move ahead", "Hold", "Reject" };
+
+    /// <summary>SubmitFeedback needs the interviewer's recommendation and written feedback (rule 9: both are theirs).</summary>
+    public static void CheckFeedback(bool hasRecommendation, string? feedback)
     {
-        if (!hasRating)
+        if (!hasRecommendation)
         {
-            throw new TransitionNotAllowedException("Choose an overall rating before submitting the feedback.");
+            throw new TransitionNotAllowedException("Choose a recommendation before submitting the feedback: Move ahead, Hold or Reject.");
         }
 
         if (string.IsNullOrWhiteSpace(feedback))
         {
-            throw new TransitionNotAllowedException("Write the feedback before submitting: what you heard that supports the rating.");
+            throw new TransitionNotAllowedException("Write the feedback before submitting: what you heard that supports your recommendation.");
         }
     }
 

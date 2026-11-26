@@ -98,17 +98,17 @@ export function workflowSteps(home: HomeData, ai: AiActionState[], leftOut: stri
     steps.push({ tab: 'criteria', title: 'Criteria', state: 'waiting', summary: `${drafted(criteria)}, waiting for the hiring manager to lock.`, detail: null, action: { kind: 'open', label: 'Review and lock' } });
   }
 
-  // 3. Interview kit: questions and rubrics per criterion, built after the lock and published by the recruiter.
+  // 3. Interview questions (the kit): optional since ADR 0015; questions and rubrics per criterion, published by the recruiter.
   const kitVersion = kit?.status === 'Published' ? kit.version : null;
   const olderKit = kitVersion === null ? 0 : home.cards.filter((c) => !c.submitted && c.kitVersion !== null && c.kitVersion < kitVersion).length;
   if (!kit) {
     const build = aiStep('Build interview kit', 'Build interview kit');
     steps.push({
       tab: 'kit',
-      title: 'Interview kit',
+      title: 'Interview questions',
       state: build ? 'ready' : 'blocked',
       summary: build
-        ? 'Not started. The AI drafts questions and a rubric for each criterion.'
+        ? 'Optional. The AI drafts questions and a rubric for each criterion.'
         : locked
           ? why(state('Build interview kit'))
           : 'Built by the AI as soon as the criteria are locked.',
@@ -118,14 +118,14 @@ export function workflowSteps(home: HomeData, ai: AiActionState[], leftOut: stri
   } else if (kit.status === 'Published') {
     steps.push({
       tab: 'kit',
-      title: 'Interview kit',
+      title: 'Interview questions',
       state: 'done',
       summary: `v${kit.version} published ${by(home, kit)}.`,
       detail: olderKit > 0 ? `${plural(olderKit, 'interviewer')} still on an older kit.` : null,
       action: { kind: 'open', label: 'View kit' },
     });
   } else {
-    steps.push({ tab: 'kit', title: 'Interview kit', state: 'waiting', summary: `${drafted(kit)}, waiting to be published.`, detail: null, action: { kind: 'open', label: 'Review and publish' } });
+    steps.push({ tab: 'kit', title: 'Interview questions', state: 'waiting', summary: `${drafted(kit)}, waiting to be published.`, detail: null, action: { kind: 'open', label: 'Review and publish' } });
   }
 
   // 4. Market brief: advisory, acknowledged rather than approved.

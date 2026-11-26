@@ -36,7 +36,7 @@ import { Ta_screeninganswersta_answertype } from '../generated/models/Ta_screeni
 import { Ta_screeningquestionsService } from '../generated/services/Ta_screeningquestionsService';
 import { Ta_screeningquestionsta_answertype, type Ta_screeningquestions } from '../generated/models/Ta_screeningquestionsModel';
 import { Ta_interviewsService } from '../generated/services/Ta_interviewsService';
-import { Ta_interviewsta_interviewstatus, Ta_interviewsta_overallrating, type Ta_interviews } from '../generated/models/Ta_interviewsModel';
+import { Ta_interviewsta_interviewstatus, Ta_interviewsta_overallrating, Ta_interviewsta_recommendation, type Ta_interviews } from '../generated/models/Ta_interviewsModel';
 import { Ta_hiringteammembersService } from '../generated/services/Ta_hiringteammembersService';
 import { Ta_hiringteammembersta_teamrole } from '../generated/models/Ta_hiringteammembersModel';
 import { Ta_inboxmessagesta_inboxstatus } from '../generated/models/Ta_inboxmessagesModel';
@@ -113,6 +113,7 @@ import type {
   TeamMember,
   TeamRole,
   AnswerType,
+  Recommendation,
 } from './types';
 import { ANSWER_TYPES } from './types';
 
@@ -910,8 +911,8 @@ export function createDataverseData(): TaOsData {
           'ta_application@odata.bind': `/ta_applications(${guid(input.applicationId)})`,
           'ta_interviewlevel@odata.bind': `/ta_interviewlevels(${guid(input.levelId)})`,
           'ta_interviewer@odata.bind': `/systemusers(${guid(input.interviewerId)})`,
-          'ta_interviewkit@odata.bind': `/ta_interviewkits(${guid(input.kitId)})`,
-        }),
+          ...(input.kitId ? { 'ta_interviewkit@odata.bind': `/ta_interviewkits(${guid(input.kitId)})` } : {}),
+        } as Parameters<typeof Ta_interviewsService.create>[0]),
         'the interview',
       );
       try {
@@ -944,8 +945,8 @@ export function createDataverseData(): TaOsData {
     },
 
     async submitFeedback(interviewId, fb, actorId) {
-      const rating = Number(Object.entries(Ta_interviewsta_overallrating).find(([, r]) => r === fb.rating)?.[0]) as Ta_interviewsta_overallrating;
-      unwrap(await Ta_interviewsService.update(guid(interviewId), { ta_overallrating: rating, ta_feedback: fb.feedback.trim() }), 'your feedback');
+      const recommendation = choiceValue(Ta_interviewsta_recommendation, fb.recommendation);
+      unwrap(await Ta_interviewsService.update(guid(interviewId), { ta_recommendation: recommendation, ta_feedback: fb.feedback.trim() }), 'your feedback');
       unwrap(
         await Ta_TransitionService.ta_Transition('Interview', guid(interviewId), 'SubmitFeedback', undefined, actorId ? guid(actorId) : undefined, 'App', undefined, crypto.randomUUID()),
         'ta_Transition',
@@ -1360,7 +1361,7 @@ export function createDataverseData(): TaOsData {
       const out = unwrap(
         await TA_ApprecordoutcomeService.Run({
           applicationId: guid(req.applicationId),
-          interviewKitId: guid(req.interviewKitId),
+          interviewKitId: req.interviewKitId ? guid(req.interviewKitId) : '',
           decision: req.decision,
           reason: req.reason ?? '',
           actorId: guid(req.actorId),
@@ -2311,7 +2312,7 @@ function levelBind(levelId: string | null | undefined): Record<string, string | 
 
 const INTERVIEW_COLUMNS = [
   'ta_interviewid', '_ta_requisition_value', '_ta_application_value', '_ta_interviewlevel_value', '_ta_interviewer_value', 'ta_scheduledat',
-  'ta_interviewstatus', '_ta_interviewkit_value', 'ta_overallrating', 'ta_feedback', 'ta_submittedat', 'versionnumber',
+  'ta_interviewstatus', '_ta_interviewkit_value', 'ta_overallrating', 'ta_recommendation', 'ta_feedback', 'ta_submittedat', 'versionnumber',
 ];
 
 /** Interviews for the home and dashboard. An environment without the interview table yet (ADR 0011) has none. */
@@ -2334,6 +2335,7 @@ function interviewRow(v: Ta_interviews): InterviewRow {
     status: v.ta_interviewstatus !== undefined ? (Ta_interviewsta_interviewstatus[v.ta_interviewstatus] as InterviewStatus) : null,
     kitId: v._ta_interviewkit_value ?? null,
     rating: v.ta_overallrating !== undefined ? (Ta_interviewsta_overallrating[v.ta_overallrating] as Rating) : null,
+    recommendation: v.ta_recommendation !== undefined ? (Ta_interviewsta_recommendation[v.ta_recommendation] as Recommendation) : null,
     feedback: v.ta_feedback ?? null,
     submittedAt: v.ta_submittedat ?? null,
     rowVersion: v.versionnumber !== undefined ? String(v.versionnumber) : null,

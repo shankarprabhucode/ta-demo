@@ -202,7 +202,7 @@ public sealed class TransitionPlugin : IPlugin
                 table = "ta_interview";
                 column = "ta_interviewstatus";
                 choice = Choices.InterviewStatus;
-                columns = new ColumnSet(column, "ta_requisition", "ta_application", "ta_interviewlevel", "ta_overallrating", "ta_feedback", "ta_correlationid");
+                columns = new ColumnSet(column, "ta_requisition", "ta_application", "ta_interviewlevel", "ta_recommendation", "ta_feedback", "ta_correlationid");
                 break;
             default:
                 table = "ta_videointerview";
@@ -239,7 +239,7 @@ public sealed class TransitionPlugin : IPlugin
 
             if (scope == Scope.Interview && action == "SubmitFeedback")
             {
-                Transitions.CheckFeedback(row.GetAttributeValue<OptionSetValue>("ta_overallrating") is not null, row.GetAttributeValue<string>("ta_feedback"));
+                Transitions.CheckFeedback(row.GetAttributeValue<OptionSetValue>("ta_recommendation") is not null, row.GetAttributeValue<string>("ta_feedback"));
                 CheckScreeningForm(service, targetId, row.GetAttributeValue<EntityReference>("ta_interviewlevel")?.Id);
             }
         }
