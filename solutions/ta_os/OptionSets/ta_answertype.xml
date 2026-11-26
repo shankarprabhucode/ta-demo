@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<optionset Name="ta_answertype" localizedName="Answer type" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <OptionSetType>picklist</OptionSetType>
+  <IsGlobal>1</IsGlobal>
+  <IntroducedVersion>1.0.6</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <displaynames>
+    <displayname description="Answer type" languagecode="1033" />
+  </displaynames>
+  <options>
+    <option value="710000000" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Text" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000001" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Number" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000002" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Yes or no" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000003" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Date" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="710000004" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Choice" languagecode="1033" />
+      </labels>
+    </option>
+  </options>
+</optionset>

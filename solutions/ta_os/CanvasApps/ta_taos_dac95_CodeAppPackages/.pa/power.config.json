@@ -233,6 +233,16 @@
           "entitySetName": "ta_requisitionmatches",
           "logicalName": "ta_requisitionmatch",
           "isHidden": false
+        },
+        "screeningquestions": {
+          "entitySetName": "ta_screeningquestions",
+          "logicalName": "ta_screeningquestion",
+          "isHidden": false
+        },
+        "screeninganswers": {
+          "entitySetName": "ta_screeninganswers",
+          "logicalName": "ta_screeninganswer",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

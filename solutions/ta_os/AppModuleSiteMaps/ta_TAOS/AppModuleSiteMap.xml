@@ -69,6 +69,11 @@
             <Title LCID="1033" Title="Watchlist" />
           </Titles>
         </SubArea>
+        <SubArea Id="sub_screening_questions" Entity="ta_screeningquestion">
+          <Titles>
+            <Title LCID="1033" Title="Screening questions" />
+          </Titles>
+        </SubArea>
         <SubArea Id="sub_activity_log" Entity="ta_activitylog">
           <Titles>
             <Title LCID="1033" Title="Activity log" />

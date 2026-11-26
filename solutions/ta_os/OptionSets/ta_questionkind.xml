@@ -18,5 +18,10 @@
         <label description="Probe" languagecode="1033" />
       </labels>
     </option>
+    <option value="710000002" IsHidden="0">
+      <labels>
+        <label description="Screening" languagecode="1033" />
+      </labels>
+    </option>
   </options>
 </optionset>

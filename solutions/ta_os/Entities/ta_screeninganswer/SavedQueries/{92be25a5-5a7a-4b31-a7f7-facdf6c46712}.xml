@@ -1,0 +1,43 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{92be25a5-5a7a-4b31-a7f7-facdf6c46712}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_screeninganswerid">
+          <cell name="ta_name" width="250" />
+          <cell name="ta_application" width="150" />
+          <cell name="ta_interview" width="150" />
+          <cell name="ta_answer" width="150" />
+          <cell name="ta_answeredat" width="150" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_screeninganswer">
+          <attribute name="ta_screeninganswerid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_application" />
+          <attribute name="ta_interview" />
+          <attribute name="ta_answer" />
+          <attribute name="ta_answeredat" />
+          <order attribute="ta_name" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.6</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Screening answers" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

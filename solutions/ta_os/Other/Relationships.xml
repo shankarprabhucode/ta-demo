@@ -24,6 +24,8 @@
   <EntityRelationship Name="business_unit_ta_resume" />
   <EntityRelationship Name="business_unit_ta_scorecard" />
   <EntityRelationship Name="business_unit_ta_scorecarditem" />
+  <EntityRelationship Name="business_unit_ta_screeninganswer" />
+  <EntityRelationship Name="business_unit_ta_screeningquestion" />
   <EntityRelationship Name="business_unit_ta_task" />
   <EntityRelationship Name="business_unit_ta_videoanswer" />
   <EntityRelationship Name="business_unit_ta_videointerview" />
@@ -79,6 +81,10 @@
   <EntityRelationship Name="lk_ta_scorecard_modifiedby" />
   <EntityRelationship Name="lk_ta_scorecarditem_createdby" />
   <EntityRelationship Name="lk_ta_scorecarditem_modifiedby" />
+  <EntityRelationship Name="lk_ta_screeninganswer_createdby" />
+  <EntityRelationship Name="lk_ta_screeninganswer_modifiedby" />
+  <EntityRelationship Name="lk_ta_screeningquestion_createdby" />
+  <EntityRelationship Name="lk_ta_screeningquestion_modifiedby" />
   <EntityRelationship Name="lk_ta_task_createdby" />
   <EntityRelationship Name="lk_ta_task_modifiedby" />
   <EntityRelationship Name="lk_ta_videoanswer_createdby" />
@@ -111,6 +117,8 @@
   <EntityRelationship Name="owner_ta_resume" />
   <EntityRelationship Name="owner_ta_scorecard" />
   <EntityRelationship Name="owner_ta_scorecarditem" />
+  <EntityRelationship Name="owner_ta_screeninganswer" />
+  <EntityRelationship Name="owner_ta_screeningquestion" />
   <EntityRelationship Name="owner_ta_task" />
   <EntityRelationship Name="owner_ta_videoanswer" />
   <EntityRelationship Name="owner_ta_videointerview" />
@@ -123,6 +131,7 @@
   <EntityRelationship Name="ta_application_requisitionmatch_sourceapplication" />
   <EntityRelationship Name="ta_application_resume_application" />
   <EntityRelationship Name="ta_application_scorecard_application" />
+  <EntityRelationship Name="ta_application_screeninganswer_application" />
   <EntityRelationship Name="ta_application_task_application" />
   <EntityRelationship Name="ta_application_videointerview_application" />
   <EntityRelationship Name="ta_candidate_application_candidate" />
@@ -143,6 +152,7 @@
   <EntityRelationship Name="ta_evidenceversion_application_currentevidenceversion" />
   <EntityRelationship Name="ta_evidenceversion_evidenceitem_evidenceversion" />
   <EntityRelationship Name="ta_inboxsource_inboxmessage_inboxsource" />
+  <EntityRelationship Name="ta_interview_screeninganswer_interview" />
   <EntityRelationship Name="ta_interviewkit_interview_interviewkit" />
   <EntityRelationship Name="ta_interviewkit_kitquestion_interviewkit" />
   <EntityRelationship Name="ta_interviewkit_scorecard_interviewkit" />
@@ -152,6 +162,7 @@
   <EntityRelationship Name="ta_jdversion_criteriaversion_jdversion" />
   <EntityRelationship Name="ta_jdversion_jdversion_basedonjdversion" />
   <EntityRelationship Name="ta_jdversion_requisition_currentjdversion" />
+  <EntityRelationship Name="ta_kitquestion_screeninganswer_kitquestion" />
   <EntityRelationship Name="ta_kitquestion_videoanswer_kitquestion" />
   <EntityRelationship Name="ta_marketbrief_marketfinding_marketbrief" />
   <EntityRelationship Name="ta_marketdatapoint_marketfinding_sourcedatapoint" />
@@ -179,6 +190,7 @@
   <EntityRelationship Name="ta_requisition_resume_requisition" />
   <EntityRelationship Name="ta_requisition_scorecard_requisition" />
   <EntityRelationship Name="ta_requisition_scorecarditem_requisition" />
+  <EntityRelationship Name="ta_requisition_screeninganswer_requisition" />
   <EntityRelationship Name="ta_requisition_task_requisition" />
   <EntityRelationship Name="ta_requisition_videoanswer_requisition" />
   <EntityRelationship Name="ta_requisition_videointerview_requisition" />
@@ -200,6 +212,7 @@
   <EntityRelationship Name="ta_systemuser_requisition_hiringmanager" />
   <EntityRelationship Name="ta_systemuser_requisition_recruiter" />
   <EntityRelationship Name="ta_systemuser_scorecard_interviewer" />
+  <EntityRelationship Name="ta_systemuser_screeninganswer_answeredby" />
   <EntityRelationship Name="ta_systemuser_task_owneruser" />
   <EntityRelationship Name="ta_systemuser_videointerview_reviewedby" />
   <EntityRelationship Name="ta_videointerview_videoanswer_videointerview" />
@@ -227,6 +240,8 @@
   <EntityRelationship Name="team_ta_resume" />
   <EntityRelationship Name="team_ta_scorecard" />
   <EntityRelationship Name="team_ta_scorecarditem" />
+  <EntityRelationship Name="team_ta_screeninganswer" />
+  <EntityRelationship Name="team_ta_screeningquestion" />
   <EntityRelationship Name="team_ta_task" />
   <EntityRelationship Name="team_ta_videoanswer" />
   <EntityRelationship Name="team_ta_videointerview" />
@@ -255,6 +270,8 @@
   <EntityRelationship Name="user_ta_resume" />
   <EntityRelationship Name="user_ta_scorecard" />
   <EntityRelationship Name="user_ta_scorecarditem" />
+  <EntityRelationship Name="user_ta_screeninganswer" />
+  <EntityRelationship Name="user_ta_screeningquestion" />
   <EntityRelationship Name="user_ta_task" />
   <EntityRelationship Name="user_ta_videoanswer" />
   <EntityRelationship Name="user_ta_videointerview" />

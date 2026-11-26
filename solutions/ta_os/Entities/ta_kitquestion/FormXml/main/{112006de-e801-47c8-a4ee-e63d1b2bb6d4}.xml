@@ -132,6 +132,30 @@
                         <control id="ta_application" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ta_application" disabled="false" />
                       </cell>
                     </row>
+                    <row>
+                      <cell id="{BB0CD7F8-CB95-4A24-AF14-9D909CBF45AD}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Answer type" languagecode="1033" />
+                        </labels>
+                        <control id="ta_answertype" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="ta_answertype" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{3927106C-C762-43D0-9967-096B39EB091B}" showlabel="true" locklevel="0" rowspan="4">
+                        <labels>
+                          <label description="Answer choices" languagecode="1033" />
+                        </labels>
+                        <control id="ta_answerchoices" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_answerchoices" disabled="false" uniqueid="{C5EDF042-CD3C-4093-9D1C-084EDBAFB77D}" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{47D6C983-EF70-4663-BCEB-581E6DCAD4F7}" showlabel="true" locklevel="0">
+                        <labels>
+                          <label description="Required" languagecode="1033" />
+                        </labels>
+                        <control id="ta_required" classid="{B0C6723A-8BFC-4A47-9F01-77A2E57B9E6B}" datafieldname="ta_required" disabled="false" />
+                      </cell>
+                    </row>
                   </rows>
                 </section>
               </sections>

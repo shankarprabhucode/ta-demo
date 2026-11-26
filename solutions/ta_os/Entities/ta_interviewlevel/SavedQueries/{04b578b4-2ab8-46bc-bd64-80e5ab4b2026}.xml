@@ -13,6 +13,7 @@
           <cell name="ta_name" width="250" />
           <cell name="ta_requisition" width="150" />
           <cell name="ta_ordinal" width="150" />
+          <cell name="ta_roundtype" width="150" />
           <cell name="ta_lengthminutes" width="150" />
         </row>
       </grid>
@@ -25,6 +26,7 @@
           <attribute name="ta_name" />
           <attribute name="ta_requisition" />
           <attribute name="ta_ordinal" />
+          <attribute name="ta_roundtype" />
           <attribute name="ta_lengthminutes" />
           <order attribute="ta_name" descending="false" />
           <filter type="and">

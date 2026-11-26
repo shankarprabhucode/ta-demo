@@ -7,20 +7,20 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab name="quick" id="{AB88FBFA-A4C6-47B0-8897-F0C9C3FA0A8F}" verticallayout="true" showlabel="false" expanded="true">
+        <tab name="quick" id="{3C8D2D2B-76AE-4381-9066-A36C42F6ABBF}" verticallayout="true" showlabel="false" expanded="true">
           <labels>
             <label description="Quick view" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="quick_section" id="{C1D2FD5F-260B-4EE7-A9EC-2C211E78D694}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
+                <section name="quick_section" id="{7E9E880A-00AF-4FF0-96BE-62186F87BCCA}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
                   <labels>
                     <label description="Quick view" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{5C40921D-F82B-46DD-9A73-5F16789B76FE}" showlabel="true" locklevel="0">
+                      <cell id="{6DD40E10-9545-4C04-8112-225AA1124AD0}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Current criteria version" languagecode="1033" />
                         </labels>
@@ -28,11 +28,11 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{FE9F21A6-CFA1-4094-BB1A-190FB8393676}" showlabel="false" rowspan="8" colspan="1" auto="false">
+                      <cell id="{AFF8DD52-E0D3-4F77-AB04-5A87FEF1E320}" showlabel="false" rowspan="8" colspan="1" auto="false">
                         <labels>
                           <label description="Criteria in use" languagecode="1033" />
                         </labels>
-                        <control id="grid_criteria_in_use" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{51A576B3-E192-4781-846A-A697B1ADB705}">
+                        <control id="grid_criteria_in_use" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true" uniqueid="{3713400E-1FEE-4EB9-935D-CC19B9707EE7}">
                           <parameters>
                             <ViewId>cf96f674-d0d8-f111-b1ea-70a8a510fe8d</ViewId>
                             <IsUserView>false</IsUserView>

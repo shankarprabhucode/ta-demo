@@ -6,7 +6,7 @@
       <LocalizedName description="TA OS" languagecode="1033" />
     </LocalizedNames>
     <Descriptions />
-    <Version>1.0.6</Version>
+    <Version>1.0.7</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>taos</UniqueName>
@@ -103,6 +103,8 @@
       <RootComponent type="1" schemaName="ta_resume" behavior="0" />
       <RootComponent type="1" schemaName="ta_scorecard" behavior="0" />
       <RootComponent type="1" schemaName="ta_scorecarditem" behavior="0" />
+      <RootComponent type="1" schemaName="ta_screeninganswer" behavior="0" />
+      <RootComponent type="1" schemaName="ta_screeningquestion" behavior="0" />
       <RootComponent type="1" schemaName="ta_task" behavior="0" />
       <RootComponent type="1" schemaName="ta_videoanswer" behavior="0" />
       <RootComponent type="1" schemaName="ta_videointerview" behavior="0" />
@@ -154,6 +156,7 @@
       <RootComponent type="62" schemaName="ta_TAOS" behavior="0" />
       <RootComponent type="80" schemaName="ta_TAOS" behavior="0" />
       <RootComponent type="9" schemaName="ta_actionsource" behavior="0" />
+      <RootComponent type="9" schemaName="ta_answertype" behavior="0" />
       <RootComponent type="9" schemaName="ta_confidence" behavior="0" />
       <RootComponent type="9" schemaName="ta_criterionflag" behavior="0" />
       <RootComponent type="9" schemaName="ta_criteriontype" behavior="0" />
@@ -170,6 +173,7 @@
       <RootComponent type="9" schemaName="ta_rating" behavior="0" />
       <RootComponent type="9" schemaName="ta_requestedaction" behavior="0" />
       <RootComponent type="9" schemaName="ta_requisitionstatus" behavior="0" />
+      <RootComponent type="9" schemaName="ta_roundtype" behavior="0" />
       <RootComponent type="9" schemaName="ta_taskpriority" behavior="0" />
       <RootComponent type="9" schemaName="ta_taskstatus" behavior="0" />
       <RootComponent type="9" schemaName="ta_teamrole" behavior="0" />
