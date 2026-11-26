@@ -8,9 +8,9 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import type { ReactElement, ReactNode } from 'react';
+import { useContext, type ReactElement, type ReactNode } from 'react';
 import { Chip } from '../ui/Chip';
-import { usePage } from './styles';
+import { OneCard, usePage } from './styles';
 import { C } from '../ui/colors';
 
 /** A white card with an icon heading; `aside` sits at the right of the heading. */
@@ -35,10 +35,11 @@ export function SectionCard({
 }) {
   const page = usePage();
   const styles = useStyles();
+  const one = useContext(OneCard);
   return (
     <section id={id} aria-label={label ?? (typeof title === 'string' ? title : undefined)} className={mergeClasses(page.card, page.section, className)}>
       <div className={page.heading}>
-        {icon && (
+        {icon && !one && (
           <span className={page.headingIcon} aria-hidden>
             {icon}
           </span>
@@ -55,6 +56,13 @@ const useStyles = makeStyles({
   title: { flexShrink: 1, minWidth: 0 },
   aside: { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
   header: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL, flexWrap: 'wrap', padding: '16px 20px' },
+  headerFlat: { padding: 0 },
+  callout: { display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', padding: '14px 16px', borderRadius: '8px', backgroundColor: '#FDF3E3', color: '#5C3A06' },
+  calloutInfo: { backgroundColor: '#EEF5FA', color: '#12384F' },
+  calloutText: { flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' },
+  calloutTitle: { fontSize: '14px', lineHeight: '20px', fontWeight: tokens.fontWeightSemibold },
+  calloutBody: { fontSize: '13px', lineHeight: '19px' },
+  calloutAction: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' },
   iconBadge: {
     flexShrink: 0,
     width: '40px',
@@ -136,12 +144,15 @@ export function VersionHeader({
 }) {
   const page = usePage();
   const styles = useStyles();
+  const one = useContext(OneCard);
   const made = promptVersion ?? '';
   return (
-    <header className={mergeClasses(page.card, styles.header)}>
-      <span className={styles.iconBadge} aria-hidden>
-        {icon}
-      </span>
+    <header className={mergeClasses(page.card, styles.header, one && styles.headerFlat)}>
+      {!one && (
+        <span className={styles.iconBadge} aria-hidden>
+          {icon}
+        </span>
+      )}
       <div className={styles.headerText}>
         <div className={styles.headerLine}>
           <Subtitle1>{title}</Subtitle1>
@@ -156,9 +167,9 @@ export function VersionHeader({
             <Chip kind="partly">Awaiting decision</Chip>
           ) : status && DECIDED.has(status) ? (
             <Chip kind="human">{status}</Chip>
-          ) : (
+          ) : status || !one ? (
             <Chip kind="neutral">{status ?? 'No status'}</Chip>
-          )}
+          ) : null}
         </div>
         {(decided || made) && (
           <div className={styles.meta}>
@@ -176,6 +187,20 @@ export function VersionHeader({
       </div>
       {actions && <div className={styles.actions}>{actions}</div>}
     </header>
+  );
+}
+
+/** One soft banner at the top of a step: what stands in the way in a sentence, and the one action that moves it on. */
+export function Callout({ tone = 'warning', title, children, action }: { tone?: 'warning' | 'info'; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
+  const styles = useStyles();
+  return (
+    <div role="status" className={mergeClasses(styles.callout, tone === 'info' && styles.calloutInfo)}>
+      <div className={styles.calloutText}>
+        <span className={styles.calloutTitle}>{title}</span>
+        {children && <span className={styles.calloutBody}>{children}</span>}
+      </div>
+      {action && <div className={styles.calloutAction}>{action}</div>}
+    </div>
   );
 }
 

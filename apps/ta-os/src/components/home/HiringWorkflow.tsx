@@ -1,80 +1,49 @@
-import { Button, Caption1, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { Button, Spinner, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { Checkmark16Filled } from '@fluentui/react-icons';
 import type { AiAction } from '../../data/types';
-import type { Stage, StepTab, WorkflowStep } from '../../domain/workflow';
-import { STEP_STATE } from '../../domain/workflow';
-import { Chip, QueueChip } from '../ui/Chip';
+import type { StepTab, WorkflowStep } from '../../domain/workflow';
 import { C } from '../ui/colors';
 
 const useStyles = makeStyles({
-  list: { listStyle: 'none', margin: 0, padding: 0 },
+  list: { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '4px' },
   row: {
     display: 'grid',
-    gridTemplateColumns: '32px 1fr auto',
-    gap: tokens.spacingHorizontalM,
-    alignItems: 'start',
-    padding: '14px 0',
-    borderTop: `1px solid ${C.divider}`,
-    ':first-child': { borderTop: 'none' },
+    gridTemplateColumns: '20px 1fr',
+    columnGap: '10px',
+    padding: '12px 14px',
+    borderRadius: '10px',
+    border: '1px solid transparent',
   },
-  // Beside a page (Overview's left pane): the action under the text, the step that is open marked.
-  compactRow: { gridTemplateColumns: '28px 1fr', gap: tokens.spacingHorizontalS, padding: '12px 8px', margin: '0 -8px', borderRadius: '6px' },
-  compactAction: { gridColumn: '2' },
-  selected: { backgroundColor: C.selectedRow, boxShadow: `inset 3px 0 0 ${C.text}` },
-  badge: {
-    width: '28px',
-    height: '28px',
-    borderRadius: '50%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '13px',
-    fontWeight: tokens.fontWeightSemibold,
-    border: `2px solid ${C.border}`,
-    color: C.muted,
-    backgroundColor: '#FFFFFF',
-  },
-  badgeDone: { backgroundColor: C.met.fill, borderTopColor: C.met.border, borderRightColor: C.met.border, borderBottomColor: C.met.border, borderLeftColor: C.met.border, color: C.met.text },
-  badgeWaiting: { borderTopColor: C.partly.border, borderRightColor: C.partly.border, borderBottomColor: C.partly.border, borderLeftColor: C.partly.border, color: C.partly.text },
-  badgeReady: { borderTopColor: C.link, borderRightColor: C.link, borderBottomColor: C.link, borderLeftColor: C.link, color: C.link },
-  text: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 },
-  head: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
+  selected: { backgroundColor: '#FFFFFF', border: '1px solid #E4E6EA' },
+  mark: { width: '18px', height: '18px', marginTop: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' },
+  ring: { borderRadius: '50%', border: '2px solid #C7C7C7' },
+  ringOn: { border: `2px solid ${C.link}` },
+  ringWaiting: { border: `2px solid ${C.partly.text}` },
+  check: { color: C.met.text },
+  text: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, alignItems: 'flex-start' },
   title: {
     background: 'none',
     border: 'none',
     padding: 0,
     font: 'inherit',
-    fontSize: '15px',
+    fontSize: '14px',
     fontWeight: tokens.fontWeightSemibold,
-    color: C.link,
+    color: C.text,
     cursor: 'pointer',
+    textAlign: 'left',
     ':hover': { textDecoration: 'underline' },
+    ':focus-visible': { outline: `2px solid ${C.stage}`, outlineOffset: '2px', borderRadius: '2px' },
   },
-  muted: { color: C.muted },
-  blocked: { color: '#767676' },
-  chips: { display: 'flex', flexWrap: 'wrap', gap: '4px' },
-  action: { paddingTop: '2px' },
-  stage: {
-    display: 'flex',
-    alignItems: 'baseline',
-    gap: tokens.spacingHorizontalS,
-    padding: '16px 0 6px',
-    borderTop: `1px solid ${C.divider}`,
-    ':first-child': { borderTop: 'none', paddingTop: 0 },
-  },
-  firstInStage: { borderTop: 'none', paddingTop: '6px' },
-  stageName: { fontSize: '12px', fontWeight: tokens.fontWeightSemibold, letterSpacing: '0.04em', textTransform: 'uppercase', color: C.muted },
+  titleOff: { color: '#767676' },
+  summary: { fontSize: '13px', lineHeight: '18px', color: C.muted },
+  waiting: { color: C.partly.text, fontWeight: tokens.fontWeightSemibold },
+  action: { marginTop: '6px' },
 });
 
-const STAGE_NOTE: Partial<Record<Stage, string>> = {
-  'Define the role': 'One process: locking the criteria starts the JD rewrite.',
-};
-
-const STATE = STEP_STATE;
-
 /**
- * The hiring workflow as a checklist in stages, in the order a recruiter walks it, numbered within each stage: each step
- * says where it stands and offers the one thing to do next. AI drafts; nothing goes live without the human decision.
+ * The hiring workflow as a plain list, in the order a recruiter walks it: each step says where it stands in one line,
+ * and choosing a step opens it beside the list. A step whose page does not offer its AI action offers it here. Nothing
+ * goes live without a person's decision.
  */
 export function HiringWorkflow({
   steps,
@@ -82,7 +51,6 @@ export function HiringWorkflow({
   busy,
   onRun,
   onOpen,
-  compact = false,
   selected = null,
 }: {
   steps: WorkflowStep[];
@@ -91,86 +59,46 @@ export function HiringWorkflow({
   busy: boolean;
   onRun: (action: AiAction) => void;
   onOpen: (tab: StepTab) => void;
-  /** Laid out for a narrow pane beside a page. */
-  compact?: boolean;
   /** The step whose page is open beside the list. */
   selected?: StepTab | null;
 }) {
   const styles = useStyles();
   return (
     <ol className={styles.list} aria-label="Hiring workflow">
-      {steps.map((s, i) => {
-        const runningHere = s.action?.kind === 'ai' && running === s.action.action;
-        const opens = i === 0 || steps[i - 1]!.stage !== s.stage;
-        const inStage = steps.filter((x) => x.stage === s.stage);
-        const n = inStage.indexOf(s) + 1;
-        return [
-          opens && (
-            <li key={`stage-${s.stage}`} className={styles.stage} aria-label={s.stage}>
-              <span className={styles.stageName}>{s.stage}</span>
-              <Caption1 className={styles.muted}>
-                {inStage.length > 1 ? `${inStage.filter((x) => x.state === 'done').length} of ${inStage.length} done` : ''}
-                {inStage.length > 1 && STAGE_NOTE[s.stage] ? ' · ' : ''}
-                {STAGE_NOTE[s.stage] ?? ''}
-              </Caption1>
-            </li>
-          ),
-          <li
-            key={s.tab}
-            className={mergeClasses(styles.row, opens && styles.firstInStage, compact && styles.compactRow, selected === s.tab && styles.selected)}
-            aria-label={s.title}
-            aria-current={selected === s.tab ? 'step' : undefined}
-          >
+      {steps.map((s) => {
+        const ai = s.action?.kind === 'ai' ? s.action : null;
+        const runningHere = !!ai && running === ai.action;
+        // The job description and the criteria offer their AI action on their own page, beside this list.
+        const offerHere = !!ai && (s.tab === 'market' || s.tab === 'queues');
+        return (
+          <li key={s.tab} className={mergeClasses(styles.row, selected === s.tab && styles.selected)} aria-label={s.title} aria-current={selected === s.tab ? 'step' : undefined}>
             <span
               className={mergeClasses(
-                styles.badge,
-                s.state === 'done' && styles.badgeDone,
-                s.state === 'waiting' && styles.badgeWaiting,
-                s.state === 'ready' && styles.badgeReady,
+                styles.mark,
+                s.state === 'done' ? styles.check : styles.ring,
+                s.state === 'ready' && styles.ringOn,
+                s.state === 'waiting' && styles.ringWaiting,
               )}
               aria-hidden
             >
-              {s.state === 'done' ? <Checkmark16Filled /> : n}
+              {s.state === 'done' && <Checkmark16Filled />}
             </span>
             <div className={styles.text}>
-              <div className={styles.head}>
-                <button type="button" className={styles.title} onClick={() => onOpen(s.tab)}>
-                  {s.title}
-                </button>
-                <Chip kind={STATE[s.state].chip} size="small">
-                  {runningHere ? 'AI running' : STATE[s.state].text}
-                </Chip>
-              </div>
-              <Text className={s.state === 'blocked' ? styles.blocked : undefined}>{s.summary}</Text>
-              {s.queues && s.queues.length > 0 && (
-                <div className={styles.chips}>
-                  {s.queues.map((q) => (
-                    <QueueChip key={q.queue} queue={q.queue} count={q.count} size="small" />
-                  ))}
-                </div>
-              )}
-              {s.detail && <Caption1 className={styles.muted}>{s.detail}</Caption1>}
-            </div>
-            <div className={mergeClasses(styles.action, compact && styles.compactAction)}>
-              {s.action?.kind === 'ai' && (
-                <Button
-                  size="small"
-                  appearance={s.primary ? 'primary' : 'secondary'}
-                  disabled={busy || running !== null}
-                  onClick={() => onRun((s.action as { action: AiAction }).action)}
-                  aria-label={s.action.action}
-                >
-                  {runningHere ? <Spinner size="tiny" label="Running…" /> : s.action.label}
-                </Button>
-              )}
-              {s.action?.kind === 'open' && (
-                <Button size="small" appearance={s.primary ? 'primary' : s.state === 'done' ? 'transparent' : 'secondary'} onClick={() => onOpen(s.tab)}>
-                  {s.action.label}
+              <button type="button" className={mergeClasses(styles.title, s.state === 'blocked' && styles.titleOff)} onClick={() => onOpen(s.tab)}>
+                {s.title}
+              </button>
+              <span className={styles.summary}>
+                {s.state === 'waiting' && <span className={styles.waiting}>Needs your review · </span>}
+                {runningHere ? 'AI running…' : s.summary}
+              </span>
+              {offerHere && ai && (
+                <Button className={styles.action} size="small" appearance="secondary" disabled={busy || running !== null} onClick={() => onRun(ai.action)} aria-label={ai.action}>
+                  {runningHere ? <Spinner size="tiny" label="Running…" /> : ai.label}
                 </Button>
               )}
             </div>
-          </li>,
-        ];
+          </li>
+        );
       })}
     </ol>
   );

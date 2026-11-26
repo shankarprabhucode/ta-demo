@@ -1,8 +1,9 @@
-import { makeStyles, tokens } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { createContext, useContext } from 'react';
 import { C } from '../ui/colors';
 
 /** The requisition pages' look: a grey page, centred content, white cards. */
-export const usePage = makeStyles({
+const usePageBase = makeStyles({
   root: {
     flex: 1,
     overflowY: 'auto',
@@ -36,7 +37,21 @@ export const usePage = makeStyles({
     textDecoration: 'none',
     ':hover': { textDecoration: 'underline', color: C.linkHover },
   },
+  // One card (Overview's open step): the page is the card, and the cards inside it are flat sections with a rule between.
+  onePage: { boxSizing: 'border-box', backgroundColor: '#FFFFFF', border: '1px solid #E4E6EA', borderRadius: '12px', padding: '24px 28px', gap: '24px', marginBottom: '24px', paddingBottom: '24px' },
+  flatCard: { border: 'none', borderRadius: 0, backgroundColor: 'transparent' },
+  flatSection: { padding: 0 },
 });
+
+/** True inside Overview's open step: the page draws as one card (usePage hands back flat cards). */
+export const OneCard = createContext(false);
+
+export function usePage() {
+  const base = usePageBase();
+  const one = useContext(OneCard);
+  if (!one) return base;
+  return { ...base, page: mergeClasses(base.page, base.onePage), card: mergeClasses(base.card, base.flatCard), section: mergeClasses(base.section, base.flatSection) };
+}
 
 /** A list of people or scorecards down the left of a page, with the open one marked. */
 export const usePickList = makeStyles({

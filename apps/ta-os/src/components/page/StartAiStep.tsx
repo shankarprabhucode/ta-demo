@@ -1,10 +1,11 @@
 import { Body1, Button, Caption1, MessageBar, MessageBarBody, Spinner, makeStyles, tokens } from '@fluentui/react-components';
 import { Sparkle20Regular } from '@fluentui/react-icons';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { AiAction, HomeData, RunState, TaOsData } from '../../data/types';
 import { aiActionStates, chainedTo, runFinished, startAction, stopAction } from '../../domain/home';
 import { RunningNote } from './RunningNote';
-import { SectionCard } from './Page';
+import { Callout, SectionCard } from './Page';
+import { OneCard } from './styles';
 import { C } from '../ui/colors';
 
 const useStyles = makeStyles({
@@ -26,6 +27,7 @@ export function StartAiStep({
   title,
   text,
   onDone,
+  tone = 'info',
 }: {
   data: TaOsData;
   requisitionId: string;
@@ -34,8 +36,11 @@ export function StartAiStep({
   /** What the step is for, in a sentence. */
   text: string;
   onDone: () => void;
+  /** In a one-card page it draws as the page's banner: amber when something has to change, blue otherwise. */
+  tone?: 'warning' | 'info';
 }) {
   const styles = useStyles();
+  const one = useContext(OneCard);
   const [home, setHome] = useState<HomeData | null>(null);
   const [run, setRun] = useState<{ started: RunState; at: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +110,46 @@ export function StartAiStep({
     }
   };
 
+  const stop = () =>
+    void (async () => {
+      setBusy(true);
+      try {
+        await stopAction(data, requisitionId);
+        setRun(null);
+        setHome(await data.loadHome(requisitionId));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setBusy(false);
+      }
+    })();
+
+  if (one) {
+    return (
+      <>
+        <Callout
+          tone={tone}
+          title={title}
+          action={
+            home && !run && state?.available ? (
+              <Button appearance="primary" disabled={busy} onClick={() => void start()}>
+                {action}
+              </Button>
+            ) : undefined
+          }
+        >
+          {text}
+        </Callout>
+        {error && (
+          <MessageBar intent="error">
+            <MessageBarBody>{error}</MessageBarBody>
+          </MessageBar>
+        )}
+        {run && <RunningNote action={run.started.requestedAction ?? action} startedAt={run.at} busy={busy} onStop={stop} />}
+      </>
+    );
+  }
+
   return (
     <SectionCard title={title} icon={<Sparkle20Regular />}>
       <Body1>{text}</Body1>
@@ -120,20 +165,7 @@ export function StartAiStep({
           action={run.started.requestedAction ?? action}
           startedAt={run.at}
           busy={busy}
-          onStop={() =>
-            void (async () => {
-              setBusy(true);
-              try {
-                await stopAction(data, requisitionId);
-                setRun(null);
-                setHome(await data.loadHome(requisitionId));
-              } catch (e) {
-                setError(e instanceof Error ? e.message : String(e));
-              } finally {
-                setBusy(false);
-              }
-            })()
-          }
+          onStop={stop}
         />
       ) : state?.available ? (
         <div className={styles.row}>

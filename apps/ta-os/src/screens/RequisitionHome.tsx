@@ -1,12 +1,9 @@
-import { Button, Caption1, MessageBar, MessageBarBody, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { People20Regular, TaskListSquareLtr20Regular } from '@fluentui/react-icons';
+import { MessageBar, MessageBarBody, Spinner, makeStyles, tokens } from '@fluentui/react-components';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HiringWorkflow } from '../components/home/HiringWorkflow';
 import { ROLE_SECTIONS, firstRoleSection, workflowSteps, type RoleSection, type StepTab } from '../domain/workflow';
-import { LifecycleRail } from '../components/home/LifecycleRail';
 import { StatusStep } from '../components/home/StatusStep';
-import { SectionCard } from '../components/page/Page';
-import { usePage } from '../components/page/styles';
+import { OneCard, usePage } from '../components/page/styles';
 import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { StatusBanner } from '../components/ui/Parts';
@@ -25,6 +22,8 @@ export interface RequisitionHeading extends Requisition {
   hiringManagerId: string | null;
   recruiter: string | null;
   recruiterId: string | null;
+  /** Days in the current stage, from the log; shown beside the stage in the header. */
+  stageDay?: number | null;
   /** The hiring team besides the primary people (ADR 0006). */
   team?: { userId: string; name: string; role: TeamRole }[];
 }
@@ -35,43 +34,37 @@ const POLL_MS = 10_000;
 const POLL_LIMIT_MS = 5 * 60_000;
 
 const useStyles = makeStyles({
-  list: { listStyle: 'none', margin: 0, padding: 0 },
-  action: {
-    display: 'grid',
-    gridTemplateColumns: '150px 1fr auto',
-    gap: tokens.spacingHorizontalM,
-    alignItems: 'center',
-    padding: '12px 0',
-    borderTop: `1px solid ${C.divider}`,
-    ':first-child': { borderTop: 'none' },
-    '@media (max-width: 640px)': { gridTemplateColumns: '1fr' },
-  },
-  text: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
-  muted: { color: C.muted },
-  rail: { padding: '12px 20px' },
-  lastRun: { color: C.muted, whiteSpace: 'pre-wrap' },
-  // One screen (Overview): the stage across the top, then the overview on the left and the open step's page beside it.
-  shell: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', backgroundColor: '#F3F4F6' },
-  top: { padding: '16px 24px 0', display: 'flex', flexDirection: 'column', gap: '12px' },
+  list: { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '14px' },
+  action: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px', padding: '0 14px' },
+  actionTitle: { fontSize: '13.5px', lineHeight: '19px', fontWeight: tokens.fontWeightSemibold, color: C.text },
+  caption: { fontSize: '12.5px', lineHeight: '17px', color: C.muted },
+  heading: { fontSize: '13px', fontWeight: tokens.fontWeightSemibold, color: '#404040', margin: 0, padding: '0 14px' },
+  note: { fontSize: '12.5px', lineHeight: '18px', color: C.muted, padding: '0 14px', whiteSpace: 'pre-wrap' },
+  group: { display: 'flex', flexDirection: 'column', gap: '10px' },
+  // One screen (Overview): the workflow on the left, the open step's page as one card beside it.
+  shell: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', backgroundColor: '#F5F6F8' },
+  top: { width: '100%', maxWidth: '1392px', margin: '0 auto', boxSizing: 'border-box', padding: '16px 24px 0', display: 'flex', flexDirection: 'column', gap: '12px' },
   panes: {
     flex: 1,
     minHeight: 0,
     display: 'flex',
+    width: '100%',
+    maxWidth: '1392px',
+    margin: '0 auto',
+    boxSizing: 'border-box',
     '@media (max-width: 960px)': { flexDirection: 'column', overflowY: 'auto' },
   },
   aside: {
-    width: '380px',
+    width: '312px',
     flexShrink: 0,
     overflowY: 'auto',
-    padding: '20px 0 24px 24px',
+    padding: '24px 0 24px 10px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '16px',
-    '@media (max-width: 960px)': { width: 'auto', overflowY: 'visible', padding: '16px 24px 0' },
+    gap: '24px',
+    '@media (max-width: 960px)': { width: 'auto', overflowY: 'visible', padding: '16px 10px 0' },
   },
   main: { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (max-width: 960px)': { flex: 'none' } },
-  actionCompact: { gridTemplateColumns: '1fr', gap: '6px', '@media (max-width: 640px)': { gridTemplateColumns: '1fr' } },
-  actionButton: { justifySelf: 'start' },
 });
 
 type Message = { intent: 'success' | 'error' | 'warning'; text: string };
@@ -137,6 +130,14 @@ export function RequisitionHome({
           hiringManagerId: q.hiringManagerId,
           recruiter: name(q.recruiterId),
           recruiterId: q.recruiterId,
+          stageDay: daysSince(
+            h.log
+              .filter((l) => l.kind === 'Transition' && !l.applicationId && l.to === q.status)
+              .map((l) => l.occurredAt)
+              .sort()
+              .at(-1),
+            new Date(),
+          ),
           team: (h.team ?? []).map((m) => ({ userId: m.userId, name: name(m.userId) ?? 'Unknown user', role: m.role })),
         });
         // A run started elsewhere (back office, another tab) is followed here too.
@@ -252,11 +253,6 @@ export function RequisitionHome({
   }
 
   const r = home.requisition;
-  const stageStart = home.log
-    .filter((l) => l.kind === 'Transition' && !l.applicationId && l.to === r.status)
-    .map((l) => l.occurredAt)
-    .sort()
-    .at(-1);
   const step = statusAction(home, interviews);
   const mine = all.filter((d) => d.assigneeId === actorId && !d.blocker);
 
@@ -271,82 +267,81 @@ export function RequisitionHome({
   // No step chosen yet: the one that waits for a person, else the one the AI can start, else the JD.
   const shown = section ?? firstRoleSection(steps);
 
+  const banner = step && !((step.action === 'AllScorecardsIn' || step.action === 'AllFeedbackIn') && !step.enabled);
+
   return (
     <div className={styles.shell}>
-      <div className={styles.top}>
-        <section className={mergeClasses(page.card, styles.rail)} aria-label="Stage">
-          <LifecycleRail status={r.status} day={daysSince(stageStart, now)} />
-        </section>
-        {message && (
-          <MessageBar intent={message.intent}>
-            <MessageBarBody>{message.text}</MessageBarBody>
-          </MessageBar>
-        )}
-        {step && !((step.action === 'AllScorecardsIn' || step.action === 'AllFeedbackIn') && !step.enabled) && (
-          <StatusBanner
-            tone="info"
-            label="Next stage"
-            lead={step.action === 'AllScorecardsIn' ? 'Every scorecard is in.' : step.action === 'AllFeedbackIn' ? 'All interview feedback is in.' : 'The requisition is at Decision.'}
-            actions={<StatusStep step={step} busy={busy} onConfirm={(c) => void onStatusStep(c)} />}
-          >
-            {step.note}
-          </StatusBanner>
-        )}
-      </div>
+      {(message || banner) && (
+        <div className={styles.top}>
+          {message && (
+            <MessageBar intent={message.intent}>
+              <MessageBarBody>{message.text}</MessageBarBody>
+            </MessageBar>
+          )}
+          {banner && step && (
+            <StatusBanner
+              tone="info"
+              label="Next stage"
+              lead={step.action === 'AllScorecardsIn' ? 'Every scorecard is in.' : step.action === 'AllFeedbackIn' ? 'All interview feedback is in.' : 'The requisition is at Decision.'}
+              actions={<StatusStep step={step} busy={busy} onConfirm={(c) => void onStatusStep(c)} />}
+            >
+              {step.note}
+            </StatusBanner>
+          )}
+        </div>
+      )}
       <div className={styles.panes}>
         <aside className={styles.aside} aria-label="Overview">
-          {actions.length > 0 && (
-            <SectionCard
-              title="Next actions"
-              icon={<People20Regular />}
-              aside={<Caption1 className={styles.muted}>{actions.filter((d) => !d.blocker).length} ready · {actions.filter((d) => d.blocker).length} blocked</Caption1>}
-            >
-              <ul className={styles.list} aria-label="Next actions">
-                {actions.map((d, i) => {
-                  const me = d.assigneeId === actorId;
-                  return (
-                    <li key={`${d.type}:${d.title}`} className={mergeClasses(styles.action, styles.actionCompact)}>
-                      <span>{d.blocker ? <Chip kind="neutral">Blocked</Chip> : <Chip kind={d.sla.kind}>{d.sla.text}</Chip>}</span>
-                      <div className={styles.text}>
-                        <Text weight="semibold">{d.title}</Text>
-                        <Caption1 className={styles.muted}>
-                          {[me ? 'You' : `${d.assignee} · ${d.role.toLowerCase()}`, d.blocker ?? d.scope].join(' · ')}
-                        </Caption1>
-                      </div>
-                      <Button
-                        size="small"
-                        className={styles.actionButton}
-                        appearance={i === 0 && me && !d.blocker ? 'primary' : d.blocker ? 'transparent' : 'secondary'}
-                        onClick={() => open(d.target.kind as Tab)}
-                      >
-                        {d.blocker ? 'See why' : d.verb}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {!roles.hiringManager && !roles.recruiter && (
-                <Caption1 className={styles.muted}>You are not the recruiter or hiring manager on this requisition; anything you decide is logged under your name.</Caption1>
-              )}
-            </SectionCard>
-          )}
-          <SectionCard title="Hiring workflow" icon={<TaskListSquareLtr20Regular />}>
-            <Caption1 className={styles.muted}>AI drafts each step; nothing goes live without a person&apos;s decision. Pick a step to open it here.</Caption1>
+          <section className={styles.group} aria-label="Hiring workflow">
+            <h2 className={styles.heading}>Hiring workflow</h2>
             <HiringWorkflow
               steps={steps}
               running={(run?.action as AiAction | undefined) ?? null}
               busy={busy}
               onRun={(action) => void onRun(action)}
               onOpen={open}
-              compact
               selected={shown}
             />
             {run && <RunningNote action={run.action} startedAt={run.at} busy={busy} onStop={() => void onStop()} />}
-            {r.lastRun && <Caption1 className={styles.lastRun}>Last AI run: {readableTimes(r.lastRun)}</Caption1>}
-          </SectionCard>
+            <span className={styles.note}>AI drafts each step. Nothing goes live without a person&apos;s decision.</span>
+            {r.lastRun && <span className={styles.note}>Last AI run: {readableTimes(r.lastRun)}</span>}
+          </section>
+          {actions.length > 0 && (
+            <section className={styles.group} aria-label="Next actions">
+              <h2 className={styles.heading}>
+                Next actions · {actions.filter((d) => !d.blocker).length} ready, {actions.filter((d) => d.blocker).length} blocked
+              </h2>
+              <ul className={styles.list} aria-label="Next actions">
+                {actions.map((d) => {
+                  const me = d.assigneeId === actorId;
+                  return (
+                    <li key={`${d.type}:${d.title}`} className={styles.action}>
+                      {d.blocker ? (
+                        <Chip kind="neutral" size="small">
+                          Blocked
+                        </Chip>
+                      ) : (
+                        <Chip kind={d.sla.kind} size="small">
+                          {d.sla.text}
+                        </Chip>
+                      )}
+                      <span className={styles.actionTitle}>{d.title}</span>
+                      <span className={styles.caption}>{[me ? 'You' : `${d.assignee} · ${d.role.toLowerCase()}`, d.blocker ?? d.scope].join(' · ')}</span>
+                      <button type="button" className={page.link} onClick={() => open(d.target.kind as Tab)}>
+                        {d.blocker ? 'See why' : d.verb}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {!roles.hiringManager && !roles.recruiter && (
+                <span className={styles.note}>You are not the recruiter or hiring manager on this requisition; anything you decide is logged under your name.</span>
+              )}
+            </section>
+          )}
         </aside>
         <main className={styles.main} aria-label="Open step">
-          {renderSection(shown, reloadKey + loads, () => setLoads((n) => n + 1))}
+          <OneCard.Provider value={true}>{renderSection(shown, reloadKey + loads, () => setLoads((n) => n + 1))}</OneCard.Provider>
         </main>
       </div>
     </div>

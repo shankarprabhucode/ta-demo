@@ -56,7 +56,7 @@ describe('Requisition overview', () => {
     expect(screen.queryByRole('status', { name: 'Status' })).toBeNull();
     const flow = screen.getByRole('list', { name: 'Hiring workflow' });
     expect(within(within(flow).getByRole('listitem', { name: 'Criteria' })).getByText(/^v1 locked by HR Manager 1/)).toBeTruthy();
-    expect(within(within(flow).getByRole('listitem', { name: 'Market brief' })).getByText('Needs your review')).toBeTruthy();
+    expect(within(within(flow).getByRole('listitem', { name: 'Market brief' })).getByText(/^Needs your review/)).toBeTruthy();
     expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
     expect(screen.queryByText(/\d{4}-\d{2}-\d{2}T/)).toBeNull();
   });
@@ -64,18 +64,10 @@ describe('Requisition overview', () => {
   it('walks the workflow in order, JD first, each step with one next thing to do, and runs an AI step', async () => {
     renderApp();
     const flow = await screen.findByRole('list', { name: 'Hiring workflow' });
-    expect(within(flow).getAllByRole('listitem').map((r) => r.getAttribute('aria-label'))).toEqual([
-      'Define the role',
-      'Job description',
-      'Criteria',
-      'Know the market',
-      'Market brief',
-      'Screen candidates',
-      'Screening',
-    ]);
-    // Locked criteria offer no re-extract; the brief waiting on a person offers its review (domain/workflow.test.ts covers which is primary).
+    expect(within(flow).getAllByRole('listitem').map((r) => r.getAttribute('aria-label'))).toEqual(['Job description', 'Criteria', 'Market brief', 'Screening']);
+    // A plain list: a step opens by its title; the brief waiting on a person says so and opens beside the list.
     expect(within(flow).queryByRole('button', { name: 'Extract criteria' })).toBeNull();
-    expect(within(within(flow).getByRole('listitem', { name: 'Market brief' })).getByRole('button', { name: 'Review brief' })).toBeTruthy();
+    expect(within(flow).getByRole('listitem', { name: 'Market brief' }).getAttribute('aria-current')).toBe('step');
     fireEvent.click(within(flow).getByRole('button', { name: 'Run matching' }));
     expect(await screen.findByText(/Run matching is running/)).toBeTruthy();
   });
@@ -654,7 +646,7 @@ describe('JD review', () => {
   it('warns on the original JD about its protected-ground wording, and lists each line', async () => {
     await openJd();
     fireEvent.click(screen.getByRole('button', { name: /Intake.*v1/ }));
-    expect(await screen.findByText('This JD needs changes before it is posted.')).toBeTruthy();
+    expect(await screen.findByText('1 line needs changing before this JD is posted')).toBeTruthy();
     const panel = await screen.findByRole('list', { name: 'Protected-ground wording' });
     expect(within(panel).getAllByRole('listitem').some((li) => /young, energetic digital native/.test(li.textContent ?? ''))).toBe(true);
   });

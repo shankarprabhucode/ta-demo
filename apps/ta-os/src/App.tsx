@@ -1,15 +1,14 @@
 import { Button, MessageBar, MessageBarBody, Spinner, Tab, TabList, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { ArrowClockwise16Regular, ArrowLeft16Regular, Delete16Regular, Edit16Regular, People16Regular } from '@fluentui/react-icons';
+import { ArrowClockwise16Regular, ArrowLeft16Regular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useState } from 'react';
 import { HiringTeamDialog } from './components/requisition/HiringTeamDialog';
 import { DeleteRequisitionDialog, RequisitionDialog } from './components/requisition/RequisitionDialogs';
-import { Chip } from './components/ui/Chip';
+import { LifecycleRail } from './components/home/LifecycleRail';
 import { C } from './components/ui/colors';
 import type { JdSource, Requisition, RequisitionInput, TaOsData, TeamRole } from './data/types';
 import { daysSince, formatDay, plural } from './domain/format';
 import type { PendingTarget } from './domain/home';
 import { sessionStore, writePlace } from './domain/place';
-import { stageOf } from './domain/stages';
 import { roleLabel } from './domain/work';
 import { Activity } from './screens/Activity';
 import { AllCandidates } from './screens/AllCandidates';
@@ -77,10 +76,12 @@ const useStyles = makeStyles({
     cursor: 'pointer',
     ':hover': { textDecoration: 'underline' },
   },
-  titleRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap', marginTop: '6px' },
-  h1: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0, color: C.text },
-  meta: { color: C.muted, fontSize: '14px', marginTop: '4px' },
-  tabs: { marginTop: '10px', marginLeft: '-10px', flexWrap: 'wrap' },
+  titleRow: { display: 'flex', alignItems: 'flex-start', gap: tokens.spacingHorizontalS, flexWrap: 'wrap', marginTop: '8px' },
+  h1: { fontSize: '24px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0, color: C.text },
+  code: { fontWeight: tokens.fontWeightRegular, color: C.muted },
+  meta: { color: C.muted, fontSize: '13px', marginTop: '4px' },
+  stage: { marginTop: '14px' },
+  tabs: { marginTop: '12px', marginLeft: '-10px', flexWrap: 'wrap' },
 });
 
 /** Where the app was opened from: query parameters of the app URL (Teams cards, the agent) and the environment. */
@@ -308,8 +309,8 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         </nav>
         <span className={styles.spacer} />
         {viewer && (
-          <span className={styles.viewing}>
-            Viewing as <span className={styles.viewingName}>{viewer.name}</span> · {viewer.role}
+          <span className={styles.viewing} title={`Viewing as ${viewer.name} · ${viewer.role}`}>
+            <span className={styles.viewingName}>{viewer.name}</span>
           </span>
         )}
       </header>
@@ -321,16 +322,19 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
               {BACK[section]}
             </button>
             <div className={styles.titleRow}>
-              <h1 className={styles.h1}>{shownReq ? `${shownReq.code} ${shownReq.name}` : ''}</h1>
-              {shownReq && <Chip kind="stage">{stageOf(shownReq.status ?? null)}</Chip>}
+              <h1 className={styles.h1}>
+                {shownReq && (
+                  <>
+                    <span className={styles.code}>{shownReq.code}</span> {shownReq.name}
+                  </>
+                )}
+              </h1>
               <span className={styles.spacer} />
-              <Button appearance="subtle" size="small" icon={<Edit16Regular />} onClick={() => void openDialog('edit')}>
+              <Button appearance="outline" onClick={() => void openDialog('edit')}>
                 Edit details
               </Button>
               <Button
-                appearance="subtle"
-                size="small"
-                icon={<People16Regular />}
+                appearance="outline"
                 onClick={() => {
                   setNotice(null);
                   setTeamOpen(true);
@@ -340,13 +344,11 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
                 Hiring team
               </Button>
               {(shownReq?.status ?? null) === 'Draft' && (
-                <Button appearance="subtle" size="small" icon={<Delete16Regular />} onClick={() => void openDialog('delete')}>
+                <Button appearance="outline" onClick={() => void openDialog('delete')}>
                   Delete
                 </Button>
               )}
-              <Button appearance="subtle" size="small" icon={<ArrowClockwise16Regular />} onClick={() => setReloadKey((k) => k + 1)}>
-                Refresh
-              </Button>
+              <Button appearance="outline" icon={<ArrowClockwise16Regular />} aria-label="Refresh" title="Refresh" onClick={() => setReloadKey((k) => k + 1)} />
             </div>
             {shownReq?.hiringManager !== undefined && (
               <div className={styles.meta}>
@@ -360,6 +362,11 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
                 ]
                   .filter(Boolean)
                   .join(' · ')}
+              </div>
+            )}
+            {shownReq && (
+              <div className={styles.stage}>
+                <LifecycleRail status={shownReq.status ?? null} day={shownReq.stageDay ?? null} />
               </div>
             )}
             <TabList className={styles.tabs} selectedValue={page === 'ratings' ? 'candidates' : ROLE_PAGES.includes(page) ? 'home' : page} onTabSelect={(_, d) => setPage(d.value as Page)} aria-label="Requisition pages">

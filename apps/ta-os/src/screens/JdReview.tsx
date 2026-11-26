@@ -11,7 +11,6 @@ import {
   Field,
   MessageBar,
   MessageBarBody,
-  MessageBarTitle,
   Spinner,
   Text,
   Textarea,
@@ -25,7 +24,7 @@ import { BiasPanel } from '../components/criteria/BiasPanel';
 import { OriginalJd } from '../components/jd/OriginalJd';
 import { StartAiStep } from '../components/page/StartAiStep';
 import { coveredBy, protectedGroundWording } from '../domain/bias';
-import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
+import { Callout, DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
 import { NewJdDialog } from '../components/requisition/RequisitionDialogs';
 import { usePage } from '../components/page/styles';
 import { Chip } from '../components/ui/Chip';
@@ -233,6 +232,8 @@ export function JdReview({
   const canCompare = !!base && !base.fileName;
   const showCompare = view === 'Compare' && comparison && canCompare;
 
+  const needsChanges = findings.length > 0 || (lock?.leftOut.length ?? 0) > 0;
+
   return (
     <div className={page.root}>
       <div className={page.page}>
@@ -282,41 +283,36 @@ export function JdReview({
             <MessageBarBody>Changes were requested on this rewrite. Edit it here, or run Optimize JD on Overview to propose a new version.</MessageBarBody>
           </MessageBar>
         )}
-        {jd.kind === 'Original' && (findings.length > 0 || (lock?.leftOut.length ?? 0) > 0) ? (
-          <MessageBar intent="warning" layout="multiline">
-            <MessageBarBody>
-              <MessageBarTitle>This JD needs changes before it is posted.</MessageBarTitle>
-              {[
-                findings.length > 0 ? `${plural(findings.length, 'line uses', 'lines use')} protected-ground wording (listed below).` : null,
-                lock && lock.leftOut.length > 0 ? `${plural(lock.leftOut.length, 'criterion was', 'criteria were')} left out of the criteria v${lock.version} lock but ${lock.leftOut.length === 1 ? 'is' : 'are'} still in this JD.` : null,
-                lock ? 'Optimize JD (below) proposes a version without them, then you approve it.' : 'Lock the criteria (leaving out the flagged ones); then Optimize JD proposes a version without them.',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            </MessageBarBody>
-          </MessageBar>
-        ) : jd.kind === 'Original' ? (
-          <MessageBar intent="info">
-            <MessageBarBody>The original job description. Once the criteria are locked, Optimize JD on Overview proposes a rewrite that states exactly the locked criteria.</MessageBarBody>
-          </MessageBar>
-        ) : findings.length > 0 ? (
-          <MessageBar intent="warning" layout="multiline">
-            <MessageBarBody>
-              <MessageBarTitle>This rewrite still has protected-ground wording.</MessageBarTitle>
-              {plural(findings.length, 'line', 'lines')} below. Edit it or request changes before approving.
-            </MessageBarBody>
-          </MessageBar>
-        ) : null}
-        {jd.kind === 'Original' && lock && (
+        {jd.kind === 'Original' ? (
           <StartAiStep
             data={data}
             requisitionId={requisitionId}
-            action="Optimize JD"
-            title="Rewrite this JD for the locked criteria"
-            text={`The AI proposes a new version that removes the sentences behind the criteria left out of the criteria v${lock.version} lock and rewrites flagged wording, keeping everything else word for word. You review each edit and approve it before it is posted.`}
+            action={lock ? 'Optimize JD' : 'Extract criteria'}
+            tone={needsChanges ? 'warning' : 'info'}
+            title={
+              findings.length > 0
+                ? `${plural(findings.length, 'line needs', 'lines need')} changing before this JD is posted`
+                : needsChanges
+                  ? 'This JD needs changes before it is posted'
+                  : lock
+                    ? 'Rewrite this JD for the locked criteria'
+                    : 'The original job description'
+            }
+            text={[
+              lock && lock.leftOut.length > 0 ? `${plural(lock.leftOut.length, 'criterion was', 'criteria were')} left out of the criteria v${lock.version} lock but ${lock.leftOut.length === 1 ? 'is' : 'are'} still in this JD.` : null,
+              lock
+                ? 'Optimize JD proposes a version without them, keeping everything else word for word. You review each edit and approve it.'
+                : needsChanges
+                  ? 'Lock the criteria first. Optimize JD then proposes a version without these lines.'
+                  : 'Once the criteria are locked, Optimize JD proposes a rewrite that states exactly the locked criteria.',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             onDone={reload}
           />
-        )}
+        ) : findings.length > 0 ? (
+          <Callout title="This rewrite still has protected-ground wording">{plural(findings.length, 'line', 'lines')} below. Edit it or request changes before approving.</Callout>
+        ) : null}
         {findings.length > 0 && (
           <BiasPanel findings={findings} covered={(f) => jd.kind === 'Original' && !!lock && coveredBy(f, lock.flaggedQuotes)} />
         )}
