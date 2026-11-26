@@ -127,51 +127,6 @@
                 ]
               }
             },
-            "List_questions": {
-              "type": "OpenApiConnection",
-              "inputs": {
-                "host": {
-                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
-                  "connectionName": "shared_commondataserviceforapps",
-                  "operationId": "ListRecords"
-                },
-                "parameters": {
-                  "entityName": "ta_kitquestions",
-                  "$filter": "_ta_interviewkit_value eq @{coalesce(triggerOutputs()?['body/_ta_interviewkit_value'], '00000000-0000-0000-0000-000000000000')} and statecode eq 0",
-                  "$orderby": "ta_ordinal asc"
-                },
-                "authentication": "@parameters('$authentication')"
-              },
-              "runAfter": {
-                "Get_interviewer": [
-                  "Succeeded"
-                ]
-              }
-            },
-            "Filter_questions": {
-              "type": "Query",
-              "inputs": {
-                "from": "@outputs('List_questions')?['body/value']",
-                "where": "@or(and(not(equals(item()?['ta_kind'], 710000001)), or(empty(item()?['_ta_interviewlevel_value']), equals(item()?['_ta_interviewlevel_value'], triggerOutputs()?['body/_ta_interviewlevel_value']))), equals(item()?['_ta_application_value'], triggerOutputs()?['body/_ta_application_value']))"
-              },
-              "runAfter": {
-                "List_questions": [
-                  "Succeeded"
-                ]
-              }
-            },
-            "Select_lines": {
-              "type": "Select",
-              "inputs": {
-                "from": "@body('Filter_questions')",
-                "select": "@concat('- ', if(equals(item()?['ta_kind'], 710000001), 'Probe: ', ''), item()?['ta_name'])"
-              },
-              "runAfter": {
-                "Filter_questions": [
-                  "Succeeded"
-                ]
-              }
-            },
             "Get_application_row": {
               "type": "OpenApiConnection",
               "inputs": {
@@ -188,7 +143,7 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Select_lines": [
+                "Get_interviewer": [
                   "Succeeded"
                 ]
               }
@@ -239,31 +194,6 @@
                       {
                         "title": "When",
                         "value": "@{if(empty(triggerOutputs()?['body/ta_scheduledat']), 'No date', formatDateTime(triggerOutputs()?['body/ta_scheduledat'], 'd MMM yyyy, HH:mm'))}"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "ActionSet",
-                    "actions": [
-                      {
-                        "type": "Action.ToggleVisibility",
-                        "title": "Show the interview questions",
-                        "targetElements": [
-                          "questions"
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "type": "Container",
-                    "id": "questions",
-                    "isVisible": false,
-                    "items": [
-                      {
-                        "type": "TextBlock",
-                        "text": "@{if(empty(body('Select_lines')), 'No interview questions for this round.', join(body('Select_lines'), decodeUriComponent('%0A')))}",
-                        "wrap": true,
-                        "size": "Small"
                       }
                     ]
                   },

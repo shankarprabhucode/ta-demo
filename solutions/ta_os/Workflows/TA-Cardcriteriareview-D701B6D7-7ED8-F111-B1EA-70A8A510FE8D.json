@@ -759,7 +759,7 @@
                         ]
                       },
                       "actions": {
-                        "Start_kit": {
+                        "Start_rewrite": {
                           "type": "OpenApiConnection",
                           "inputs": {
                             "host": {
@@ -770,8 +770,8 @@
                             "parameters": {
                               "entityName": "ta_requisitions",
                               "recordId": "@{triggerOutputs()?['body/_ta_requisition_value']}",
-                              "item/ta_requestedaction": 710000004,
-                              "item/ta_lastrun": "Build interview kit: started after the criteria v@{triggerOutputs()?['body/ta_version']} lock at @{utcNow()}"
+                              "item/ta_requestedaction": 710000005,
+                              "item/ta_lastrun": "Optimize JD: started after the criteria v@{triggerOutputs()?['body/ta_version']} lock at @{utcNow()}"
                             },
                             "authentication": "@parameters('$authentication')"
                           },
