@@ -6,7 +6,7 @@
       <LocalizedName description="TA OS" languagecode="1033" />
     </LocalizedNames>
     <Descriptions />
-    <Version>1.0.4</Version>
+    <Version>1.0.6</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>taos</UniqueName>
@@ -99,6 +99,7 @@
       <RootComponent type="1" schemaName="ta_marketfetch" behavior="0" />
       <RootComponent type="1" schemaName="ta_marketfinding" behavior="0" />
       <RootComponent type="1" schemaName="ta_requisition" behavior="0" />
+      <RootComponent type="1" schemaName="ta_requisitionmatch" behavior="0" />
       <RootComponent type="1" schemaName="ta_resume" behavior="0" />
       <RootComponent type="1" schemaName="ta_scorecard" behavior="0" />
       <RootComponent type="1" schemaName="ta_scorecarditem" behavior="0" />
@@ -127,6 +128,7 @@
       <RootComponent type="29" id="{8e012830-d0db-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{b08992ff-acdc-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{bdc9b939-9be6-f111-b1ec-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{c874785f-0ce9-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{d4f0d520-25da-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{d701b6d7-7ed8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{d7e21b43-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
@@ -161,6 +163,7 @@
       <RootComponent type="9" schemaName="ta_interviewstatus" behavior="0" />
       <RootComponent type="9" schemaName="ta_logkind" behavior="0" />
       <RootComponent type="9" schemaName="ta_marketmetric" behavior="0" />
+      <RootComponent type="9" schemaName="ta_matchstatus" behavior="0" />
       <RootComponent type="9" schemaName="ta_parsestatus" behavior="0" />
       <RootComponent type="9" schemaName="ta_questionkind" behavior="0" />
       <RootComponent type="9" schemaName="ta_queue" behavior="0" />

@@ -233,6 +233,48 @@
                     "authentication": "@parameters('$authentication')"
                   },
                   "runAfter": {}
+                },
+                "Get_candidate": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "parameters": {
+                      "entityName": "ta_applications",
+                      "$filter": "ta_applicationid eq @{triggerOutputs()?['body/_ta_application_value']}",
+                      "$top": 1
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Set_current_resume": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Ask_fit": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_candidates",
+                      "recordId": "@{first(outputs('Get_candidate')?['body/value'])?['_ta_candidate_value']}",
+                      "item/ta_fitrequestedat": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Get_candidate": [
+                      "Succeeded"
+                    ]
+                  }
                 }
               },
               "else": {

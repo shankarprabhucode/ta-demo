@@ -20,6 +20,7 @@
   <EntityRelationship Name="business_unit_ta_marketfetch" />
   <EntityRelationship Name="business_unit_ta_marketfinding" />
   <EntityRelationship Name="business_unit_ta_requisition" />
+  <EntityRelationship Name="business_unit_ta_requisitionmatch" />
   <EntityRelationship Name="business_unit_ta_resume" />
   <EntityRelationship Name="business_unit_ta_scorecard" />
   <EntityRelationship Name="business_unit_ta_scorecarditem" />
@@ -70,6 +71,8 @@
   <EntityRelationship Name="lk_ta_marketfinding_modifiedby" />
   <EntityRelationship Name="lk_ta_requisition_createdby" />
   <EntityRelationship Name="lk_ta_requisition_modifiedby" />
+  <EntityRelationship Name="lk_ta_requisitionmatch_createdby" />
+  <EntityRelationship Name="lk_ta_requisitionmatch_modifiedby" />
   <EntityRelationship Name="lk_ta_resume_createdby" />
   <EntityRelationship Name="lk_ta_resume_modifiedby" />
   <EntityRelationship Name="lk_ta_scorecard_createdby" />
@@ -104,6 +107,7 @@
   <EntityRelationship Name="owner_ta_marketfetch" />
   <EntityRelationship Name="owner_ta_marketfinding" />
   <EntityRelationship Name="owner_ta_requisition" />
+  <EntityRelationship Name="owner_ta_requisitionmatch" />
   <EntityRelationship Name="owner_ta_resume" />
   <EntityRelationship Name="owner_ta_scorecard" />
   <EntityRelationship Name="owner_ta_scorecarditem" />
@@ -116,12 +120,14 @@
   <EntityRelationship Name="ta_application_inboxmessage_application" />
   <EntityRelationship Name="ta_application_interview_application" />
   <EntityRelationship Name="ta_application_kitquestion_application" />
+  <EntityRelationship Name="ta_application_requisitionmatch_sourceapplication" />
   <EntityRelationship Name="ta_application_resume_application" />
   <EntityRelationship Name="ta_application_scorecard_application" />
   <EntityRelationship Name="ta_application_task_application" />
   <EntityRelationship Name="ta_application_videointerview_application" />
   <EntityRelationship Name="ta_candidate_application_candidate" />
   <EntityRelationship Name="ta_candidate_inboxmessage_candidate" />
+  <EntityRelationship Name="ta_candidate_requisitionmatch_candidate" />
   <EntityRelationship Name="ta_criteriaversion_criterion_criteriaversion" />
   <EntityRelationship Name="ta_criteriaversion_evidenceversion_criteriaversion" />
   <EntityRelationship Name="ta_criteriaversion_interviewkit_criteriaversion" />
@@ -129,6 +135,7 @@
   <EntityRelationship Name="ta_criteriaversion_marketbrief_criteriaversion" />
   <EntityRelationship Name="ta_criteriaversion_marketfetch_criteriaversion" />
   <EntityRelationship Name="ta_criteriaversion_requisition_currentcriteriaversion" />
+  <EntityRelationship Name="ta_criteriaversion_requisitionmatch_criteriaversion" />
   <EntityRelationship Name="ta_criterion_evidenceitem_criterion" />
   <EntityRelationship Name="ta_criterion_kitquestion_criterion" />
   <EntityRelationship Name="ta_criterion_scorecarditem_criterion" />
@@ -168,6 +175,7 @@
   <EntityRelationship Name="ta_requisition_marketdatapoint_requisition" />
   <EntityRelationship Name="ta_requisition_marketfetch_requisition" />
   <EntityRelationship Name="ta_requisition_marketfinding_requisition" />
+  <EntityRelationship Name="ta_requisition_requisitionmatch_requisition" />
   <EntityRelationship Name="ta_requisition_resume_requisition" />
   <EntityRelationship Name="ta_requisition_scorecard_requisition" />
   <EntityRelationship Name="ta_requisition_scorecarditem_requisition" />
@@ -176,10 +184,12 @@
   <EntityRelationship Name="ta_requisition_videointerview_requisition" />
   <EntityRelationship Name="ta_resume_application_currentresume" />
   <EntityRelationship Name="ta_resume_evidenceversion_resume" />
+  <EntityRelationship Name="ta_resume_requisitionmatch_resume" />
   <EntityRelationship Name="ta_scorecard_scorecarditem_scorecard" />
   <EntityRelationship Name="ta_systemuser_activitylog_actor" />
   <EntityRelationship Name="ta_systemuser_application_recruiter" />
   <EntityRelationship Name="ta_systemuser_application_watchlistdecidedby" />
+  <EntityRelationship Name="ta_systemuser_candidate_watchlistdecidedby" />
   <EntityRelationship Name="ta_systemuser_criteriaversion_lockedby" />
   <EntityRelationship Name="ta_systemuser_hiringteammember_user" />
   <EntityRelationship Name="ta_systemuser_inboxsource_recruiter" />
@@ -213,6 +223,7 @@
   <EntityRelationship Name="team_ta_marketfetch" />
   <EntityRelationship Name="team_ta_marketfinding" />
   <EntityRelationship Name="team_ta_requisition" />
+  <EntityRelationship Name="team_ta_requisitionmatch" />
   <EntityRelationship Name="team_ta_resume" />
   <EntityRelationship Name="team_ta_scorecard" />
   <EntityRelationship Name="team_ta_scorecarditem" />
@@ -240,6 +251,7 @@
   <EntityRelationship Name="user_ta_marketfetch" />
   <EntityRelationship Name="user_ta_marketfinding" />
   <EntityRelationship Name="user_ta_requisition" />
+  <EntityRelationship Name="user_ta_requisitionmatch" />
   <EntityRelationship Name="user_ta_resume" />
   <EntityRelationship Name="user_ta_scorecard" />
   <EntityRelationship Name="user_ta_scorecarditem" />

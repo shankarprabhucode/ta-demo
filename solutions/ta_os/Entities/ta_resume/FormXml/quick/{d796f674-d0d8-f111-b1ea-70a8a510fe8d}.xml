@@ -7,20 +7,20 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab name="quick" id="{39DD5F12-E9A4-4FCB-9D9D-8BDCD6317220}" verticallayout="true" showlabel="false" expanded="true">
+        <tab name="quick" id="{B8A7A71B-7450-41B3-9ECB-EC641E3F9FF7}" verticallayout="true" showlabel="false" expanded="true">
           <labels>
             <label description="Quick view" languagecode="1033" />
           </labels>
           <columns>
             <column width="100%">
               <sections>
-                <section name="quick_section" id="{52F0CFAF-F716-4F84-A75B-8BE8081FE4CD}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
+                <section name="quick_section" id="{31474253-67DF-417A-9D58-CDA19CB11FF8}" showlabel="false" showbar="false" columns="1" celllabelposition="Top">
                   <labels>
                     <label description="Quick view" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{D734CE78-7415-4474-9D47-5AA2CE675518}" showlabel="true" locklevel="0">
+                      <cell id="{1CDE443C-1BE3-4317-A5CD-B16424A82D53}" showlabel="true" locklevel="0">
                         <labels>
                           <label description="Parse status" languagecode="1033" />
                         </labels>
@@ -28,11 +28,11 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{C99CC134-A3E1-431E-8B7D-532380799514}" showlabel="true" locklevel="0" rowspan="15">
+                      <cell id="{175FE889-C7B2-4F94-A5E4-1F09E1A85B17}" showlabel="true" locklevel="0" rowspan="15">
                         <labels>
                           <label description="Redacted text" languagecode="1033" />
                         </labels>
-                        <control id="ta_redactedtext" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_redactedtext" disabled="false" uniqueid="{F27EFA91-FD1A-4AAB-A9E8-FB97749F0C50}" />
+                        <control id="ta_redactedtext" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="ta_redactedtext" disabled="false" uniqueid="{E0E15CDD-F5F0-4E61-8AF2-F40D09756A94}" />
                       </cell>
                     </row>
                   </rows>

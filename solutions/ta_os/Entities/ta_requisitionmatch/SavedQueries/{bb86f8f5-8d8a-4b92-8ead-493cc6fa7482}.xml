@@ -1,0 +1,43 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{bb86f8f5-8d8a-4b92-8ead-493cc6fa7482}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ta_name" select="1" icon="1" preview="1">
+        <row name="result" id="ta_requisitionmatchid">
+          <cell name="ta_name" width="250" />
+          <cell name="ta_candidate" width="150" />
+          <cell name="ta_requisition" width="150" />
+          <cell name="ta_triagequeue" width="150" />
+          <cell name="ta_matchstatus" width="150" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" output-format="xml-platform" mapping="logical" distinct="false">
+        <entity name="ta_requisitionmatch">
+          <attribute name="ta_requisitionmatchid" />
+          <attribute name="ta_name" />
+          <attribute name="ta_candidate" />
+          <attribute name="ta_requisition" />
+          <attribute name="ta_triagequeue" />
+          <attribute name="ta_matchstatus" />
+          <order attribute="ta_name" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.5</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Requisition matches" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

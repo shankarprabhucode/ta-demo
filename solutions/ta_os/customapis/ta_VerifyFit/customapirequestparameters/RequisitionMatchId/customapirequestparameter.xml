@@ -1,0 +1,12 @@
+<customapirequestparameter uniquename="RequisitionMatchId">
+  <description default="RequisitionMatchId">
+    <label description="RequisitionMatchId" languagecode="1033" />
+  </description>
+  <displayname default="RequisitionMatchId">
+    <label description="RequisitionMatchId" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isoptional>0</isoptional>
+  <name>ta_VerifyFit.RequisitionMatchId</name>
+  <type>10</type>
+</customapirequestparameter>

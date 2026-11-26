@@ -1,0 +1,12 @@
+<customapirequestparameter uniquename="CandidateId">
+  <description default="CandidateId">
+    <label description="CandidateId" languagecode="1033" />
+  </description>
+  <displayname default="CandidateId">
+    <label description="CandidateId" languagecode="1033" />
+  </displayname>
+  <iscustomizable>1</iscustomizable>
+  <isoptional>1</isoptional>
+  <name>ta_CheckWatchlist.CandidateId</name>
+  <type>10</type>
+</customapirequestparameter>

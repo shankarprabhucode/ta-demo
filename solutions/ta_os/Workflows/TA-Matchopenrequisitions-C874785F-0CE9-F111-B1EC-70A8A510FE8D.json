@@ -1,0 +1,489 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "When_a_row_is_modified": {
+          "type": "OpenApiConnectionWebhook",
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          },
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 3,
+              "subscriptionRequest/entityname": "ta_candidate",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/filteringattributes": "ta_fitrequestedat"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "conditions": [
+            {
+              "expression": "@not(empty(triggerOutputs()?['body/ta_fitrequestedat']))"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Try": {
+          "type": "Scope",
+          "actions": {
+            "List_applications": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_applications",
+                  "$filter": "_ta_candidate_value eq @{triggerOutputs()?['body/ta_candidateid']}",
+                  "$orderby": "modifiedon desc"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Applications_with_resume": {
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('List_applications')?['body/value']",
+                "where": "@not(empty(item()?['_ta_currentresume_value']))"
+              },
+              "runAfter": {
+                "List_applications": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Applied_requisitions": {
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('List_applications')?['body/value']",
+                "select": "@item()?['_ta_requisition_value']"
+              },
+              "runAfter": {
+                "Applications_with_resume": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "If_no_resume": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@length(body('Applications_with_resume'))",
+                      0
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Say_no_resume": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_candidates",
+                      "recordId": "@{triggerOutputs()?['body/ta_candidateid']}",
+                      "item/ta_lastrun": "Check open requisitions: no parsed resume yet at @{utcNow()}",
+                      "item/ta_fitrequestedat": null
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Nothing_to_match": {
+                  "type": "Terminate",
+                  "inputs": {
+                    "runStatus": "Succeeded"
+                  },
+                  "runAfter": {
+                    "Say_no_resume": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Applied_requisitions": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_resume": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_resumes",
+                  "$filter": "ta_resumeid eq @{first(body('Applications_with_resume'))?['_ta_currentresume_value']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "If_no_resume": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "List_open_requisitions": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_requisitions",
+                  "$filter": "statecode eq 0 and _ta_currentcriteriaversion_value ne null and (ta_status eq 710000002 or ta_status eq 710000003 or ta_status eq 710000004)",
+                  "$orderby": "modifiedon desc",
+                  "$top": 20
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Get_resume": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Not_applied": {
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('List_open_requisitions')?['body/value']",
+                "where": "@not(contains(join(body('Applied_requisitions'), ','), item()?['ta_requisitionid']))"
+              },
+              "runAfter": {
+                "List_open_requisitions": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "For_each_requisition": {
+              "type": "Foreach",
+              "foreach": "@body('Not_applied')",
+              "actions": {
+                "List_must_haves": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "parameters": {
+                      "entityName": "ta_criterions",
+                      "$filter": "_ta_criteriaversion_value eq @{items('For_each_requisition')?['_ta_currentcriteriaversion_value']} and ta_includedinlock eq true and ta_criteriontype eq 710000000",
+                      "$orderby": "ta_ordinal asc"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "If_criteria": {
+                  "type": "If",
+                  "expression": {
+                    "and": [
+                      {
+                        "greater": [
+                          "@length(outputs('List_must_haves')?['body/value'])",
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Select_criteria": {
+                      "type": "Select",
+                      "inputs": {
+                        "from": "@outputs('List_must_haves')?['body/value']",
+                        "select": {
+                          "criterion_id": "@item()?['ta_criterionid']",
+                          "text": "@item()?['ta_name']",
+                          "type": "@item()?['ta_criteriontype@OData.Community.Display.V1.FormattedValue']",
+                          "definition": "@item()?['ta_definition']",
+                          "evidence_rule": "@item()?['ta_evidencerule']"
+                        }
+                      },
+                      "runAfter": {}
+                    },
+                    "Run_prompt": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "aibuilderpredict_customprompt"
+                        },
+                        "parameters": {
+                          "recordId": "2832364c-34e5-f111-b1ea-70a8a510fe8d",
+                          "item/requestv2/resume_text": "@{first(outputs('Get_resume')?['body/value'])?['ta_redactedtext']}",
+                          "item/requestv2/criteria_json": "@{string(body('Select_criteria'))}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "metadata": {
+                        "flowSystemMetadata": {
+                          "portalOperationApiDisplayNameOverride": "AI Builder",
+                          "portalOperationIconOverride": "https://content.powerapps.com/resource/makerx/static/pauto/images/designeroperations/aiBuilderNew.51dbdb6b.png",
+                          "portalOperationBrandColorOverride": "#0A76C4",
+                          "portalOperationApiTierOverride": "Standard",
+                          "portalOperationGroup": "aibuilder"
+                        }
+                      },
+                      "runAfter": {
+                        "Select_criteria": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Parse_items": {
+                      "type": "ParseJson",
+                      "inputs": {
+                        "content": "@json(outputs('Run_prompt')?['body/responsev2/predictionOutput/text'])",
+                        "schema": {
+                          "type": "object",
+                          "required": [
+                            "items"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "criterion_id",
+                                  "verdict",
+                                  "quote",
+                                  "rationale"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "criterion_id": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "verdict": {
+                                    "type": "string",
+                                    "enum": [
+                                      "met",
+                                      "partly_met",
+                                      "unclear"
+                                    ]
+                                  },
+                                  "quote": {
+                                    "type": "string",
+                                    "maxLength": 2000
+                                  },
+                                  "rationale": {
+                                    "type": "string",
+                                    "maxLength": 1000
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Run_prompt": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Create_match": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "CreateRecord"
+                        },
+                        "parameters": {
+                          "entityName": "ta_requisitionmatches",
+                          "item/ta_name": "@{take(coalesce(concat(triggerOutputs()?['body/ta_candidatecode'], ' for ', items('For_each_requisition')?['ta_requisitioncode']), ''), 200)}",
+                          "item/ta_requisition@odata.bind": "/ta_requisitions(@{items('For_each_requisition')?['ta_requisitionid']})",
+                          "item/ta_candidate@odata.bind": "/ta_candidates(@{triggerOutputs()?['body/ta_candidateid']})",
+                          "item/ta_sourceapplication@odata.bind": "/ta_applications(@{first(body('Applications_with_resume'))?['ta_applicationid']})",
+                          "item/ta_resume@odata.bind": "/ta_resumes(@{first(outputs('Get_resume')?['body/value'])?['ta_resumeid']})",
+                          "item/ta_criteriaversion@odata.bind": "/ta_criteriaversions(@{items('For_each_requisition')?['_ta_currentcriteriaversion_value']})",
+                          "item/ta_evidence": "@{string(body('Parse_items'))}",
+                          "item/ta_matchstatus": 710000000,
+                          "item/ta_promptversion": "TA Match evidence v2",
+                          "item/ta_model": "AI Builder GPT",
+                          "item/ta_correlationid": "@{coalesce(triggerOutputs()?['body/ta_correlationid'], workflow()?['run']?['name'])}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Parse_items": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Verify_fit": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "PerformUnboundAction"
+                        },
+                        "parameters": {
+                          "actionName": "ta_VerifyFit",
+                          "item/RequisitionMatchId": "@{outputs('Create_match')?['body/ta_requisitionmatchid']}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Create_match": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "List_must_haves": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "runAfter": {
+                "Not_applied": [
+                  "Succeeded"
+                ]
+              }
+            }
+          }
+        },
+        "Finish": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "UpdateRecord"
+            },
+            "parameters": {
+              "entityName": "ta_candidates",
+              "recordId": "@{triggerOutputs()?['body/ta_candidateid']}",
+              "item/ta_lastrun": "Check open requisitions: matched against @{length(body('Not_applied'))} open requisitions at @{utcNow()}",
+              "item/ta_fitrequestedat": null
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Try": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Failed_steps": {
+          "type": "Query",
+          "inputs": {
+            "from": "@result('Try')",
+            "where": "@equals(item()?['status'], 'Failed')"
+          },
+          "runAfter": {
+            "Try": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Failed_messages": {
+          "type": "Select",
+          "inputs": {
+            "from": "@body('Failed_steps')",
+            "select": "@concat(item()?['name'], ': ', coalesce(item()?['error']?['message'], ''), ' ', string(coalesce(item()?['outputs']?['body']?['error']?['message'], item()?['outputs']?['errors'], item()?['outputs']?['body']?['errors'], '')))"
+          },
+          "runAfter": {
+            "Failed_steps": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Catch": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "UpdateRecord"
+            },
+            "parameters": {
+              "entityName": "ta_candidates",
+              "recordId": "@{triggerOutputs()?['body/ta_candidateid']}",
+              "item/ta_lastrun": "Check open requisitions FAILED at @{utcNow()}: @{take(coalesce(join(body('Failed_messages'), ' | '), ''), 3500)}",
+              "item/ta_fitrequestedat": null
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Failed_messages": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

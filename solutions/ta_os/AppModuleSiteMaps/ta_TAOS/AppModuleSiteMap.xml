@@ -29,6 +29,11 @@
             <Title LCID="1033" Title="Candidates" />
           </Titles>
         </SubArea>
+        <SubArea Id="sub_open_requisition_matches" Entity="ta_requisitionmatch">
+          <Titles>
+            <Title LCID="1033" Title="Open requisition matches" />
+          </Titles>
+        </SubArea>
         <SubArea Id="sub_my_scorecards" Url="/main.aspx?appid=47c0e776-41d7-f111-b1ea-70a8a510fe8d&amp;pagetype=entitylist&amp;etn=ta_scorecard&amp;viewid=f3cb4d6d-aed8-f111-b1ea-70a8a510fe8d&amp;viewtype=1039">
           <Titles>
             <Title LCID="1033" Title="My scorecards" />

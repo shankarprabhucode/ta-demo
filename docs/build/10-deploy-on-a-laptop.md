@@ -6,7 +6,7 @@ System Administrator on the target environment. About 45 minutes the first time.
 Everything in the kit is synthetic (no real candidate data).
 
 What gets deployed: one managed solution "TA OS" - tables, the decision kernel (plug-in and four Custom APIs),
-31 flows, 11 AI Builder prompts (older versions kept beside the ones the flows use), the back-office app, the TA OS code app, and the TA OS assistant (Copilot Studio).
+32 flows, 11 AI Builder prompts (older versions kept beside the ones the flows use), the back-office app, the TA OS code app, and the TA OS assistant (Copilot Studio).
 No data comes with it.
 
 
@@ -66,7 +66,7 @@ What it prints, in order:
    associated      TA flows with the TA OS app        (so your Power Apps Premium licence covers them)
    turned on       one line per flow
    stays off       a flow that cannot run, with Microsoft's reason
-   flows           e.g. "25 on, 6 off"
+   flows           e.g. "26 on, 6 off"
    still by hand   the list for Part 5
 
 Expected "stays off":
