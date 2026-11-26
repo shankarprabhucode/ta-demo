@@ -815,9 +815,9 @@ FETCH = f"{NEW_FETCH}?['ta_marketfetchid']"
 
 def flow_market_brief(prompts: dict[str, str]) -> dict:
     # Built here from the requisition and its criterion names only; never typed by a person, never candidate data (rule 8).
+    # The grade (ta_level) stays out: it is an internal band and means nothing to a web search.
     query = {
         "role": "@triggerOutputs()?['body/ta_name']",
-        "level": "@triggerOutputs()?['body/ta_level']",
         "location": "@triggerOutputs()?['body/ta_location']",
         "must_have_skills": "@body('Select_criteria_names')",
     }
@@ -997,7 +997,6 @@ def flow_fetch_market() -> dict:
     Copilot Studio workflow (made by hand, docs/build/04-market-brief.md) asks the TA OS assistant and writes back."""
     query = {
         "role": "@triggerOutputs()?['body/ta_name']",
-        "level": "@triggerOutputs()?['body/ta_level']",
         "location": "@triggerOutputs()?['body/ta_location']",
         "must_have_skills": "@body('Select_criteria_names')",
     }

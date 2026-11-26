@@ -170,7 +170,7 @@
                       },
                       {
                         "title": "Outbound guard",
-                        "value": "@{'Role, level, location and criterion names only'}"
+                        "value": "@{'Role, location and criterion names only'}"
                       },
                       {
                         "title": "Data as of",
@@ -191,7 +191,7 @@
                   },
                   {
                     "type": "TextBlock",
-                    "text": "Advisory only. Every finding cites a figure from public web sources, checked against its source text, with a confidence label. Only the role, level, location and skill names were sent.",
+                    "text": "Advisory only. Every finding cites a figure from public web sources, checked against its source text, with a confidence label. Only the role, location and skill names were sent.",
                     "wrap": true,
                     "isSubtle": true,
                     "spacing": "Medium"

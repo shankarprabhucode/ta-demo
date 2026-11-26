@@ -247,3 +247,29 @@ function similar(a: string, b: string): boolean {
   const shared = wb.filter((w) => wa.has(w)).length;
   return shared >= Math.max(1, Math.min(wa.size, wb.length) / 2);
 }
+
+/** One line of the original JD beside the rewrite: struck, with the reason in a word, when it was left out. */
+export interface OriginalLine {
+  text: string;
+  /** Why it was left out ("Discriminatory", "Inflated", "Removed"); null when it stayed. */
+  tag: string | null;
+}
+
+const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * The original JD's lines for the review page (design P): a line is struck when a criterion drawn from it was left out
+ * of the lock, or the rewrite removed it. Matching ignores case and punctuation; a line that matches nothing stays.
+ */
+export function originalLines(text: string, leftOut: { quote: string | null; tag: string }[]): OriginalLine[] {
+  const out = leftOut.map((l) => ({ key: squash(l.quote ?? ''), tag: l.tag })).filter((l) => l.key.length >= 8);
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(#{1,3}|[-*•])\s+/, '').trim())
+    .filter(Boolean)
+    .map((line) => {
+      const key = squash(line);
+      const hit = out.find((l) => key.includes(l.key) || (key.length >= 8 && l.key.includes(key)));
+      return { text: line, tag: hit?.tag ?? null };
+    });
+}

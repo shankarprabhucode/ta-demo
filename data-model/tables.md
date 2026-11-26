@@ -12,11 +12,12 @@ Twenty-three tables, grouped by area. Column types are Dataverse designer types.
 |---|---|---|
 | Name | Text 200 | Role title |
 | Requisition code | Autonumber `REQ-{SEQNUM:4}` | |
+| ATS requisition ID | Text 50 | Optional: the requisition's number in the TA team's ATS, typed on New requisition or Edit details. A reference only; the app refuses a number already on another active requisition |
 | Status | Choice: Requisition status | Written only by `ta_Transition` |
 | Hiring manager | Lookup User | The primary hiring manager: cards and reminders go here. Others are on the hiring team (ADR 0006) |
 | Recruiter | Lookup User | The primary recruiter |
-| Level | Text 50 | Required on the form: the market brief looks up data by role title and level |
-| Location | Text 100 | Required on the form |
+| Level | Text 50 | Optional. Holds the grade band: a letter from A to F, with a sub-level number where the band has one (B2). The code app labels it Grade and checks the format; the column keeps its name. When given, the market brief looks up data by role title and this value |
+| Location | Text 100 | Required on the form; one place, or several separated by commas |
 | Posting title | Text 200 | The job title as posted (LinkedIn, the careers site); Inbox intake matches an email subject to it, or to the Name when empty (ADR 0007) |
 | Current criteria version | Lookup Criteria version | Set at lock |
 | Current JD version | Lookup JD version | Set at JD approval |
@@ -317,7 +318,7 @@ Dropped and Dropped reasons by `ta_VerifyMarket`.
 | Name | Text 200 | `REQ-0042 market fetch 2026-11-09 16:10` |
 | Requisition | Lookup Requisition | Parental |
 | Criteria version | Lookup Criteria version | Whose must-have names were searched |
-| Query | Text 1000 | Exactly what was sent: role, level, location, must-have skill names |
+| Query | Text 1000 | Exactly what was sent: role, location, must-have skill names (the grade is left out) |
 | Fetched at | Date and time | |
 | Source | Text 100 | `TA OS assistant (web search)` |
 | Research request | Multiline text 10000 | Refetch in TA OS: the message the Copilot Studio workflow sends the assistant. Empty for research asked in Teams |
@@ -363,7 +364,7 @@ fetch.
 | Market fetch | Lookup Market fetch | The web data it was built from (ADR 0008) |
 | Version | Whole number | |
 | Version status | Choice: Version status | Draft, Acknowledged, Superseded |
-| Query summary | Text 1000 | Exactly what was sent: role, level, location, skills |
+| Query summary | Text 1000 | Exactly what was sent: role, location, skills |
 | Acknowledged by | Lookup User | |
 | Acknowledged at | Date and time | |
 | Prompt version | Text 64 | |
@@ -571,22 +572,23 @@ data: no requisition data, so no parental lookup. Written only by the code app's
 | Name | Text 400 | The question as the recruiter asks it |
 | Answer type | Choice: Answer type | Text, Number, Yes or no, Date, Choice |
 | Answer choices | Multiline text 1000 | For Choice: one per ";" or line |
-| Required | Yes/No | The screen cannot be submitted without it |
+| Required | Yes/No | The recruiter is told when it has no answer; it does not block the move (ADR 0016) |
 | Ordinal | Whole number | |
 | Correlation id | Text 64 | |
 
 ### 28. Screening answer (`ta_screeninganswer`)
 
 One answer the recruiter recorded on a recruiter screen. A fact from the call, never a score: no screen sorts or ranks
-by it and no prompt reads it. Written by the code app while the interview is Scheduled; `ta_Transition` SubmitFeedback
-checks the form (`ScreeningForm.CheckAnswers`). Alternate key: Interview + Kit question.
+by it and no prompt reads it. Written by the code app from the Recruiter screen page, on the application and before any
+interview (ADR 0016); the move that follows is `ta_Transition`. Alternate key: Application + Kit question. Answers of
+screens recorded as interviews under ADR 0014 also carry their Interview.
 
 | Column | Type | Notes |
 |---|---|---|
 | Name | Text 400 | The question as it was asked |
 | Requisition | Lookup Requisition | Parental |
 | Application | Lookup Application | Required |
-| Interview | Lookup Interview | Required: the recruiter screen |
+| Interview | Lookup Interview | Optional: only on a screen recorded as an interview (ADR 0014) |
 | Kit question | Lookup Kit question | Required: the round's screening question |
 | Answer type | Choice: Answer type | As the question had it |
 | Answer | Multiline text 2000 | |

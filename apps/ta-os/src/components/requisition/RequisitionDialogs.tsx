@@ -18,7 +18,7 @@ import {
 } from '@fluentui/react-components';
 import { useState } from 'react';
 import type { JdSource, RequisitionInput } from '../../data/types';
-import { JD_FILE_TYPES, jdProblems, requisitionProblems, type JdDraft } from '../../domain/requisitions';
+import { JD_FILE_TYPES, jdProblems, requisitionProblems, toSource, type JdDraft } from '../../domain/requisitions';
 import { C } from '../ui/colors';
 import { Segmented } from '../ui/Parts';
 
@@ -34,13 +34,12 @@ type Person = { id: string; name: string };
 const SOURCES = ['Paste', 'Upload file'] as const;
 
 /** Once validated, a file draft has its file. */
-const toSource = (d: JdDraft): JdSource => (d.kind === 'text' ? d : { kind: 'file', file: d.file! });
 
 /**
  * The job description pasted or uploaded. A PDF or image is read by TA - Auto read JD file after saving; a .txt file
  * is read here into the pasted text, so the person sees it before saving.
  */
-function JdSourceField({ value, rows, onChange }: { value: JdDraft; rows: number; onChange: (d: JdDraft) => void }) {
+export function JdSourceField({ value, rows, onChange }: { value: JdDraft; rows: number; onChange: (d: JdDraft) => void }) {
   const styles = useStyles();
   const [reading, setReading] = useState<string | null>(null);
   const pick = (file: File | null) => {
@@ -87,9 +86,9 @@ function JdSourceField({ value, rows, onChange }: { value: JdDraft; rows: number
   );
 }
 
-function PersonField({ label, people, value, onChange }: { label: string; people: Person[]; value: string | null; onChange: (id: string | null) => void }) {
+export function PersonField({ label, people, value, onChange, required = true, hint }: { label: string; people: Person[]; value: string | null; onChange: (id: string | null) => void; required?: boolean; hint?: string }) {
   return (
-    <Field label={label} required>
+    <Field label={label} required={required} hint={hint}>
       <Dropdown
         aria-label={label}
         placeholder="Choose a person"
@@ -109,7 +108,7 @@ function PersonField({ label, people, value, onChange }: { label: string; people
 
 /**
  * Open a requisition (with its JD) or edit its details. The status is never edited here: it moves only through
- * ta_Transition. Role title, level and location are required because the market brief looks data up by them.
+ * ta_Transition. Role title and location are required because the market brief looks data up by them; the grade is optional.
  */
 export function RequisitionDialog({
   mode,
@@ -153,13 +152,16 @@ export function RequisitionDialog({
               <Input value={input.name} maxLength={200} onChange={(_, d) => set({ name: d.value })} />
             </Field>
             <div className={styles.row}>
-              <Field label="Level" required hint="As the market data names it, e.g. Senior.">
-                <Input value={input.level} maxLength={50} onChange={(_, d) => set({ level: d.value })} />
+              <Field label="Grade" hint="Optional. A to F, with the sub-level if the band has one, e.g. B2.">
+                <Input value={input.level} maxLength={50} onChange={(_, d) => set({ level: d.value.toUpperCase() })} />
               </Field>
               <Field label="Location" required hint="City, e.g. Toronto.">
                 <Input value={input.location} maxLength={100} onChange={(_, d) => set({ location: d.value })} />
               </Field>
             </div>
+            <Field label="ATS requisition ID" hint="Optional. The number this requisition has in the ATS.">
+              <Input value={input.atsId ?? ''} maxLength={50} onChange={(_, d) => set({ atsId: d.value })} />
+            </Field>
             <Field label="Posting title" hint="The job title as posted on LinkedIn or the careers site, if it differs. Inbox matches application emails to it.">
               <Input value={input.postingTitle ?? ''} maxLength={200} onChange={(_, d) => set({ postingTitle: d.value })} />
             </Field>

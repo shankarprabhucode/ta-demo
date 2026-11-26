@@ -1,30 +1,35 @@
-// Semantic colours. One meaning per colour; every colour carries its word. The brand blues match theme.ts's ramp.
+import { T } from '../../tokens';
+
+// Semantic colours, named by meaning and taken from the design tokens (tokens.ts). One meaning per colour; every
+// colour carries its word, so a status never rests on colour alone.
+
+const { status } = T.color;
 
 export const C = {
-  text: '#1F1F1F',
-  muted: '#5C5C5C',
-  canvas: '#F3F4F6',
-  surface: '#FFFFFF',
-  border: '#E1E1E1',
-  borderStrong: '#C7C7C7',
-  divider: '#EDEDED',
-  appBar: '#002437',
-  appBarText: '#D6E8F2',
-  /** The brand's lighter blue: the open section in the top bar. */
-  accent: '#12ABDB',
-  link: '#0070AD',
-  linkHover: '#005C8E',
-  selectedRow: '#F2F8FB',
-  info: '#F2F8FB',
-  stage: '#0070AD',
-  brandTint: '#D6E8F2',
-  met: { fill: '#E3F2EC', text: '#0B5C45', border: '#9FD4BF' },
-  partly: { fill: '#FCEFDC', text: '#8A4B06', border: '#F2C68A' },
-  unclear: { fill: '#F0F0F0', text: '#505050', border: '#9A9A9A' },
-  notMet: { fill: '#FBE7E6', text: '#9A2B23', border: '#F0A9A4' },
-  aiDraft: { fill: '#EFE9F8', text: '#4F2E8C', border: '#CDBEE8' },
-  human: { fill: '#1F1F1F', text: '#FFFFFF' },
-  onTime: { fill: '#F0F0F0', text: '#404040' },
-  infoBanner: { fill: '#F2F8FB', border: '#B8D7E8', icon: '#0070AD' },
-  tint: '#FFF8F0',
+  text: T.color.ink,
+  muted: T.color.muted,
+  canvas: T.color.ground,
+  surface: T.color.surface,
+  border: T.color.border,
+  borderStrong: T.color.inputBorder,
+  divider: T.color.divider,
+  /** A dark bar (the scorecard's decision bar); the top bar itself is white. */
+  appBar: T.color.ink,
+  appBarText: '#D8DAE0',
+  accent: T.color.accent,
+  link: T.color.accent,
+  linkHover: T.color.accentHover,
+  selectedRow: T.color.accentPanel,
+  info: T.color.accentTint,
+  stage: T.color.accent,
+  brandTint: T.color.accentTint,
+  met: { fill: status.green.bg, text: status.green.text, border: status.green.bg },
+  partly: { fill: status.amber.bg, text: status.amber.text, border: status.amber.bg },
+  unclear: { fill: status.unclear.bg, text: status.unclear.text, border: status.unclear.outline },
+  notMet: { fill: status.red.bg, text: status.red.text, border: status.red.bg },
+  aiDraft: { fill: status.info.bg, text: status.info.text, border: status.info.bg },
+  human: { fill: T.color.ink, text: '#FFFFFF' },
+  onTime: { fill: status.neutral.bg, text: status.neutral.text },
+  infoBanner: { fill: T.color.accentPanel, border: T.color.accentPanelBorder, icon: T.color.accent },
+  tint: T.color.warningPanel.bg,
 } as const;

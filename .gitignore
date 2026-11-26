@@ -30,3 +30,6 @@ provision/generated/
 dist/*
 !dist/ta-os-deploy-kit.zip
 !dist/TAOS_managed.zip
+
+# Design reference (mockups with sample data taken from screenshots); kept out of the public repo
+design/

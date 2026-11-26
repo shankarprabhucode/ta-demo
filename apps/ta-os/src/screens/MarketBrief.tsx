@@ -21,22 +21,21 @@ import {
 import {
   ArrowClockwise16Regular,
   DataBarVertical24Regular,
-  Database16Regular,
   Globe20Regular,
-  Diamond20Regular,
-  Lightbulb20Regular,
-  Money20Regular,
-  PeopleCommunity20Regular,
   ShieldLock20Regular,
 } from '@fluentui/react-icons';
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { formatDay, formatWhen as formatTime } from '../domain/format';
+import { useEffect, useState } from 'react';
+import { formatDay, formatWhen as formatTime, plural } from '../domain/format';
+import { figureLabel } from '../domain/brief';
+import { Button as ActionButton } from '../components/ui/Button';
+import { NextStepBanner } from '../components/ui/NextStepBanner';
+import { BackLink } from '../components/ui/PageHead';
 import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
-import { DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
+import { SectionCard, VersionHeader } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import type { BriefContent, BriefVersionRow, TaOsData } from '../data/types';
-import { acknowledgeBrief, canAcknowledge, findingGroups, formatValue, numberMismatch } from '../domain/market';
+import { acknowledgeBrief, canAcknowledge, formatValue } from '../domain/market';
 
 const useStyles = makeStyles({
   inputs: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap', padding: '12px 20px' },
@@ -79,14 +78,6 @@ const useStyles = makeStyles({
   reasons: { margin: 0, paddingLeft: '18px', color: C.muted, fontSize: '13px' },
 });
 
-const CATEGORY_ICON: Record<string, ReactElement> = {
-  Availability: <PeopleCommunity20Regular />,
-  Pay: <Money20Regular />,
-  'Scarce skills': <Diamond20Regular />,
-};
-
-const CONFIDENCE: Record<string, 'met' | 'partly' | 'notMet'> = { High: 'met', Medium: 'partly', Low: 'notMet' };
-
 type Message = { intent: 'success' | 'error'; text: string };
 
 export function MarketBrief({
@@ -96,14 +87,17 @@ export function MarketBrief({
   actorId,
   reloadKey,
   onChanged,
+  onBack,
 }: {
   data: TaOsData;
   requisitionId: string;
   requisitionCode: string | null;
   actorId: string | null;
   reloadKey: number;
-  /** Told after a change succeeds, so Overview's steps beside this page stay current. */
+  /** Told after a change succeeds. */
   onChanged?: () => void;
+  /** Back to the Brief, where this step is opened from. */
+  onBack?: () => void;
 }) {
   const styles = useStyles();
   const page = usePage();
@@ -124,6 +118,7 @@ export function MarketBrief({
   const [askingTeams, setAskingTeams] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const [now] = useState(() => Date.now());
 
   // Refetch is Fetch market data (ADR 0008): a Copilot Studio workflow asks the TA OS assistant to search the web and
   // saves its answer; Build market brief then checks every figure and writes the new brief version. Asking the
@@ -206,22 +201,19 @@ export function MarketBrief({
     };
   }, [data, brief]);
 
-  const groups = useMemo(() => (content ? findingGroups(content) : []), [content]);
-  const confidences = new Set(content?.findings.map((f) => f.confidence).filter(Boolean));
-  const sameConfidence = confidences.size === 1 ? [...confidences][0] : null;
-
   if (!briefs) return <Spinner className={page.root} label="Loading market brief" />;
   if (!brief) {
     return (
       <div className={page.root}>
         <div className={page.page}>
+          {onBack && <BackLink to="Brief" onClick={onBack} />}
           {message && (
             <MessageBar intent={message.intent}>
               <MessageBarBody>{message.text}</MessageBarBody>
             </MessageBar>
           )}
           <Body1>
-            No market brief yet. The TA OS assistant in Teams searches the web for this role&apos;s pay, demand and skills; TA OS checks each figure
+            No market research yet. The TA OS assistant in Teams searches the web for this role&apos;s pay, demand and skills; TA OS checks each figure
             against its source and writes a brief from them. Best once the criteria are proposed or locked, so the skills are known.
           </Body1>
           <div>{refetchButton('Fetch market data')}</div>
@@ -239,7 +231,7 @@ export function MarketBrief({
     try {
       await acknowledgeBrief(data, { briefId: brief.id, rowVersion: brief.rowVersion, comment, actorId });
       setConfirming(false);
-      setMessage({ intent: 'success', text: `Market brief v${brief.version} acknowledged.` });
+      setMessage({ intent: 'success', text: `Market research v${brief.version} acknowledged.` });
       setLoads((n) => n + 1);
     } catch (e) {
       setConfirming(false);
@@ -249,21 +241,43 @@ export function MarketBrief({
     }
   };
 
+  // A figure older than 90 days is marked: refetch before relying on it.
+  const stale = (asOf: string | null) => !!asOf && now - new Date(asOf).getTime() > 90 * 24 * 3600 * 1000;
+  const staleCount = content?.dataPoints.filter((d) => stale(d.asOf)).length ?? 0;
+  const levels = [...new Set((content?.findings ?? []).map((f) => f.confidence).filter(Boolean))];
+
   return (
     <div className={page.root}>
       <div className={page.page}>
+        {onBack && <BackLink to="Brief" onClick={onBack} />}
         {message && (
           <MessageBar intent={message.intent}>
             <MessageBarBody>{message.text}</MessageBarBody>
           </MessageBar>
         )}
+        {open && (
+          <NextStepBanner
+            label="Step 3 · read and acknowledge"
+            title="The AI researched the market for this role. It is advisory and decides nothing about candidates."
+            detail={
+              content?.fetch
+                ? `Fetched ${formatTime(content.fetch.fetchedAt)}${content.fetch.source ? ` by the ${content.fetch.source}` : ''} · ${plural(content.fetch.kept ?? content.dataPoints.length, 'figure')} kept · every figure checked against its source text.`
+                : 'Acknowledging records that you have read it, with your name.'
+            }
+          >
+            {refetchButton('Refetch')}
+            <ActionButton appearance="primary" disabled={busy} onClick={() => setConfirming(true)}>
+              Acknowledge
+            </ActionButton>
+          </NextStepBanner>
+        )}
         <VersionHeader
           icon={<DataBarVertical24Regular />}
-          title="Market brief"
-          label="Market brief version"
-          value={`Market brief v${brief.version}`}
+          title="Market research"
+          label="Market research version"
+          value={`Market research v${brief.version}`}
           selected={brief.id}
-          options={briefs.map((b) => ({ id: b.id, text: `Market brief v${b.version}`, detail: `Market brief v${b.version} (${b.status ?? 'no status'})` }))}
+          options={briefs.map((b) => ({ id: b.id, text: `Market research v${b.version}`, detail: `Market research v${b.version} (${b.status ?? 'no status'})` }))}
           onSelect={setBriefId}
           status={brief.status}
           open={open}
@@ -275,7 +289,7 @@ export function MarketBrief({
         />
         {brief.status === 'Draft' && brief.id === briefs[0]?.id && (
           <MessageBar intent="info">
-            <MessageBarBody>This brief is still a draft. Use Build market brief on Overview to propose a new version.</MessageBarBody>
+            <MessageBarBody>This research is still a draft. Refetch to build a new version.</MessageBarBody>
           </MessageBar>
         )}
         <section className={page.card} aria-label="What was sent">
@@ -284,7 +298,7 @@ export function MarketBrief({
               <ShieldLock20Regular />
             </span>
             <Body1>
-              <Text weight="semibold">Inputs:</Text> role, level, location and must-have skill names only; no candidate or employee data.{' '}
+              <Text weight="semibold">Inputs:</Text> role, location and must-have skill names only; no candidate or employee data.{' '}
               {brief.fetchId
                 ? 'Live web research by the TA OS assistant; every figure below was checked against the source text it came from.'
                 : 'Built from the synthetic market dataset, before live web research.'}{' '}
@@ -297,7 +311,7 @@ export function MarketBrief({
           {showInputs && <pre className={styles.pre}>{prettyInputs(brief.querySummary)}</pre>}
         </section>
         {content && (
-          <SectionCard title="Market data" icon={<Globe20Regular />} aside={refetchButton('Refetch')}>
+          <SectionCard title={`All figures · ${content.dataPoints.length}`} icon={<Globe20Regular />} aside={open ? <Caption1 className={styles.muted}>“In postings” is the share of job postings that mention the skill.</Caption1> : refetchButton('Refetch')}>
             {teamsPanel}
             {content.fetch ? (
               <div className={styles.fetchLine}>
@@ -327,7 +341,7 @@ export function MarketBrief({
                 <table className={styles.table} aria-label="Figures">
                   <thead>
                     <tr>
-                      {['Figure', 'Value', 'For', 'Source', 'Date'].map((h) => (
+                      {['Figure', 'Value', 'For', 'Source', 'As of'].map((h) => (
                         <th key={h} className={styles.th}>
                           {h}
                         </th>
@@ -336,8 +350,8 @@ export function MarketBrief({
                   </thead>
                   <tbody>
                     {content.dataPoints.map((d) => (
-                      <tr key={d.id} aria-label={d.metric ?? d.name}>
-                        <td className={styles.td}>{d.metric ?? d.name}</td>
+                      <tr key={d.id} aria-label={d.metric ? figureLabel(d.metric) : d.name}>
+                        <td className={styles.td}>{d.metric ? figureLabel(d.metric) : d.name}</td>
                         <td className={mergeClasses(styles.td, styles.figure)}>{formatValue(d)}</td>
                         <td className={styles.td}>{[d.skill, d.location].filter(Boolean).join(' · ') || '—'}</td>
                         <td className={styles.td}>
@@ -350,7 +364,16 @@ export function MarketBrief({
                           )}
                           {d.quote && <Caption1 className={styles.quote}>&ldquo;{d.quote}&rdquo;</Caption1>}
                         </td>
-                        <td className={mergeClasses(styles.td, styles.figure)}>{d.asOf ? formatDay(d.asOf) : '—'}</td>
+                        <td className={mergeClasses(styles.td, styles.figure)}>
+                          {d.asOf ? (
+                            <Chip kind={stale(d.asOf) ? 'partly' : 'neutral'} size="small" title={stale(d.asOf) ? 'More than 90 days old' : undefined}>
+                              {formatDay(d.asOf)}
+                              {stale(d.asOf) ? ' · old' : ''}
+                            </Chip>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -360,79 +383,27 @@ export function MarketBrief({
           </SectionCard>
         )}
         {!content ? (
-          <Spinner label="Loading findings" />
-        ) : groups.length === 0 ? (
-          <Body1 className={page.muted}>No findings in this brief.</Body1>
+          <Spinner label="Loading the figures" />
         ) : (
-          <div className={styles.groups}>
-            {groups.map((g) => (
-              <SectionCard
-                key={g.category}
-                title={g.category}
-                icon={CATEGORY_ICON[g.category] ?? <Lightbulb20Regular />}
-                aside={sameConfidence && g === groups[0] ? <Caption1 className={styles.muted}>All findings: {sameConfidence} confidence</Caption1> : undefined}
-              >
-                <ul className={styles.findings}>
-                  {g.findings.map((f) => {
-                    const mismatch = numberMismatch(f, f.source);
-                    return (
-                      <li key={f.id} className={styles.finding}>
-                        <div className={styles.head}>
-                          <Body1>{f.text}</Body1>
-                          {f.confidence && !sameConfidence && (
-                            <Chip kind={CONFIDENCE[f.confidence] ?? 'neutral'} size="small">
-                              {f.confidence} confidence
-                            </Chip>
-                          )}
-                        </div>
-                        {mismatch && (
-                          <span className={styles.flags}>
-                            <Chip kind="partly" size="small">
-                              Sentence says {mismatch.stated}; the source says {mismatch.source}
-                            </Chip>
-                          </span>
-                        )}
-                        {f.source ? (
-                          <Caption1 className={styles.source}>
-                            <Database16Regular className={styles.sourceIcon} aria-hidden />
-                            <span>
-                              {f.source.sourceUrl ? (
-                                <a className={styles.sourceLink} href={f.source.sourceUrl} target="_blank" rel="noreferrer noopener">
-                                  {f.source.sourceName ?? f.source.sourceUrl}
-                                </a>
-                              ) : (
-                                (f.source.sourceName ?? 'Market dataset')
-                              )}{' '}
-                              · {f.source.metric}: {formatValue(f.source)}
-                              {f.source.asOf ? ` · as of ${formatDay(f.source.asOf)}` : ''}
-                            </span>
-                          </Caption1>
-                        ) : (
-                          <Chip kind="partly" size="small">
-                            The cited data point was not found{f.citation ? ` (${f.citation})` : ''}; treat this finding with care
-                          </Chip>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </SectionCard>
-            ))}
-          </div>
+          <section className={page.card} aria-label="Confidence">
+            <div className={styles.inputs}>
+              <Body1>
+                <Text weight="semibold">Confidence:</Text>{' '}
+                {levels.length === 0 ? 'not stated for this research.' : levels.length === 1 ? `all findings ${String(levels[0]).toLowerCase()}.` : `findings range across ${levels.map((l) => String(l).toLowerCase()).join(', ')}.`}{' '}
+                {staleCount > 0
+                  ? `${plural(staleCount, 'figure is', 'figures are')} more than 90 days old and marked “old”; refetch before relying on ${staleCount === 1 ? 'it' : 'them'} for an offer.`
+                  : 'No figure is more than 90 days old.'}{' '}
+                Figures and sources only: what they suggest is for people to judge.
+              </Body1>
+            </div>
+          </section>
         )}
       </div>
-      {open && (
-        <DecisionBar label="Brief decision" text="Acknowledging records that you have read this brief, with your name. It stays advisory and decides nothing about candidates.">
-          <Button appearance="primary" disabled={busy} onClick={() => setConfirming(true)}>
-            Acknowledge
-          </Button>
-        </DecisionBar>
-      )}
       {confirming && (
         <Dialog open onOpenChange={(_, d) => !d.open && setConfirming(false)}>
           <DialogSurface>
             <DialogBody>
-              <DialogTitle>Acknowledge market brief v{brief.version}</DialogTitle>
+              <DialogTitle>Acknowledge market research v{brief.version}</DialogTitle>
               <DialogContent>
                 <Body1>Records that you have read this brief. It stays advisory.</Body1>
                 <Field label="Comment">

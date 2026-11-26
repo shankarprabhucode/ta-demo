@@ -8,7 +8,7 @@ Usage: python provision/02_tables.py --env-url https://<org>.crm.dynamics.com
 from __future__ import annotations
 
 from dv import PREFIX, Dataverse, entity_set, label, logical, plural, run_step
-from model import KEYS, TABLES, Col, relationship_name
+from model import KEYS, RETIRED_KEYS, TABLES, Col, relationship_name
 
 
 def required_level(col: Col) -> str:
@@ -204,15 +204,40 @@ def ensure_relationships(dv: Dataverse) -> None:
             if col.kind not in ("lookup", "user"):
                 continue
             attr = logical(col.display)
-            if dv.exists(f"EntityDefinitions(LogicalName='{table}')/Attributes(LogicalName='{attr}')?$select=MetadataId"):
+            path = f"EntityDefinitions(LogicalName='{table}')/Attributes(LogicalName='{attr}')"
+            existing = dv.get(path + "?$select=MetadataId,RequiredLevel")
+            if existing:
+                if col.kind == "lookup":
+                    ensure_lookup_required(dv, display, col, path, existing)
                 continue
             dv.call("POST", "RelationshipDefinitions", relationship_metadata(display, col))
             kind = "parental" if col.parental else "referential, restrict delete" if col.restrict else "referential"
             print(f"  lookup        {display}.{col.display} -> {'User' if col.kind == 'user' else col.arg} ({kind})")
 
 
+def ensure_lookup_required(dv: Dataverse, display: str, col: Col, path: str, existing: dict) -> None:
+    """A lookup made optional (or required) after it was created, such as Screening answer's Interview (ADR 0016)."""
+    want = required_level(col)
+    if (existing.get("RequiredLevel") or {}).get("Value") == want:
+        return
+    cast = "Microsoft.Dynamics.CRM.LookupAttributeMetadata"
+    full = {k: v for k, v in dv.get(f"{path}/{cast}").items() if not k.startswith("@odata.")}
+    full["@odata.type"] = cast
+    full["RequiredLevel"] = {**full["RequiredLevel"], "Value": want}
+    dv.call("PUT", path, full, headers={"MSCRM.MergeLabels": "true"})
+    print(f"  required      {display}.{col.display} -> {want}")
+
+
 def ensure_keys(dv: Dataverse) -> None:
-    """Alternate keys. Dataverse builds the index in the background; a key shows Active once it is ready."""
+    """Alternate keys. Dataverse builds the index in the background; a key shows Active once it is ready. A key an
+    earlier version created and a later ADR replaced is removed first."""
+    for display, names in RETIRED_KEYS.items():
+        table = logical(display)
+        for key_display in names:
+            path = f"EntityDefinitions(LogicalName='{table}')/Keys(LogicalName='{logical(key_display)}')"
+            if dv.exists(path + "?$select=MetadataId"):
+                dv.call("DELETE", path)
+                print(f"  key removed   {display}: {key_display}")
     for display, keys in KEYS.items():
         table = logical(display)
         for key_display, columns in keys:

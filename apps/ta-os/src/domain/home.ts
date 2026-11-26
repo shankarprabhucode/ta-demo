@@ -298,7 +298,7 @@ export function aiActionStates(home: HomeData): AiActionState[] {
         ? { action: 'Build market brief', available: false, context: `Not available · brief v${brief.version} is waiting to be acknowledged.` }
         : brief
           ? { action: 'Build market brief', available: true, context: `Refresh · v${brief.version} ${(brief.status ?? '').toLowerCase()}${date(brief.decidedAt)}.` }
-          : { action: 'Build market brief', available: true, context: 'Sends role, level, location and criterion names only.' },
+          : { action: 'Build market brief', available: true, context: 'Sends role, location and criterion names only.' },
     !locked
       ? { action: 'Run matching', available: false, context: notLocked }
       : applications.length === 0

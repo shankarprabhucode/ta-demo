@@ -1,4 +1,4 @@
-import type { InterviewLevel, InterviewRow, ScreeningAnswerRow, ScreeningQuestionInput, ScreeningQuestionRow } from '../data/types';
+import type { InterviewDataSource, InterviewLevel, InterviewRow, ScreeningAnswerRow, ScreeningQuestionInput, ScreeningQuestionRow } from '../data/types';
 
 /**
  * The recruiter screening form (ADR 0014). The recruiter asks the round's questions on the call and records each
@@ -10,11 +10,12 @@ export const MAX_ANSWER_LENGTH = 2000;
 
 /** The TA team's starting list, offered on the Screening questions page while it is empty. */
 export const SUGGESTED_SCREENING_QUESTIONS: ScreeningQuestionInput[] = [
-  { text: 'Notice period, in days', answerType: 'Number', choices: null, required: true },
-  { text: 'Current location (city)', answerType: 'Text', choices: null, required: true },
+  { text: 'Notice period, in days', answerType: 'Number', choices: null, required: false },
+  { text: 'Current location (city)', answerType: 'Text', choices: null, required: false },
   { text: 'Willing to relocate to the role location?', answerType: 'Yes or no', choices: null, required: true },
-  { text: 'Current pay (CTC, lakhs a year)', answerType: 'Number', choices: null, required: false },
-  { text: 'Expected pay (CTC, lakhs a year)', answerType: 'Number', choices: null, required: false },
+  // Pay is typed as the candidate states it, with its currency: roles are in more than one country.
+  { text: 'Current pay a year, with the currency (e.g. CAD 95,000)', answerType: 'Text', choices: null, required: false },
+  { text: 'Expected pay a year, with the currency (e.g. CAD 105,000)', answerType: 'Text', choices: null, required: false },
   { text: 'Earliest start date', answerType: 'Date', choices: null, required: false },
   { text: 'Has the right to work in the role location?', answerType: 'Yes or no', choices: null, required: true },
   { text: 'Reason for looking for a change', answerType: 'Text', choices: null, required: false },
@@ -109,3 +110,26 @@ export function answerHint(q: ScreeningQuestionInput): string {
   const type = q.answerType === 'Choice' && parseChoices(q.choices).length ? `One of ${parseChoices(q.choices).join(', ')}` : q.answerType;
   return [type, q.required ? 'required' : 'optional'].join(' · ');
 }
+
+/** The round that holds a requisition's screening questions. */
+export const SCREEN_ROUND = { name: 'Recruiter screen', lengthMinutes: 30, focus: 'Notice period, pay, location and interest in the role', roundType: 'Recruiter screen' as const };
+
+/** The requisition's Recruiter screen round, added as its first round when it has none yet. Returns its id. */
+export async function ensureScreenLevel(data: Pick<InterviewDataSource, 'listLevels' | 'addLevel' | 'reorderLevels'>, requisitionId: string): Promise<string> {
+  const before = [...(await data.listLevels(requisitionId))].sort((a, b) => a.ordinal - b.ordinal);
+  const have = before.find(isScreen);
+  if (have) return have.id;
+  await data.addLevel(requisitionId, SCREEN_ROUND);
+  const added = (await data.listLevels(requisitionId)).find((l) => isScreen(l) && !before.some((b) => b.id === l.id));
+  if (!added) throw new Error('The Recruiter screen round could not be added.');
+  await data.reorderLevels([added.id, ...before.map((l) => l.id)]);
+  return added.id;
+}
+
+/** The answers recorded on an application at the Recruiter screen step (no interview, ADR 0016), by question id. */
+export function applicationAnswers(answers: ScreeningAnswerRow[], applicationId: string): Record<string, string> {
+  return Object.fromEntries(answers.filter((a) => a.applicationId === applicationId && a.interviewId === null).map((a) => [a.questionId, a.answer]));
+}
+
+/** A question's key across the standard list and the round's copy of it: its text, ignoring case. */
+export const questionKey = (q: Pick<ScreeningQuestionInput, 'text'>) => q.text.trim().toLowerCase();

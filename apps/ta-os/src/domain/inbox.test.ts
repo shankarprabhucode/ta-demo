@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxMessage, InboxRules, InboxSource, InboxSourceInput } from '../data/types';
-import { DEFAULT_RULES, canAssign, cleanRules, folderPaths, parseRules, rulesProblems, rulesSummary, splitMessages, sourceProblems, type GraphFolder } from './inbox';
+import { DEFAULT_RULES, canAssign, cleanRules, folderPaths, parseRules, rulesProblems, rulesSummary, splitMessages, sourceProblems, toAssign, type GraphFolder } from './inbox';
 
 const message = (over: Partial<InboxMessage>): InboxMessage => ({
   id: 'm',
@@ -180,5 +180,13 @@ describe('rulesSummary', () => {
   it('says what happens to every email when there are no rules', () => {
     expect(rulesSummary(DEFAULT_RULES, labels)).toBe('Every email → find the job title in the subject');
     expect(rulesSummary(rules({ otherwise: { then: 'requisition', requisitionId: 'r1' } }), labels)).toBe('Every email → REQ-1007 Java developer');
+  });
+});
+
+describe('applications to assign', () => {
+  it('counts a resume with no single requisition, or a failed import, and never an email without a resume', () => {
+    const m = (id: string, status: InboxMessage['status'], attachmentName: string | null) => ({ id, status, attachmentName, receivedAt: null }) as InboxMessage;
+    const waiting = toAssign([m('a', 'Unmatched', 'cv.pdf'), m('b', 'No resume', null), m('c', 'Failed', 'cv.pdf'), m('d', 'Unmatched', null), m('e', 'Imported', 'cv.pdf'), m('f', 'Dismissed', 'cv.pdf')]);
+    expect(waiting.map((x) => x.id)).toEqual(['a', 'c']);
   });
 });

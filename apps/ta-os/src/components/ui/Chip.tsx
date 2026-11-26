@@ -1,9 +1,13 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { ReactNode } from 'react';
+import { T } from '../../tokens';
 import { C } from './colors';
+
+const { status } = T.color;
 
 export type ChipKind =
   | 'stage'
+  | 'info'
   | 'met'
   | 'partly'
   | 'unclear'
@@ -24,35 +28,37 @@ const useStyles = makeStyles({
   chip: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '4px',
-    height: '24px',
-    padding: '0 10px',
-    borderRadius: '12px',
-    fontSize: '12px',
-    fontWeight: tokens.fontWeightSemibold,
-    lineHeight: '1',
+    gap: '6px',
+    minHeight: '24px',
+    padding: '3px 10px',
+    borderRadius: T.radius.chip,
+    fontSize: T.type.label,
+    fontWeight: 600,
+    lineHeight: '16px',
     whiteSpace: 'nowrap',
     boxSizing: 'border-box',
     border: '1px solid transparent',
     flexShrink: 0,
   },
-  small: { height: '20px', padding: '0 8px', fontSize: '11px' },
-  stage: { backgroundColor: C.stage, color: '#FFFFFF' },
-  met: { backgroundColor: C.met.fill, color: C.met.text, border: `1px solid ${C.met.border}` },
-  partly: { backgroundColor: C.partly.fill, color: C.partly.text, border: `1px solid ${C.partly.border}` },
-  unclear: { backgroundColor: C.unclear.fill, color: C.unclear.text, border: `1px dashed ${C.unclear.border}` },
-  notMet: { backgroundColor: C.notMet.fill, color: C.notMet.text, border: `1px solid ${C.notMet.border}` },
-  aiDraft: { backgroundColor: C.aiDraft.fill, color: C.aiDraft.text, border: `1px solid ${C.aiDraft.border}` },
+  small: { minHeight: '20px', padding: '1px 8px', fontSize: '11px' },
+  stage: { backgroundColor: status.info.bg, color: status.info.text },
+  info: { backgroundColor: status.info.bg, color: status.info.text },
+  met: { backgroundColor: status.green.bg, color: status.green.text },
+  partly: { backgroundColor: status.amber.bg, color: status.amber.text },
+  // White with an outline, so Unclear differs from Met and Partly by more than hue.
+  unclear: { backgroundColor: status.unclear.bg, color: status.unclear.text, border: `1px solid ${status.unclear.outline}` },
+  notMet: { backgroundColor: status.red.bg, color: status.red.text },
+  aiDraft: { backgroundColor: status.info.bg, color: status.info.text },
   human: { backgroundColor: C.human.fill, color: C.human.text },
-  onTime: { backgroundColor: C.onTime.fill, color: C.onTime.text },
-  dueSoon: { backgroundColor: C.partly.fill, color: C.partly.text },
-  overdue: { backgroundColor: C.notMet.fill, color: C.notMet.text },
+  onTime: { backgroundColor: status.neutral.bg, color: status.neutral.text },
+  dueSoon: { backgroundColor: status.amber.bg, color: status.amber.text },
+  overdue: { backgroundColor: status.red.bg, color: status.red.text },
   mustHave: { backgroundColor: 'transparent', color: C.text, border: `1px solid ${C.text}` },
-  niceToHave: { backgroundColor: 'transparent', color: C.muted, border: '1px solid #B8B8B8', fontWeight: tokens.fontWeightMedium },
-  neutral: { backgroundColor: '#FFFFFF', color: '#404040', border: `1px solid ${C.borderStrong}` },
-  compliance: { backgroundColor: C.notMet.fill, color: C.notMet.text },
-  scope: { backgroundColor: C.aiDraft.fill, color: C.aiDraft.text },
-  clarity: { backgroundColor: C.brandTint, color: C.linkHover },
+  niceToHave: { backgroundColor: 'transparent', color: C.muted, border: `1px solid ${status.unclear.outline}`, fontWeight: tokens.fontWeightMedium },
+  neutral: { backgroundColor: status.neutral.bg, color: status.neutral.text },
+  compliance: { backgroundColor: status.red.bg, color: status.red.text },
+  scope: { backgroundColor: status.info.bg, color: status.info.text },
+  clarity: { backgroundColor: status.neutral.bg, color: status.neutral.text },
 });
 
 /** The one chip: its kind sets the colour, its text always says the meaning (never colour alone). */

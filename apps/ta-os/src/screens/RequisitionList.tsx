@@ -1,61 +1,73 @@
-import { Body1, Button, Caption1, Input, MessageBar, MessageBarBody, Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
-import { Add20Regular, Search20Regular } from '@fluentui/react-icons';
+import { Input, MessageBar, MessageBarBody, Select, Spinner, makeStyles } from '@fluentui/react-components';
 import { useEffect, useMemo, useState } from 'react';
-import { FilterBar } from '../components/dashboard/FilterBar';
 import { usePage } from '../components/page/styles';
-import { Chip, QueueChip } from '../components/ui/Chip';
-import { C } from '../components/ui/colors';
-import { Segmented } from '../components/ui/Parts';
+import { Button } from '../components/ui/Button';
+import { Chip } from '../components/ui/Chip';
+import { PageHead } from '../components/ui/PageHead';
+import { Pills } from '../components/ui/Pills';
 import type { HomeData, TaOsData } from '../data/types';
-import { NO_FILTER, applyFilter, filterOptions, type DashboardFilter } from '../domain/dashboard';
+import { briefChip, briefRows, filterBriefRows, type BriefListFilter } from '../domain/brief';
 import { formatDay } from '../domain/format';
-import { queueCounts } from '../domain/home';
-import { filterRows, listRows, type ListFilter } from '../domain/requisitions';
-import { stageOf } from '../domain/stages';
+import { T } from '../tokens';
 
 const useStyles = makeStyles({
-  headRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
-  h1: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0 },
-  bar: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL, flexWrap: 'wrap' },
-  search: { minWidth: '280px' },
+  bar: { display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between' },
+  filters: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
+  search: { width: '220px', minHeight: T.size.control },
+  select: { minWidth: '140px' },
   scroll: { overflowX: 'auto' },
-  table: { width: '100%', borderCollapse: 'collapse', fontSize: '14px' },
-  th: {
-    textAlign: 'left',
-    padding: '10px 12px',
-    fontSize: '12px',
-    fontWeight: tokens.fontWeightSemibold,
-    textTransform: 'uppercase',
-    letterSpacing: '0.03em',
-    color: C.muted,
-    borderBottom: `1px solid ${C.border}`,
-    whiteSpace: 'nowrap',
-  },
-  td: { padding: '12px', borderBottom: `1px solid ${C.divider}`, verticalAlign: 'top' },
-  cell: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' },
-  chips: { display: 'flex', flexWrap: 'wrap', gap: '4px' },
+  table: { width: '100%', minWidth: '1040px', borderCollapse: 'collapse' },
+  th: { textAlign: 'left', padding: '14px 12px', fontSize: T.type.label, fontWeight: 400, color: T.color.muted },
+  td: { padding: '14px 12px', borderTop: `1px solid ${T.color.divider}`, verticalAlign: 'middle' },
+  first: { paddingLeft: T.space.cardPadding },
+  last: { paddingRight: T.space.cardPadding, textAlign: 'right', whiteSpace: 'nowrap' },
   open: {
     background: 'none',
     border: 'none',
     padding: 0,
     font: 'inherit',
-    color: C.link,
-    fontWeight: tokens.fontWeightSemibold,
+    fontSize: '15px',
+    fontWeight: 400,
+    color: T.color.ink,
     cursor: 'pointer',
     textAlign: 'left',
-    ':hover': { textDecoration: 'underline' },
+    ':hover': { color: T.color.accent, textDecoration: 'underline' },
+    ':focus-visible': { outline: `2px solid ${T.color.accent}`, outlineOffset: '2px', borderRadius: '2px' },
   },
-  muted: { color: C.muted },
+  meta: { fontSize: T.type.meta, color: T.color.muted, marginTop: '2px' },
+  small: { fontSize: T.type.meta },
+  muted: { color: T.color.muted },
+  next: { fontWeight: 400 },
+  owner: { marginTop: '6px' },
+  foot: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: `12px ${T.space.cardPadding}`, borderTop: `1px solid ${T.color.divider}` },
 });
 
-/** Every requisition, with the filters that used to sit on the dashboard. */
-export function RequisitionList({ data, reloadKey, onOpen, onNew }: { data: TaOsData; reloadKey: number; onOpen: (id: string) => void; onNew: () => void }) {
+const PAGE = 10;
+
+/**
+ * Every requisition (design F): where its brief stands, its candidates as the pipeline's counts, and the one next
+ * step with who has it. Newest first; nothing is ranked.
+ */
+export function RequisitionList({
+  data,
+  reloadKey,
+  actorId,
+  onOpen,
+  onNew,
+}: {
+  data: TaOsData;
+  reloadKey: number;
+  actorId: string | null;
+  onOpen: (id: string) => void;
+  onNew: () => void;
+}) {
   const styles = useStyles();
   const page = usePage();
   const [homes, setHomes] = useState<HomeData[] | null>(null);
-  const [show, setShow] = useState<ListFilter>('Open');
-  const [filter, setFilter] = useState<DashboardFilter>(NO_FILTER);
+  const [show, setShow] = useState<BriefListFilter>('Open');
   const [search, setSearch] = useState('');
+  const [mineOnly, setMineOnly] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => new Date());
 
@@ -70,112 +82,104 @@ export function RequisitionList({ data, reloadKey, onOpen, onNew }: { data: TaOs
     };
   }, [data, reloadKey]);
 
-  const options = useMemo(() => (homes ? filterOptions(homes) : null), [homes]);
-  const byId = useMemo(() => new Map((homes ?? []).map((h) => [h.requisition.id, h])), [homes]);
-  const shown = useMemo(() => (homes ? filterRows(listRows(applyFilter(homes, filter, null, now)), show, search) : []), [homes, filter, show, search, now]);
+  const rows = useMemo(() => (homes ? briefRows(homes, actorId, now) : []), [homes, actorId, now]);
+  const count = (f: BriefListFilter) => filterBriefRows(rows, f, '', false).length;
+  const matching = filterBriefRows(rows, show, search, mineOnly);
+  const shown = matching.slice(0, limit);
 
   return (
     <div className={page.root}>
       <div className={page.page}>
-        <div className={styles.headRow}>
-          <h1 className={styles.h1}>Requisitions</h1>
-          <Button appearance="primary" icon={<Add20Regular />} onClick={onNew}>
+        <PageHead title="Requisitions" sub={homes ? `${count('Open')} open · ${count('Waiting on me')} ${count('Waiting on me') === 1 ? 'is' : 'are'} waiting on you` : undefined}>
+          <Button appearance="primary" onClick={onNew}>
             New requisition
           </Button>
-        </div>
+        </PageHead>
         {error && (
           <MessageBar intent="error">
             <MessageBarBody>{error}</MessageBarBody>
           </MessageBar>
         )}
         <div className={styles.bar}>
-          <Segmented label="Show" options={['Open', 'All', 'Closed'] as const} value={show} onChange={setShow} />
-          <Input
-            className={styles.search}
-            contentBefore={<Search20Regular aria-hidden />}
-            placeholder="Search code or role"
-            aria-label="Search requisitions"
-            value={search}
-            onChange={(_, d) => setSearch(d.value)}
+          <Pills
+            label="Show"
+            value={show}
+            onChange={(v) => (setShow(v), setLimit(PAGE))}
+            options={[
+              { value: 'Open', label: 'Open', count: count('Open') },
+              { value: 'Waiting on me', label: 'Waiting on me', count: count('Waiting on me'), attention: true },
+              { value: 'Closed', label: 'Closed' },
+            ]}
           />
+          <div className={styles.filters}>
+            <Input className={styles.search} placeholder="Search code or role" aria-label="Search requisitions" value={search} onChange={(_, d) => (setSearch(d.value), setLimit(PAGE))} />
+            <Select className={styles.select} aria-label="Owner" value={mineOnly ? 'mine' : 'any'} onChange={(_, d) => setMineOnly(d.value === 'mine')}>
+              <option value="any">Anyone's</option>
+              <option value="mine">Mine</option>
+            </Select>
+          </div>
         </div>
-        {options && <FilterBar filter={filter} options={options} onChange={setFilter} />}
         {!homes && !error ? (
           <Spinner label="Loading requisitions" />
         ) : homes && homes.length === 0 ? (
-          <Body1>No requisitions yet. Ask the TA OS agent in Teams for a new requisition, or add one in the back office.</Body1>
-        ) : shown.length === 0 ? (
-          <Body1 className={styles.muted}>No requisitions match.</Body1>
+          <p className={styles.muted}>No requisitions yet. Choose New requisition and paste the job description as you have it.</p>
+        ) : matching.length === 0 ? (
+          <p className={styles.muted}>No requisitions match.</p>
         ) : (
           <section className={page.card}>
             <div className={styles.scroll}>
               <table className={styles.table} aria-label="Requisitions">
                 <thead>
                   <tr>
-                    {['Requisition', 'Stage', 'People', 'Candidates', 'Waiting on people', 'Opened'].map((h) => (
-                      <th key={h} className={styles.th}>
-                        {h}
-                      </th>
-                    ))}
+                    <th className={`${styles.th} ${styles.first}`}>Requisition</th>
+                    <th className={styles.th}>Brief</th>
+                    <th className={styles.th}>Candidates</th>
+                    <th className={styles.th}>Next step</th>
+                    <th className={`${styles.th} ${styles.last}`}>Opened</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((r) => {
-                    const h = byId.get(r.id);
-                    return (
-                      <tr key={r.id}>
-                        <td className={styles.td}>
-                          <div className={styles.cell}>
-                            <button type="button" className={styles.open} onClick={() => onOpen(r.id)}>
-                              {r.code} {r.name}
-                            </button>
-                            {r.levelLocation && <Caption1 className={styles.muted}>{r.levelLocation}</Caption1>}
-                          </div>
-                        </td>
-                        <td className={styles.td}>
-                          <Chip kind={r.status === 'Closed' ? 'neutral' : 'stage'} size="small">
-                            {stageOf(r.status)}
-                          </Chip>
-                        </td>
-                        <td className={styles.td}>
-                          <div className={styles.cell}>
-                            <Caption1>Hiring manager {r.hiringManager ?? 'not set'}</Caption1>
-                            <Caption1 className={styles.muted}>Recruiter {r.recruiter ?? 'not set'}</Caption1>
-                          </div>
-                        </td>
-                        <td className={styles.td}>
-                          <div className={styles.chips}>
-                            {h &&
-                              queueCounts(h.applications)
-                                .filter((q) => q.count > 0)
-                                .map((q) => <QueueChip key={q.queue} queue={q.queue} count={q.count} size="small" />)}
-                            {r.applications === 0 && <Caption1 className={styles.muted}>None yet</Caption1>}
-                          </div>
-                        </td>
-                        <td className={styles.td}>
-                          {r.waiting.length === 0 ? (
-                            <Caption1 className={styles.muted}>Nothing</Caption1>
-                          ) : (
-                            <div className={styles.cell}>
-                              <Text>{r.waiting[0]!.text}</Text>
-                              <Caption1 className={styles.muted}>
-                                {r.waiting[0]!.person}
-                                {r.waiting.length > 1 ? ` · ${r.waiting.length - 1} more` : ''}
-                              </Caption1>
+                  {shown.map((r) => (
+                    <tr key={r.id} aria-label={r.code}>
+                      <td className={`${styles.td} ${styles.first}`}>
+                        <button type="button" className={styles.open} onClick={() => onOpen(r.id)} aria-label={`${r.code} ${r.name}`}>
+                          {r.name}
+                        </button>
+                        <div className={styles.meta}>{r.meta}</div>
+                      </td>
+                      <td className={styles.td}>
+                        <Chip kind={briefChip(r.brief)}>{r.brief}</Chip>
+                      </td>
+                      <td className={`${styles.td} ${styles.small}`}>{r.candidates ?? <span className={styles.muted}>None yet</span>}</td>
+                      <td className={styles.td}>
+                        {r.next ? (
+                          <>
+                            <div className={styles.next}>{r.next.title}</div>
+                            <div className={styles.owner}>
+                              <Chip kind={r.next.mine ? 'partly' : 'neutral'} size="small">
+                                {r.next.owner}
+                              </Chip>
                             </div>
-                          )}
-                        </td>
-                        <td className={styles.td}>
-                          <Caption1>{r.openedAt ? formatDay(r.openedAt) : '—'}</Caption1>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          </>
+                        ) : (
+                          <span className={styles.muted}>Nothing waiting</span>
+                        )}
+                      </td>
+                      <td className={`${styles.td} ${styles.last} ${styles.small} ${styles.muted}`}>{r.openedAt ? formatDay(r.openedAt) : ''}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
+            <div className={styles.foot}>
+              <span className={`${styles.small} ${styles.muted}`}>
+                Showing {shown.length} of {matching.length}
+              </span>
+              {matching.length > shown.length && <Button onClick={() => setLimit((n) => n + PAGE)}>Show more</Button>}
+            </div>
           </section>
         )}
+        <div className={`${styles.small} ${styles.muted}`}>Brief = job description, criteria and market research. A requisition takes candidates once all three are approved.</div>
       </div>
     </div>
   );

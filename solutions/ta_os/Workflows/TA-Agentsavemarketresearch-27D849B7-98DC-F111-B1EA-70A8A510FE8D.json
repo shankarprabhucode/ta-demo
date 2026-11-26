@@ -162,7 +162,6 @@
                   "type": "Compose",
                   "inputs": {
                     "role": "@first(outputs('Find_requisition')?['body/value'])?['ta_name']",
-                    "level": "@first(outputs('Find_requisition')?['body/value'])?['ta_level']",
                     "location": "@first(outputs('Find_requisition')?['body/value'])?['ta_location']",
                     "must_have_skills": "@body('Select_skills')"
                   },

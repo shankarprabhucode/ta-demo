@@ -61,6 +61,14 @@ export function splitMessages(messages: InboxMessage[]): MessageGroups {
   return groups;
 }
 
+/**
+ * Applications to assign: a resume arrived but matched no single open requisition (or its import failed), so a person
+ * has to choose. An email with no resume is probably not an application and is not counted as a task.
+ */
+export function toAssign(messages: InboxMessage[]): InboxMessage[] {
+  return messages.filter((m) => (m.status === 'Unmatched' || m.status === 'Failed') && !!m.attachmentName);
+}
+
 /** Assigning starts TA - Inbox import, which needs the attached resume. A dismissed email can still be assigned. */
 export function canAssign(m: InboxMessage): boolean {
   return (m.status === 'Unmatched' || m.status === 'Failed' || m.status === 'Dismissed') && !!m.attachmentName;

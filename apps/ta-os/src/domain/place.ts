@@ -12,6 +12,8 @@ export interface Place {
   page: string | null;
   /** The section the requisition was opened from, for the back link. */
   section?: string | null;
+  /** The Settings page that was open. */
+  settings?: string | null;
   applicationId: string | null;
   scorecardId?: string | null;
 }
@@ -29,7 +31,7 @@ export function readPlace(storage: Storage | undefined, key: string): Place | nu
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<Place>;
     const text = (v: unknown) => (typeof v === 'string' ? v : null);
-    return { reqId: text(p.reqId), page: text(p.page), section: text(p.section), applicationId: text(p.applicationId), scorecardId: text(p.scorecardId) };
+    return { reqId: text(p.reqId), page: text(p.page), section: text(p.section), settings: text(p.settings), applicationId: text(p.applicationId), scorecardId: text(p.scorecardId) };
   } catch {
     return null;
   }

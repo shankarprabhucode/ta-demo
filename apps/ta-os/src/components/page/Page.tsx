@@ -10,6 +10,7 @@ import {
 } from '@fluentui/react-components';
 import { useContext, type ReactElement, type ReactNode } from 'react';
 import { Chip } from '../ui/Chip';
+import { NextStepBanner } from '../ui/NextStepBanner';
 import { OneCard, usePage } from './styles';
 import { C } from '../ui/colors';
 
@@ -57,12 +58,6 @@ const useStyles = makeStyles({
   aside: { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
   header: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL, flexWrap: 'wrap', padding: '16px 20px' },
   headerFlat: { padding: 0 },
-  callout: { display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', padding: '14px 16px', borderRadius: '8px', backgroundColor: '#FDF3E3', color: '#5C3A06' },
-  calloutInfo: { backgroundColor: '#EEF5FA', color: '#12384F' },
-  calloutText: { flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' },
-  calloutTitle: { fontSize: '14px', lineHeight: '20px', fontWeight: tokens.fontWeightSemibold },
-  calloutBody: { fontSize: '13px', lineHeight: '19px' },
-  calloutAction: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' },
   iconBadge: {
     flexShrink: 0,
     width: '40px',
@@ -190,17 +185,12 @@ export function VersionHeader({
   );
 }
 
-/** One soft banner at the top of a step: what stands in the way in a sentence, and the one action that moves it on. */
+/** One banner at the top of a step: what stands in the way in a sentence, and the one action that moves it on. */
 export function Callout({ tone = 'warning', title, children, action }: { tone?: 'warning' | 'info'; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
-  const styles = useStyles();
   return (
-    <div role="status" className={mergeClasses(styles.callout, tone === 'info' && styles.calloutInfo)}>
-      <div className={styles.calloutText}>
-        <span className={styles.calloutTitle}>{title}</span>
-        {children && <span className={styles.calloutBody}>{children}</span>}
-      </div>
-      {action && <div className={styles.calloutAction}>{action}</div>}
-    </div>
+    <NextStepBanner tone={tone} title={title} detail={children}>
+      {action}
+    </NextStepBanner>
   );
 }
 

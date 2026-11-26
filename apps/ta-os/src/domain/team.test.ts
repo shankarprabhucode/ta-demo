@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { HomeData } from '../data/types';
 import { addBlocker, hasRole, onTeam, roleNames, teamIds, teamLines } from './team';
 import { decisions, rolesOn, splitWork } from './work';
-import { NO_FILTER, applyFilter, filterOptions } from './dashboard';
 
 const now = new Date('2026-11-08T12:00:00Z');
 
@@ -67,15 +66,5 @@ describe('hiring team', () => {
     expect(splitWork(all, 'hm2').actNow.map((d) => d.type)).toEqual(['LockCriteria']);
     expect(splitWork(all, 'rec2').actNow.map((d) => d.type)).toEqual(['MoveScreened']);
     expect(splitWork(all, 'co').actNow).toEqual([]);
-  });
-
-  it('matches the team in Mine and the people filters, and offers team members as filter options', () => {
-    const other = home({ requisition: { ...home().requisition, id: 'r2', code: 'REQ-2000', hiringManagerId: 'x', recruiterId: 'y' }, team: [] });
-    const homes = [home(), other];
-    const codes = (f: Partial<typeof NO_FILTER>, actor: string | null = null) => applyFilter(homes, { ...NO_FILTER, ...f }, actor, now).map((h) => h.requisition.code);
-    expect(codes({ mine: true }, 'co')).toEqual(['REQ-1000']);
-    expect(codes({ recruiterId: 'rec2' })).toEqual(['REQ-1000']);
-    expect(codes({ hiringManagerId: 'hm2' })).toEqual(['REQ-1000']);
-    expect(filterOptions(homes).recruiters.map((p) => p.id)).toEqual(['rec', 'rec2', 'y']);
   });
 });

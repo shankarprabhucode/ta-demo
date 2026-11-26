@@ -1,7 +1,6 @@
 import {
   Body1,
   Button,
-  Caption1,
   Checkbox,
   Dialog,
   DialogActions,
@@ -17,11 +16,12 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import { Delete16Regular, Edit16Regular } from '@fluentui/react-icons';
+import { ArrowDown16Regular, ArrowUp16Regular, Delete16Regular, Edit16Regular } from '@fluentui/react-icons';
 import { useState } from 'react';
 import type { AnswerType, ScreeningQuestionInput, ScreeningQuestionRow } from '../../data/types';
 import { ANSWER_TYPES } from '../../data/types';
-import { answerHint, parseChoices } from '../../domain/screeningForm';
+import { parseChoices } from '../../domain/screeningForm';
+import { Chip } from '../ui/Chip';
 import { C } from '../ui/colors';
 
 const useStyles = makeStyles({
@@ -31,30 +31,38 @@ const useStyles = makeStyles({
     gridTemplateColumns: '28px 1fr auto',
     gap: tokens.spacingHorizontalM,
     alignItems: 'center',
-    padding: '8px 0',
+    padding: '12px 0',
     borderTop: `1px solid ${C.divider}`,
     ':first-child': { borderTop: 'none' },
   },
   n: { fontWeight: tokens.fontWeightSemibold, color: C.muted, textAlign: 'center' },
-  text: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
+  text: { display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 },
   tools: { display: 'inline-flex', gap: '2px' },
+  chips: { display: 'inline-flex', gap: '6px', flexWrap: 'wrap' },
   muted: { color: C.muted },
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
 });
 
-/** A numbered list of screening questions, each with Edit and Remove. */
+const TYPE_LABEL: Record<AnswerType, string> = { 'Yes or no': 'Yes / No', Text: 'Short answer', Number: 'Number', Date: 'Date', Choice: 'Choice' };
+
+/**
+ * The screening questions in the order they are asked, each with Edit and Remove. With `onMove`, Move up and Move down
+ * put a question earlier or later: the keyboard's way of dragging a row.
+ */
 export function QuestionList({
   label,
   questions,
   busy,
   onEdit,
   onRemove,
+  onMove,
 }: {
   label: string;
   questions: ScreeningQuestionRow[];
   busy: boolean;
   onEdit: (q: ScreeningQuestionRow) => void;
   onRemove: (q: ScreeningQuestionRow) => void;
+  onMove?: (q: ScreeningQuestionRow, step: -1 | 1) => void;
 }) {
   const styles = useStyles();
   return (
@@ -64,9 +72,22 @@ export function QuestionList({
           <span className={styles.n}>{i + 1}</span>
           <div className={styles.text}>
             <Text>{q.text}</Text>
-            <Caption1 className={styles.muted}>{answerHint(q)}</Caption1>
+            <span className={styles.chips}>
+              <Chip kind="neutral" size="small">
+                {q.answerType === 'Choice' && parseChoices(q.choices).length ? `One of ${parseChoices(q.choices).join(', ')}` : TYPE_LABEL[q.answerType]}
+              </Chip>
+              <Chip kind={q.required ? 'info' : 'neutral'} size="small">
+                {q.required ? 'Required' : 'Optional'}
+              </Chip>
+            </span>
           </div>
           <span className={styles.tools}>
+            {onMove && (
+              <>
+                <Button size="small" appearance="subtle" icon={<ArrowUp16Regular />} aria-label={`Move up: ${q.text}`} disabled={busy || i === 0} onClick={() => onMove(q, -1)} />
+                <Button size="small" appearance="subtle" icon={<ArrowDown16Regular />} aria-label={`Move down: ${q.text}`} disabled={busy || i === questions.length - 1} onClick={() => onMove(q, 1)} />
+              </>
+            )}
             <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${q.text}`} disabled={busy} onClick={() => onEdit(q)} />
             <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Remove ${q.text}`} disabled={busy} onClick={() => onRemove(q)} />
           </span>
@@ -120,7 +141,7 @@ export function QuestionDialog({
                 <Textarea value={choices} maxLength={1000} onChange={(_, d) => setChoices(d.value)} />
               </Field>
             )}
-            <Checkbox label="Required: the screen cannot be submitted without it" checked={required} onChange={(_, d) => setRequired(d.checked === true)} />
+            <Checkbox label="Required: the recruiter is told when it has no answer" checked={required} onChange={(_, d) => setRequired(d.checked === true)} />
             {error && <Body1 role="alert">{error}</Body1>}
           </DialogContent>
           <DialogActions>

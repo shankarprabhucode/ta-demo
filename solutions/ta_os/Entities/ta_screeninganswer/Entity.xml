@@ -824,7 +824,7 @@
           <Type>lookup</Type>
           <Name>ta_interview</Name>
           <LogicalName>ta_interview</LogicalName>
-          <RequiredLevel>required</RequiredLevel>
+          <RequiredLevel>none</RequiredLevel>
           <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
           <ValidForUpdateApi>1</ValidForUpdateApi>
           <ValidForReadApi>1</ValidForReadApi>
@@ -1080,16 +1080,16 @@
       </attributes>
       <EntityKeys>
         <EntityKey>
-          <Name>ta_interviewquestion</Name>
-          <LogicalName>ta_interviewquestion</LogicalName>
-          <IntroducedVersion>1.0.6</IntroducedVersion>
+          <Name>ta_applicationquestion</Name>
+          <LogicalName>ta_applicationquestion</LogicalName>
+          <IntroducedVersion>1.0.12</IntroducedVersion>
           <IsCustomizable>0</IsCustomizable>
           <EntityKeyAttributes>
-            <AttributeName>ta_interview</AttributeName>
+            <AttributeName>ta_application</AttributeName>
             <AttributeName>ta_kitquestion</AttributeName>
           </EntityKeyAttributes>
           <displaynames>
-            <displayname description="Interview question" languagecode="1033" />
+            <displayname description="Application question" languagecode="1033" />
           </displaynames>
         </EntityKey>
       </EntityKeys>

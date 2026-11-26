@@ -429,7 +429,6 @@ def market_query_steps() -> list[tuple[str, dict]]:
     must = v("Criterion type", "Must have")
     query = {
         "role": f"@{FOUND}?['ta_name']",
-        "level": f"@{FOUND}?['ta_level']",
         "location": f"@{FOUND}?['ta_location']",
         "must_have_skills": "@body('Select_skills')",
     }

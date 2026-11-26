@@ -1,16 +1,13 @@
-import { Body1, Button, Caption1, MessageBar, MessageBarBody, Spinner, makeStyles, tokens } from '@fluentui/react-components';
-import { Sparkle20Regular } from '@fluentui/react-icons';
-import { useContext, useEffect, useState } from 'react';
+import { Button, MessageBar, MessageBarBody, makeStyles } from '@fluentui/react-components';
+import { useEffect, useState } from 'react';
 import type { AiAction, HomeData, RunState, TaOsData } from '../../data/types';
 import { aiActionStates, chainedTo, runFinished, startAction, stopAction } from '../../domain/home';
 import { RunningNote } from './RunningNote';
-import { Callout, SectionCard } from './Page';
-import { OneCard } from './styles';
+import { Callout } from './Page';
 import { C } from '../ui/colors';
 
 const useStyles = makeStyles({
-  row: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
-  muted: { color: C.muted },
+  why: { display: 'block', color: C.muted },
 });
 
 const POLL_MS = 10_000;
@@ -40,7 +37,6 @@ export function StartAiStep({
   tone?: 'warning' | 'info';
 }) {
   const styles = useStyles();
-  const one = useContext(OneCard);
   const [home, setHome] = useState<HomeData | null>(null);
   const [run, setRun] = useState<{ started: RunState; at: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -124,8 +120,7 @@ export function StartAiStep({
       }
     })();
 
-  if (one) {
-    return (
+  return (
       <>
         <Callout
           tone={tone}
@@ -139,6 +134,7 @@ export function StartAiStep({
           }
         >
           {text}
+          {home && !run && state && !state.available && <span className={styles.why}> {state.context.replace(/^Not available · /, 'Not yet: ')}</span>}
         </Callout>
         {error && (
           <MessageBar intent="error">
@@ -148,35 +144,4 @@ export function StartAiStep({
         {run && <RunningNote action={run.started.requestedAction ?? action} startedAt={run.at} busy={busy} onStop={stop} />}
       </>
     );
-  }
-
-  return (
-    <SectionCard title={title} icon={<Sparkle20Regular />}>
-      <Body1>{text}</Body1>
-      {error && (
-        <MessageBar intent="error">
-          <MessageBarBody>{error}</MessageBarBody>
-        </MessageBar>
-      )}
-      {!home ? (
-        <Spinner size="small" label="Checking what can run" />
-      ) : run ? (
-        <RunningNote
-          action={run.started.requestedAction ?? action}
-          startedAt={run.at}
-          busy={busy}
-          onStop={stop}
-        />
-      ) : state?.available ? (
-        <div className={styles.row}>
-          <Button appearance="primary" icon={<Sparkle20Regular />} disabled={busy} onClick={() => void start()}>
-            {action}
-          </Button>
-          <Caption1 className={styles.muted}>{state.context} The AI drafts it; a person reviews it before it is used.</Caption1>
-        </div>
-      ) : (
-        <Caption1 className={styles.muted}>{state ? state.context.replace(/^Not available · /, 'Not yet: ') : ''}</Caption1>
-      )}
-    </SectionCard>
-  );
 }

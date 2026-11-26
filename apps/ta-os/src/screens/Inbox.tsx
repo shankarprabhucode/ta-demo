@@ -19,7 +19,7 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import { Add16Regular, ArrowClockwise16Regular, ArrowUp16Regular, Delete16Regular } from '@fluentui/react-icons';
+import { Add16Regular, ArrowUp16Regular, Delete16Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePage } from '../components/page/styles';
 import { Chip, type ChipKind } from '../components/ui/Chip';
@@ -39,11 +39,16 @@ import {
   type RuleOutcome,
   type TaOsData,
 } from '../data/types';
-import { formatDay } from '../domain/format';
-import { DEFAULT_RULES, MAX_RULES, canAssign, fieldLabel, rulesProblems, rulesSummary, sourceProblems, splitMessages } from '../domain/inbox';
+import { Button as AppButton } from '../components/ui/Button';
+import { Card, CardRow } from '../components/ui/Card';
+import { PageHead } from '../components/ui/PageHead';
+import { formatDay, plural, readableTimes } from '../domain/format';
+import { DEFAULT_RULES, MAX_RULES, canAssign, fieldLabel, rulesProblems, rulesSummary, sourceProblems, splitMessages, toAssign } from '../domain/inbox';
 
 const useStyles = makeStyles({
-  h1: { fontSize: '26px', lineHeight: '32px', fontWeight: tokens.fontWeightBold, margin: 0 },
+  subject: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' },
+  strong: { fontWeight: tokens.fontWeightSemibold },
+  meta: { fontSize: '13px', color: C.muted, marginTop: '2px' },
   bar: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
   spacer: { flex: 1 },
   scroll: { overflowX: 'auto' },
@@ -89,9 +94,9 @@ const STATUS_CHIP: Record<InboxStatus, ChipKind> = {
 type View = 'attention' | 'broughtIn' | 'dismissed' | 'folders';
 
 /**
- * Inbox intake (ADR 0007): applications that arrive by email in the folders recruiters choose. TA - Inbox intake reads
- * every watched folder every 5 minutes; an email it can match becomes a candidate, application and resume on its own,
- * and the rest wait here for a person to assign or dismiss.
+ * The Inbox (design E): applications that arrived by email in the watched folders. Only the ones that need a person
+ * wait under Needs you, split in two: a resume that matched no single open requisition (assign it), and mail with no
+ * resume, which is probably not an application (dismiss it, one by one or all at once).
  */
 export function Inbox({
   data,
@@ -99,34 +104,33 @@ export function Inbox({
   reloadKey,
   requisitions,
   onOpenApplication,
+  onAddCandidate,
 }: {
   data: TaOsData;
   actorId: string | null;
   reloadKey: number;
   requisitions: Requisition[];
   onOpenApplication: (requisitionId: string, applicationId: string) => void;
+  /** Opens the Add candidate page: a resume added by hand. */
+  onAddCandidate: () => void;
 }) {
   const styles = useStyles();
   const page = usePage();
   const [view, setView] = useState<View>('attention');
   const [messages, setMessages] = useState<InboxMessage[] | null>(null);
   const [sources, setSources] = useState<InboxSource[] | null>(null);
-  const [people, setPeople] = useState<Record<string, string>>({});
   const [loads, setLoads] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<InboxSource | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([data.listInboxMessages(), data.listInboxSources(), data.listPeople()])
-      .then(([m, s, p]) => {
+    Promise.all([data.listInboxMessages(), data.listInboxSources()])
+      .then(([m, s]) => {
         if (cancelled) return;
         setMessages(m);
         setSources(s);
-        setPeople(Object.fromEntries(p.map((x) => [x.id, x.name])));
       })
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
     return () => {
@@ -156,30 +160,33 @@ export function Inbox({
     return s ? `${s.folder} · ${s.mailbox}` : '';
   };
   const split = messages ? splitMessages(messages) : null;
+  const assignable = split ? toAssign(split.attention) : [];
+  const noResume = split ? split.attention.filter((m) => !assignable.includes(m)) : [];
+  const watching = (sources ?? []).filter((s) => s.active);
   const assign = (id: string, reqId: string) =>
     void act(() => data.assignInboxMessage(id, reqId), `Assigned to ${reqLabel[reqId] ?? 'the requisition'}. The candidate appears there within a minute.`);
+  const dismiss = (m: InboxMessage) => void act(() => data.dismissInboxMessage(m.id), 'Dismissed. Nothing was added; it is kept under Dismissed.');
+  const dismissAll = () =>
+    void act(async () => {
+      for (const m of noResume) await data.dismissInboxMessage(m.id);
+    }, `${plural(noResume.length, 'email')} dismissed. Nothing was added; they are kept under Dismissed.`);
+  const same = (m: InboxMessage, i: number) => assignable.slice(0, i).some((x) => x.sender === m.sender && x.attachmentName === m.attachmentName && x.subject === m.subject);
 
   return (
     <div className={page.root}>
       <div className={page.page}>
-        <div className={styles.bar}>
-          <div>
-            <h1 className={styles.h1}>Inbox</h1>
-            <Body1 className={styles.muted}>
-              Applications that arrive by email in the folders you watch. Each email with a resume that matches one open requisition becomes a candidate on it
-              within about 5 minutes; the rest wait here for you.
-            </Body1>
-          </div>
-          <span className={styles.spacer} />
-          <Button appearance="subtle" icon={<ArrowClockwise16Regular />} onClick={() => setLoads((n) => n + 1)}>
-            Refresh
-          </Button>
-        </div>
+        <PageHead
+          title="Inbox"
+          sub="An email with a resume that matches one open requisition becomes a candidate within about 5 minutes. Only the ones that need a person wait here."
+        >
+          <AppButton onClick={() => setLoads((n) => n + 1)}>Refresh</AppButton>
+          <AppButton onClick={onAddCandidate}>Add candidate by hand</AppButton>
+        </PageHead>
         <TabList selectedValue={view} onTabSelect={(_, d) => setView(d.value as View)} aria-label="Inbox pages">
-          <Tab value="attention">Needs you{split ? ` (${split.attention.length})` : ''}</Tab>
-          <Tab value="broughtIn">Brought in{split ? ` (${split.broughtIn.length})` : ''}</Tab>
-          <Tab value="dismissed">Dismissed{split ? ` (${split.dismissed.length})` : ''}</Tab>
-          <Tab value="folders">Watched folders{sources ? ` (${sources.length})` : ''}</Tab>
+          <Tab value="attention">Needs you{split ? ` · ${split.attention.length}` : ''}</Tab>
+          <Tab value="broughtIn">Brought in{split ? ` · ${split.broughtIn.length}` : ''}</Tab>
+          <Tab value="dismissed">Dismissed{split ? ` · ${split.dismissed.length}` : ''}</Tab>
+          <Tab value="folders">Watched folders{sources ? ` · ${sources.length}` : ''}</Tab>
         </TabList>
         {notice && (
           <MessageBar intent="success">
@@ -194,29 +201,86 @@ export function Inbox({
         {!messages && !error && <Spinner label="Loading the inbox" />}
 
         {split && view === 'attention' && (
-          <section className={page.card}>
-            <div className={page.section}>
-              <Body1 className={styles.muted}>Emails that match no requisition, arrive without a resume or failed to import. Assign each to a requisition, or dismiss it.</Body1>
-              {split.attention.length === 0 ? (
-                <Body1 className={styles.muted}>Nothing waiting.</Body1>
-              ) : (
-                <MessageTable
-                  rows={split.attention}
-                  sourceLabel={sourceLabel}
-                  reqLabel={reqLabel}
-                  actions={(m) => (
-                    <AttentionActions
-                      message={m}
-                      requisitions={open}
-                      busy={busy}
-                      onAssign={(reqId) => assign(m.id, reqId)}
-                      onDismiss={() => void act(() => data.dismissInboxMessage(m.id), 'Dismissed. Nothing was added; it is kept under Dismissed.')}
-                    />
-                  )}
-                />
+          <>
+            <Card title={`Applications to assign · ${assignable.length}`} aside="A resume arrived, but the subject matches no single open requisition.">
+              {assignable.length === 0 && (
+                <CardRow>
+                  <span className={styles.muted}>Nothing to assign.</span>
+                </CardRow>
               )}
-            </div>
-          </section>
+              {assignable.map((m, i) => (
+                <CardRow
+                  key={m.id}
+                  actions={
+                    <div className={styles.actions} role="group" aria-label={`Assign ${m.subject || 'the email'}`}>
+                      <AttentionActions message={m} requisitions={open} busy={busy} onAssign={(reqId) => assign(m.id, reqId)} onDismiss={() => dismiss(m)} />
+                    </div>
+                  }
+                >
+                  <div className={styles.subject}>
+                    <span className={styles.strong}>{m.subject || '(no subject)'}</span>
+                    <Chip kind="neutral" size="small">
+                      {m.attachmentName}
+                    </Chip>
+                    {m.status === 'Failed' && (
+                      <Chip kind="notMet" size="small">
+                        Import failed
+                      </Chip>
+                    )}
+                    {same(m, i) && (
+                      <Chip kind="partly" size="small">
+                        Same sender and file as above
+                      </Chip>
+                    )}
+                  </div>
+                  <div className={styles.meta}>{[m.sender, m.receivedAt ? `received ${formatDay(m.receivedAt)}` : null, m.status === 'Failed' ? m.detail : null].filter(Boolean).join(' · ')}</div>
+                </CardRow>
+              ))}
+            </Card>
+            <Card title={`No resume attached · ${noResume.length}`} aside="Probably not applications. They do not count as tasks.">
+              {noResume.length === 0 ? (
+                <CardRow>
+                  <span className={styles.muted}>Nothing here.</span>
+                </CardRow>
+              ) : (
+                <CardRow
+                  actions={
+                    <AppButton compact disabled={busy} onClick={dismissAll}>
+                      Dismiss all {noResume.length}
+                    </AppButton>
+                  }
+                >
+                  <span className={styles.muted}>Service notices, digests and replies with no file. To bring one in as a candidate, add the resume by hand.</span>
+                </CardRow>
+              )}
+              {noResume.map((m) => (
+                <CardRow
+                  key={m.id}
+                  actions={
+                    <div className={styles.actions} role="group" aria-label={m.subject || 'Email'}>
+                      <button type="button" className={page.link} onClick={onAddCandidate}>
+                        Add resume
+                      </button>
+                      <button type="button" className={page.link} disabled={busy} onClick={() => dismiss(m)} aria-label={`Dismiss ${m.subject || 'the email'}`}>
+                        Dismiss
+                      </button>
+                    </div>
+                  }
+                >
+                  <div>{m.subject || '(no subject)'}</div>
+                  <div className={styles.meta}>{[m.sender, m.receivedAt ? formatDay(m.receivedAt) : null].filter(Boolean).join(' · ')}</div>
+                </CardRow>
+              ))}
+            </Card>
+            {sources && (
+              <div className={styles.meta}>
+                {watching.length === 0 ? 'No folder is being watched. ' : `Watching ${plural(watching.length, 'folder')}: ${watching.map((s) => `${s.folder} · ${s.mailbox}`).join('; ')}. `}
+                <button type="button" className={page.link} onClick={() => setView('folders')}>
+                  Watched folders
+                </button>
+              </div>
+            )}
+          </>
         )}
 
         {split && view === 'broughtIn' && (
@@ -261,15 +325,95 @@ export function Inbox({
           </section>
         )}
 
-        {sources && view === 'folders' && (
-          <section className={page.card}>
+        {view === 'folders' && <WatchedFolders data={data} actorId={actorId} reloadKey={reloadKey + loads} requisitions={requisitions} onChanged={() => setLoads((n) => n + 1)} />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The mail folders TA - Inbox intake reads (ADR 0007): add one, edit its rules, pause it or stop watching it. Shown on
+ * the Inbox and under Settings, Connections.
+ */
+export function WatchedFolders({
+  data,
+  actorId,
+  reloadKey,
+  requisitions,
+  onChanged,
+}: {
+  data: TaOsData;
+  actorId: string | null;
+  reloadKey: number;
+  requisitions: Requisition[];
+  onChanged?: () => void;
+}) {
+  const styles = useStyles();
+  const page = usePage();
+  const [sources, setSources] = useState<InboxSource[] | null>(null);
+  const [people, setPeople] = useState<Record<string, string>>({});
+  const [loads, setLoads] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<InboxSource | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([data.listInboxSources(), data.listPeople()])
+      .then(([s, p]) => {
+        if (cancelled) return;
+        setSources(s);
+        setPeople(Object.fromEntries(p.map((x) => [x.id, x.name])));
+      })
+      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [data, reloadKey, loads]);
+
+  const act = async (work: () => Promise<void>, done: string) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await work();
+      setNotice(done);
+      setLoads((n) => n + 1);
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = requisitions.filter((r) => r.status !== 'Closed');
+  const reqLabel = useMemo(() => Object.fromEntries(requisitions.map((r) => [r.id, `${r.code} ${r.name}`])), [requisitions]);
+
+  return (
+    <>
+      {notice && (
+        <MessageBar intent="success">
+          <MessageBarBody>{notice}</MessageBarBody>
+        </MessageBar>
+      )}
+      {error && (
+        <MessageBar intent="error">
+          <MessageBarBody>{error}</MessageBarBody>
+        </MessageBar>
+      )}
+      {!sources && !error && <Spinner size="tiny" label="Loading the watched folders" />}
+      {sources && (
+          <section className={page.card} aria-label="Watched mail folders">
             <div className={page.section}>
               <div className={styles.bar}>
-                <h2 className={page.h2}>Watched folders</h2>
+                <h2 className={page.h2}>Watched mail folders</h2>
+                <Chip kind={sources.some((s) => s.active) ? 'met' : 'neutral'} size="small">
+                  {plural(sources.length, 'folder')}
+                </Chip>
                 <span className={styles.spacer} />
-                <Button appearance="primary" icon={<Add16Regular />} onClick={() => setAdding(true)}>
-                  Watch a folder
-                </Button>
+                <AppButton onClick={() => setAdding(true)}>Add a folder</AppButton>
               </div>
               <Body1 className={styles.muted}>
                 Any folder in your mailbox or a shared one: a folder your LinkedIn job posts deliver to, a careers mailbox, a referrals folder. Pause a folder
@@ -296,13 +440,13 @@ export function Inbox({
                       {sources.map((s) => (
                         <tr key={s.id} aria-label={`${s.folder} in ${s.mailbox}`}>
                           <td className={styles.td}>
-                            {s.folder} {!s.active && <Chip kind="neutral" size="small">Paused</Chip>}
+                            {s.folder} {s.active ? <Chip kind="met" size="small">Watching</Chip> : <Chip kind="neutral" size="small">Not watching</Chip>}
                           </td>
                           <td className={styles.td}>{s.mailbox}</td>
                           <td className={styles.td}>{rulesSummary(s.rules, reqLabel)}</td>
                           <td className={styles.td}>{s.recruiterId ? (people[s.recruiterId] ?? '') : ''}</td>
                           <td className={styles.td}>
-                            <Caption1 className={styles.muted}>{s.lastRun ?? 'Not read yet'}</Caption1>
+                            <Caption1 className={styles.muted}>{s.lastRun ? readableTimes(s.lastRun) : 'Not read yet'}</Caption1>
                           </td>
                           <td className={styles.td}>
                             <div className={styles.actions}>
@@ -313,9 +457,9 @@ export function Inbox({
                                 size="small"
                                 appearance="subtle"
                                 disabled={busy}
-                                onClick={() => void act(() => data.setInboxSourceActive(s.id, !s.active), s.active ? `${s.folder} paused.` : `${s.folder} is read again.`)}
+                                onClick={() => void act(() => data.setInboxSourceActive(s.id, !s.active), s.active ? `${s.folder} is no longer read. Its settings are kept.` : `${s.folder} is read again.`)}
                               >
-                                {s.active ? 'Pause' : 'Resume'}
+                                {s.active ? 'Stop watching' : 'Watch again'}
                               </Button>
                               <Button
                                 size="small"
@@ -323,7 +467,7 @@ export function Inbox({
                                 disabled={busy}
                                 onClick={() => void act(() => data.removeInboxSource(s.id), `${s.folder} is no longer watched. Emails already brought in stay.`)}
                               >
-                                Remove
+                                Remove folder
                               </Button>
                             </div>
                           </td>
@@ -336,7 +480,6 @@ export function Inbox({
             </div>
           </section>
         )}
-      </div>
       {adding && sources && (
         <AddSourceDialog
           data={data}
@@ -366,7 +509,7 @@ export function Inbox({
           }
         />
       )}
-    </div>
+    </>
   );
 }
 

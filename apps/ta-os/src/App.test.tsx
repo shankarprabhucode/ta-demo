@@ -18,303 +18,403 @@ function renderApp() {
   );
 }
 
-async function openQueues() {
-  renderApp();
-  fireEvent.click(await screen.findByRole('tab', { name: 'Screening' }));
-  return screen.findByRole('region', { name: 'Screening matrix' });
+/** An action in the requisition header's More menu: Edit details, Hiring team, Refresh, Delete requisition. */
+async function more(action: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions for this requisition' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: action }));
 }
 
+
 describe('App shell', () => {
-  it('shows the requisition with its stage, people and the five tabs, and who is viewing', async () => {
+  it('shows the requisition with its stage, people and the three tabs, and who is viewing', async () => {
     renderApp();
-    expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0001 Platform Engineer (synthetic)' })).toBeTruthy();
-    expect(await screen.findByText(/Hiring manager: HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Platform Engineer (synthetic)' })).toBeTruthy();
+    // The code, grade, location and people in one line; the stage as a chip with its word.
+    expect(await screen.findByText(/^REQ-0001 · Grade C1 · Toronto · Hiring manager HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
+    expect(screen.getAllByText('Interviewing').length).toBeGreaterThan(0);
     const tabs = within(screen.getByRole('tablist', { name: 'Requisition pages' }));
-    for (const name of ['Overview', 'Screening', 'Candidates', 'Interviews', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
-    expect(tabs.getAllByRole('tab')).toHaveLength(5);
-    // Ratings is a tab of each candidate, not of the requisition.
-    expect(tabs.queryByRole('tab', { name: 'Ratings' })).toBeNull();
-    expect(tabs.queryByRole('tab', { name: 'My scorecards' })).toBeNull();
+    expect(await tabs.findByRole('tab', { name: 'Candidates · 6' })).toBeTruthy();
+    expect(tabs.getAllByRole('tab')).toHaveLength(3);
+    for (const name of ['Brief', 'Activity']) expect(tabs.getByRole('tab', { name })).toBeTruthy();
     expect(await screen.findByText('HR Manager 1 (synthetic)', { selector: 'span' })).toBeTruthy();
     expect(screen.queryByText(/\bSoon\b/)).toBeNull();
   });
 });
 
-describe('Requisition overview', () => {
-  it('shows the stage, what blocks the outcome, who acts next and the governance table', async () => {
+describe('Requisition brief', () => {
+  it('shows the four steps, the step that waits for a person, and the three cards with what was approved', async () => {
     renderApp();
-    const stage = await screen.findByRole('list', { name: 'Requisition stage' });
-    expect(within(stage).getAllByRole('listitem').map((l) => l.textContent?.split(' · ')[0])).toEqual(['Draft', 'Criteria', 'Screening', 'Interviewing', 'Decision', 'Closed']);
-    // One list of next actions: each decision once, with who has it; blocked ones last, saying what they wait on.
-    const next = screen.getByRole('list', { name: 'Next actions' });
-    const rows = within(next).getAllByRole('listitem');
-    expect(within(rows.find((r) => r.textContent?.includes('Acknowledge market brief v1'))!).getByText(/^Recruiter 1 \(synthetic\) · recruiter/)).toBeTruthy();
-    expect(within(next).getByText('Move 3 screened candidates to Interview or Hold')).toBeTruthy();
-    const last = rows.at(-1)!;
-    expect(within(last).getByText('Blocked')).toBeTruthy();
-    expect(last.textContent).toMatch(/still pending from/);
-    expect(screen.queryByRole('status', { name: 'Status' })).toBeNull();
-    const flow = screen.getByRole('list', { name: 'Hiring workflow' });
-    expect(within(within(flow).getByRole('listitem', { name: 'Criteria' })).getByText(/^v1 locked by HR Manager 1/)).toBeTruthy();
-    expect(within(within(flow).getByRole('listitem', { name: 'Market brief' })).getByText(/^Needs your review/)).toBeTruthy();
+    const strip = await screen.findByRole('list', { name: 'Brief steps' });
+    expect(within(strip).getAllByRole('listitem').map((l) => l.getAttribute('aria-label')?.split(':')[0])).toEqual(['Job description', 'Criteria', 'Market research', 'Open for candidates']);
+    expect(within(strip).getByRole('button', { name: '6 in the pipeline' })).toBeTruthy();
+    // The market research waits on a person: said once, with its one action.
+    const next = await screen.findByRole('status');
+    expect(within(next).getByText(/^Step 3 · waiting for a person$/i)).toBeTruthy();
+    expect(within(next).getByRole('button', { name: 'Review research' })).toBeTruthy();
+    const criteria = await screen.findByRole('region', { name: 'Criteria' });
+    expect(await within(criteria).findByRole('list', { name: 'Must have' })).toBeTruthy();
+    // What the AI flagged is shown as left out before the lock, with the reason in a word.
+    expect(within(within(criteria).getByRole('list', { name: 'Left out' })).getByText('Discriminatory')).toBeTruthy();
+    const market = screen.getByRole('region', { name: 'Market research' });
+    expect(await within(market).findByText('Median pay')).toBeTruthy();
+    expect(within(market).getByText(/Share of postings that mention the skill/)).toBeTruthy();
     expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
     expect(screen.queryByText(/\d{4}-\d{2}-\d{2}T/)).toBeNull();
   });
 
-  it('walks the workflow in order, JD first, each step with one next thing to do, and runs an AI step', async () => {
+  it('opens a review step from its card and comes back, and runs an AI step from the brief', async () => {
     renderApp();
-    const flow = await screen.findByRole('list', { name: 'Hiring workflow' });
-    expect(within(flow).getAllByRole('listitem').map((r) => r.getAttribute('aria-label'))).toEqual(['Job description', 'Criteria', 'Market brief', 'Screening']);
-    // A plain list: a step opens by its title; the brief waiting on a person says so and opens beside the list.
-    expect(within(flow).queryByRole('button', { name: 'Extract criteria' })).toBeNull();
-    expect(within(flow).getByRole('listitem', { name: 'Market brief' }).getAttribute('aria-current')).toBe('step');
-    fireEvent.click(within(flow).getByRole('button', { name: 'Run matching' }));
-    expect(await screen.findByText(/Run matching is running/)).toBeTruthy();
+    const market = await screen.findByRole('region', { name: 'Market research' });
+    fireEvent.click(await within(market).findByRole('button', { name: 'Read and acknowledge' }));
+    expect(await screen.findByRole('button', { name: 'Acknowledge' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Brief', selected: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '← Brief' }));
+    const again = await screen.findByRole('region', { name: 'Market research' });
+    fireEvent.click(await within(again).findByRole('button', { name: 'Refetch' }));
+    expect(await screen.findByText(/Fetch market data is running/)).toBeTruthy();
   });
 
-  it('writes activity as sentences and filters it, on the Activity tab', async () => {
+  it('keeps the screening questions for this role on the brief', async () => {
+    renderApp();
+    const section = await screen.findByRole('region', { name: 'Screening questions for this role' });
+    expect(await within(section).findByText(/No role-specific questions yet/)).toBeTruthy();
+    fireEvent.click(within(section).getByRole('button', { name: 'Add question' }));
+    fireEvent.change(within(section).getByRole('textbox', { name: 'New question' }), { target: { value: 'Have you run an on-call rota?' } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Save question' }));
+    expect(((await within(section).findByRole('textbox', { name: 'Question 1' })) as HTMLInputElement).value).toBe('Have you run an on-call rota?');
+    fireEvent.click(within(section).getByRole('button', { name: 'Remove question 1' }));
+    expect(await within(section).findByText(/No role-specific questions yet/)).toBeTruthy();
+  });
+
+});
+
+describe('Requisition activity', () => {
+  it('groups the log by day, marks people and automation in words, and filters it', async () => {
     renderApp();
     fireEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
-    const activity = await screen.findByRole('list', { name: 'Activity' });
+    const activity = await screen.findByRole('region', { name: 'Activity' });
     expect(within(activity).getByText('HR Manager 1 (synthetic) locked criteria v1')).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Stage changes' }));
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Activity' })).queryByText(/locked criteria/)).toBeNull());
+    // Initials for a person, "Auto" for an automated step: each also said in words.
+    expect(within(activity).getAllByRole('img', { name: 'By HR Manager 1 (synthetic)' }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Moves' }));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Activity' })).queryByText(/locked criteria/)).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Decisions' }));
+    expect(await within(screen.getByRole('region', { name: 'Activity' })).findByText(/locked criteria v1/)).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: 'Group repeats' }) as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByText(/LockCriteria|StartScreening/)).toBeNull();
+    expect(screen.queryByText(/\d{4}-\d{2}-\d{2}T/)).toBeNull();
   });
 });
 
-describe('Screening matrix', () => {
-  it('shows one column per must-have with evidence chips, grouped by queue, and no scores', async () => {
-    const matrix = await openQueues();
-    expect(within(matrix).getByRole('columnheader', { name: /Runs production/ })).toBeTruthy();
-    const row = within(matrix).getByRole('row', { name: 'C-0003' });
-    expect(within(row).getByText('Has an interviewer assigned')).toBeTruthy();
-    expect(within(row).getAllByText('Unclear').length).toBeGreaterThan(0);
-    expect(screen.queryByText(/\b(score|rank(ed|ing)?|strongest)\b/i)).toBeNull();
-  });
-
-  it('explains why a criterion is unclear with its evidence rule', async () => {
-    const matrix = await openQueues();
-    fireEvent.click(within(within(matrix).getByRole('row', { name: 'C-0003' })).getByRole('button', { name: 'Why' }));
-    expect(await screen.findByText('Why "Runs production Kubernetes clusters" is unclear')).toBeTruthy();
-    expect(screen.getByText('Names production clusters they ran.')).toBeTruthy();
-  });
-
-  it('moves selected candidates only with a reason, and logs each move', async () => {
-    const matrix = await openQueues();
-    fireEvent.click(within(matrix).getByRole('checkbox', { name: 'Select C-0001' }));
-    fireEvent.click(within(matrix).getByRole('checkbox', { name: 'Select C-0002' }));
-    const bar = screen.getByRole('region', { name: 'Move candidates' });
-    const move = within(bar).getByRole('button', { name: 'Move to Interview' }) as HTMLButtonElement;
-    expect(move.disabled).toBe(true);
-    fireEvent.change(within(bar).getByRole('textbox', { name: 'Reason' }), { target: { value: 'Evidence covers both must-haves' } });
-    expect(move.disabled).toBe(false);
-    fireEvent.click(move);
-    expect(await screen.findByText(/Moved to Interview: C-0001, C-0002/)).toBeTruthy();
-    await waitFor(() => expect(within(within(screen.getByRole('region', { name: 'Screening matrix' })).getByRole('row', { name: 'C-0002' })).getByText('Interview')).toBeTruthy());
-  });
-
-  it('keeps the board as a second view', async () => {
-    await openQueues();
-    fireEvent.click(screen.getByRole('radio', { name: 'Board' }));
-    expect(await screen.findByRole('region', { name: 'Mixed' })).toBeTruthy();
-  });
-});
-
-async function openCandidates() {
+/** The requisition's pipeline board. */
+async function openPipeline() {
   renderApp();
-  fireEvent.click(await screen.findByRole('tab', { name: 'Candidates' }));
-  return screen.findByRole('region', { name: 'Candidates' });
+  fireEvent.click(await screen.findByRole('tab', { name: /^Candidates/ }));
+  return screen.findByRole('region', { name: 'Recruiter screen' });
 }
 
-/** Opens a candidate's page from the requisition's Candidates tab, on one of its tabs. */
-async function openCandidate(code: string, tab?: string) {
-  const list = await openCandidates();
-  fireEvent.click(within(list).getByRole('button', { name: code }));
-  const record = await screen.findByRole('region', { name: `Candidate ${code}` });
-  if (tab) fireEvent.click(within(screen.getByRole('tablist', { name: `${code} sections` })).getByRole('tab', { name: tab }));
-  return record;
+/** A candidate's journey, opened from their pipeline card. */
+async function openJourney(code: string) {
+  await openPipeline();
+  fireEvent.click(await screen.findByRole('button', { name: `Open ${code}` }));
+  return screen.findByRole('region', { name: `Candidate ${code}` });
 }
 
-describe('Requisition candidates', () => {
-  it('lists every candidate by ID with each step and its next action, and no scores', async () => {
-    const list = await openCandidates();
-    const rows = within(list).getAllByRole('row').slice(1);
-    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['C-0001', 'C-0002', 'C-0003', 'C-0004', 'C-0005', 'C-0006']);
-    const header = within(list).getAllByRole('columnheader').map((h) => h.textContent);
-    expect(header).toEqual(['Candidate', 'Screening', 'Stage', 'Recruiter', 'Interviewers & kit', 'Video', 'Outcome']);
-    const c5 = within(within(list).getByRole('row', { name: 'C-0005' }));
-    expect(c5.getByText('2 of 3 submitted')).toBeTruthy();
-    expect(c5.getByText('Recruiter 1 (synthetic)')).toBeTruthy();
-    const c4 = within(within(list).getByRole('row', { name: 'C-0004' }));
-    expect(c4.getByText('Not matched yet')).toBeTruthy();
-    expect(c4.getByRole('button', { name: 'Run matching' })).toBeTruthy();
-    expect(c4.getByText('Move to Interview first.')).toBeTruthy();
+/** An action in the candidate's More menu. */
+async function candidateMore(code: string, action: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `More actions for ${code}` }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: action }));
+}
+
+describe('Pipeline', () => {
+  it('shows every candidate by ID in four columns, each with its watchlist chip, must-have bars and one action, and no scores', async () => {
+    const screenColumn = await openPipeline();
+    const codes = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('listitem').map((l) => l.getAttribute('aria-label'));
+    expect(codes('New')).toEqual(['C-0004']);
+    expect(codes('Recruiter screen')).toEqual(['C-0001', 'C-0002', 'C-0003']);
+    expect(codes('Interview')).toEqual(['C-0005', 'C-0006']);
+    expect(within(screen.getByRole('region', { name: 'Outcome' })).getByText(/Nobody yet/)).toBeTruthy();
+    const first = within(screenColumn).getByRole('listitem', { name: 'C-0001' });
+    expect(within(first).getByText('Watchlist clear')).toBeTruthy();
+    // The bars say their meaning in words, never by colour alone.
+    expect(within(first).getByRole('img', { name: 'Must-haves: 2 met' })).toBeTruthy();
+    expect(within(first).getByRole('button', { name: 'Screen' })).toBeTruthy();
+    // A watchlist match waiting for a person comes before the screen.
+    expect(within(within(screenColumn).getByRole('listitem', { name: 'C-0003' })).getByRole('button', { name: 'Review match' })).toBeTruthy();
+    expect(within(within(screen.getByRole('region', { name: 'Interview' })).getByRole('listitem', { name: 'C-0006' })).getByRole('button', { name: 'Schedule interview' })).toBeTruthy();
     expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
   });
 
-  it('assigns a recruiter, moves a candidate with a reason, and sends the kit by adding an interviewer', async () => {
-    let list = await openCandidates();
-    fireEvent.click(within(within(list).getByRole('row', { name: 'C-0001' })).getByRole('button', { name: 'Assign recruiter for C-0001' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Recruiter 1 (synthetic)' }));
-    expect(await screen.findByText('Recruiter 1 (synthetic) now owns C-0001.')).toBeTruthy();
-
-    list = screen.getByRole('table', { name: 'Candidates' });
-    fireEvent.click(within(within(list).getByRole('row', { name: 'C-0001' })).getByRole('button', { name: 'Move' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to interview' }));
-    const move = await screen.findByRole('dialog');
-    expect((within(move).getByRole('button', { name: 'Move to interview' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(move).getByRole('textbox', { name: /Reason/ }), { target: { value: 'Strong on Kubernetes operations' } });
-    fireEvent.click(within(move).getByRole('button', { name: 'Move to interview' }));
-    expect(await screen.findByText(/^C-0001: moved to Interview/)).toBeTruthy();
-
-    const c6 = await within(screen.getByRole('table', { name: 'Candidates' })).findByRole('row', { name: 'C-0006' });
-    fireEvent.click(within(c6).getByRole('button', { name: 'Add interviewer' }));
-    const assign = await screen.findByRole('dialog');
-    expect(within(assign).getByText(/kit v1/)).toBeTruthy();
-  }, 20000);
-
-  it('opens a candidate as a page with tabs: overview, then the evidence on Screening, then activity', async () => {
-    const record = await openCandidate('C-0003');
-    const sections = within(screen.getByRole('tablist', { name: 'C-0003 sections' }));
-    expect(sections.getAllByRole('tab')).toHaveLength(6);
-    for (const name of ['Overview', 'Resume', 'Screening', 'Video interview', 'Interviews', 'Activity']) expect(sections.getByRole('tab', { name })).toBeTruthy();
-    expect(sections.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
-    expect(await within(record).findByLabelText('Evidence by criterion')).toBeTruthy();
-    expect(within(record).getByText('Panel 2 (synthetic)')).toBeTruthy();
-    expect(within(record).getByText(/No outcome yet/)).toBeTruthy();
-    fireEvent.click(sections.getByRole('tab', { name: 'Screening' }));
-    expect(await within(record).findByText('C-0003 evidence v1 (criteria v1)')).toBeTruthy();
-    expect(within(record).getByText(/Quote not found in the resume/)).toBeTruthy();
-    fireEvent.click(sections.getByRole('tab', { name: 'Activity' }));
-    expect(await within(record).findByRole('radiogroup', { name: 'Show' })).toBeTruthy();
+  it('starts the AI match for new candidates from its banner', async () => {
+    await openPipeline();
+    fireEvent.click(screen.getByRole('button', { name: 'Run matching' }));
+    expect(await screen.findByText(/The AI match started for every candidate not matched yet/)).toBeTruthy();
   });
 
-  it('moves a candidate from its Screening tab, with a reason', async () => {
-    const record = await openCandidate('C-0002', 'Screening');
-    const queue = await within(record).findByRole('region', { name: 'Queue' });
-    const move = within(queue).getByRole('button', { name: 'Move to interview' }) as HTMLButtonElement;
-    expect(move.disabled).toBe(true);
-    fireEvent.change(within(queue).getByRole('textbox'), { target: { value: 'Strong platform work (synthetic)' } });
-    fireEvent.click(move);
-    expect(await within(record).findByText(/C-0002 moved from Mixed to Interview/)).toBeTruthy();
+  it('starts the AI match from a new candidate\'s journey as well', async () => {
+    await openPipeline();
+    const code = within(screen.getByRole('region', { name: 'New' })).getAllByRole('listitem')[0]!.getAttribute('aria-label')!;
+    fireEvent.click(screen.getByRole('button', { name: `Open ${code}` }));
+    const journey = await screen.findByRole('region', { name: `Candidate ${code}` });
+    fireEvent.click(within(journey).getByRole('button', { name: 'Run AI match' }));
+    expect(await screen.findByText(/The AI match started for every candidate not matched yet/)).toBeTruthy();
   });
 
-  it('shows each video interview with its answers and flagged moments, never a count', async () => {
-    const list = await openCandidates();
-    const video = (code: string) => within(within(within(list).getByRole('row', { name: code })).getAllByRole('cell')[5]!);
-    expect(video('C-0005').getByText('Submitted')).toBeTruthy();
-    expect(video('C-0006').getByText('Invited')).toBeTruthy();
-    fireEvent.click(within(list).getByRole('button', { name: 'C-0005' }));
-    const record = await screen.findByRole('region', { name: 'Candidate C-0005' });
-    fireEvent.click(within(screen.getByRole('tablist', { name: 'C-0005 sections' })).getByRole('tab', { name: 'Video interview' }));
-    const answers = await within(record).findByRole('list', { name: 'Answers' });
-    expect(within(answers).getByText('How do you test a data transformation?')).toBeTruthy();
-    const second = within(answers).getByRole('listitem', { name: 'Answer 2' });
-    expect(within(second).getByText('No face 0:30–0:36')).toBeTruthy();
-    expect(within(second).getByText('Tab switched 1:02')).toBeTruthy();
-    expect(within(within(answers).getByRole('listitem', { name: 'Answer 1' })).getByText('Nothing flagged')).toBeTruthy();
-    // Submitted: nothing left to withdraw, and no number of flags anywhere.
-    expect(within(record).queryByRole('button', { name: 'Withdraw invite' })).toBeNull();
-    expect(within(record).queryByText(/\b\d+ flags?\b/i)).toBeNull();
-  });
-
-  it('withdraws an unfinished video interview with a reason', async () => {
-    const list = await openCandidates();
-    fireEvent.click(within(list).getByRole('button', { name: 'C-0006' }));
-    const record = await screen.findByRole('region', { name: 'Candidate C-0006' });
-    fireEvent.click(within(screen.getByRole('tablist', { name: 'C-0006 sections' })).getByRole('tab', { name: 'Video interview' }));
-    fireEvent.click(await within(record).findByRole('button', { name: 'Withdraw invite' }));
-    const dialog = await screen.findByRole('dialog');
-    const withdraw = within(dialog).getByRole('button', { name: 'Withdraw invite' }) as HTMLButtonElement;
-    expect(withdraw.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Role paused (synthetic)' } });
-    fireEvent.click(withdraw);
-    expect(await screen.findByText("C-0006's video interview was withdrawn. Their link no longer works.")).toBeTruthy();
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'C-0006 summary' })).getByText('Withdrawn')).toBeTruthy());
-    fireEvent.click(within(screen.getByRole('tablist', { name: 'C-0006 sections' })).getByRole('tab', { name: 'Activity' }));
-    expect(await within(record).findByText(/withdrew C-0006's video interview/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to candidates' }));
-    const back = await screen.findByRole('region', { name: 'Candidates' });
-    expect(within(within(back).getByRole('row', { name: 'C-0006' })).getByText('Withdrawn')).toBeTruthy();
-  });
-
-  it("shows the candidate's applications on other requisitions", async () => {
-    const list = await openCandidates();
-    fireEvent.click(within(list).getByRole('button', { name: 'C-0001' }));
-    const others = await screen.findByRole('list', { name: 'Other applications' });
-    expect(within(others).getByText('REQ-0004 Cloud architect (synthetic)')).toBeTruthy();
-  });
-
-  it('adds a new candidate with a resume file', async () => {
-    const list = await openCandidates();
+  it('adds a new candidate with a resume file, on its own page', async () => {
+    await openPipeline();
     fireEvent.click(screen.getByRole('button', { name: 'Add candidate' }));
-    const dialog = await screen.findByRole('dialog');
-    const add = within(dialog).getByRole('button', { name: 'Add candidate' }) as HTMLButtonElement;
-    expect(add.disabled).toBe(true);
-    const file = new File(['synthetic resume'], 'synthetic-resume.pdf', { type: 'application/pdf' });
-    fireEvent.change(within(dialog).getByLabelText('Resume file'), { target: { files: [file] } });
-    fireEvent.click(add);
+    const form = await screen.findByRole('region', { name: 'Add candidate' });
+    fireEvent.change(within(form).getByLabelText('Resume file'), { target: { files: [new File(['synthetic resume'], 'synthetic-resume.pdf', { type: 'application/pdf' })] } });
+    fireEvent.click(within(form).getByRole('button', { name: /^Add/ }));
     expect(await screen.findByText(/C-0007 added to REQ-0001/)).toBeTruthy();
-    await waitFor(() => expect(within(list).getByRole('row', { name: 'C-0007' })).toBeTruthy());
+    expect(await within(await screen.findByRole('region', { name: 'New' })).findByRole('listitem', { name: 'C-0007' })).toBeTruthy();
+  });
+});
+
+describe('Candidate journey', () => {
+  it('walks the six steps with where each stands, the next one marked, and the candidate at a glance', async () => {
+    const journey = await openJourney('C-0001');
+    const steps = within(within(journey).getByRole('list', { name: 'Candidate journey' }))
+      .getAllByRole('listitem')
+      .map((l) => l.getAttribute('aria-label'))
+      .filter((l) => l?.startsWith('Step'));
+    expect(steps).toEqual([
+      'Step 1: Received, Done',
+      'Step 2: Watchlist check, Watchlist clear',
+      'Step 3: AI match against criteria v1, All met',
+      'Step 4: Recruiter screen, Your next step',
+      'Step 5: Interview, Not yet',
+      'Step 6: Outcome, Not yet',
+    ]);
+    const glance = within(journey).getByRole('region', { name: 'At a glance' });
+    expect(within(glance).getByText('2 met')).toBeTruthy();
+    expect(within(glance).getByText('None yet')).toBeTruthy();
+    expect(within(journey).getByText(/shown by ID/)).toBeTruthy();
+    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
   });
 
-  it('removes an application nobody has acted on, and says why the others stay', async () => {
-    const list = await openCandidates();
-    fireEvent.click(within(list).getByRole('button', { name: 'C-0003' }));
-    const blocked = (await screen.findByRole('button', { name: 'Remove' })) as HTMLButtonElement;
-    expect(blocked.disabled).toBe(true);
-    expect(blocked.title).toMatch(/Interviewers are assigned/);
-    // Next candidate walks the list in its order: C-0003 to C-0004.
-    fireEvent.click(screen.getByRole('button', { name: 'Next candidate' }));
-    expect(await screen.findByRole('region', { name: 'Candidate C-0004' })).toBeTruthy();
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove application' }));
-    expect(await screen.findByText('C-0004 was removed from REQ-0001.')).toBeTruthy();
-    // Removing closes the candidate and goes back to the list, without it.
-    const after = await screen.findByRole('region', { name: 'Candidates' });
-    await waitFor(() => expect(within(after).queryByRole('row', { name: 'C-0004' })).toBeNull());
+  it('opens why the AI matched a criterion the way it did, with the evidence rule and the quote, and comes back', async () => {
+    const journey = await openJourney('C-0003');
+    fireEvent.click(within(journey).getByRole('button', { name: 'Why: Runs production Kubernetes clusters' }));
+    const evidence = await screen.findByRole('region', { name: 'AI match evidence for C-0003' });
+    expect(within(evidence).getByRole('heading', { level: 1, name: 'Why the AI matched C-0003 this way' })).toBeTruthy();
+    const criterion = within(evidence).getByRole('region', { name: 'Runs production Kubernetes clusters' });
+    expect(within(criterion).getByText('Evidence rule')).toBeTruthy();
+    expect(within(criterion).getByText('Unclear')).toBeTruthy();
+    // It sorts; it never moves or rejects, and no verdict can be changed here.
+    expect(within(evidence).getByText(/It sorts; it does not move or reject anyone/)).toBeTruthy();
+    expect(within(evidence).queryByRole('button', { name: /Change the verdict/ })).toBeNull();
+    fireEvent.click(within(evidence).getByRole('button', { name: '← Candidate C-0003' }));
+    expect(await screen.findByRole('region', { name: 'Candidate C-0003' })).toBeTruthy();
   });
 
-  it('starts each candidate clean: a reason typed for one does not carry to the next', async () => {
-    const record = await openCandidate('C-0001', 'Screening');
-    fireEvent.change(within(record).getByLabelText(/Reason/), { target: { value: 'Strong Spark evidence' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Next candidate' }));
-    const next = await screen.findByRole('region', { name: 'Candidate C-0002' });
-    expect((within(next).getByLabelText(/Reason/) as HTMLInputElement).value).toBe('');
+  it("shows the candidate's activity and goes back to the pipeline", async () => {
+    const journey = await openJourney('C-0005');
+    fireEvent.click(within(journey).getByRole('button', { name: 'View activity' }));
+    expect(await screen.findByRole('region', { name: 'Activity for C-0005' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '← Candidate C-0005' }));
+    fireEvent.click(await screen.findByRole('button', { name: '← Platform Engineer (synthetic) pipeline' }));
+    expect(await screen.findByRole('region', { name: 'Recruiter screen' })).toBeTruthy();
   });
 
-  it('uploads a newer resume for an application', async () => {
-    const list = await openCandidates();
-    fireEvent.click(within(list).getByRole('button', { name: 'C-0002' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Upload new resume' }));
+  it('uploads a newer resume from More', async () => {
+    await openJourney('C-0002');
+    await candidateMore('C-0002', 'Upload new resume');
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Resume file'), { target: { files: [new File(['synthetic'], 'synthetic.pdf')] } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Upload resume' }));
     expect(await screen.findByText(/New resume uploaded for C-0002/)).toBeTruthy();
   });
 
-  it('adds a candidate who applied to another requisition', async () => {
-    const list = await openCandidates();
-    fireEvent.click(screen.getByRole('button', { name: 'Add existing candidate' }));
+  it('removes an application nobody has acted on, and goes back to the pipeline without it', async () => {
+    await openJourney('C-0004');
+    await candidateMore('C-0004', 'Remove from this requisition');
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Candidate' }));
-    // C-0001 is already on this requisition, so it is not offered.
-    expect(screen.queryByRole('option', { name: /^C-0001/ })).toBeNull();
-    fireEvent.click(await screen.findByRole('option', { name: /^C-0401/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add to REQ-0001' }));
-    expect(await screen.findByText(/C-0401 now applies to REQ-0001 as well/)).toBeTruthy();
-    await waitFor(() => expect(within(list).getByRole('row', { name: 'C-0401' })).toBeTruthy());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove application' }));
+    expect(await screen.findByText('C-0004 was removed from REQ-0001.')).toBeTruthy();
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'New' })).queryByRole('listitem', { name: 'C-0004' })).toBeNull());
+  });
+
+  it('shows a video interview with its answers and flagged moments, never a count, and withdraws an unfinished one with a reason', async () => {
+    await openJourney('C-0005');
+    await candidateMore('C-0005', 'Video interview');
+    const answers = await screen.findByRole('list', { name: 'Answers' });
+    expect(within(within(answers).getByRole('listitem', { name: 'Answer 2' })).getByText('No face 0:30–0:36')).toBeTruthy();
+    expect(within(within(answers).getByRole('listitem', { name: 'Answer 1' })).getByText('Nothing flagged')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Withdraw invite' })).toBeNull();
+    expect(screen.queryByText(/\b\d+ flags?\b/i)).toBeNull();
+    cleanup();
+
+    await openJourney('C-0006');
+    await candidateMore('C-0006', 'Video interview');
+    fireEvent.click(await screen.findByRole('button', { name: 'Withdraw invite' }));
+    const dialog = await screen.findByRole('dialog');
+    const withdraw = within(dialog).getByRole('button', { name: 'Withdraw invite' }) as HTMLButtonElement;
+    expect(withdraw.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Role paused (synthetic)' } });
+    fireEvent.click(withdraw);
+    expect(await screen.findByText("C-0006's video interview was withdrawn. Their link no longer works.")).toBeTruthy();
   });
 });
 
-/** Opens the job description, criteria or market brief from Overview's hiring workflow. */
+describe('Watchlist match review', () => {
+  it('shows the resume line beside the watchlist entry, and records a decision only with a choice and a reason', async () => {
+    await openPipeline();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review match' }));
+    const review = await screen.findByRole('region', { name: 'Watchlist match for C-0003' });
+    expect(within(review).getByText(/A match is only a flag\. Nobody is rejected by the check/)).toBeTruthy();
+    const match = within(review).getByRole('group', { name: 'Match: Brightpath Infosystems Pvt Ltd' });
+    expect(within(match).getByText(/Brightpath Infosystems Private Limited/)).toBeTruthy();
+    // The watchlist's own words, relabelled: Level and Do not hire.
+    expect(within(match).getByText('Level')).toBeTruthy();
+    expect(within(match).getByText('Do not hire')).toBeTruthy();
+    expect(within(match).getByText('India employers')).toBeTruthy();
+    // Confirming never rejects: the page says what it does instead.
+    expect(within(review).getByText(/cannot be moved to Interview until someone clears it/)).toBeTruthy();
+
+    fireEvent.click(within(review).getByRole('button', { name: 'Record decision' }));
+    expect(await within(review).findByText('Choose one of the options first.')).toBeTruthy();
+    expect(within(review).getByText('Give a reason. It is logged with your name.')).toBeTruthy();
+    fireEvent.click(within(review).getByRole('radio', { name: /^Clear it/ }));
+    fireEvent.change(within(review).getByRole('textbox', { name: /Reason/ }), { target: { value: 'A different company with a similar name (synthetic)' } });
+    fireEvent.click(within(review).getByRole('button', { name: 'Record decision' }));
+    expect(await screen.findByText('Your watchlist decision for C-0003 is recorded in the activity log.')).toBeTruthy();
+    const journey = await screen.findByRole('region', { name: 'Candidate C-0003' });
+    expect(await within(journey).findByText(/cleared the match/)).toBeTruthy();
+  });
+});
+
+describe('Recruiter screen', () => {
+  it('shows what the AI found beside the questions, saves the answers and moves the candidate only with a reason', async () => {
+    await openPipeline();
+    fireEvent.click(within(screen.getByRole('listitem', { name: 'C-0002' })).getByRole('button', { name: 'Screen' }));
+    const page = await screen.findByRole('region', { name: 'Recruiter screen for C-0002' });
+    const found = within(page).getByRole('region', { name: 'What the AI found' });
+    expect(within(found).getByText('Partly')).toBeTruthy();
+    expect(within(found).getByText(/^Ask about:/)).toBeTruthy();
+    const standard = await within(page).findByRole('group', { name: 'Standard questions' });
+    fireEvent.change(within(standard).getByRole('spinbutton', { name: 'Notice period, in days' }), { target: { value: '60' } });
+    fireEvent.click(within(within(standard).getByRole('radiogroup', { name: 'Willing to relocate to the role location? (required)' })).getByRole('radio', { name: 'Yes' }));
+    fireEvent.click(within(page).getByRole('button', { name: 'Save for later' }));
+    expect(await within(page).findByText('Answers saved.')).toBeTruthy();
+
+    // The design's "Not a fit" is not offered: the recruiter moves to interview or holds; only an outcome closes.
+    expect(within(page).queryByRole('radio', { name: /Not a fit/ })).toBeNull();
+    fireEvent.click(within(page).getByRole('radio', { name: /^Move to interview/ }));
+    fireEvent.click(within(page).getByRole('button', { name: 'Record decision' }));
+    expect(await within(page).findByText('Give a reason. It is logged with your name.')).toBeTruthy();
+    fireEvent.change(within(within(page).getByRole('group', { name: 'Your decision' })).getByRole('textbox'), { target: { value: 'Terraform across environments; relocation confirmed (synthetic)' } });
+    fireEvent.click(within(page).getByRole('button', { name: 'Record decision' }));
+    expect(await screen.findByText('C-0002 moved to Interview. Scheduling is the next step.')).toBeTruthy();
+    const journey = await screen.findByRole('region', { name: 'Candidate C-0002' });
+    expect(await within(journey).findByText(/moved this candidate to Interview on .* Reason given: “Terraform across environments/)).toBeTruthy();
+    // Interview is next: a date, a time and an interviewer.
+    expect(await within(journey).findByRole('group', { name: 'Schedule an interview' })).toBeTruthy();
+  });
+
+  it('puts a candidate on hold with a reason, and says a watchlist match has to be decided before Interview', async () => {
+    await openJourney('C-0003');
+    fireEvent.click(screen.getByRole('button', { name: 'Screen' }));
+    const page = await screen.findByRole('region', { name: 'Recruiter screen for C-0003' });
+    expect(within(page).getByText(/watchlist match: review it and record a decision first/)).toBeTruthy();
+    await within(page).findByRole('group', { name: 'Standard questions' });
+    fireEvent.click(within(page).getByRole('radio', { name: /^Hold/ }));
+    fireEvent.change(within(within(page).getByRole('group', { name: 'Your decision' })).getByRole('textbox'), { target: { value: 'Waiting for the watchlist review (synthetic)' } });
+    fireEvent.click(within(page).getByRole('button', { name: 'Record decision' }));
+    expect(await screen.findByText(/C-0003 is now on hold/)).toBeTruthy();
+    expect(await within(await screen.findByRole('region', { name: 'Candidate C-0003' })).findByText('On hold', { selector: 'h1 ~ *, h1 ~ * *' })).toBeTruthy();
+  });
+});
+
+describe('Interview and outcome', () => {
+  it('schedules an interview with a date, a time and an interviewer, and cancels one only with a reason', async () => {
+    const journey = await openJourney('C-0006');
+    const form = await within(journey).findByRole('group', { name: 'Schedule an interview' });
+    fireEvent.click(within(journey).getByRole('button', { name: 'Schedule interview' }));
+    expect(await within(journey).findByText('Choose the date of the interview.')).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText(/Date/), { target: { value: '2026-12-02' } });
+    await within(form).findByRole('option', { name: /Panel 1 \(synthetic\)/ });
+    fireEvent.change(within(form).getByRole('combobox', { name: /Interviewer/ }), { target: { value: 'p1' } });
+    fireEvent.click(within(journey).getByRole('button', { name: 'Schedule interview' }));
+    expect(await screen.findByText('Interview scheduled with Panel 1 (synthetic). They get the interview form in Teams.')).toBeTruthy();
+    const interviews = await within(await screen.findByRole('region', { name: 'Candidate C-0006' })).findByRole('list', { name: 'Interviews' });
+    expect(within(interviews).getByText(/Scheduled · form sent in Teams/)).toBeTruthy();
+
+    fireEvent.click(within(interviews).getByRole('button', { name: 'Cancel the interview with Panel 1 (synthetic)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel the interview' }));
+    expect(await screen.findByText('Give a reason for cancelling. It is logged with your name.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: /Reason for cancelling/ }), { target: { value: 'Interviewer away (synthetic)' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel the interview' }));
+    expect(await screen.findByText('Interview with Panel 1 (synthetic) cancelled.')).toBeTruthy();
+  });
+
+  it('lets only the interviewer fill in the interview form: a recommendation and written feedback, with no rating per criterion', async () => {
+    const journey = await openJourney('C-0006');
+    const form = await within(journey).findByRole('group', { name: 'Schedule an interview' });
+    fireEvent.change(within(form).getByLabelText(/Date/), { target: { value: '2026-11-20' } });
+    // The hiring manager, who is signed in, is offered first.
+    fireEvent.click(within(journey).getByRole('button', { name: 'Schedule interview' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open your interview form' }));
+    const page = await screen.findByRole('region', { name: 'Interview form for C-0006' });
+    expect(within(page).getByRole('heading', { level: 1, name: 'Interview form · Candidate C-0006' })).toBeTruthy();
+    expect(within(page).getByText(/you are the interviewer/)).toBeTruthy();
+    expect(within(page).queryByRole('radio', { name: /Not shown|Strong/ })).toBeNull();
+    fireEvent.click(within(page).getByRole('button', { name: 'Submit scorecard' }));
+    expect(await within(page).findByText('Choose one of the options first.')).toBeTruthy();
+    expect(within(page).getByText(/Write your feedback/)).toBeTruthy();
+    fireEvent.click(within(page).getByRole('radio', { name: 'Proceed' }));
+    fireEvent.change(within(page).getByRole('textbox', { name: /Feedback/ }), { target: { value: 'Explained a cluster upgrade end to end (synthetic)' } });
+    fireEvent.click(within(page).getByRole('button', { name: 'Submit scorecard' }));
+    expect(await screen.findByText('Your scorecard for C-0006 is in. The hiring manager records the outcome.')).toBeTruthy();
+    expect(await within(await screen.findByRole('region', { name: 'Candidate C-0006' })).findByText(/Scorecard in · Proceed/)).toBeTruthy();
+  });
+
+  it("shows each interviewer's recommendation and feedback as written, and records the outcome only with a choice and a reason", async () => {
+    const journey = await openJourney('C-0005');
+    // The Interview step already shows what came back, before the outcome page is opened.
+    const step = within(journey).getByRole('list', { name: 'Interviews' });
+    expect(within(step).getByText('Recommends: Proceed')).toBeTruthy();
+    expect(within(step).getByText('Walked through a cluster upgrade they led; clear on rollback.')).toBeTruthy();
+    fireEvent.click(within(journey).getByRole('button', { name: 'Record outcome' }));
+    const page = await screen.findByRole('region', { name: 'Record outcome for C-0005' });
+    const cards = within(page).getByRole('region', { name: 'Scorecards' });
+    expect(within(cards).getByText('Recommends: Proceed')).toBeTruthy();
+    expect(within(cards).getByText('Walked through a cluster upgrade they led; clear on rollback.')).toBeTruthy();
+    expect(within(cards).getByText('Scorecard not in yet')).toBeTruthy();
+    expect(within(cards).getByText(/never counted, averaged or ranked/)).toBeTruthy();
+    // No totals, averages or figures of any kind.
+    expect(within(page).queryByText(/\b(score|total|average)\b/i)).toBeNull();
+    fireEvent.click(within(page).getByRole('button', { name: 'Record outcome' }));
+    expect(await within(page).findByText('Choose one of the options first.')).toBeTruthy();
+    fireEvent.click(within(page).getByRole('radio', { name: /^Do not proceed/ }));
+    fireEvent.change(within(page).getByRole('textbox', { name: /Reason/ }), { target: { value: 'Not enough depth on Terraform (synthetic)' } });
+    fireEvent.click(within(page).getByRole('button', { name: 'Record outcome' }));
+    expect(await screen.findByText(/Do not proceed recorded for C-0005/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: '← Platform Engineer (synthetic) pipeline' }));
+    expect(await within(await screen.findByRole('region', { name: 'Outcome' })).findByRole('listitem', { name: 'C-0005' })).toBeTruthy();
+  });
+
+  it('opens a link to the old Ratings page on the first candidate waiting for an outcome', async () => {
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <App data={createFakeData()} launch={{ reqId: 'r1', applicationId: null, page: 'ratings' }} />
+      </FluentProvider>,
+    );
+    expect(await screen.findByRole('region', { name: 'Record outcome for C-0005' })).toBeTruthy();
+  });
+});
+
+
+
+
+
+/** Opens one of the brief's three review steps from its card on the Brief. */
 async function openRoleSection(title: 'Job description' | 'Criteria' | 'Market brief') {
-  fireEvent.click(await screen.findByRole('tab', { name: 'Overview' }));
-  const flow = await screen.findByRole('list', { name: 'Hiring workflow' });
-  fireEvent.click(within(flow).getByRole('button', { name: title }));
-  await waitFor(() => expect(within(flow).getByRole('listitem', { name: title }).getAttribute('aria-current')).toBe('step'));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Brief' }));
+  const card = await screen.findByRole('region', { name: title === 'Market brief' ? 'Market research' : title });
+  const link = { 'Job description': /Review and approve|Read the full JD|Add the job description/, Criteria: /Review and lock|Definitions and evidence rules/, 'Market brief': /Read and acknowledge|figures and sources/ }[title];
+  fireEvent.click(await within(card).findByRole('button', { name: link }));
+  await screen.findByRole('button', { name: '← Brief' });
 }
 
 async function openCriteria() {
@@ -326,9 +426,10 @@ async function openCriteria() {
 describe('Criteria review', () => {
   it('starts with the flagged criterion left out, and names each source sentence with no JD panel beside it', async () => {
     const flagged = await openCriteria();
-    expect(within(flagged).getByText('Flagged: Discriminatory')).toBeTruthy();
-    expect((within(flagged).getByRole('switch') as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText(/^3 of 4 criteria go into the lock; 1 left out\./)).toBeTruthy();
+    expect(within(flagged).getByText('Discriminatory')).toBeTruthy();
+    expect((within(flagged).getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText(/3 of 4 criteria go into the lock; 1 left out\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lock criteria' }).textContent).toBe('Lock 3 criteria');
     expect(screen.queryByRole('complementary', { name: 'Job description' })).toBeNull();
     expect(screen.getAllByText(/^From the JD: “/).length).toBeGreaterThan(0);
   });
@@ -340,12 +441,12 @@ describe('Criteria review', () => {
     expect(within(row).getByText('Age')).toBeTruthy();
     expect(within(row).getByText('Flagged as a criterion')).toBeTruthy();
     expect(within(row).getAllByText(/^(young|digital native)$/).map((m) => m.tagName)).toEqual(['MARK', 'MARK']);
-    expect(screen.getByText(/JD lines use protected-ground wording; see above/)).toBeTruthy();
+    expect(screen.getByText(/JD lines use protected-ground wording; see below/)).toBeTruthy();
   });
 
   it('adds a criterion to the draft, checked like an edit, and puts it in the lock', async () => {
     await openCriteria();
-    fireEvent.click(screen.getByRole('button', { name: 'Add criterion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a criterion' }));
     const dialog = () => within(screen.getByRole('dialog', { name: 'Add criterion' }));
     fireEvent.click(dialog().getByRole('button', { name: 'Add criterion' }));
     expect(dialog().getByText('Enter the criterion text first.')).toBeTruthy();
@@ -354,7 +455,7 @@ describe('Criteria review', () => {
     fireEvent.click(dialog().getByRole('button', { name: 'Add criterion' }));
     expect(await screen.findByText('Criterion 5 added. It goes into the lock unless you switch it off.')).toBeTruthy();
     expect(await screen.findByText('Has run on-call for production services')).toBeTruthy();
-    expect(screen.getByText(/^4 of 5 criteria go into the lock; 1 left out\./)).toBeTruthy();
+    expect(screen.getByText(/4 of 5 criteria go into the lock; 1 left out\./)).toBeTruthy();
     expect(screen.getByText('Added by a person')).toBeTruthy();
   });
 
@@ -389,184 +490,19 @@ describe('Criteria review', () => {
   });
 });
 
-async function openRatings(code = 'C-0005') {
-  await openCandidate(code, 'Interviews');
-  // The signed-in hiring manager also interviews C-0005 and has not submitted: look anyway.
-  const anyway = screen.queryByRole('button', { name: 'Show ratings anyway' });
-  if (anyway) fireEvent.click(anyway);
-  return screen.findByRole('table', { name: 'Ratings side by side' });
-}
 
-describe('Your scorecard on the candidate page', () => {
-  it('offers your own scorecard on Overview and opens it', async () => {
-    const record = await openCandidate('C-0005');
-    const mine = await within(record).findByRole('group', { name: 'Your scorecard' });
-    expect(within(mine).getByText('Due Sun, Nov 8')).toBeTruthy();
-    fireEvent.click(within(mine).getByRole('button', { name: 'Open' }));
-    expect(await screen.findByText('Scorecard · C-0005')).toBeTruthy();
-  });
 
-  it('asks you to submit your own scorecard before showing the others, and lets you look anyway', async () => {
-    await openCandidate('C-0005', 'Interviews');
-    expect(await screen.findByText('Submit your scorecard first')).toBeTruthy();
-    expect(screen.queryByRole('table', { name: 'Ratings side by side' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show ratings anyway' }));
-    expect(await screen.findByRole('table', { name: 'Ratings side by side' })).toBeTruthy();
-  });
 
-  it('shows no scorecard prompt to someone who is not interviewing the candidate', async () => {
-    const record = await openCandidate('C-0006');
-    expect(within(record).queryByRole('group', { name: 'Your scorecard' })).toBeNull();
-  });
-});
 
-describe('Ratings', () => {
-  it('shows submitted ratings side by side with agreement, lists pending ones apart, and no figures', async () => {
-    const table = await openRatings();
-    expect(within(table).getByText('Panel 1 (synthetic)')).toBeTruthy();
-    expect(within(table).getByText('Only edited existing modules.')).toBeTruthy();
-    expect(within(table).getByText('Differ on a must-have')).toBeTruthy();
-    expect(within(table).queryByText('HR Manager 1 (synthetic)')).toBeNull();
-    expect(within(screen.getByRole('list', { name: 'Pending scorecards' })).getByText('HR Manager 1 (synthetic)')).toBeTruthy();
-    expect(screen.getByText('Interviewers differ on 1 must-have')).toBeTruthy();
-    expect(screen.queryByText(/\b(average|total(led)? of|score|rank(ed|ing)?)\b/i)).toBeNull();
-  });
 
-  it('opens a ratings link on the first candidate waiting for an outcome, on their Ratings tab', async () => {
-    render(
-      <FluentProvider theme={webLightTheme}>
-        <App data={createFakeData()} launch={{ reqId: 'r1', applicationId: null, page: 'ratings' }} />
-      </FluentProvider>,
-    );
-    expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
-    expect(within(screen.getByRole('tablist', { name: 'C-0005 sections' })).getByRole('tab', { name: 'Interviews', selected: true })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Candidates', selected: true })).toBeTruthy();
-    fireEvent.click(await screen.findByRole('button', { name: 'Show ratings anyway' }));
-    expect(await screen.findByRole('table', { name: 'Ratings side by side' })).toBeTruthy();
-  });
 
-  it('flags a candidate with an interviewer who is outside Interview', async () => {
-    await openCandidate('C-0003', 'Interviews');
-    expect(await screen.findByText('C-0003 is in the Unclear queue, not Interview.')).toBeTruthy();
-  });
 
-  it('needs an outcome and a reason, then records it', async () => {
-    await openRatings();
-    const outcome = screen.getByRole('region', { name: 'Outcome' });
-    const record = within(outcome).getByRole('button', { name: 'Record outcome' }) as HTMLButtonElement;
-    fireEvent.click(within(outcome).getByRole('radio', { name: 'Hold' }));
-    expect(record.disabled).toBe(true);
-    fireEvent.change(within(outcome).getByRole('textbox'), { target: { value: 'Waiting for budget' } });
-    expect(record.disabled).toBe(false);
-    fireEvent.click(record);
-    expect(await screen.findByText('Hold recorded for C-0005.')).toBeTruthy();
-    expect(await within(screen.getByRole('region', { name: 'Outcome' })).findByText('Reason: Waiting for budget')).toBeTruthy();
-  });
-});
 
-describe('Ratings without scorecards', () => {
-  it('explains instead of offering the outcome form', async () => {
-    await openCandidate('C-0006', 'Interviews');
-    const outcome = await screen.findByRole('region', { name: 'Outcome' });
-    expect(within(outcome).getByText(/No scorecard is submitted yet/)).toBeTruthy();
-    expect(within(outcome).queryByRole('button', { name: 'Record outcome' })).toBeNull();
-  });
-});
-
-async function openKit() {
-  renderApp();
-  fireEvent.click(await screen.findByRole('tab', { name: 'Interviews' }));
-  return screen.findByRole('list', { name: 'Interview levels' });
-}
-
-async function openMyScorecards() {
-  renderLanding();
-  fireEvent.click(await screen.findByRole('button', { name: 'My tasks' }));
-  fireEvent.change(await screen.findByRole('combobox', { name: 'Filter by type' }), { target: { value: 'scorecard' } });
-  // Overdue first: C-0005's scorecard on REQ-0001.
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Open scorecard' }))[0]!);
-  return screen.findByLabelText('Criterion Runs production Kubernetes clusters');
-}
-
-describe('My scorecards', () => {
-  it('starts with nothing rated and never shows other interviewers’ ratings', async () => {
-    const section = await openMyScorecards();
-    expect(within(section).getAllByRole('radio').every((r) => !(r as HTMLInputElement).checked)).toBe(true);
-    expect(screen.queryByText('Only edited existing modules.')).toBeNull();
-    expect(screen.queryByText(/Panel 2/)).toBeNull();
-  });
-
-  it('submits only with every must-have rated with evidence, then locks', async () => {
-    await openMyScorecards();
-    const submit = screen.getByRole('button', { name: 'Submit scorecard' });
-    expect((submit as HTMLButtonElement).disabled).toBe(true);
-    for (const name of ['Runs production Kubernetes clusters', 'Infrastructure as code with Terraform']) {
-      const section = screen.getByLabelText(`Criterion ${name}`);
-      fireEvent.click(within(section).getByLabelText(/^3 Meets/));
-      fireEvent.change(within(section).getByRole('textbox'), { target: { value: `Heard about ${name}` } });
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Submit scorecard' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit scorecard' }));
-    expect(await screen.findByText('Scorecard for C-0005 submitted.')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Submit scorecard' })).toBeNull());
-  });
-
-  it('saves a draft without needing every rating', async () => {
-    const section = await openMyScorecards();
-    fireEvent.click(within(section).getByLabelText(/^2 Partly meets/));
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText('Draft saved.')).toBeTruthy();
-  });
-});
-
-describe('Assigning interviewers', () => {
-  it('adds an interviewer as pending and removes a pending one after confirming', async () => {
-    await openRatings();
-    fireEvent.click(screen.getByRole('button', { name: 'Add scorecard' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Interviewer' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'TA Lead 1 (synthetic)' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add interviewer' }));
-    expect(await screen.findByText('TA Lead 1 (synthetic) added as an interviewer for C-0005.')).toBeTruthy();
-    const pending = await screen.findByRole('list', { name: 'Pending scorecards' });
-    await waitFor(() => expect(within(pending).getByText('TA Lead 1 (synthetic)')).toBeTruthy());
-    fireEvent.click(within(pending).getByRole('button', { name: 'More for TA Lead 1 (synthetic)' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove interviewer' }));
-    // By its title: on a slow machine the Add interviewer dialog may still be closing.
-    const confirm = await screen.findByRole('dialog', { name: 'Remove TA Lead 1 (synthetic)?' });
-    fireEvent.click(await within(confirm).findByRole('button', { name: 'Remove interviewer' }));
-    expect(await screen.findByText(/pending scorecard removed/)).toBeTruthy();
-  });
-
-  it('refuses a second scorecard for the same interviewer', async () => {
-    await openRatings();
-    fireEvent.click(screen.getByRole('button', { name: 'Add scorecard' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Interviewer' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Panel 1 (synthetic)' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add interviewer' }));
-    expect(await within(dialog).findByText('This interviewer already has a scorecard for this candidate.')).toBeTruthy();
-  });
-});
-
-describe('Scorecard deep link', () => {
-  it('opens My scorecards on the linked scorecard', async () => {
-    render(
-      <FluentProvider theme={webLightTheme}>
-        <App data={createFakeData()} launch={{ reqId: 'r1', applicationId: null, page: 'scorecards', scorecardId: 's3' }} />
-      </FluentProvider>,
-    );
-    expect(await screen.findByLabelText('Criterion Runs production Kubernetes clusters')).toBeTruthy();
-    expect(screen.queryByRole('tab', { selected: true })).toBeNull();
-  });
-});
 
 describe('Home status step', () => {
   it('shows what blocks Decision instead of a disabled button', async () => {
     renderApp();
-    const next = await screen.findByRole('list', { name: 'Next actions' });
-    expect(within(next).getAllByRole('listitem').at(-1)!.textContent).toMatch(/Record outcome.*(still pending from|waiting for feedback from)/);
+    await screen.findByRole('list', { name: 'Brief steps' });
     expect(screen.queryByRole('button', { name: 'Move to Decision' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'All feedback is in' })).toBeNull();
   });
@@ -585,30 +521,31 @@ describe('Market brief', () => {
     expect(within(median).getByText(/135,000 CAD per year/)).toBeTruthy();
     expect((within(median).getByRole('link', { name: 'Example Salary Guide' }) as HTMLAnchorElement).href).toBe('https://salaries.example.com/platform');
     expect(within(median).getByText(/The median salary is \$135,000 per year/)).toBeTruthy();
-    const pay = screen.getByRole('region', { name: 'Pay' });
-    expect(within(pay).getByText('High confidence')).toBeTruthy();
-    expect(within(pay).getByText('Sentence says 130,000; the source says 135,000 CAD per year')).toBeTruthy();
-    expect(within(pay).queryByText(/Citation:/)).toBeNull();
-    const scarce = screen.getByRole('region', { name: 'Scarce skills' });
-    expect(within(scarce).getByText(/cited data point was not found/)).toBeTruthy();
-    // The brief itself names no candidate (the overview beside it may).
-    expect(within(screen.getByRole('main', { name: 'Open step' })).queryByText(/C-000/)).toBeNull();
+    // "Scarcity" is called what it is: the share of postings that mention the skill.
+    expect(within(figures).getByRole('row', { name: 'In postings' })).toBeTruthy();
+    expect(within(figures).queryByText('Scarcity')).toBeNull();
+    // Figures and sources only: no AI sentences about what they suggest; a figure over 90 days old is marked in words.
+    expect(screen.queryByRole('region', { name: 'Pay' })).toBeNull();
+    expect(within(figures).getAllByText(/· old$/).length).toBeGreaterThan(0);
+    expect(within(screen.getByRole('region', { name: 'Confidence' })).getByText(/more than 90 days old/)).toBeTruthy();
+    // The research names no candidate.
+    expect(screen.queryByText(/C-000/)).toBeNull();
   });
 
   it('says when the web data was fetched, why figures were dropped, and refetches', async () => {
     renderApp();
     await openRoleSection('Market brief');
-    const market = await screen.findByRole('region', { name: 'Market data' });
+    const market = await screen.findByRole('region', { name: /^All figures · 3$/ });
     expect(await within(market).findByText(/^Fetched /)).toBeTruthy();
     expect(within(market).getByText(/3 figures kept, 1 dropped/)).toBeTruthy();
     fireEvent.click(within(market).getByRole('button', { name: 'Why dropped' }));
     expect(within(market).getByText("Average pay 150000: quote not in the agent's reply")).toBeTruthy();
     // Refetch asks the assistant through the workflow; asking in Teams is the other way (ADR 0008).
-    fireEvent.click(within(market).getByRole('button', { name: 'Refetch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refetch' }));
     expect(await screen.findByText(/Asked the TA OS assistant to research the web/)).toBeTruthy();
-    fireEvent.click(within(market).getByRole('button', { name: 'Or ask in Teams' }));
-    expect(await within(market).findByText('Fetch market data for REQ-0001')).toBeTruthy();
-    expect(within(market).getByRole('button', { name: 'Copy' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Or ask in Teams' }));
+    expect(await screen.findByText('Fetch market data for REQ-0001')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
   it('acknowledges and becomes read-only', async () => {
@@ -617,7 +554,7 @@ describe('Market brief', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Acknowledge' }));
-    expect(await screen.findByText('Market brief v1 acknowledged.')).toBeTruthy();
+    expect(await screen.findByText('Market research v1 acknowledged.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull());
   });
 });
@@ -645,7 +582,11 @@ describe('JD review', () => {
 
   it('warns on the original JD about its protected-ground wording, and lists each line', async () => {
     await openJd();
-    fireEvent.click(screen.getByRole('button', { name: /Intake.*v1/ }));
+    // The original sits beside the rewrite, its rewritten line marked.
+    const original = screen.getByRole('region', { name: 'Your original, v1' });
+    expect(within(original).getByText('Rewritten')).toBeTruthy();
+    fireEvent.click(screen.getByRole('combobox', { name: 'JD version' }));
+    fireEvent.click(await screen.findByRole('option', { name: /v1 — original intake/ }));
     expect(await screen.findByText('1 line needs changing before this JD is posted')).toBeTruthy();
     const panel = await screen.findByRole('list', { name: 'Protected-ground wording' });
     expect(within(panel).getAllByRole('listitem').some((li) => /young, energetic digital native/.test(li.textContent ?? ''))).toBe(true);
@@ -660,17 +601,23 @@ describe('JD review', () => {
 
   it('needs a comment to request changes, then approves and becomes read-only', async () => {
     await openJd();
-    fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
-    let dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Request changes' }));
-    expect(await within(dialog).findByText('Enter a comment to request changes.')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve JD v2' }));
-    dialog = await screen.findByRole('dialog');
+    // Asking for changes needs the note first.
+    const ask = screen.getByRole('button', { name: 'Ask for changes and draft a new version' }) as HTMLButtonElement;
+    expect(ask.disabled).toBe(true);
+    expect(within(screen.getByRole('status')).getByText(/^Step 1 · waiting for your approval$/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve v2' }));
+    const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve JD' }));
     expect(await screen.findByText('JD v2 approved; it is now the JD in use.')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve JD v2' })).toBeNull());
-    expect(screen.queryByRole('button', { name: 'Edit rewrite' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve v2' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Edit the text myself' })).toBeNull();
+  });
+
+  it('asks for changes with a note, which sends the rewrite back and starts a new draft', async () => {
+    await openJd();
+    fireEvent.change(screen.getByRole('textbox', { name: /Ask for changes/ }), { target: { value: 'Keep the on-call line as I wrote it.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for changes and draft a new version' }));
+    expect(await screen.findByText(/Changes requested; JD v2 is back to Draft\. .*Your note is logged for people to read/)).toBeTruthy();
   });
 });
 
@@ -682,107 +629,14 @@ function renderLanding() {
   );
 }
 
-describe('Dashboard', () => {
-  it('opens on your work: what you can do now, what waits on others, alerts, and no scores', async () => {
-    renderLanding();
-    expect(await screen.findByRole('heading', { level: 1, name: 'My day' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'My day', current: 'page' })).toBeTruthy();
-    const list = await screen.findByRole('list', { name: 'My tasks' });
-    expect(within(list).getByText('Lock criteria v2')).toBeTruthy();
-    // Each item once: no separate Act now, Inbox or Overdue cards repeating it.
-    for (const name of ['Act now', 'Inbox, action required', 'Overdue and due today']) expect(screen.queryByRole('list', { name })).toBeNull();
-    const waiting = screen.getByRole('list', { name: 'Pending with hiring team' });
-    expect(within(waiting).getByText(/Blocked: 2 scorecards still pending/)).toBeTruthy();
-    expect(screen.getByText(/Interviewer on an older kit\./)).toBeTruthy();
-    expect(screen.getByText(/Interviewer assigned outside Interview\./)).toBeTruthy();
-    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
-    expect(screen.queryByText(/\bSoon\b/)).toBeNull();
-  });
 
-  it('opens the decision on the right page', async () => {
-    renderLanding();
-    const list = await screen.findByRole('list', { name: 'My tasks' });
-    fireEvent.click(within(list).getByRole('button', { name: 'Review criteria' }));
-    expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Hiring workflow' })).getByRole('listitem', { name: 'Criteria' }).getAttribute('aria-current')).toBe('step'));
-  });
 
-  it('lists only the requisitions you recruit for or hire on', async () => {
-    renderLanding();
-    const table = await screen.findByRole('table', { name: 'Your requisitions' });
-    expect(within(table).getAllByRole('row')).toHaveLength(4);
-    expect(within(table).queryByText(/REQ-0004/)).toBeNull();
-  });
-});
-
-describe('Scorecards on Tasks', () => {
-  it('has no Interviews menu: scorecards to do are on Tasks, filtered by type, and open from there', async () => {
-    renderLanding();
-    expect(await screen.findByRole('button', { name: 'My tasks' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Interviews' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'My tasks' }));
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Filter by type' }), { target: { value: 'scorecard' } });
-    expect(screen.queryByText(/Call the agency/)).toBeNull();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Open scorecard' }))[0]!);
-    expect(await screen.findByLabelText('Criterion Runs production Kubernetes clusters')).toBeTruthy();
-  });
-
-  it('filters Done by type too', async () => {
-    renderLanding();
-    fireEvent.click(await screen.findByRole('button', { name: 'My tasks' }));
-    fireEvent.click(await screen.findByRole('tab', { name: /Done/ }));
-    expect(within(await screen.findByRole('list', { name: 'Done' })).getByText(/Send interview guide/)).toBeTruthy();
-    // The signed-in person has submitted no scorecard in the fake data.
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by type' }), { target: { value: 'scorecard' } });
-    expect(await screen.findByText('Nothing done yet.')).toBeTruthy();
-  });
-});
-
-describe('All candidates', () => {
-  async function renderCandidates() {
-    renderLanding();
-    fireEvent.click(await screen.findByRole('button', { name: 'Candidates' }));
-    return screen.findByRole('region', { name: 'Candidates' });
-  }
-
-  it('lists each candidate once with their applications, and filters by queue, requisition and search', async () => {
-    const list = await renderCandidates();
-    const applications = () =>
-      within(list)
-        .queryAllByRole('row')
-        .map((r) => r.getAttribute('aria-label') ?? '')
-        .filter((l) => l.includes(' on '));
-    // C-0001 applied to REQ-0001 and REQ-0004: one candidate, two applications.
-    expect(within(within(list).getByRole('row', { name: 'C-0001' })).getByText(/2 applications/)).toBeTruthy();
-    expect(applications()).toEqual(expect.arrayContaining(['C-0001 on REQ-0001', 'C-0001 on REQ-0004', 'C-0501 on REQ-0005']));
-    expect(applications().some((l) => l.endsWith('REQ-0006'))).toBe(false);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Queue' }), { target: { value: 'Interview' } });
-    await waitFor(() => expect(applications()).toEqual(['C-0005 on REQ-0001', 'C-0006 on REQ-0001', 'C-0501 on REQ-0005', 'C-0502 on REQ-0005']));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Requisition' }), { target: { value: 'r5' } });
-    await waitFor(() => expect(applications()).toEqual(['C-0501 on REQ-0005', 'C-0502 on REQ-0005']));
-    expect(within(within(list).getByRole('row', { name: 'C-0502 on REQ-0005' })).getByText('Proceed')).toBeTruthy();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Requisition' }), { target: { value: 'All' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Queue' }), { target: { value: 'All' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search candidates' }), { target: { value: 'C-0001' } });
-    await waitFor(() => expect(applications()).toEqual(['C-0001 on REQ-0001', 'C-0001 on REQ-0004']));
-    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
-  });
-
-  it("opens an application's record on its requisition and comes back", async () => {
-    const list = await renderCandidates();
-    fireEvent.click(within(within(list).getByRole('row', { name: 'C-0005 on REQ-0001' })).getByRole('button'));
-    expect(await screen.findByRole('tab', { name: 'Candidates', selected: true })).toBeTruthy();
-    expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'All candidates' }));
-    expect(await screen.findByRole('textbox', { name: 'Search candidates' })).toBeTruthy();
-  });
-});
 
 describe('Adding and editing requisitions', () => {
   async function fill(dialog: HTMLElement) {
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Role title/ }), { target: { value: 'Site reliability engineer (synthetic)' } });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /Level/ }), { target: { value: 'Senior' } });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /Location/ }), { target: { value: 'Toronto' } });
+    // Grade is optional and stays empty; a location can name several places.
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Location/ }), { target: { value: 'Toronto, Pune' } });
     fireEvent.click(within(dialog).getByRole('combobox', { name: 'Recruiter' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Recruiter 1 (synthetic)' }));
   }
@@ -791,50 +645,82 @@ describe('Adding and editing requisitions', () => {
     renderLanding();
     fireEvent.click(await screen.findByRole('button', { name: 'Requisitions' }));
     fireEvent.click(await screen.findByRole('button', { name: 'New requisition' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Open requisition' }));
+    // A page of its own: five fields, the job description, and what happens next.
+    const dialog = await screen.findByRole('region', { name: 'New requisition' });
+    expect(screen.getByRole('heading', { level: 1, name: 'New requisition' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'What happens next' })).getAllByRole('listitem')).toHaveLength(4);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create and draft the brief' }));
     expect(within(dialog).getByRole('alert').textContent).toMatch(/Role title is required\..*Paste the job description\./);
     await fill(dialog);
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Job description/ }), { target: { value: 'A synthetic job description.' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Open requisition' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create and draft the brief' }));
     expect(await screen.findByText(/Requisition opened as Draft/)).toBeTruthy();
-    expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0003 Site reliability engineer (synthetic)' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Site reliability engineer (synthetic)' })).toBeTruthy();
+  });
+
+  it('takes the ATS requisition ID and further hiring managers and recruiters, the first of each being the primary', async () => {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Requisitions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New requisition' }));
+    const dialog = await screen.findByRole('region', { name: 'New requisition' });
+    await fill(dialog);
+    // Optional, beside TA OS's own automatic REQ number.
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /ATS requisition ID/ }), { target: { value: '20415' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add another recruiter' }));
+    const second = within(dialog).getByRole('combobox', { name: 'Recruiter 2' });
+    fireEvent.click(second);
+    // The primary recruiter is not offered again.
+    expect(screen.queryByRole('option', { name: 'Recruiter 1 (synthetic)' })).toBeNull();
+    fireEvent.click((await screen.findAllByRole('option'))[0]!);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add another hiring manager' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove hiring manager 2' }));
+    expect(within(dialog).queryByRole('combobox', { name: 'Hiring manager 2' })).toBeNull();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Job description/ }), { target: { value: 'A synthetic job description.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create and draft the brief' }));
+    expect(await screen.findByText(/Requisition opened as Draft/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Site reliability engineer (synthetic)' })).toBeTruthy();
   });
 
   it('opens a new requisition from a JD file', async () => {
     renderLanding();
     fireEvent.click(await screen.findByRole('button', { name: 'Requisitions' }));
     fireEvent.click(await screen.findByRole('button', { name: 'New requisition' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('region', { name: 'New requisition' });
     await fill(dialog);
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Upload file' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Open requisition' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create and draft the brief' }));
     expect(within(dialog).getByRole('alert').textContent).toBe('Choose the job description file.');
     fireEvent.change(within(dialog).getByLabelText('Job description file'), { target: { files: [new File(['%PDF synthetic'], 'synthetic-jd.pdf')] } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Open requisition' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create and draft the brief' }));
     expect(await screen.findByText(/synthetic-jd.pdf is being read/)).toBeTruthy();
   });
 
   it('edits the details from the header, never the stage', async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
+    await more('Edit details');
     const dialog = await screen.findByRole('dialog');
-    const level = within(dialog).getByRole('textbox', { name: /Level/ }) as HTMLInputElement;
-    expect(level.value).toBe('Senior');
-    fireEvent.change(level, { target: { value: 'Staff' } });
+    const level = within(dialog).getByRole('textbox', { name: /Grade/ }) as HTMLInputElement;
+    expect(level.value).toBe('C1');
+    // Typed in lower case, kept in capitals.
+    fireEvent.change(level, { target: { value: 'c2' } });
+    // The ATS number can be added later; it shows beside TA OS's own code.
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /ATS requisition ID/ }), { target: { value: '20415' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save details' }));
     expect(await screen.findByText('Details saved.')).toBeTruthy();
-    expect(await screen.findByText(/^Staff · Toronto/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(await screen.findByText(/^REQ-0001 · ATS 20415 · Grade C2 · Toronto/)).toBeTruthy();
+    // Only a Draft can be deleted: this one is Interviewing.
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for this requisition' }));
+    expect(await screen.findByRole('menuitem', { name: 'Hiring team' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Delete requisition' })).toBeNull();
   });
 
   it('deletes a Draft requisition only after its code is typed', async () => {
     renderLanding();
     fireEvent.click(await screen.findByRole('button', { name: 'Requisitions' }));
     const table = await screen.findByRole('table', { name: 'Requisitions' });
-    fireEvent.click(within(table).getByText('REQ-0002 Data analyst (synthetic)'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'REQ-0002 Data analyst (synthetic)' })).toBeTruthy();
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(table).getByRole('button', { name: 'REQ-0002 Data analyst (synthetic)' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Data analyst (synthetic)' })).toBeTruthy();
+    await more('Delete requisition');
     const dialog = await screen.findByRole('dialog');
     const del = within(dialog).getByRole('button', { name: 'Delete requisition' }) as HTMLButtonElement;
     expect(del.disabled).toBe(true);
@@ -848,9 +734,9 @@ describe('Hiring team', () => {
   it('shows the team in the header, and adds, removes and makes a primary from the team dialog', async () => {
     renderApp();
     // The header names the primary and counts the rest; the dialog lists everyone.
-    expect(await screen.findByText(/Hiring manager: HR Manager 1 \(synthetic\) \(you\) \+1/)).toBeTruthy();
-    expect(screen.getByText(/Recruiter: Recruiter 1 \(synthetic\) \+1/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Hiring team' }));
+    expect(await screen.findByText(/Hiring manager HR Manager 1 \(synthetic\) \(you\) \+1/)).toBeTruthy();
+    expect(screen.getByText(/Recruiter Recruiter 1 \(synthetic\) \+1/)).toBeTruthy();
+    await more('Hiring team');
     const dialog = await screen.findByRole('dialog');
     const list = await within(dialog).findByRole('table', { name: 'Team members' });
     expect(within(list).getAllByRole('row').slice(1).map((li) => li.getAttribute('aria-label'))).toEqual([
@@ -938,20 +824,28 @@ describe('Requisitions list', () => {
 
   it('opens on the list with status, candidates and what waits', async () => {
     const table = await renderList();
-    expect(within(table).getByText('REQ-0002 Data analyst (synthetic)')).toBeTruthy();
-    const row = within(table).getByText('REQ-0001 Platform Engineer (synthetic)').closest('tr')!;
-    expect(within(row).getByText('Interviewing')).toBeTruthy();
-    expect(screen.queryByRole('tab', { name: 'Overview' })).toBeNull();
+    expect(within(table).getByRole('button', { name: 'REQ-0002 Data analyst (synthetic)' })).toBeTruthy();
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Requisition', 'Brief', 'Candidates', 'Next step', 'Opened']);
+    // Brief status in words, candidates as the pipeline's counts, the next step and who has it.
+    const row = within(table).getByRole('row', { name: 'REQ-0001' });
+    expect(within(row).getByText('Research to acknowledge')).toBeTruthy();
+    expect(within(row).getByText('1 new · 3 to screen · 2 in interview')).toBeTruthy();
+    expect(within(row).getByText('Screen 3 candidates: move to Interview or Hold')).toBeTruthy();
+    expect(screen.getByText('5 open · 1 is waiting on you')).toBeTruthy();
+    // Waiting on me: only what the signed-in person can act on now.
+    fireEvent.click(screen.getByRole('button', { name: /^Waiting on me/ }));
+    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Requisitions' })).getAllByRole('row')).toHaveLength(2));
+    expect(screen.queryByRole('tab', { name: 'Brief' })).toBeNull();
   });
 
   it('searches, opens a requisition and comes back', async () => {
     const table = await renderList();
     fireEvent.change(screen.getByRole('textbox', { name: 'Search requisitions' }), { target: { value: 'analyst' } });
-    await waitFor(() => expect(within(table).queryByText('REQ-0001 Platform Engineer (synthetic)')).toBeNull());
+    await waitFor(() => expect(within(table).queryByRole('button', { name: 'REQ-0001 Platform Engineer (synthetic)' })).toBeNull());
     fireEvent.change(screen.getByRole('textbox', { name: 'Search requisitions' }), { target: { value: '' } });
-    fireEvent.click(await within(table).findByText('REQ-0001 Platform Engineer (synthetic)'));
-    expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'All requisitions' }));
+    fireEvent.click(await within(table).findByRole('button', { name: 'REQ-0001 Platform Engineer (synthetic)' }));
+    expect(await screen.findByRole('tab', { name: 'Brief', selected: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Requisitions' }));
     expect(await screen.findByRole('table', { name: 'Requisitions' })).toBeTruthy();
   });
 });
@@ -972,6 +866,133 @@ async function openDialog(button: () => HTMLElement, name: string | RegExp) {
   return async () => within(await screen.findByRole('dialog', { name }, { timeout: 5000 }));
 }
 
+
+
+
+describe('Older links to the brief steps', () => {
+  it('opens the Criteria review from a link to the old Criteria page', async () => {
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <App data={createFakeData()} launch={{ reqId: 'r1', applicationId: null, page: 'criteria' }} />
+      </FluentProvider>,
+    );
+    expect(await screen.findByRole('tab', { name: 'Brief', selected: true })).toBeTruthy();
+    expect(await screen.findByLabelText('Criterion 4')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '← Brief' })).toBeTruthy();
+  });
+});
+
+describe('Today', () => {
+  it('opens on what waits on you, the candidates to screen, what waits on others and the pipeline, with no scores', async () => {
+    renderLanding();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
+    expect(await screen.findByText(/1 decision, 3 candidates to screen, 1 application to assign/)).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Your decisions: 1, all overdue' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Candidates to screen: 3, on 1 requisition' })).toBeTruthy();
+    const mine = screen.getByRole('region', { name: 'Needs your decision' });
+    expect(within(mine).getByText('Lock criteria v2')).toBeTruthy();
+    // Overdue is said in words on the chip, not by its colour.
+    expect(within(mine).getByText(/^Overdue · \d+ days?$/)).toBeTruthy();
+    const others = screen.getByRole('region', { name: 'Waiting on others' });
+    expect(within(others).getByText('REQ-0005 Scrum master (synthetic)')).toBeTruthy();
+    const pipeline = screen.getByRole('region', { name: 'Pipeline' });
+    for (const column of ['New', 'Recruiter screen', 'Interview', 'Outcome']) expect(within(pipeline).getByText(column)).toBeTruthy();
+    // My day, My tasks and Calendar are gone: Today is one page.
+    expect(screen.queryByRole('button', { name: 'My tasks' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Calendar' })).toBeNull();
+    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
+  });
+
+  it('opens a decision on the page it is made on, and the pipeline of a requisition with candidates to screen', async () => {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: /^Review criteria: Lock criteria v2/ }));
+    expect(await screen.findByRole('button', { name: '← Brief' })).toBeTruthy();
+    expect(await screen.findByLabelText('Criterion 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open pipeline: REQ-0001 Platform Engineer (synthetic)' }));
+    expect(await screen.findByRole('region', { name: 'Recruiter screen' })).toBeTruthy();
+  });
+
+  it('opens Add candidate and New requisition from its header', async () => {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add candidate' }));
+    expect(await screen.findByRole('region', { name: 'Add candidate' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '← Today' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New requisition' }));
+    expect(await screen.findByRole('region', { name: 'New requisition' })).toBeTruthy();
+  });
+});
+
+describe('Interviews', () => {
+  async function openInterviews() {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open interviews' }));
+    return screen.findByRole('heading', { level: 1, name: 'Interviews' });
+  }
+
+  it('shows the week, what is scheduled, who still needs a date and whose scorecard is outstanding', async () => {
+    await openInterviews();
+    expect(within(await screen.findByRole('list', { name: 'Week' })).getAllByRole('listitem')).toHaveLength(7);
+    const scheduled = await screen.findByRole('region', { name: /^Scheduled this week/ });
+    expect(within(scheduled).getByRole('button', { name: 'C-0005' })).toBeTruthy();
+    expect(within(scheduled).getByText(/Interviewer: Panel 2 \(synthetic\)/)).toBeTruthy();
+    const toSchedule = screen.getByRole('region', { name: /^To schedule/ });
+    expect(within(toSchedule).getByRole('button', { name: 'Schedule interview for C-0006' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: /^Scorecards outstanding/ })).toBeTruthy();
+    expect(screen.getByRole('region', { name: /^Ready for an outcome/ })).toBeTruthy();
+    // Today stays the current section while the week is open.
+    expect(within(screen.getByRole('navigation', { name: 'TA OS' })).getByRole('button', { name: 'Today' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('opens a candidate to schedule on their journey, at the Interview step', async () => {
+    await openInterviews();
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview for C-0006' }));
+    const journey = await screen.findByRole('region', { name: 'Candidate C-0006' });
+    expect(await within(journey).findByRole('group', { name: 'Schedule an interview' })).toBeTruthy();
+  });
+});
+
+describe('All candidates', () => {
+  async function renderCandidates() {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Candidates' }));
+    return screen.findByRole('table', { name: 'Candidates' });
+  }
+
+  it('lists each candidate once with their applications, and filters by stage, requisition and search', async () => {
+    await renderCandidates();
+    const applications = () =>
+      within(screen.getByRole('table', { name: 'Candidates' }))
+        .getAllByRole('row')
+        .map((r) => r.getAttribute('aria-label') ?? '')
+        .filter((l) => l.includes(' on '));
+    // C-0001 applied to REQ-0001 and REQ-0004: one candidate, two applications. Closed requisitions are left out.
+    expect(applications()).toEqual(expect.arrayContaining(['C-0001 on REQ-0001', 'C-0001 on REQ-0004', 'C-0501 on REQ-0005']));
+    expect(applications().some((l) => l.endsWith('REQ-0006'))).toBe(false);
+    expect(screen.getAllByRole('button', { name: 'Open C-0001' })).toHaveLength(1);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Interview/ }));
+    await waitFor(() => expect(applications()).toEqual(['C-0005 on REQ-0001', 'C-0006 on REQ-0001', 'C-0501 on REQ-0005']));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Outcome/ }));
+    await waitFor(() => expect(applications()).toEqual(['C-0502 on REQ-0005']));
+    expect(within(screen.getByRole('row', { name: 'C-0502 on REQ-0005' })).getByText('Proceed')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Watchlist match/ }));
+    await waitFor(() => expect(applications()).toEqual(['C-0003 on REQ-0001']));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^All/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search candidates' }), { target: { value: 'C-0001' } });
+    await waitFor(() => expect(applications()).toEqual(['C-0001 on REQ-0001', 'C-0001 on REQ-0004']));
+    expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
+  });
+
+  it("opens an application's journey on its requisition and comes back", async () => {
+    await renderCandidates();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open C-0005' }));
+    expect(await screen.findByRole('tab', { name: /^Candidates/, selected: true })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Candidates' }));
+    expect(await screen.findByRole('textbox', { name: 'Search candidates' })).toBeTruthy();
+  });
+});
+
 describe('Inbox', () => {
   function renderInbox() {
     render(
@@ -981,37 +1002,47 @@ describe('Inbox', () => {
     );
   }
 
-  it('assigns an unmatched email, dismisses one without a resume, and keeps each in its own tab', async () => {
+  it('assigns an application with a resume, sets mail with no resume apart, and keeps each in its own tab', async () => {
     renderInbox();
-    expect(await screen.findByRole('tab', { name: 'Needs you (2)' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Brought in (1)' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Dismissed (0)' })).toBeTruthy();
-    const unmatched = await screen.findByRole('row', { name: /Cloud Specialist/ });
-    expect(within(unmatched).getByText('Unmatched')).toBeTruthy();
-    // No resume: nothing to import, so only Dismiss.
-    const noResume = screen.getByRole('row', { name: /Synthetic Applicant 9/ });
+    expect(await screen.findByRole('tab', { name: 'Needs you · 2' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Brought in · 1' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Dismissed · 0' })).toBeTruthy();
+    const toAssign = await screen.findByRole('region', { name: 'Applications to assign · 1' });
+    const unmatched = within(toAssign).getByRole('group', { name: /^Assign .*Cloud Specialist/ });
+    // No resume: nothing to import, so it is not offered a requisition.
+    const noResume = screen.getByRole('region', { name: 'No resume attached · 1' });
     expect(within(noResume).queryByRole('button', { name: 'Assign' })).toBeNull();
+    expect(within(noResume).getByRole('button', { name: 'Dismiss all 1' })).toBeTruthy();
 
     const assign = within(unmatched).getByRole('button', { name: 'Assign' }) as HTMLButtonElement;
     expect(assign.disabled).toBe(true);
     fireEvent.change(within(unmatched).getByRole('combobox'), { target: { value: 'r1' } });
     fireEvent.click(assign);
     expect(await screen.findByText(/Assigned to REQ-0001 Platform Engineer/)).toBeTruthy();
-    expect(await screen.findByRole('tab', { name: 'Needs you (1)' })).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: 'Needs you · 1' })).toBeTruthy();
+    expect(await screen.findByText('Nothing to assign.')).toBeTruthy();
 
-    fireEvent.click(within(screen.getByRole('row', { name: /Synthetic Applicant 9/ })).getByRole('button', { name: 'Dismiss' }));
-    expect(await screen.findByText(/^Dismissed. Nothing was added/)).toBeTruthy();
-    expect(await screen.findByText('Nothing waiting.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss all 1' }));
+    expect(await screen.findByText(/^1 email dismissed\. Nothing was added/)).toBeTruthy();
+    expect(await screen.findByText('Nothing here.')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Dismissed (1)' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Dismissed · 1' }));
     const dismissed = await screen.findByRole('row', { name: /Synthetic Applicant 9/ });
     expect(within(dismissed).queryByRole('button', { name: 'Dismiss' })).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Brought in (2)' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Brought in · 2' }));
     expect(await screen.findByRole('row', { name: /Cloud Specialist/ })).toBeTruthy();
   });
 
+  it('adds a resume by hand from the Inbox, on the Add candidate page', async () => {
+    renderInbox();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add candidate by hand' }));
+    expect(await screen.findByRole('region', { name: 'Add candidate' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '← Inbox' }));
+    expect(await screen.findByRole('tab', { name: /^Needs you/ })).toBeTruthy();
+  });
+
   // One long scenario through three dialogs: a CI runner needs more than the default 5 seconds.
-  it('watches a folder picked from the mailbox, edits its rules, and pauses it', async () => {
+  it('watches a folder picked from the mailbox, edits its rules, and stops watching it', async () => {
     renderInbox();
     fireEvent.click(await screen.findByRole('tab', { name: /Watched folders/ }));
     const linkedin = await screen.findByRole('row', { name: 'Inbox / LinkedIn applicants in recruiter1@demo.test' });
@@ -1019,7 +1050,7 @@ describe('Inbox', () => {
       within(linkedin).getByText('Subject contains "New application" → find the job title in the subject; Sender contains "microsoft.com" → ignore; otherwise Needs you'),
     ).toBeTruthy();
     // Look the dialog up by its title each time: while it animates in and its folders load, Fluent can replace it.
-    const dialog = await openDialog(() => screen.getByRole('button', { name: 'Watch a folder' }), 'Watch a folder');
+    const dialog = await openDialog(() => screen.getByRole('button', { name: 'Add a folder' }), 'Watch a folder');
     expect(await (await dialog()).findByText('hr.manager1@demo.test')).toBeTruthy();
     // The folder list loads after the dialog opens; the option exists only there, so wait on the whole page.
     await screen.findByRole('option', { name: 'Inbox / Referrals' }, { timeout: 5000 });
@@ -1048,10 +1079,10 @@ describe('Inbox', () => {
       await within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).findByText('Every email → find the job title in the subject'),
     ).toBeTruthy();
 
-    fireEvent.click(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByRole('button', { name: 'Pause' }));
-    expect(await screen.findByText('Inbox / Referrals paused.')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByRole('button', { name: 'Stop watching' }));
+    expect(await screen.findByText('Inbox / Referrals is no longer read. Its settings are kept.')).toBeTruthy();
     await waitFor(() =>
-      expect(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByText('Paused')).toBeTruthy(),
+      expect(within(screen.getByRole('row', { name: 'Inbox / Referrals in hr.manager1@demo.test' })).getByText('Not watching')).toBeTruthy(),
     );
   }, 20000);
 
@@ -1059,7 +1090,7 @@ describe('Inbox', () => {
   it('refuses a folder that is already watched', async () => {
     renderInbox();
     fireEvent.click(await screen.findByRole('tab', { name: /Watched folders/ }));
-    const dialog = await openDialog(() => screen.getByRole('button', { name: 'Watch a folder' }), 'Watch a folder');
+    const dialog = await openDialog(() => screen.getByRole('button', { name: 'Add a folder' }), 'Watch a folder');
     fireEvent.click((await dialog()).getByRole('radio', { name: 'Shared mailbox' }));
     fireEvent.change((await dialog()).getByRole('textbox', { name: /Shared mailbox address/ }), { target: { value: 'recruiter1@demo.test' } });
     fireEvent.click((await dialog()).getByRole('button', { name: 'Show folders' }));
@@ -1070,136 +1101,82 @@ describe('Inbox', () => {
   }, 20000);
 });
 
-describe('Workspace', () => {
-  it("opens on My day: today's interviews from the calendar, the inbox and what is overdue", async () => {
-    renderLanding();
-    const interviews = await screen.findByRole('list', { name: "Today's interviews" });
-    expect(within(interviews).getByText('REQ-0001 · C-0005 interview')).toBeTruthy();
-    // Found by the codes in the body preview, not the subject.
-    expect(within(interviews).getByText('Panel interview')).toBeTruthy();
-    expect(within(interviews).queryByText('Team stand-up')).toBeNull();
-    const list = screen.getByRole('list', { name: 'My tasks' });
-    expect(within(list).getByText(/Call the agency/)).toBeTruthy();
-    expect(within(list).getAllByText(/to screen$/).length).toBeGreaterThan(0);
-    expect(screen.getByRole('list', { name: 'Today at a glance' })).toBeTruthy();
-  });
-
-  it('says what each Inbox email needs and dismisses one from My day', async () => {
-    renderLanding();
-    const list = await screen.findByRole('list', { name: 'My tasks' });
-    const rows = () => within(screen.getByRole('list', { name: 'My tasks' })).queryAllByRole('button', { name: 'Dismiss' });
-    const before = rows().length;
-    expect(before).toBeGreaterThan(0);
-    expect(within(list).getAllByText(/^Inbox · (No resume attached|No requisition matched|Import failed)/).length).toBe(before);
-    fireEvent.click(rows()[0]!);
-    await waitFor(() => expect(rows().length).toBe(before - 1));
-  });
-
-  it('adds a task, completes it, and shows it under Done', async () => {
-    renderLanding();
-    fireEvent.click(await screen.findByRole('button', { name: 'My tasks' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'My tasks' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add task' }));
-    expect(await within(screen.getByRole('dialog')).findByText('Say what the task is.')).toBeTruthy();
-    fireEvent.change(within(screen.getByRole('dialog')).getByRole('textbox', { name: /Task/ }), { target: { value: 'Chase the hiring manager' } });
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add task' }));
-    const box = await screen.findByRole('checkbox', { name: 'Complete: Chase the hiring manager' });
-    fireEvent.click(box);
-    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Complete: Chase the hiring manager' })).toBeNull());
-    fireEvent.click(screen.getByRole('tab', { name: /Done/ }));
-    expect(await within(await screen.findByRole('list', { name: 'Done' })).findByText('Chase the hiring manager')).toBeTruthy();
-  }, 20000);
-
-  it("opens My tasks on what is pending with the hiring team from My day's tile, and on your own from the menu", async () => {
-    renderLanding();
-    const waitingOnDay = within(await screen.findByRole('list', { name: 'Pending with hiring team' })).getAllByRole('listitem').length;
-    fireEvent.click(within(screen.getByRole('list', { name: 'Today at a glance' })).getByText('Pending with hiring team'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'My tasks' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /^Pending with hiring team/, selected: true })).toBeTruthy();
-    const pending = await screen.findByRole('list', { name: 'Pending with hiring team' });
-    expect(within(pending).getAllByRole('listitem')).toHaveLength(waitingOnDay);
-    expect(screen.queryByRole('combobox', { name: 'Filter by type' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'My tasks' }));
-    expect(await screen.findByRole('tab', { name: /^My tasks/, selected: true })).toBeTruthy();
-  });
-
-  it('shows the week of the calendar and opens the candidate of an interview', async () => {
-    renderLanding();
-    fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Calendar' })).toBeTruthy();
-    const interview = await screen.findByRole('button', { name: /REQ-0001 · C-0005 interview/ });
-    fireEvent.click(interview);
-    expect(await screen.findByRole('region', { name: 'Candidate C-0005' })).toBeTruthy();
-  });
-});
-
-describe('Interviews by level (ADR 0011)', () => {
-  it("shows a candidate's levels with each interviewer's recommendation and feedback side by side, and no figures", async () => {
-    await openCandidate('C-0005', 'Interviews');
-    // The signed-in hiring manager also has an older scorecard pending for C-0005.
-    fireEvent.click(await screen.findByRole('button', { name: 'Show ratings anyway' }));
-    const l1 = await screen.findByRole('region', { name: 'L1 Technical' });
-    expect(within(l1).getByText('Panel 1 (synthetic)')).toBeTruthy();
-    expect(within(l1).getByText('Move ahead')).toBeTruthy();
-    expect(within(l1).getByText(/cluster upgrade they led/)).toBeTruthy();
-    const l2 = screen.getByRole('region', { name: 'L2 Hiring manager' });
-    expect(within(l2).getByText('Scheduled')).toBeTruthy();
-    expect(screen.queryByText(/\b(average|total|score|rank)\b/i)).toBeNull();
-    // Recommendations are never counted (ADR 0015).
-    expect(screen.queryByText(/\d+ (of \d+ )?(say|recommend)/i)).toBeNull();
-  });
-
-  it('schedules a level with an interviewer and a date', async () => {
-    await openCandidate('C-0006', 'Interviews');
-    const l1 = await screen.findByRole('region', { name: 'L1 Technical' });
-    fireEvent.click(within(l1).getByRole('button', { name: 'Schedule L1 Technical' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Schedule L1 Technical for C-0006' });
-    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Interviewer' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Panel 1 (synthetic)' }));
-    fireEvent.change(within(dialog).getByLabelText(/Date/), { target: { value: '2026-12-02' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
-    expect(await screen.findByText('L1 Technical for C-0006 scheduled.')).toBeTruthy();
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'L1 Technical' })).getByText('Scheduled')).toBeTruthy());
-  });
-
-  it('plans the rounds on the Interviews tab, with no interview kit', async () => {
-    await openKit();
-    const levels = await screen.findByRole('list', { name: 'Interview levels' });
-    expect(within(levels).getAllByRole('listitem').map((l) => l.getAttribute('aria-label'))).toEqual(['L1 Technical', 'L2 Hiring manager']);
-    fireEvent.click(screen.getByRole('button', { name: 'Add level' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add interview level' });
-    fireEvent.change(within(dialog).getByLabelText(/Name/), { target: { value: 'HR' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add level' }));
-    expect(await screen.findByText('HR added.')).toBeTruthy();
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Interview levels' })).getAllByRole('listitem')).toHaveLength(3));
-    expect(screen.queryByText(/Interview questions|interview kit|Publish kit/i)).toBeNull();
-  });
-});
-
-describe('Overview: the overview and the open step on one screen', () => {
-  it('opens the step that waits for you beside the overview, and switches from the workflow', async () => {
-    renderApp();
-    const flow = await screen.findByRole('list', { name: 'Hiring workflow' });
-    expect(screen.getByRole('complementary', { name: 'Overview' })).toBeTruthy();
-    // REQ-0001's market brief waits on a person: it opens beside the overview, with its decision.
-    await waitFor(() => expect(within(flow).getByRole('listitem', { name: 'Market brief' }).getAttribute('aria-current')).toBe('step'));
-    expect(await within(screen.getByRole('main', { name: 'Open step' })).findByRole('button', { name: 'Acknowledge' })).toBeTruthy();
-    expect(screen.getByRole('list', { name: 'Next actions' })).toBeTruthy();
-    fireEvent.click(within(flow).getByRole('button', { name: 'Job description' }));
-    expect(await screen.findByRole('button', { name: /Approve JD/ })).toBeTruthy();
-    expect(within(flow).getByRole('listitem', { name: 'Job description' }).getAttribute('aria-current')).toBe('step');
-    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
-  });
-
-  it('opens a step from an older link to the Criteria page', async () => {
+describe('Settings', () => {
+  function renderSettings(settings: string) {
     render(
       <FluentProvider theme={webLightTheme}>
-        <App data={createFakeData()} launch={{ reqId: 'r1', applicationId: null, page: 'criteria' }} />
+        <App data={createFakeData()} launch={{ reqId: null, applicationId: null, page: 'settings', settings }} />
       </FluentProvider>,
     );
-    expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Hiring workflow' })).getByRole('listitem', { name: 'Criteria' }).getAttribute('aria-current')).toBe('step'));
+  }
+
+  it('lists the watchlists with Level and Do not hire, and opens a match that waits for review', async () => {
+    renderSettings('watchlists');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Watchlists' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'India employers' })).toBeTruthy();
+    const table = await screen.findByRole('table', { name: 'Watchlist entries' });
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Name', 'Also known as', 'List', 'Level', 'Do not hire', 'Place', 'Listed']);
+    expect(await screen.findByText(/1 candidate has a watchlist match waiting for review: C-0003/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review matches' }));
+    expect(await screen.findByRole('region', { name: 'Watchlist match for C-0003' })).toBeTruthy();
+  });
+
+  it('keeps the standard screening questions in the order they are asked, moved by keyboard', async () => {
+    renderSettings('screening');
+    const list = await screen.findByRole('list', { name: 'Standard screening questions' });
+    const order = () => within(screen.getByRole('list', { name: 'Standard screening questions' })).getAllByRole('listitem').map((l) => l.getAttribute('aria-label'));
+    const [first, second] = order();
+    expect((within(list).getByRole('button', { name: `Move up: ${first}` }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(list).getByRole('button', { name: `Move down: ${first}` }));
+    await waitFor(() => expect(order().slice(0, 2)).toEqual([second, first]));
+    expect(screen.getByText(/The AI does not score the answers/)).toBeTruthy();
+  });
+
+  it('says whether the calendar can be read, how Teams cards are sent, and lists the watched folders', async () => {
+    renderSettings('connections');
+    const calendar = await screen.findByRole('region', { name: 'Outlook calendar' });
+    expect(await within(calendar).findByText('Connected')).toBeTruthy();
+    expect(within(calendar).getByRole('button', { name: 'Test again' })).toBeTruthy();
+    const teams = screen.getByRole('region', { name: 'Microsoft Teams' });
+    // Nothing the app cannot do: no test card and no switches.
+    expect(within(teams).queryByRole('button')).toBeNull();
+    expect(within(teams).queryByRole('checkbox')).toBeNull();
+    expect(await screen.findByRole('region', { name: 'Watched mail folders' })).toBeTruthy();
+    expect(await screen.findByRole('row', { name: 'Inbox / LinkedIn applicants in recruiter1@demo.test' })).toBeTruthy();
+  });
+});
+
+describe('Navigation', () => {
+  it('has Today, Requisitions, Candidates and Inbox, with what waits in the inbox counted', async () => {
+    renderLanding();
+    const nav = await screen.findByRole('navigation', { name: 'TA OS' });
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Today', 'Requisitions', 'Candidates', 'Inbox']);
+    expect(within(nav).getByRole('button', { name: 'Today' }).getAttribute('aria-current')).toBe('page');
+    // The fake inbox has one application with a resume and no matching requisition.
+    expect(await within(nav).findByRole('button', { name: /^Inbox, \d+ waiting for a person$/ })).toBeTruthy();
+  });
+
+
+  it('keeps Watchlists, Screening questions and Connections under Settings', async () => {
+    renderLanding();
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    const settings = await screen.findByRole('navigation', { name: 'Settings' });
+    expect(within(settings).getAllByRole('button').map((b) => b.textContent)).toEqual(['Watchlists', 'Screening questions', 'Connections']);
+    expect(await screen.findByRole('heading', { name: 'Watchlists' })).toBeTruthy();
+    fireEvent.click(within(settings).getByRole('button', { name: 'Screening questions' }));
+    expect(await screen.findByRole('heading', { name: 'Screening questions' })).toBeTruthy();
+    fireEvent.click(within(settings).getByRole('button', { name: 'Connections' }));
+    expect(await screen.findByRole('heading', { name: 'Connections' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('opens Settings from an older link to the Watchlist page', async () => {
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <App data={createFakeData()} launch={{ reqId: null, applicationId: null, section: 'watchlist' }} />
+      </FluentProvider>,
+    );
+    expect(await screen.findByRole('heading', { name: 'Watchlists' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Watchlists' }).getAttribute('aria-current')).toBe('page');
   });
 });

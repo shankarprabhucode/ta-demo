@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeData } from '../data/types';
-import { deleteBlocker, filterRows, jdProblems, listRows, requisitionProblems } from './requisitions';
+import { deleteBlocker, filterRows, gradeLabel, jdProblems, listRows, requisitionProblems, teamPicks } from './requisitions';
 
 const home = (code: string, status: HomeData['requisition']['status'], over: Partial<HomeData> = {}): HomeData => ({
   requisition: {
@@ -8,7 +8,7 @@ const home = (code: string, status: HomeData['requisition']['status'], over: Par
     code,
     name: code === 'REQ-1000' ? 'Senior data engineer' : 'Platform engineer',
     status,
-    level: 'Senior',
+    level: 'C1',
     location: 'Toronto',
     hiringManagerId: 'hm',
     recruiterId: null,
@@ -41,7 +41,7 @@ describe('listRows', () => {
         ],
       }),
     ]);
-    expect(row).toMatchObject({ applications: 2, inInterview: 1, levelLocation: 'Senior · Toronto', hiringManager: 'HR Manager 1', recruiter: null });
+    expect(row).toMatchObject({ applications: 2, inInterview: 1, levelLocation: 'Grade C1 · Toronto', hiringManager: 'HR Manager 1', recruiter: null });
     expect(row.waiting.map((w) => w.text)).toEqual([
       'Review and lock criteria v2',
       'Move to interview or hold: C-0002',
@@ -66,12 +66,23 @@ describe('filterRows', () => {
 });
 
 describe('requisition details', () => {
-  const ok = { name: 'Data engineer', level: 'Senior', location: 'Toronto', hiringManagerId: 'hm', recruiterId: 'rec' };
+  const ok = { name: 'Data engineer', level: 'C1', location: 'Toronto', hiringManagerId: 'hm', recruiterId: 'rec' };
 
-  it('needs a role title, level, location and both people, and a JD when opening', () => {
+  it('needs a role title, location and both people, and a JD when opening; grade and the ATS requisition ID are optional', () => {
     expect(requisitionProblems(ok)).toEqual([]);
     expect(requisitionProblems(ok, { kind: 'text', text: 'Synthetic JD' })).toEqual([]);
-    expect(requisitionProblems({ ...ok, name: ' ', level: '', location: '' })).toEqual(['Role title is required.', 'Level is required.', 'Location is required.']);
+    expect(requisitionProblems({ ...ok, name: ' ', level: '', location: '' })).toEqual(['Role title is required.', 'Location is required.']);
+    expect(requisitionProblems({ ...ok, level: '', location: 'Toronto, Pune', atsId: '20415' })).toEqual([]);
+    // A grade is a band from A to F, alone or with its sub-level.
+    for (const level of ['A', 'F', 'B2']) expect(requisitionProblems({ ...ok, level })).toEqual([]);
+    for (const level of ['G', 'Senior', 'B12', '2B']) expect(requisitionProblems({ ...ok, level })).toEqual(['Grade is a letter from A to F, with a sub-level number if it has one, e.g. B2.']);
+    expect(gradeLabel('B2')).toBe('Grade B2');
+    expect(gradeLabel('Senior')).toBe('Senior');
+    expect(gradeLabel(' ')).toBeNull();
+    expect(requisitionProblems({ ...ok, atsId: '9'.repeat(51) })).toEqual(['ATS requisition ID is at most 50 characters.']);
+    // The first person chosen is the primary; the others join the hiring team once, with no gaps.
+    expect(teamPicks('Hiring manager', ['hm'])).toEqual([]);
+    expect(teamPicks('Recruiter', ['rec', null, 'r2', 'r2', 'rec'])).toEqual([{ userId: 'r2', role: 'Recruiter' }]);
     expect(requisitionProblems(ok, { kind: 'text', text: '  ' })).toEqual(['Paste the job description.']);
     expect(requisitionProblems({ ...ok, hiringManagerId: null, recruiterId: null })).toEqual(['Choose the hiring manager.', 'Choose the recruiter.']);
   });

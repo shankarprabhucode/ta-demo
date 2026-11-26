@@ -79,3 +79,25 @@ export function moveLevel(levels: InterviewLevel[], id: string, step: -1 | 1): s
   [ids[i], ids[j]] = [ids[j]!, ids[i]!];
   return ids;
 }
+
+/** The requisition's one interview round (design D: a date, a time and an interviewer are all the setup there is). */
+export const INTERVIEW_ROUND = { name: 'Interview', lengthMinutes: 60, focus: null, roundType: 'Interview' as const };
+
+/** The round interviews are scheduled on: the first one that is not a recruiter screen, added when there is none. */
+export async function ensureInterviewLevel(data: Pick<InterviewDataSource, 'listLevels' | 'addLevel'>, requisitionId: string): Promise<string> {
+  const first = (levels: InterviewLevel[]) => [...levels].sort((a, b) => a.ordinal - b.ordinal).find((l) => l.roundType !== 'Recruiter screen');
+  const have = first(await data.listLevels(requisitionId));
+  if (have) return have.id;
+  await data.addLevel(requisitionId, INTERVIEW_ROUND);
+  const added = first(await data.listLevels(requisitionId));
+  if (!added) throw new InterviewRefusedError('The interview round could not be added.');
+  return added.id;
+}
+
+/** An ISO time as the values of a date and a time input, in local time. */
+export function dateAndTime(iso: string | null): { date: string; time: string } {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return { date: '', time: '10:00' };
+  const two = (n: number) => String(n).padStart(2, '0');
+  return { date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` };
+}

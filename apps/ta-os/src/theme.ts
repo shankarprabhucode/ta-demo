@@ -1,41 +1,41 @@
 import { createLightTheme, type BrandVariants, type Theme } from '@fluentui/react-components';
+import { T } from './tokens';
 
-// The brand theme: brand blue #0070AD at the ramp's 80 step, so Fluent's primary button, links, selected tab and focus
-// ring use it. All brand values live here and in components/ui/colors.ts; change them in these two files only.
+// The Fluent theme, built from the design tokens (tokens.ts): the accent indigo at the ramp's 80 step and its hover at
+// 70, so Fluent's primary button, links, selected tab and focus ring use them. Change values in tokens.ts only.
 export const brand: BrandVariants = {
-  10: '#000D15',
-  20: '#001926',
-  30: '#002437',
-  40: '#002F49',
-  50: '#003C5D',
-  60: '#004A72',
-  70: '#005C8E',
-  80: '#0070AD',
-  90: '#1F81B7',
-  100: '#3D92C1',
-  110: '#5CA3CB',
-  120: '#7AB5D4',
-  130: '#99C6DE',
-  140: '#B8D7E8',
-  150: '#D6E8F2',
-  160: '#F2F8FB',
+  10: '#04061A',
+  20: '#0A0E33',
+  30: '#10164D',
+  40: '#161E66',
+  50: '#1C2680',
+  60: '#232F96',
+  70: T.color.accentHover,
+  80: T.color.accent,
+  90: '#5261DE',
+  100: '#6976E3',
+  110: '#808BE8',
+  120: '#979FED',
+  130: '#AEB4F1',
+  140: T.color.accentPanelBorder,
+  150: '#E0E3FA',
+  160: T.color.accentTint,
 };
 
 export const taTheme: Theme = {
   ...createLightTheme(brand),
-  // Ubuntu is bundled with the app (main.tsx), not fetched: the Power Apps player may block font sites. Its Medium (500)
-  // stands in for semibold, which Ubuntu does not have.
-  fontFamilyBase: "Ubuntu, 'Segoe UI', system-ui, sans-serif",
-  fontWeightSemibold: 500,
-  colorNeutralForeground1: '#1F1F1F',
-  colorNeutralForeground2: '#404040',
-  colorNeutralForeground3: '#5C5C5C',
-  colorNeutralForegroundDisabled: '#767676',
-  colorNeutralBackground2: '#F3F4F6',
-  colorNeutralStroke1: '#C7C7C7',
-  colorNeutralStroke2: '#E1E1E1',
-  colorNeutralStroke3: '#EDEDED',
-  borderRadiusMedium: '6px',
-  borderRadiusLarge: '8px',
-  borderRadiusXLarge: '8px',
+  // Inter is bundled with the app (main.tsx), not fetched: the Power Apps player may block font sites.
+  fontFamilyBase: T.font,
+  colorNeutralForeground1: T.color.ink,
+  colorNeutralForeground2: T.color.navText,
+  colorNeutralForeground3: T.color.muted,
+  colorNeutralForegroundDisabled: '#767B86',
+  colorNeutralBackground2: T.color.ground,
+  colorNeutralStroke1: T.color.inputBorder,
+  colorNeutralStroke2: T.color.border,
+  colorNeutralStroke3: T.color.divider,
+  colorNeutralStrokeAccessible: '#8A909C',
+  borderRadiusMedium: T.radius.control,
+  borderRadiusLarge: T.radius.card,
+  borderRadiusXLarge: T.radius.card,
 };

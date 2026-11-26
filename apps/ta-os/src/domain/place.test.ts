@@ -29,7 +29,7 @@ describe('place', () => {
   it('gives back the place saved under the same link, and nothing for another link', () => {
     const key = placeKey({ reqId: 'a' });
     writePlace(storage, key, { reqId: 'b', page: 'queues', section: 'requisitions', applicationId: 'c', scorecardId: null });
-    expect(readPlace(storage, key)).toEqual({ reqId: 'b', page: 'queues', section: 'requisitions', applicationId: 'c', scorecardId: null });
+    expect(readPlace(storage, key)).toEqual({ reqId: 'b', page: 'queues', section: 'requisitions', settings: null, applicationId: 'c', scorecardId: null });
     expect(readPlace(storage, placeKey({}))).toBeNull();
   });
 

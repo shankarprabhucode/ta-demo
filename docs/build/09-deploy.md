@@ -83,3 +83,5 @@ An Error row on the requisition's Activity tab names the step that failed.
 - **The agent's Teams channel and its web search setting**: per environment; part C step 1.
 - **Demo data**: synthetic, generated per environment if wanted (`provision/08_demo_data.py`); never TA-Dev's rows.
 - **Users and roles**: part C step 2.
+- **Watchlists and the standard screening questions**: reference data, so rows, not solution parts. Add them in the
+  app under Settings; Screening questions offers the suggested list in one click while the list is empty.

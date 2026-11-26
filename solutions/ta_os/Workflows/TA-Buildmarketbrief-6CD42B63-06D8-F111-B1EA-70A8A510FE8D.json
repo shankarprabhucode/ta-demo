@@ -157,7 +157,6 @@
               "type": "Compose",
               "inputs": {
                 "role": "@triggerOutputs()?['body/ta_name']",
-                "level": "@triggerOutputs()?['body/ta_level']",
                 "location": "@triggerOutputs()?['body/ta_location']",
                 "must_have_skills": "@body('Select_criteria_names')"
               },

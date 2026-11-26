@@ -11,7 +11,7 @@ Nothing about candidates is read or sent.
 There are two ways to ask for fresh market data. Both end in the same checks.
 
 **From TA OS (Refetch on the Market tab).** This is the Requested action **Fetch market data**.
-1. `TA - Fetch market data` (step 7) builds the query from the requisition's role title, level and location and
+1. `TA - Fetch market data` (step 7) builds the query from the requisition's role title and location and
    the names of the latest criteria version's must-haves. Nothing else goes out (rule 8). It saves a **Market fetch**
    whose Research request is `prompts/agent/market-research.v1.txt` with that query filled in.
 2. A **Copilot Studio workflow** (below, made by hand) sees the new Market fetch. It sends the Research request to
@@ -66,7 +66,7 @@ There are two ways to ask for fresh market data. Both end in the same checks.
 
 ## The outbound guard
 
-The flow reads only the Requisition (name, level, location) and Criterion names, and saves exactly what it sent on
+The flow reads only the Requisition (name, location) and Criterion names; the grade is not sent, and saves exactly what it sent on
 the Market fetch (Query). It never lists Candidate, Application or Resume rows. Web search sends that query to Bing,
 outside the tenant's compliance boundary (ADR 0002). That is why the query is built in the flow and never typed by a
 person.

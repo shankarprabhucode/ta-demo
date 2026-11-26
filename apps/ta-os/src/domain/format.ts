@@ -64,3 +64,11 @@ export function codeList(codes: string[]): string {
 
 /** The rating's word without its number: "Partly meets". */
 export const RATING_WORD: Record<Rating, string> = { '1 Below bar': 'Below bar', '2 Partly meets': 'Partly meets', '3 Meets': 'Meets', '4 Exceeds': 'Exceeds' };
+
+/** "Shankar Prabhu" → "SP"; one word gives its first two letters. */
+export function initialsOf(name: string): string {
+  const words = name.replace(/\(.*?\)/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  const letters = words.length === 1 ? words[0]!.slice(0, 2) : words[0]![0]! + words.at(-1)![0]!;
+  return letters.toUpperCase();
+}

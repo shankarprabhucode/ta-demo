@@ -104,22 +104,22 @@ export function workflowSteps(home: HomeData, ai: AiActionState[], leftOut: stri
     const build = aiStep('Build market brief', 'Build market brief');
     steps.push({
       tab: 'market',
-      title: 'Market brief',
+      title: 'Market research',
       state: build ? 'ready' : 'blocked',
-      summary: build ? 'Not started. The AI researches pay and availability from the role, level, location and criterion names only.' : why(state('Build market brief')),
+      summary: build ? 'Not started. The AI researches pay and availability from the role, location and criterion names only.' : why(state('Build market brief')),
       detail: null,
       action: build,
     });
   } else if (brief.status === 'Proposed') {
-    steps.push({ tab: 'market', title: 'Market brief', state: 'waiting', summary: `${drafted(brief)}, waiting to be acknowledged.`, detail: null, action: { kind: 'open', label: 'Review brief' } });
+    steps.push({ tab: 'market', title: 'Market research', state: 'waiting', summary: `${drafted(brief)}, waiting to be acknowledged.`, detail: null, action: { kind: 'open', label: 'Review research' } });
   } else {
     steps.push({
       tab: 'market',
-      title: 'Market brief',
+      title: 'Market research',
       state: 'done',
       summary: `v${brief.version} ${(brief.status ?? 'acknowledged').toLowerCase()} ${by(home, brief)}. Advisory only.`,
       detail: null,
-      action: aiStep('Build market brief', 'Refresh') ?? { kind: 'open', label: 'View brief' },
+      action: aiStep('Build market brief', 'Refresh') ?? { kind: 'open', label: 'View research' },
     });
   }
 

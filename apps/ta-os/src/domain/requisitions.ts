@@ -1,4 +1,4 @@
-import type { HomeData, RequisitionInput } from '../data/types';
+import type { HomeData, JdSource, RequisitionInput } from '../data/types';
 import { pendingDecisions, type PendingDecision } from './home';
 
 export type ListFilter = 'Open' | 'All' | 'Closed';
@@ -27,7 +27,7 @@ export function listRows(homes: HomeData[]): RequisitionListRow[] {
       code: r.code,
       name: r.name,
       status: r.status,
-      levelLocation: [r.level, r.location].filter(Boolean).join(' · '),
+      levelLocation: [gradeLabel(r.level), r.location].filter(Boolean).join(' · '),
       hiringManager: name(r.hiringManagerId),
       recruiter: name(r.recruiterId),
       applications: h.applications.length,
@@ -47,18 +47,28 @@ export function filterRows(rows: RequisitionListRow[], filter: ListFilter, searc
     .sort((a, b) => b.code.localeCompare(a.code, undefined, { numeric: true }));
 }
 
-/** Role title, level and location are required: the market brief looks data up by them. Returns what is missing. */
+/** A grade band: a letter from A to F, with a sub-level number where the band has them (B1, C2). */
+const GRADE = /^[A-F][0-9]?$/;
+
+/** The grade as shown beside the location. A value from before grades (Senior) shows as it is. */
+export function gradeLabel(level: string | null | undefined): string | null {
+  const g = (level ?? '').trim();
+  if (!g) return null;
+  return GRADE.test(g) ? `Grade ${g}` : g;
+}
+
+/** Role title and location are required: the market brief looks data up by them. Grade is optional. Returns what is missing. */
 export type { RequisitionInput };
 
 export function requisitionProblems(input: RequisitionInput, jd?: JdDraft): string[] {
   const problems: string[] = [];
   if (!input.name.trim()) problems.push('Role title is required.');
-  if (!input.level.trim()) problems.push('Level is required.');
   if (!input.location.trim()) problems.push('Location is required.');
   if (!input.hiringManagerId) problems.push('Choose the hiring manager.');
   if (!input.recruiterId) problems.push('Choose the recruiter.');
+  if ((input.atsId ?? '').trim().length > 50) problems.push('ATS requisition ID is at most 50 characters.');
   if (input.name.length > 200) problems.push('Role title is at most 200 characters.');
-  if (input.level.length > 50) problems.push('Level is at most 50 characters.');
+  if (input.level.trim() && !GRADE.test(input.level.trim())) problems.push('Grade is a letter from A to F, with a sub-level number if it has one, e.g. B2.');
   if (input.location.length > 100) problems.push('Location is at most 100 characters.');
   if ((input.postingTitle ?? '').length > 200) problems.push('Posting title is at most 200 characters.');
   if (jd) problems.push(...jdProblems(jd));
@@ -69,6 +79,18 @@ export function requisitionProblems(input: RequisitionInput, jd?: JdDraft): stri
  * Files TA - Auto read JD file can read: the formats AI Builder text recognition takes. A .txt file is read in the
  * browser into the pasted text instead. Word is not one of them: save it as PDF.
  */
+/** A further hiring manager or recruiter chosen when the requisition is opened; they join the hiring team (ADR 0006). */
+export interface TeamPick {
+  userId: string;
+  role: 'Hiring manager' | 'Recruiter';
+}
+
+/** The first person chosen is the primary; the rest, without repeats or gaps, join the hiring team in that role. */
+export function teamPicks(role: TeamPick['role'], chosen: (string | null)[]): TeamPick[] {
+  const [primary, ...rest] = chosen;
+  return [...new Set(rest.filter((id): id is string => !!id && id !== primary))].map((userId) => ({ userId, role }));
+}
+
 export const JD_FILE_TYPES = '.pdf,.png,.jpg,.jpeg,.bmp,.txt';
 /** Text recognition's limit (the Source file column holds 32 MB). */
 export const JD_FILE_MAX_BYTES = 20 * 1024 * 1024;
@@ -92,3 +114,6 @@ export function jdProblems(jd: JdDraft): string[] {
 export function deleteBlocker(status: string | null): string | null {
   return status === 'Draft' || status === null ? null : `This requisition is in ${status}. Only a Draft requisition can be deleted; close it instead, which keeps its history.`;
 }
+
+/** A draft that passed jdProblems, as the data layer takes it. */
+export const toSource = (d: JdDraft): JdSource => (d.kind === 'text' ? d : { kind: 'file', file: d.file! });

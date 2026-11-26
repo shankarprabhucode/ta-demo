@@ -146,8 +146,12 @@ export type JdSource = { kind: 'text'; text: string } | { kind: 'file'; file: Fi
 // Requisition home
 
 export interface RequisitionInput {
+  /** The number this requisition has in the ATS, when it has one. TA OS's own code (REQ-1000…) is always automatic. */
+  atsId?: string;
   name: string;
+  /** The grade band, A to F with a sub-level where there is one (B2); kept in the Level column. Optional. */
   level: string;
+  /** One place, or several separated by commas. */
   location: string;
   /** The job title as posted (LinkedIn, the careers site): Inbox intake matches email subjects to it. Empty: the role title. */
   postingTitle?: string;
@@ -172,6 +176,8 @@ export interface RequisitionDetail {
   level: string | null;
   location: string | null;
   postingTitle?: string | null;
+  /** The requisition's number in the ATS; null when none was given. */
+  atsId?: string | null;
   hiringManagerId: string | null;
   recruiterId: string | null;
   ownerId: string | null;
@@ -608,7 +614,8 @@ export interface ScreeningQuestionRow extends ScreeningQuestionInput {
 /** One answer the recruiter recorded on a screen: a fact from the call, never a score. */
 export interface ScreeningAnswerRow {
   id: string;
-  interviewId: string;
+  /** Null for an answer recorded at the Recruiter screen step, before any interview (ADR 0016). */
+  interviewId: string | null;
   applicationId: string;
   questionId: string;
   /** The question as it was asked, kept with the answer. */
@@ -624,6 +631,8 @@ export interface ScreeningDataSource {
   /** null id: a new question, placed last. */
   saveStandardQuestion(id: string | null, input: ScreeningQuestionInput): Promise<void>;
   deleteStandardQuestion(id: string): Promise<void>;
+  /** The standard questions in their new order (ordinal 1, 2, …). */
+  reorderStandardQuestions(ids: string[]): Promise<void>;
   /** The screening questions of every Recruiter screen round on the requisition, in order. */
   listRoundQuestions(requisitionId: string): Promise<ScreeningQuestionRow[]>;
   /** Adds questions to a round, after its last one. */
@@ -634,6 +643,11 @@ export interface ScreeningDataSource {
   listScreeningAnswers(requisitionId: string): Promise<ScreeningAnswerRow[]>;
   /** Writes one answer row per question (a blank answer clears it). Submit is ta_Transition SubmitFeedback, which checks the form. */
   saveScreeningAnswers(interview: InterviewRow, answers: { question: ScreeningQuestionRow; answer: string }[], actorId: string | null): Promise<void>;
+  /**
+   * The Recruiter screen step (ADR 0016): one answer row per question on the application, with no interview (a blank
+   * answer clears it). Never a status or queue; the move that follows is ta_Transition.
+   */
+  saveApplicationAnswers(requisitionId: string, applicationId: string, answers: { question: ScreeningQuestionRow; answer: string }[], actorId: string | null): Promise<void>;
 }
 
 // Scorecard entry

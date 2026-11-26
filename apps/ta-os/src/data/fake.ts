@@ -48,7 +48,7 @@ export function createFakeData(): TaOsData {
   ];
   let status: RequisitionStatus = 'Interviewing';
   // REQ-0001's details, editable from the requisition header.
-  const detail = { name: 'Platform Engineer (synthetic)', level: 'Senior', location: 'Toronto', postingTitle: '', hiringManagerId: 'u1', recruiterId: 'u2' };
+  const detail = { name: 'Platform Engineer (synthetic)', level: 'C1', location: 'Toronto', postingTitle: '', atsId: '', hiringManagerId: 'u1', recruiterId: 'u2' };
   // Who owns each candidate on REQ-0001: one assigned, the rest waiting for a recruiter.
   const owners = new Map<string, string>([['c5', 'u2']]);
   const board: BoardData = {
@@ -230,6 +230,7 @@ export function createFakeData(): TaOsData {
       level: detail.level,
       location: detail.location,
       postingTitle: detail.postingTitle || null,
+      atsId: detail.atsId || null,
       hiringManagerId: detail.hiringManagerId,
       recruiterId: detail.recruiterId,
       ownerId: 'u1',
@@ -372,7 +373,7 @@ export function createFakeData(): TaOsData {
     return [
       first,
       fakeRequisition(draft, 'r2', 'REQ-0002', 'Data analyst (synthetic)', 'Draft', ago(1), {
-        requisition: { ...second, stageSince: ago(1), location: 'Montreal', level: 'Junior' },
+        requisition: { ...second, stageSince: ago(1), location: 'Montreal', level: 'B1' },
       }),
       fakeRequisition(draft, 'r3', 'REQ-0003', 'QA lead (synthetic)', 'Criteria review', ago(16), {
         requisition: { stageSince: ago(6) },
@@ -388,7 +389,7 @@ export function createFakeData(): TaOsData {
         })),
       }),
       fakeRequisition(draft, 'r5', 'REQ-0005', 'Scrum master (synthetic)', 'Decision pending', ago(44), {
-        requisition: { stageSince: ago(2), level: 'Lead' },
+        requisition: { stageSince: ago(2), level: 'D1' },
         kit: { id: 'k5', table: 'ta_interviewkit', version: 2, status: 'Published', decidedAt: null, decidedById: null, createdAt: ago(20) },
         applications: fakeApplications('r5', ['Interview', 'Interview', 'Hold']).map((c, i) => ({ ...c, since: ago(12 + i) })),
         scorecards: { submitted: 3, pending: 1, oldestPendingAt: ago(7) },
@@ -639,6 +640,9 @@ export function createFakeData(): TaOsData {
     deleteStandardQuestion: async (id) => {
       standardQuestions.splice(standardQuestions.findIndex((q) => q.id === id), 1);
     },
+    reorderStandardQuestions: async (ids) => {
+      ids.forEach((id, i) => Object.assign(standardQuestions.find((q) => q.id === id) ?? {}, { ordinal: i + 1 }));
+    },
     listRoundQuestions: async () => structuredClone([...roundQuestions].sort((a, b) => a.ordinal - b.ordinal)),
     addRoundQuestions: async (_req, levelId, questions) => {
       let ordinal = Math.max(0, ...roundQuestions.filter((q) => q.levelId === levelId).map((q) => q.ordinal));
@@ -660,6 +664,18 @@ export function createFakeData(): TaOsData {
         if (answer.trim()) {
           screeningAnswers.push({
             id: `sa${screeningAnswers.length + 1}`, interviewId: interview.id, applicationId: interview.applicationId, questionId: question.id, question: question.text,
+            answerType: question.answerType, answer: answer.trim(), answeredBy: actorId, answeredAt: new Date().toISOString(),
+          });
+        }
+      }
+    },
+    saveApplicationAnswers: async (_req, applicationId, answers, actorId) => {
+      for (const { question, answer } of answers) {
+        const at = screeningAnswers.findIndex((a) => a.interviewId === null && a.applicationId === applicationId && a.questionId === question.id);
+        if (at >= 0) screeningAnswers.splice(at, 1);
+        if (answer.trim()) {
+          screeningAnswers.push({
+            id: `sa${screeningAnswers.length + 1}`, interviewId: null, applicationId, questionId: question.id, question: question.text,
             answerType: question.answerType, answer: answer.trim(), answeredBy: actorId, answeredAt: new Date().toISOString(),
           });
         }
@@ -984,6 +1000,7 @@ function fakeRequisition(
     log: [],
     scorecards: { submitted: 0, pending: 0 },
     cards: [],
+    interviews: [],
     team: [],
     ...rest,
   };

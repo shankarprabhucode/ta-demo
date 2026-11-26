@@ -1,27 +1,24 @@
-import {
-  Button,
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-  makeStyles,
-  tokens,
-} from '@fluentui/react-components';
-import { Add16Regular, LockClosed16Regular, ShieldCheckmark24Regular } from '@fluentui/react-icons';
+import { MessageBar, MessageBarBody, Spinner, makeStyles } from '@fluentui/react-components';
+import { ShieldCheckmark24Regular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BiasPanel } from '../components/criteria/BiasPanel';
-import { StartAiStep } from '../components/page/StartAiStep';
 import { CriterionCard } from '../components/criteria/CriterionCard';
-import { coveredBy, protectedGroundWording } from '../domain/bias';
 import { DecisionDialog, EditDialog } from '../components/criteria/Dialogs';
-import { formatWhen as formatTime } from '../domain/format';
-import { DecisionBar, VersionHeader } from '../components/page/Page';
+import { Callout, VersionHeader } from '../components/page/Page';
+import { StartAiStep } from '../components/page/StartAiStep';
 import { usePage } from '../components/page/styles';
+import { Button as ActionButton } from '../components/ui/Button';
+import { NextStepBanner } from '../components/ui/NextStepBanner';
+import { BackLink } from '../components/ui/PageHead';
 import type { CriteriaDecision, CriteriaVersionRow, CriterionDetail, CriterionEdit, TaOsData } from '../data/types';
+import { coveredBy, protectedGroundWording } from '../domain/bias';
 import { addCriterion, canDecide, canEdit, decide, defaultLeaveOut, ordered, saveCriterion } from '../domain/criteria';
+import { formatWhen as formatTime, plural } from '../domain/format';
+import { T } from '../tokens';
 
 const useStyles = makeStyles({
-  list: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
-  add: { alignSelf: 'flex-start' },
+  head: { display: 'flex', flexWrap: 'wrap', gap: '4px 12px', alignItems: 'baseline', justifyContent: 'space-between', padding: `18px ${T.space.cardPadding}` },
+  foot: { display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', padding: `14px ${T.space.cardPadding}`, borderTop: `1px solid ${T.color.divider}` },
 });
 
 type Message = { intent: 'success' | 'error'; text: string };
@@ -32,11 +29,14 @@ export function CriteriaReview({
   actorId,
   reloadKey,
   onChanged,
+  onBack,
 }: {
   data: TaOsData;
   requisitionId: string;
   actorId: string | null;
   reloadKey: number;
+  /** Back to the Brief, where this step is opened from. */
+  onBack?: () => void;
   /** Told after a change succeeds, so Overview's steps beside this page stay current. */
   onChanged?: () => void;
 }) {
@@ -115,6 +115,7 @@ export function CriteriaReview({
     return (
       <div className={page.root}>
         <div className={page.page}>
+          {onBack && <BackLink to="Brief" onClick={onBack} />}
           <StartAiStep
             data={data}
             requisitionId={requisitionId}
@@ -173,109 +174,125 @@ export function CriteriaReview({
     }
   };
 
+  const onType = async (c: CriterionDetail, mustHave: boolean) => {
+    setBusy(true);
+    try {
+      await saveCriterion(data, c, { text: c.text, mustHave, definition: c.definition ?? '', evidenceRule: c.evidenceRule ?? '' });
+      setMessage({ intent: 'success', text: `Criterion ${c.ordinal} is now ${mustHave ? 'a must-have' : 'a nice-to-have'}.` });
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setMessage({ intent: 'error', text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className={page.root}>
       <div className={page.page}>
-      {message && (
-        <MessageBar intent={message.intent}>
-          <MessageBarBody>{message.text}</MessageBarBody>
-        </MessageBar>
-      )}
-      <VersionHeader
-        icon={<ShieldCheckmark24Regular />}
-        title="Criteria"
-        label="Criteria version"
-        value={`Criteria v${version.version}`}
-        selected={version.id}
-        options={versions.map((v) => ({ id: v.id, text: `Criteria v${v.version}`, detail: `Criteria v${v.version} (${v.status ?? 'no status'})` }))}
-        onSelect={setVersionId}
-        status={version.status}
-        open={open}
-        decided={version.lockedAt ? `Locked ${formatTime(version.lockedAt)}` : null}
-        promptVersion={version.promptVersion}
-        model={version.model}
-      />
-      {version.status === 'Draft' && version.id === versions[0]?.id && (
-        <MessageBar intent="info">
-          <MessageBarBody>
-            Changes were requested on this version. Use Extract criteria on Home to propose a new version from the job description for the
-            hiring manager to lock.
-          </MessageBarBody>
-        </MessageBar>
-      )}
-      {criteria && findings.length > 0 && <BiasPanel findings={findings} covered={(f) => coveredBy(f, flaggedQuotes)} />}
-      {!criteria ? (
-        <Spinner label="Loading criteria" />
-      ) : (
-        <div className={styles.list}>
-          {criteria.map((c) => (
-            <CriterionCard
-              key={c.id}
-              criterion={c}
-              editable={editable}
-              deciding={open}
-              leftOut={leaveOut.has(c.id)}
-              onToggle={(include) =>
-                setLeaveOut((current) => {
-                  const next = new Set(current);
-                  if (include) next.delete(c.id);
-                  else next.add(c.id);
-                  return next;
-                })
-              }
-              onEdit={() => {
-                setDialogError(null);
-                setEditing(c);
-              }}
-            />
-          ))}
-          {editable && (
-            <Button
-              className={styles.add}
-              icon={<Add16Regular />}
+        {onBack && <BackLink to="Brief" onClick={onBack} />}
+        {message && (
+          <MessageBar intent={message.intent}>
+            <MessageBarBody>{message.text}</MessageBarBody>
+          </MessageBar>
+        )}
+        {open && criteria && (
+          <NextStepBanner
+            label="Step 2 · review and lock"
+            title={`The AI extracted ${plural(criteria.length, 'criterion', 'criteria')} from the job description. Lock the ones screening should use.`}
+            detail={`Once locked, the AI match, the recruiter screen and the interviews all use exactly this list. ${keeping} of ${criteria.length} criteria go into the lock${leftOutNames.length > 0 ? `; ${leftOutNames.length} left out` : ''}.${findings.length > 0 ? ` ${findings.length} JD lines use protected-ground wording; see below.` : ''}`}
+          >
+            <ActionButton
               onClick={() => {
                 setDialogError(null);
-                setEditing('new');
+                setDeciding('RequestChanges');
               }}
+              disabled={busy}
             >
-              Add criterion
-            </Button>
-          )}
-        </div>
-      )}
+              Request changes
+            </ActionButton>
+            <ActionButton
+              appearance="primary"
+              onClick={() => {
+                setDialogError(null);
+                setDeciding('LockCriteria');
+              }}
+              disabled={busy || keeping === 0}
+              aria-label="Lock criteria"
+            >
+              Lock {plural(keeping, 'criterion', 'criteria')}
+            </ActionButton>
+          </NextStepBanner>
+        )}
+        <VersionHeader
+          icon={<ShieldCheckmark24Regular />}
+          title="Criteria"
+          label="Criteria version"
+          value={`Criteria v${version.version}`}
+          selected={version.id}
+          options={versions.map((v) => ({ id: v.id, text: `Criteria v${v.version}`, detail: `Criteria v${v.version} (${v.status ?? 'no status'})` }))}
+          onSelect={setVersionId}
+          status={version.status}
+          open={open}
+          decided={version.lockedAt ? `Locked ${formatTime(version.lockedAt)}` : null}
+          promptVersion={version.promptVersion}
+          model={version.model}
+        />
+        {version.status === 'Draft' && version.id === versions[0]?.id && (
+          <Callout tone="info" title="Changes were requested on this version">
+            Use Extract criteria on the Brief to draft a new version from the job description for the hiring manager to lock.
+          </Callout>
+        )}
+        {!criteria ? (
+          <Spinner label="Loading criteria" />
+        ) : (
+          <section className={page.card} aria-label="Criteria">
+            <div className={styles.head}>
+              <h2 className={page.h2}>Criteria</h2>
+              <span className={page.muted}>{open ? 'Untick a criterion to leave it out. Each one needs an evidence rule a person could check.' : 'What the lock kept, and what it left out.'}</span>
+            </div>
+            {criteria.map((c) => (
+              <CriterionCard
+                key={c.id}
+                criterion={c}
+                editable={editable}
+                deciding={open}
+                leftOut={leaveOut.has(c.id)}
+                busy={busy}
+                onToggle={(include) =>
+                  setLeaveOut((current) => {
+                    const next = new Set(current);
+                    if (include) next.delete(c.id);
+                    else next.add(c.id);
+                    return next;
+                  })
+                }
+                onType={(mustHave) => void onType(c, mustHave)}
+                onEdit={() => {
+                  setDialogError(null);
+                  setEditing(c);
+                }}
+              />
+            ))}
+            <div className={styles.foot}>
+              {editable ? (
+                <ActionButton
+                  onClick={() => {
+                    setDialogError(null);
+                    setEditing('new');
+                  }}
+                >
+                  Add a criterion
+                </ActionButton>
+              ) : (
+                <span />
+              )}
+              <span className={page.muted}>Protected-ground wording is found by fixed rules, not the AI · Ontario Human Rights Code</span>
+            </div>
+          </section>
+        )}
+        {criteria && findings.length > 0 && <BiasPanel findings={findings} covered={(f) => coveredBy(f, flaggedQuotes)} />}
       </div>
-      {open && criteria && (
-        <DecisionBar
-          text={
-            <>
-              {keeping} of {criteria.length} criteria go into the lock
-              {leftOutNames.length > 0 ? `; ${leftOutNames.length} left out` : ''}.
-              {findings.length > 0 ? ` ${findings.length} JD lines use protected-ground wording; see above.` : ''}
-            </>
-          }
-        >
-          <Button
-            onClick={() => {
-              setDialogError(null);
-              setDeciding('RequestChanges');
-            }}
-            disabled={busy}
-          >
-            Request changes
-          </Button>
-          <Button
-            appearance="primary"
-            icon={<LockClosed16Regular />}
-            onClick={() => {
-              setDialogError(null);
-              setDeciding('LockCriteria');
-            }}
-            disabled={busy || keeping === 0}
-          >
-            Lock criteria
-          </Button>
-        </DecisionBar>
-      )}
       {editing && <EditDialog criterion={editing === 'new' ? null : editing} busy={busy} error={dialogError} onSave={(e) => void onSave(e)} onCancel={() => setEditing(null)} />}
       {deciding && (
         <DecisionDialog

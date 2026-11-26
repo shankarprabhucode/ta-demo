@@ -114,6 +114,7 @@ import type {
   TeamRole,
   AnswerType,
   Recommendation,
+  ScreeningQuestionRow,
 } from './types';
 import { ANSWER_TYPES } from './types';
 
@@ -216,7 +217,7 @@ export function createDataverseData(): TaOsData {
       const [req, jd, criteria, brief, kit, candidates, log, cards, kitVersions, team] = await Promise.all([
         Ta_requisitionsService.get(id, {
           select: [
-            'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', 'ta_postingtitle',
+            'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', 'ta_postingtitle', 'ta_atsrequisitionid',
             '_ta_hiringmanager_value', '_ta_recruiter_value', '_owninguser_value', 'ta_openedat', 'ta_requestedaction', 'ta_lastrun',
             'versionnumber',
           ],
@@ -273,6 +274,7 @@ export function createDataverseData(): TaOsData {
           level: r.ta_level ?? null,
           location: r.ta_location ?? null,
           postingTitle: r.ta_postingtitle ?? null,
+          atsId: r.ta_atsrequisitionid ?? null,
           hiringManagerId: r._ta_hiringmanager_value ?? null,
           recruiterId: r._ta_recruiter_value ?? null,
           ownerId: r._owninguser_value ?? null,
@@ -1457,9 +1459,16 @@ export function createDataverseData(): TaOsData {
     },
 
     async createRequisition(input, jd, actorId) {
+      const atsId = input.atsId?.trim();
+      if (atsId) {
+        // One requisition per ATS number, so the same one is not opened twice.
+        const taken = unwrap(await Ta_requisitionsService.getAll({ select: ['ta_requisitioncode'], filter: `ta_atsrequisitionid eq '${atsId.replace(/'/g, "''")}' and statecode eq 0`, top: 1 }), 'requisitions');
+        if (taken.length > 0) throw new Error(`ATS requisition ${atsId} is already in TA OS as ${taken[0]!.ta_requisitioncode ?? 'another requisition'}.`);
+      }
       const id = unwrap(
         await Ta_requisitionsService.create({
           statecode: 0,
+          ...(atsId ? { ta_atsrequisitionid: atsId } : {}),
           ta_name: input.name.trim(),
           ta_level: input.level.trim(),
           ta_location: input.location.trim(),
@@ -1487,6 +1496,7 @@ export function createDataverseData(): TaOsData {
           ta_location: input.location.trim(),
           // Emptied: Inbox matching falls back to the role title.
           ...(input.postingTitle !== undefined ? { ta_postingtitle: input.postingTitle.trim() || (null as unknown as string) } : {}),
+          ...(input.atsId !== undefined ? { ta_atsrequisitionid: input.atsId.trim() || (null as unknown as string) } : {}),
           ...people(input),
         }),
         'the requisition',
@@ -1815,6 +1825,10 @@ export function createDataverseData(): TaOsData {
       ).map((q) => ({ id: q.ta_screeningquestionid, ordinal: q.ta_ordinal ?? 0, ...questionFields(q, Ta_screeningquestionsta_answertype) }));
     },
 
+    async reorderStandardQuestions(ids) {
+      for (const [i, id] of ids.entries()) unwrap(await Ta_screeningquestionsService.update(guid(id), { ta_ordinal: i + 1 }), 'the screening question');
+    },
+
     async saveStandardQuestion(id, input) {
       const fields = {
         ta_name: input.text.trim().slice(0, 400),
@@ -1905,7 +1919,7 @@ export function createDataverseData(): TaOsData {
         'screening answers',
       ).map((a) => ({
         id: a.ta_screeninganswerid,
-        interviewId: a._ta_interview_value ?? '',
+        interviewId: a._ta_interview_value ?? null,
         applicationId: a._ta_application_value ?? '',
         questionId: a._ta_kitquestion_value ?? '',
         question: a.ta_name ?? '',
@@ -1921,44 +1935,11 @@ export function createDataverseData(): TaOsData {
       if (current.ta_interviewstatus !== undefined && Ta_interviewsta_interviewstatus[current.ta_interviewstatus] !== 'Scheduled') {
         throw new Error('This screen is no longer open: submitted or cancelled answers cannot be changed.');
       }
-      const existing = new Map(
-        unwrap(
-          await Ta_screeninganswersService.getAll({ select: ['ta_screeninganswerid', '_ta_kitquestion_value'], filter: `_ta_interview_value eq ${guid(interview.id)} and statecode eq 0` }),
-          'screening answers',
-        ).map((a) => [a._ta_kitquestion_value ?? '', a.ta_screeninganswerid]),
-      );
-      const correlationId = crypto.randomUUID();
-      for (const { question, answer } of answers) {
-        const id = existing.get(question.id);
-        const text = answer.trim();
-        if (!text) {
-          if (id) unwrap(await Ta_screeninganswersService.delete(id), 'the answer');
-          continue;
-        }
-        const fields = {
-          ta_name: question.text.slice(0, 400),
-          ta_answertype: choiceValue(Ta_screeninganswersta_answertype, question.answerType),
-          ta_answer: text.slice(0, 2000),
-          ta_answeredat: new Date().toISOString(),
-          ...(actorId ? { 'ta_answeredby@odata.bind': `/systemusers(${guid(actorId)})` } : {}),
-        };
-        if (id) {
-          unwrap(await Ta_screeninganswersService.update(id, fields as Parameters<typeof Ta_screeninganswersService.update>[1]), 'the answer');
-        } else {
-          unwrap(
-            await Ta_screeninganswersService.create({
-              statecode: 0,
-              ...fields,
-              ta_correlationid: correlationId,
-              'ta_requisition@odata.bind': `/ta_requisitions(${guid(interview.requisitionId)})`,
-              'ta_application@odata.bind': `/ta_applications(${guid(interview.applicationId)})`,
-              'ta_interview@odata.bind': `/ta_interviews(${guid(interview.id)})`,
-              'ta_kitquestion@odata.bind': `/ta_kitquestions(${guid(question.id)})`,
-            } as Parameters<typeof Ta_screeninganswersService.create>[0]),
-            'the answer',
-          );
-        }
-      }
+      await writeAnswers(`_ta_interview_value eq ${guid(interview.id)}`, { requisitionId: interview.requisitionId, applicationId: interview.applicationId, interviewId: interview.id }, answers, actorId);
+    },
+
+    async saveApplicationAnswers(requisitionId, applicationId, answers, actorId) {
+      await writeAnswers(`_ta_application_value eq ${guid(applicationId)} and _ta_interview_value eq null`, { requisitionId, applicationId, interviewId: null }, answers, actorId);
     },
 
     async listWatchlistEntries() {
@@ -2222,6 +2203,53 @@ function questionFields<E extends Record<number, string>>(
   return { text: q.ta_name ?? '', answerType: answerTypeOf(choice, q.ta_answertype), choices: q.ta_answerchoices ?? null, required: q.ta_required === true };
 }
 
+/** One screening answer row per question for an interview, or for an application before any interview (ADR 0014, 0016). */
+async function writeAnswers(
+  where: string,
+  on: { requisitionId: string; applicationId: string; interviewId: string | null },
+  answers: { question: ScreeningQuestionRow; answer: string }[],
+  actorId: string | null,
+): Promise<void> {
+  const existing = new Map(
+    unwrap(await Ta_screeninganswersService.getAll({ select: ['ta_screeninganswerid', '_ta_kitquestion_value'], filter: `${where} and statecode eq 0` }), 'screening answers').map((a) => [
+      a._ta_kitquestion_value ?? '',
+      a.ta_screeninganswerid,
+    ]),
+  );
+  const correlationId = crypto.randomUUID();
+  for (const { question, answer } of answers) {
+    const id = existing.get(question.id);
+    const text = answer.trim();
+    if (!text) {
+      if (id) unwrap(await Ta_screeninganswersService.delete(id), 'the answer');
+      continue;
+    }
+    const fields = {
+      ta_name: question.text.slice(0, 400),
+      ta_answertype: choiceValue(Ta_screeninganswersta_answertype, question.answerType),
+      ta_answer: text.slice(0, 2000),
+      ta_answeredat: new Date().toISOString(),
+      ...(actorId ? { 'ta_answeredby@odata.bind': `/systemusers(${guid(actorId)})` } : {}),
+    };
+    if (id) {
+      unwrap(await Ta_screeninganswersService.update(id, fields as Parameters<typeof Ta_screeninganswersService.update>[1]), 'the answer');
+    } else {
+      unwrap(
+        await Ta_screeninganswersService.create({
+          statecode: 0,
+          ...fields,
+          ta_correlationid: correlationId,
+          'ta_requisition@odata.bind': `/ta_requisitions(${guid(on.requisitionId)})`,
+          'ta_application@odata.bind': `/ta_applications(${guid(on.applicationId)})`,
+          ...(on.interviewId ? { 'ta_interview@odata.bind': `/ta_interviews(${guid(on.interviewId)})` } : {}),
+          'ta_kitquestion@odata.bind': `/ta_kitquestions(${guid(question.id)})`,
+        } as Parameters<typeof Ta_screeninganswersService.create>[0]),
+        'the answer',
+      );
+    }
+  }
+}
+
 function teamRoleValue(role: TeamRole): Ta_hiringteammembersta_teamrole {
   return Number(Object.entries(Ta_hiringteammembersta_teamrole).find(([, label]) => label === role)![0]) as Ta_hiringteammembersta_teamrole;
 }
@@ -2421,7 +2449,7 @@ function taskStatusValue(status: TaskStatus): Ta_tasksta_taskstatus {
   return Number(Object.entries(Ta_tasksta_taskstatus).find(([, label]) => label === status)![0]) as Ta_tasksta_taskstatus;
 }
 
-/** The message inside a Graph error body, when the connector passes one back as JSON. */
+/** The message inside a Graph or Dataverse error body, when the connector passes one back as JSON. */
 function graphMessage(raw: string | undefined): string | undefined {
   try {
     return (JSON.parse(raw ?? '') as { error?: { message?: string } }).error?.message ?? raw;
@@ -2542,7 +2570,10 @@ async function userNames(ids: (string | null)[]): Promise<Record<string, string>
 
 function unwrap<T>(result: IOperationResult<T>, what: string): T {
   if (!result.success) {
-    throw new Error(`Could not load ${what}: ${result.error?.message ?? 'unknown error'}`);
+    // Dataverse passes a refusal back as its JSON error body: show the message inside it. A Custom API's message is the
+    // kernel's own sentence (why it refused), so it stands alone.
+    const message = graphMessage(result.error?.message) ?? 'unknown error';
+    throw new Error(what.startsWith('ta_') ? message : `Could not load ${what}: ${message}`);
   }
   return result.data;
 }

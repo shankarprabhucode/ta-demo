@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarEvent, HomeData, InboxMessage, TaskRow } from '../data/types';
 import { codesIn, eventsOn, linkEvent, suggestedSubject, weekOf } from './calendar';
-import { buildMyDay, requisitionLines } from './myday';
 import { inboxItems, scorecardItems, sortWork, submittedScorecardItems, taskItems, taskProblems, whenDue, workLists } from './tasks';
 
 // Noon local time, so "today" is the same calendar day in every time zone the tests run in.
@@ -163,40 +162,5 @@ describe('calendar', () => {
     const allDay = event({ id: 'day', isAllDay: true, start: at(0, 0), end: at(1, 0) });
     const later = event({ id: 'later', start: at(0, 15), end: at(0, 16) });
     expect(eventsOn([later, long, allDay], now).map((e) => e.id)).toEqual(['day', 'conf', 'later']);
-  });
-});
-
-describe('My day', () => {
-  const day = buildMyDay({
-    homes: [home(), home({ requisition: { ...home().requisition, id: 'r2', code: 'REQ-1001', status: 'Closed' }, applications: [] })],
-    messages: [message({}), message({ id: 'm2', status: 'Imported' })],
-    tasks: [task({ dueAt: at(-1) })],
-    events: [event({ id: 'i1', subject: 'REQ-1000 · C-0001 interview', start: at(0, 14), end: at(0, 15) }), event({ id: 'x' }), event({ id: 'tomorrow', subject: 'C-0001', start: at(1), end: at(1, 13) })],
-    viewerId: 'rec',
-    now,
-  });
-
-  it('shows Inbox emails needing a person and new applicants per open requisition', () => {
-    expect(day.inbox.messages.map((m) => m.id)).toEqual(['m1']);
-    expect(day.inbox.unscreened).toEqual([{ reqId: 'r1', reqLabel: 'REQ-1000 Senior data engineer', count: 2 }]);
-  });
-
-  it("shows only today's events that are interviews", () => {
-    expect(day.interviews.map((e) => [e.id, e.interview?.candidateCode])).toEqual([['i1', 'C-0001']]);
-  });
-
-  it("collects what is overdue and the viewer's scorecards due today", () => {
-    expect(day.overdue.map((i) => i.kind)).toEqual(expect.arrayContaining(['mine', 'scorecard']));
-    expect(day.scorecardsToday).toHaveLength(1);
-  });
-
-  it('lists open requisitions only, with stage, counts and what they wait on', () => {
-    expect(day.requisitions).toHaveLength(1);
-    expect(day.requisitions[0]).toMatchObject({ label: 'REQ-1000 Senior data engineer', stage: 'Interviewing', candidates: 3, inInterview: 1 });
-  });
-
-  it('orders requisitions by their newest activity', () => {
-    const old = home({ requisition: { ...home().requisition, id: 'old', openedAt: at(-30) }, applications: [] });
-    expect(requisitionLines([old, home()], now).map((r) => r.reqId)).toEqual(['r1', 'old']);
   });
 });

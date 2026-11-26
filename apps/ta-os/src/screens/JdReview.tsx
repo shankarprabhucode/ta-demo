@@ -12,27 +12,30 @@ import {
   MessageBar,
   MessageBarBody,
   Spinner,
-  Text,
   Textarea,
   makeStyles,
   tokens,
   mergeClasses,
 } from '@fluentui/react-components';
-import { Add16Regular, DocumentText24Regular, Edit16Regular } from '@fluentui/react-icons';
-import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Add16Regular, DocumentText24Regular } from '@fluentui/react-icons';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BiasPanel } from '../components/criteria/BiasPanel';
 import { OriginalJd } from '../components/jd/OriginalJd';
 import { StartAiStep } from '../components/page/StartAiStep';
 import { coveredBy, protectedGroundWording } from '../domain/bias';
-import { Callout, DecisionBar, SectionCard, VersionHeader } from '../components/page/Page';
+import { Callout, SectionCard, VersionHeader } from '../components/page/Page';
+import { Button as ActionButton } from '../components/ui/Button';
+import { NextStepBanner } from '../components/ui/NextStepBanner';
+import { BackLink } from '../components/ui/PageHead';
+import { T } from '../tokens';
 import { NewJdDialog } from '../components/requisition/RequisitionDialogs';
 import { usePage } from '../components/page/styles';
 import { Chip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { Segmented } from '../components/ui/Parts';
 import type { JdDecision, JdSource, JdVersionRow, TaOsData } from '../data/types';
-import { formatDay, formatWhen, plural } from '../domain/format';
-import { canDecideJd, canEditJd, decideJd, inlineBold, inlineCompare, jdBlocks, jdEdits, saveJdText } from '../domain/jd';
+import { formatWhen, plural } from '../domain/format';
+import { canDecideJd, canEditJd, decideJd, inlineBold, inlineCompare, jdBlocks, jdEdits, originalLines, saveJdText } from '../domain/jd';
 
 const useStyles = makeStyles({
   article: { padding: '24px 32px', display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '15px', lineHeight: '24px', color: C.text },
@@ -53,6 +56,18 @@ const useStyles = makeStyles({
   historyOn: { borderTopColor: C.link, borderRightColor: C.link, borderBottomColor: C.link, borderLeftColor: C.link, backgroundColor: C.tint },
   historyRow: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
   muted: { color: C.muted },
+  columns: { display: 'flex', flexWrap: 'wrap', gap: T.space.cardGap, alignItems: 'flex-start' },
+  original: { flex: '1 1 380px', minWidth: 0, padding: '24px 28px', backgroundColor: T.color.surfaceSubtle, border: `1px solid ${T.color.border}`, borderRadius: T.radius.card, boxSizing: 'border-box' },
+  rewrite: { flex: '1 1 380px', minWidth: 0 },
+  colHead: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' },
+  colTitle: { margin: 0, fontSize: T.type.sectionHeading, fontWeight: 700 },
+  colNote: { fontSize: T.type.meta, color: C.muted, margin: '4px 0 14px' },
+  lines: { listStyle: 'none', margin: 0, padding: 0 },
+  line: { padding: '9px 0', borderTop: `1px solid ${T.color.divider}`, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'baseline', justifyContent: 'space-between' },
+  lineText: { flex: '1 1 240px' },
+  lineOut: { textDecorationLine: 'line-through', color: C.muted },
+  askLabel: { fontSize: T.type.label, fontWeight: 700, letterSpacing: T.type.sectionLabelSpacing, textTransform: 'uppercase', color: C.muted },
+  askRow: { display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' },
   link: { background: 'none', border: 'none', padding: 0, font: 'inherit', color: C.link, cursor: 'pointer', ':hover': { textDecoration: 'underline' } },
   barText: { display: 'flex', flexDirection: 'column', gap: '2px' },
 });
@@ -65,11 +80,14 @@ export function JdReview({
   actorId,
   reloadKey,
   onChanged,
+  onBack,
 }: {
   data: TaOsData;
   requisitionId: string;
   actorId: string | null;
   reloadKey: number;
+  /** Back to the Brief, where this step is opened from. */
+  onBack?: () => void;
   /** Told after a change succeeds, so Overview's steps beside this page stay current. */
   onChanged?: () => void;
 }) {
@@ -107,7 +125,10 @@ export function JdReview({
   }, [data, requisitionId, reloadKey, loads]);
 
   // The newest locked criteria: what the lock left out, and which protected-ground lines a flagged criterion covers.
-  const [lock, setLock] = useState<{ version: number; leftOut: string[]; flaggedQuotes: (string | null)[] } | null>(null);
+  const [lock, setLock] = useState<{ version: number; leftOut: string[]; flaggedQuotes: (string | null)[]; out: { quote: string | null; tag: string }[] } | null>(null);
+  // Ask for changes (design P): the note goes with the request; the AI then drafts a new version.
+  const [ask, setAsk] = useState('');
+  const askRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     let cancelled = false;
     data
@@ -121,6 +142,7 @@ export function JdReview({
           version: locked.version,
           leftOut: rows.filter((r) => !r.includedInLock).map((r) => r.text),
           flaggedQuotes: rows.filter((r) => r.flag === 'Discriminatory').map((r) => r.sourceQuote),
+          out: rows.filter((r) => !r.includedInLock).map((r) => ({ quote: r.sourceQuote, tag: r.flag === 'None' ? 'Left out' : r.flag })),
         });
       })
       .catch(() => !cancelled && setLock(null));
@@ -233,16 +255,127 @@ export function JdReview({
   const showCompare = view === 'Compare' && comparison && canCompare;
 
   const needsChanges = findings.length > 0 || (lock?.leftOut.length ?? 0) > 0;
+  // The original beside the rewrite: its lines, struck where the lock left a criterion out or the rewrite removed one.
+  const removed = edits
+    .filter((e): e is Extract<typeof e, { kind: 'removed' | 'rewritten' }> => e.kind === 'removed' || e.kind === 'rewritten')
+    .map((e) => ({ quote: e.before, tag: e.kind === 'removed' ? 'Removed' : 'Rewritten' }));
+  const sideBySide = jd.kind === 'Optimized' && !!base && !base.fileName && !!base.text.trim();
+  const baseLines = sideBySide ? originalLines(base.text, [...(lock?.out ?? []), ...removed]) : [];
+
+  const askForChanges = async () => {
+    setBusy(true);
+    try {
+      await decideJd(data, { jd, decision: 'RequestChanges', comment: ask, actorId });
+      // A new rewrite starts by itself; if it cannot (another AI step is running), Optimize JD on the Brief does it.
+      const started = await data.requestAction(requisitionId, 'Optimize JD').then(
+        () => true,
+        () => false,
+      );
+      setAsk('');
+      setMessage({
+        intent: 'success',
+        text: `Changes requested; JD v${jd.version} is back to Draft. ${started ? 'The AI is drafting a new version.' : 'Start a new draft with Optimize JD on the Brief.'} Your note is logged for people to read; the AI does not read it yet.`,
+      });
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setMessage({ intent: 'error', text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const article = (
+    <article className={page.card} aria-label={showCompare ? `Compare with v${base.version}` : `JD v${jd.version}`}>
+      <div className={styles.article}>
+        {jd.kind === 'Optimized' && (
+          <div className={styles.colHead}>
+            <span className={styles.askLabel}>Optimized · v{jd.version}</span>
+            <span>
+              {canCompare && <Segmented label="View" options={['Clean', 'Compare'] as const} value={view} onChange={setView} />}
+            </span>
+          </div>
+        )}
+        {showCompare ? (
+          <>
+            <Caption1 className={styles.muted}>
+              Compared with v{base.version}: <span className={styles.struck}>removed</span> · <span className={styles.addedText}>added</span>
+            </Caption1>
+            {comparison.map((p, i) =>
+              p.kind === 'same' ? (
+                <p key={i} className={styles.p}>
+                  {p.text}
+                </p>
+              ) : p.kind === 'changed' ? (
+                <p key={i} className={styles.p}>
+                  {p.words.map((w, k) => (
+                    <span key={k} className={w.change === 'removed' ? styles.struck : w.change === 'added' ? styles.addedText : undefined}>
+                      {w.text}
+                    </span>
+                  ))}
+                </p>
+              ) : (
+                <p key={i} className={p.kind === 'removed' ? styles.wholeRemoved : styles.wholeAdded}>
+                  {p.text}
+                </p>
+              ),
+            )}
+          </>
+        ) : jd.kind === 'Original' ? (
+          <OriginalJd data={data} jd={jd} />
+        ) : (
+          <>
+            {jdBlocks(jd.text).map((b, i) => (
+              <Block key={i} block={b} />
+            ))}
+          </>
+        )}
+        {canEditJd(jd) && (
+          <div>
+            <ActionButton
+              onClick={() => {
+                setDialogError(null);
+                setEditing(jd.text);
+              }}
+            >
+              Edit the text myself
+            </ActionButton>
+          </div>
+        )}
+      </div>
+    </article>
+  );
 
   return (
     <div className={page.root}>
       <div className={page.page}>
+        {onBack && <BackLink to="Brief" onClick={onBack} />}
         {message && (
           <MessageBar intent={message.intent}>
             <MessageBarBody>{message.text}</MessageBarBody>
           </MessageBar>
         )}
         {newJd}
+        {open && (
+          <NextStepBanner
+            label="Step 1 · waiting for your approval"
+            title={`The AI optimized your job description. Approving v${jd.version} makes it the posting text.`}
+            detail={`${jd.promptVersion ? `Drafted by ${jd.promptVersion} · ` : ''}${plural(edits.length, 'edit')} · everything else is as in your original. The criteria stay locked.`}
+          >
+            <ActionButton disabled={busy} onClick={() => askRef.current?.focus()}>
+              Ask for changes
+            </ActionButton>
+            <ActionButton
+              appearance="primary"
+              disabled={busy}
+              onClick={() => {
+                setDialogError(null);
+                setDeciding('Approve');
+              }}
+            >
+              Approve v{jd.version}
+            </ActionButton>
+          </NextStepBanner>
+        )}
         <VersionHeader
           icon={<DocumentText24Regular />}
           title="Job description"
@@ -259,29 +392,10 @@ export function JdReview({
           decided={jd.approvedAt ? `Approved ${formatWhen(jd.approvedAt)}${jd.approvedBy ? ` by ${jd.approvedBy}` : ''}` : null}
           promptVersion={jd.kind === 'Optimized' ? jd.promptVersion : null}
           model={jd.model}
-          actions={
-            <>
-              {canCompare && <Segmented label="View" options={['Clean', 'Compare'] as const} value={view} onChange={setView} />}
-              {addButton}
-              {canEditJd(jd) && (
-                <Button
-                  appearance="secondary"
-                  icon={<Edit16Regular />}
-                  onClick={() => {
-                    setDialogError(null);
-                    setEditing(jd.text);
-                  }}
-                >
-                  Edit rewrite
-                </Button>
-              )}
-            </>
-          }
+          actions={addButton}
         />
         {jd.kind === 'Optimized' && jd.status === 'Draft' && jd.id === jds[0]?.id && (
-          <MessageBar intent="info">
-            <MessageBarBody>Changes were requested on this rewrite. Edit it here, or run Optimize JD on Overview to propose a new version.</MessageBarBody>
-          </MessageBar>
+          <Callout tone="info" title="Changes were requested on this rewrite">Edit it here, or run Optimize JD on the Brief to draft a new version.</Callout>
         )}
         {jd.kind === 'Original' ? (
           <StartAiStep
@@ -313,12 +427,36 @@ export function JdReview({
         ) : findings.length > 0 ? (
           <Callout title="This rewrite still has protected-ground wording">{plural(findings.length, 'line', 'lines')} below. Edit it or request changes before approving.</Callout>
         ) : null}
-        {findings.length > 0 && (
-          <BiasPanel findings={findings} covered={(f) => jd.kind === 'Original' && !!lock && coveredBy(f, lock.flaggedQuotes)} />
+        {sideBySide ? (
+          <div className={styles.columns}>
+            <section className={styles.original} aria-label={`Your original, v${base.version}`}>
+              <div className={styles.colHead}>
+                <h2 className={styles.colTitle}>Your original · v{base.version}</h2>
+                <Chip kind="neutral">Intake</Chip>
+              </div>
+              <div className={styles.colNote}>The lines as you pasted them. Struck lines were left out; rewritten ones are marked.</div>
+              <ul className={styles.lines}>
+                {baseLines.map((l, i) => (
+                  <li key={i} className={styles.line}>
+                    <span className={mergeClasses(styles.lineText, l.tag && l.tag !== 'Rewritten' ? styles.lineOut : undefined)}>{l.text}</span>
+                    {l.tag && (
+                      <Chip kind={l.tag === 'Discriminatory' ? 'notMet' : l.tag === 'Removed' || l.tag === 'Left out' ? 'neutral' : 'partly'} size="small">
+                        {l.tag}
+                      </Chip>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <div className={styles.rewrite}>{article}</div>
+          </div>
+        ) : (
+          article
         )}
+        {findings.length > 0 && <BiasPanel findings={findings} covered={(f) => jd.kind === 'Original' && !!lock && coveredBy(f, lock.flaggedQuotes)} />}
         {jd.kind === 'Optimized' && (
           <SectionCard
-            title={base ? `What changed from v${base.version}` : 'What changed'}
+            title="What changed, and why"
             aside={<Caption1 className={styles.muted}>{edits.length === 0 ? 'No edits listed' : plural(edits.length, 'edit')} · everything else is as in the original</Caption1>}
           >
             {edits.length === 0 ? (
@@ -355,95 +493,19 @@ export function JdReview({
                 )}
               </ol>
             )}
+            {open && (
+              <div className={styles.askRow}>
+                <Field label={<span className={styles.askLabel}>Ask for changes</span>} hint="Your note is logged with your name for people to read. The AI drafts the next version from the criteria; it does not read the note yet." style={{ width: '100%' }}>
+                  <Textarea ref={askRef} value={ask} rows={3} resize="vertical" maxLength={2000} placeholder="Say what should change, e.g. keep the on-call line as I wrote it." onChange={(_, d) => setAsk(d.value)} />
+                </Field>
+                <ActionButton disabled={busy || !ask.trim()} onClick={() => void askForChanges()}>
+                  Ask for changes and draft a new version
+                </ActionButton>
+              </div>
+            )}
           </SectionCard>
         )}
-        <div>
-          <article className={page.card} aria-label={showCompare ? `Compare with v${base.version}` : `JD v${jd.version}`}>
-            <div className={styles.article}>
-              {showCompare ? (
-                <>
-                  <Caption1 className={styles.muted}>
-                    Compared with v{base.version}: <span className={styles.struck}>removed</span> · <span className={styles.addedText}>added</span>
-                  </Caption1>
-                  {comparison.map((p, i) =>
-                    p.kind === 'same' ? (
-                      <p key={i} className={styles.p}>
-                        {p.text}
-                      </p>
-                    ) : p.kind === 'changed' ? (
-                      <p key={i} className={styles.p}>
-                        {p.words.map((w, k) => (
-                          <span key={k} className={w.change === 'removed' ? styles.struck : w.change === 'added' ? styles.addedText : undefined}>
-                            {w.text}
-                          </span>
-                        ))}
-                      </p>
-                    ) : (
-                      <p key={i} className={p.kind === 'removed' ? styles.wholeRemoved : styles.wholeAdded}>
-                        {p.text}
-                      </p>
-                    ),
-                  )}
-                </>
-              ) : jd.kind === 'Original' ? (
-                <OriginalJd data={data} jd={jd} />
-              ) : (
-                <>
-                  {jdBlocks(jd.text).map((b, i) => (
-                    <Block key={i} block={b} />
-                  ))}
-                </>
-              )}
-            </div>
-          </article>
-        </div>
-            <SectionCard title="History" aside={<Caption1 className={styles.muted}>Every version of this JD; choose one to open it</Caption1>}>
-              <ol className={styles.history}>
-                {jds.map((j) => (
-                  <li key={j.id}>
-                    <button type="button" className={mergeClasses(styles.historyRow, styles.historyButton, j.id === jd.id && styles.historyOn)} onClick={() => setJdId(j.id)}>
-                    {j.kind === 'Optimized' ? <Chip kind="aiDraft" size="small">AI draft</Chip> : <Chip kind="neutral" size="small">Intake</Chip>}
-                    <Text weight={j.id === jd.id ? 'semibold' : 'regular'}>{j.version ? `v${j.version}` : 'New'}</Text>
-                    {j.status === 'Approved' ? <Chip kind="human" size="small">Approved</Chip> : <Caption1 className={styles.muted}>{j.status ?? 'No status'}</Caption1>}
-                    {j.approvedAt && <Caption1 className={styles.muted}>{formatDay(j.approvedAt)}</Caption1>}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </SectionCard>
-
       </div>
-      {open && (
-        <DecisionBar
-          label="JD decision"
-          text={
-            <span>
-              <Text weight="semibold">Approving v{jd.version}</Text> makes it the posting text and records your name in the activity log. The criteria stay locked.
-            </span>
-          }
-        >
-          <Button
-            appearance="secondary"
-            disabled={busy}
-            onClick={() => {
-              setDialogError(null);
-              setDeciding('RequestChanges');
-            }}
-          >
-            Request changes
-          </Button>
-          <Button
-            appearance="primary"
-            disabled={busy}
-            onClick={() => {
-              setDialogError(null);
-              setDeciding('Approve');
-            }}
-          >
-            Approve JD v{jd.version}
-          </Button>
-        </DecisionBar>
-      )}
       {editing !== null && (
         <Dialog open onOpenChange={(_, d) => !d.open && setEditing(null)}>
           <DialogSurface>

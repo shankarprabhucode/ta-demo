@@ -60,9 +60,12 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             choice("Status", "Requisition status"),
             user("Hiring manager"),
             user("Recruiter"),
-            # the market brief looks up its data by role title and level, and records the location in its query
-            text("Level", 50, required=True),
+            # holds the grade band (A to F, with a sub-level where there is one, e.g. B2); the code app labels it Grade.
+            # the market brief looks up its data by role title and, when given, this value, and records the location in its query
+            text("Level", 50),
             text("Location", 100, required=True),
+            # the requisition's number in the TA team's ATS, when it has one; the Requisition code stays TA OS's own
+            text("ATS requisition ID", 50),
             # the job title as posted (LinkedIn, the careers site): Inbox intake matches an email's subject to it (ADR 0007)
             text("Posting title", 200),
             lookup("Current criteria version", "Criteria version"),
@@ -542,12 +545,14 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
     ),
     # One answer the recruiter recorded on a recruiter screen (ADR 0014). Name keeps the question as it was asked.
     # A fact from the call, never a score: no screen sorts or ranks candidates by it, and no prompt reads it.
+    # Recorded on the application at the Recruiter screen step, before any interview (ADR 0016): Interview is set only
+    # on answers of screens recorded as interviews under ADR 0014.
     "Screening answer": (
         400,
         [
             REQ,
             lookup("Application", "Application", required=True),
-            lookup("Interview", "Interview", required=True),
+            lookup("Interview", "Interview"),
             lookup("Kit question", "Kit question", required=True),
             choice("Answer type", "Answer type"),
             memo("Answer", 2000),
@@ -569,8 +574,14 @@ KEYS: dict[str, list[tuple[str, list[str]]]] = {
     "Inbox message": [("Message id", ["Message id"])],
     # One answer per question position of a video interview.
     "Video answer": [("Interview ordinal", ["Video interview", "Ordinal"])],
-    # One answer per screening question per recruiter screen.
-    "Screening answer": [("Interview question", ["Interview", "Kit question"])],
+    # One answer per screening question per application (ADR 0016).
+    "Screening answer": [("Application question", ["Application", "Kit question"])],
+}
+
+# Alternate keys an earlier version created that step 2 removes: table -> [key display name].
+RETIRED_KEYS: dict[str, list[str]] = {
+    # One answer per question per screen interview (ADR 0014), replaced by "Application question".
+    "Screening answer": ["Interview question"],
 }
 
 

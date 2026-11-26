@@ -139,10 +139,10 @@ export function decisions(home: HomeData, now: Date): Decision[] {
   }
   if (home.brief?.status === 'Proposed') {
     push('AcknowledgeBrief', rec, {
-      title: `Acknowledge market brief v${home.brief.version}`,
+      title: `Acknowledge market research v${home.brief.version}`,
       scope: `${drafted(home.brief.createdAt)} · advisory only, decides nothing about candidates`,
       target: { kind: 'market' },
-      verb: 'Review brief',
+      verb: 'Review research',
       since: [home.brief.createdAt],
     });
   }
@@ -153,42 +153,32 @@ export function decisions(home: HomeData, now: Date): Decision[] {
       .map((x) => `${x.n} ${x.q}`)
       .join(', ');
     push('MoveScreened', rec, {
-      title: `Move ${plural(screened.length, 'screened candidate')} to Interview or Hold`,
+      title: `Screen ${plural(screened.length, 'candidate')}: move to Interview or Hold`,
       scope: `${codeList(screened.map((c) => c.code))} · ${byQueue}`,
       target: { kind: 'queues' },
-      verb: 'Open screening',
+      verb: 'Open pipeline',
       since: screened.map((c) => c.since),
     });
   }
-  if (home.kit?.status === 'Proposed') {
-    push('PublishKit', hm, {
-      title: `Publish interview kit v${home.kit.version}`,
-      scope: `${drafted(home.kit.createdAt)} · interviewers get it once published`,
-      target: { kind: 'kit' },
-      verb: 'Review kit',
-      since: [home.kit.createdAt],
-    });
-  }
-
   const awaiting = awaitingOutcome(home);
   const ready = awaiting.filter((c) => scorecardsFor(home, c.id).ready);
   const blocked = awaiting.filter((c) => !scorecardsFor(home, c.id).ready);
   if (ready.length > 0) {
     push('RecordOutcome', hm, {
       title: `Record outcome for ${codeList(ready.map((c) => c.code))}`,
-      scope: `All feedback is in for ${ready.length === 1 ? 'this candidate' : 'these candidates'}`,
+      scope: `Every scorecard is in for ${ready.length === 1 ? 'this candidate' : 'these candidates'}`,
       target: { kind: 'ratings' },
-      verb: 'Open interviews',
+      verb: 'Record outcome',
       since: ready.map((c) => c.since),
     });
   }
   if (blocked.length > 0) {
     push('RecordOutcome', hm, {
       title: `Record outcome for ${codeList(blocked.map((c) => c.code))}`,
-      scope: ready.length > 0 ? `${codeList(ready.map((c) => c.code))} already has all feedback in` : 'Unlocks once the feedback is in',
+      scope: ready.length > 0 ? `${codeList(ready.map((c) => c.code))} already has all feedback in` : 'Unlocks once the scorecards are in',
       blocker: outcomeBlocker(home, blocked.map((c) => c.id)),
       target: { kind: 'ratings' },
-      verb: 'Open interviews',
+      verb: 'Open pipeline',
       since: blocked.map((c) => c.since),
     });
   }

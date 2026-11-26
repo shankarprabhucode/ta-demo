@@ -443,6 +443,14 @@
           "x-ms-dataverse-type": "DateTimeType",
           "x-ms-schema-name": "ta_openedat"
         },
+        "ta_atsrequisitionid": {
+          "type": "string",
+          "title": "ATS requisition ID",
+          "x-ms-dataverse-attribute": "ta_atsrequisitionid",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ta_atsrequisitionid",
+          "maxLength": 50
+        },
         "ta_postingtitle": {
           "type": "string",
           "title": "Posting title",

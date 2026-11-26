@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeData } from '../data/types';
-import { governanceAlerts } from './governance';
 import { decisions, roleLabel, rolesOn, sla, splitWork } from './work';
 
 const now = new Date('2026-11-07T12:00:00Z');
@@ -44,7 +43,7 @@ describe('decisions', () => {
   it('names the action, its scope and its owner', () => {
     const all = decisions(home(), now);
     const move = all.find((d) => d.type === 'MoveScreened')!;
-    expect(move).toMatchObject({ title: 'Move 2 screened candidates to Interview or Hold', assigneeId: 'rec', verb: 'Open screening' });
+    expect(move).toMatchObject({ title: 'Screen 2 candidates: move to Interview or Hold', assigneeId: 'rec', verb: 'Open pipeline' });
     expect(move.scope).toContain('C-1004, C-1005');
     expect(move.sla.kind).toBe('overdue');
   });
@@ -68,22 +67,5 @@ describe('decisions', () => {
   it('labels roles without granting anything', () => {
     expect(rolesOn(home(), 'hm')).toEqual({ hiringManager: true, recruiter: false, interviewer: true });
     expect(roleLabel([home()], 'rec')).toBe('Recruiter');
-  });
-});
-
-describe('governanceAlerts', () => {
-  it('flags an older kit, an interviewer outside Interview, and an outcome without a reason', () => {
-    const h = home({
-      log: [{ id: 'o1', kind: 'Outcome', action: 'Proceed', from: null, to: null, actorId: 'hm', source: 'App', comment: null, artifact: null, artifactVersion: null, applicationId: 'c1', occurredAt: ago(1) }],
-    });
-    expect(governanceAlerts(h).map((a) => [a.kind, a.text])).toEqual([
-      ['olderKit', 'REQ-1000: the scorecard for C-1002 (Hiring Manager 1) was issued on kit v4; kit v5 is published. Ratings will compare two rubrics.'],
-      ['notInInterview', 'REQ-1000: C-1004 has an interviewer assigned (Panel 1) but is in the Unclear queue.'],
-      ['outcomeWithoutReason', 'REQ-1000: Proceed for C-1001 was recorded without a reason. Outcomes now need one.'],
-    ]);
-  });
-
-  it('is quiet when the case file is consistent', () => {
-    expect(governanceAlerts(home({ cards: [] }))).toEqual([]);
   });
 });

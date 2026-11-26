@@ -143,3 +143,20 @@ describe('jdEdits', () => {
     expect(jdEdits('{"changes": [cut')).toEqual([{ kind: 'note', tag: 'Clarity', text: '{"changes": [cut' }]);
   });
 });
+
+describe('original lines beside the rewrite', () => {
+  it('strikes a line whose criterion was left out or that the rewrite removed, and keeps the rest', async () => {
+    const { originalLines } = await import('./jd');
+    const lines = originalLines('# Senior Data Engineer\n\n- Required: Python with tests and CI.\n- Required: a digital native who fits a young team.\n- Required: 10+ years of Databricks.', [
+      { quote: 'Required: a digital native who fits a young team.', tag: 'Discriminatory' },
+      { quote: '10+ years of Databricks', tag: 'Inflated' },
+      { quote: 'x', tag: 'Removed' },
+    ]);
+    expect(lines).toEqual([
+      { text: 'Senior Data Engineer', tag: null },
+      { text: 'Required: Python with tests and CI.', tag: null },
+      { text: 'Required: a digital native who fits a young team.', tag: 'Discriminatory' },
+      { text: 'Required: 10+ years of Databricks.', tag: 'Inflated' },
+    ]);
+  });
+});
