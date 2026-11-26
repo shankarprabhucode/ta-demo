@@ -113,6 +113,15 @@ it stays when a requisition is deleted; it cannot be deleted while it has applic
 | Name | Text 50 | Same as code |
 | Candidate code | Autonumber `C-{SEQNUM:4}` | |
 | External ref | Text 100 | The ATS candidate id when an ATS adapter exists (phase 2); `synthetic:<manifest code>` for demo candidates |
+| Watchlist status | Choice: Watchlist status | Clear, Possible match, Match: the kernel's check of the person's newest redacted resume against the watchlists (ADR 0012, 0013). Written only by the kernel |
+| Watchlist hits | Multiline text 10000 | JSON: entries checked and each hit (entry, list, colour, DNH, matched name, the redacted resume line) |
+| Watchlist checked at | Date and time | |
+| Watchlist decision | Choice: Watchlist decision | Cleared or Confirmed, by a person through `ta_CheckWatchlist`; one decision for every application; kept while a re-check finds the same entries |
+| Watchlist reason | Text 1000 | Required to clear |
+| Watchlist decided by | Lookup User | |
+| Watchlist decided at | Date and time | |
+| Fit requested at | Date and time | Set by `TA - Parse resume` or Check open requisitions; starts `TA - Match open requisitions`, which clears it when done |
+| Last run | Multiline text 4000 | Result of the last open-requisition check |
 | Correlation id | Text 64 | |
 
 ### 7. Application (`ta_application`)
@@ -130,13 +139,7 @@ Alternate key `ta_requisition_candidate` (Requisition + Candidate): one applicat
 | Current evidence version | Lookup Evidence version | |
 | Current resume | Lookup Resume | Newest resume that parsed and redacted cleanly; set by `TA - Parse resume` |
 | Recruiter | Lookup User | The recruiter who owns this candidate: the requisition's primary recruiter or a recruiter on its hiring team. Set on the Candidates grid; empty until assigned. Not a status or queue, so the app writes it |
-| Watchlist status | Choice: Watchlist status | Clear, Possible match, Match: the kernel's check of the newest redacted resume against the watchlists (ADR 0012). Written only by the kernel |
-| Watchlist hits | Multiline text 10000 | JSON: entries checked and each hit (entry, list, colour, DNH, matched name, the resume line) |
-| Watchlist checked at | Date and time | |
-| Watchlist decision | Choice: Watchlist decision | Cleared or Confirmed, by a person through `ta_CheckWatchlist`; kept while a re-check finds the same entries |
-| Watchlist reason | Text 1000 | Required to clear |
-| Watchlist decided by | Lookup User | |
-| Watchlist decided at | Date and time | |
+| Watchlist status, hits, checked at, decision, reason, decided by, decided at | | Not written since ADR 0013 moved the watchlist check to the candidate; to be removed in the next schema clean-up |
 | Correlation id | Text 64 | |
 
 ### 8. Resume (`ta_resume`)
@@ -504,6 +507,29 @@ code app; never a decision, never changes status or queue.
 | Task status | Choice Task status | Open, Done |
 | Notes | Multiline text 4000 | |
 | Completed at | Date and time | Set when Done |
+| Correlation id | Text 64 | |
+
+## Open requisition matches (ADR 0013)
+
+### 26. Requisition match (`ta_requisitionmatch`)
+
+A candidate's fit against an open requisition they have not applied to: the matching prompt on their newest resume and
+that requisition's locked must-haves, verified and sorted by `ta_VerifyFit`. A suggestion: nothing moves.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 200 | `<candidate code> for <requisition code>` |
+| Requisition | Lookup Requisition | Parental: the requisition suggested |
+| Candidate | Lookup Candidate | |
+| Source application | Lookup Application | The application whose resume was read |
+| Resume | Lookup Resume | The exact resume read |
+| Criteria version | Lookup Criteria version | The locked version matched against |
+| Triage queue | Choice: Queue | Strong evidence, Mixed, Unclear or Needs review, by the screening rules; written by the kernel |
+| Triage reason | Text 1000 | |
+| Evidence | Multiline text 20000 | The prompt's items, replaced by the kernel with the verified evidence |
+| Match status | Choice: Match status | Suggested; Added or Dismissed by the recruiter in the app |
+| Prompt version, Model | Text 64 | `TA Match evidence v2` |
+| Verifier version | Text 64 | |
 | Correlation id | Text 64 | |
 
 ## Watchlists (ADR 0012)

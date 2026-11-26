@@ -228,6 +228,11 @@
           "entitySetName": "ta_watchlistentrys",
           "logicalName": "ta_watchlistentry",
           "isHidden": false
+        },
+        "requisitionmatches": {
+          "entitySetName": "ta_requisitionmatches",
+          "logicalName": "ta_requisitionmatch",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

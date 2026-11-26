@@ -31,6 +31,7 @@ import type {
   TransitionResult,
   WatchlistEntryRow,
   WatchlistFlag,
+  RequisitionMatch,
 } from './types';
 
 /**
@@ -87,9 +88,10 @@ export function createFakeData(): TaOsData {
     { id: 'w1', list: 'India employer', name: 'Brightpath Infosystems Pvt Ltd', aliases: 'Brightpath Infosys', entryType: 'Company', address: null, city: 'Pune', state: null, colour: 'Red', dnh: 'Yes', listedAt: '2026-10-01', serial: '1' },
     { id: 'w2', list: 'India university', name: 'Northvale University of Science and Technology', aliases: null, entryType: 'Institution', address: null, city: null, state: null, colour: 'Amber', dnh: 'No', listedAt: '2026-09-12', serial: '1' },
   ];
+  // Keyed by candidate (ADR 0013): p3 is C-0003.
   const watchFlags = new Map<string, WatchlistFlag>([
     [
-      'c3',
+      'p3',
       {
         status: 'Match',
         hits: [
@@ -113,6 +115,23 @@ export function createFakeData(): TaOsData {
       },
     ],
   ]);
+  // C-0001 may fit REQ-0002 (ADR 0013): a suggestion with verified evidence.
+  const fits: (RequisitionMatch & { candidateId: string })[] = [
+    {
+      id: 'm1',
+      candidateId: 'p1',
+      requisitionId: 'r2',
+      queue: 'Strong evidence',
+      reason: 'Every must-have is Met',
+      status: 'Suggested',
+      createdAt: '2026-11-20T09:05:00Z',
+      evidence: [
+        { criterionId: 'k1', criterion: 'SQL for analysis', mustHave: true, verdict: 'Met', quote: 'Wrote SQL models for the finance team every week', verified: true },
+        { criterionId: 'k2', criterion: 'Dashboards in Power BI', mustHave: true, verdict: 'Met', quote: 'Built Power BI dashboards for three regions', verified: true },
+      ],
+    },
+  ];
+  const fitAsked = new Map<string, string>();
   const log: LogRow[] = [
     entry('l1', 'Transition', 'Open', '', 'Draft', 'u1', 'App', '2026-11-01T09:00:00Z'),
     entry('l2', 'Transition', 'SubmitCriteria', 'Draft', 'Criteria review', null, 'Flow', '2026-11-01T09:05:00Z'),
@@ -833,11 +852,12 @@ export function createFakeData(): TaOsData {
       });
     },
     // Watchlists (ADR 0012): two invented entries, and C-0003 hit by one of them.
-    async readWatchlistFlag(applicationId) {
-      return structuredClone(watchFlags.get(applicationId) ?? { ...NO_FLAG, status: 'Clear', entries: watchEntries.length, checkedAt: '2026-11-20T09:00:00Z' });
+    async readWatchlistFlag(candidateId) {
+      return structuredClone(watchFlags.get(candidateId) ?? { ...NO_FLAG, status: 'Clear', entries: watchEntries.length, checkedAt: '2026-11-20T09:00:00Z' });
     },
-    async decideWatchlist(applicationId, decision, reason, actorId) {
-      const flag = watchFlags.get(applicationId);
+    async decideWatchlist(candidateId, decision, reason, actorId) {
+      const flag = watchFlags.get(candidateId);
+      const applicationId = board.applications.find((a) => a.candidateId === candidateId)?.id ?? null;
       if (!actorId) throw new Error('A watchlist decision is a person\'s: it needs the actor.');
       if (!flag || (flag.status !== 'Match' && flag.status !== 'Possible match')) throw new Error('There is no watchlist hit to decide on.');
       if (decision === 'Cleared' && !reason.trim()) throw new Error('Say why the hit is cleared.');
@@ -855,10 +875,20 @@ export function createFakeData(): TaOsData {
     async recheckWatchlist() {
       return board.applications.length;
     },
+    async loadFit(candidateId) {
+      return structuredClone({ requestedAt: fitAsked.get(candidateId) ?? null, lastRun: fitAsked.has(candidateId) ? null : '2026-11-20T09:05:00Z', matches: fits.filter((m) => m.candidateId === candidateId) });
+    },
+    async requestFit(candidateId) {
+      fitAsked.set(candidateId, new Date().toISOString());
+    },
+    async setMatchStatus(matchId, status) {
+      const m = fits.find((x) => x.id === matchId);
+      if (m) m.status = status;
+    },
     transition: async (req: TransitionRequest): Promise<TransitionResult> => {
       const c = board.applications.find((x) => x.id === req.applicationId);
       if (!c) throw new Error('Candidate not found');
-      const watch = watchFlags.get(req.applicationId);
+      const watch = c.candidateId ? watchFlags.get(c.candidateId) : undefined;
       if (req.action === 'MoveToInterview' && watch && watch.status !== 'Clear' && watch.decision !== 'Cleared') {
         throw new Error('This candidate has a watchlist hit: review it and record a decision before moving them to Interview.');
       }

@@ -144,6 +144,17 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
         [
             Col("Candidate code", "autonumber", "C-{SEQNUM:4}"),
             text("External ref", 100),  # the ATS candidate id, phase 2
+            # The watchlist check of the person (ADR 0012, 0013): written by the kernel, decided once by a person.
+            choice("Watchlist status", "Watchlist status"),
+            memo("Watchlist hits", 10000),
+            dt("Watchlist checked at"),
+            choice("Watchlist decision", "Watchlist decision"),
+            text("Watchlist reason", 1000),
+            user("Watchlist decided by"),
+            dt("Watchlist decided at"),
+            # Set when a resume parses or on Check open requisitions: starts TA - Match open requisitions (ADR 0013).
+            dt("Fit requested at"),
+            memo("Last run", 4000),
             *COMMON,
         ],
     ),
@@ -468,6 +479,26 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             choice("Task status", "Task status"),
             memo("Notes", 4000),
             dt("Completed at"),
+            *COMMON,
+        ],
+    ),
+    # An open requisition a candidate may fit (ADR 0013): the matching prompt on the candidate's resume and that
+    # requisition's locked must-haves, verified and sorted by the kernel (ta_VerifyFit). A suggestion: a recruiter adds
+    # the candidate or dismisses it. Belongs to the suggested requisition's case file.
+    "Requisition match": (
+        200,
+        [
+            REQ,
+            lookup("Candidate", "Candidate"),
+            lookup("Source application", "Application"),
+            lookup("Resume", "Resume"),
+            lookup("Criteria version", "Criteria version"),
+            choice("Triage queue", "Queue"),
+            text("Triage reason", 1000),
+            memo("Evidence", 20000),
+            choice("Match status", "Match status"),
+            *PROMPTED,
+            text("Verifier version", 64),
             *COMMON,
         ],
     ),

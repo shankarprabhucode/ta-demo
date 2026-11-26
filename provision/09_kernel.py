@@ -1,4 +1,4 @@
-"""Step 9: the kernel plugin and its five Custom APIs (ta_Redact, ta_Screen, ta_Transition, ta_VerifyMarket, ta_CheckWatchlist), over the Dataverse API.
+"""Step 9: the kernel plugin and its six Custom APIs (ta_Redact, ta_Screen, ta_Transition, ta_VerifyMarket, ta_CheckWatchlist, ta_VerifyFit), over the Dataverse API.
 
 Builds kernel/TA.Kernel.Plugins in Release, strong-named with TA.Kernel.Plugins.snk (made here on the first run if it is
 missing; git-ignored, never commit it), uploads the DLL as a plugin assembly (sandbox, database), creates one plugin
@@ -56,8 +56,22 @@ CUSTOM_APIS: dict[str, tuple[str, str, list[tuple[str, bool]], list[tuple[str, i
     "ta_CheckWatchlist": (
         "WatchlistPlugin",
         "Checks applications' redacted resumes against the watchlists, or records a person's decision on a hit (ADR 0012).",
-        [("ApplicationId", True), ("Decision", True), ("Reason", True), ("ActorId", True), ("Source", True), ("CorrelationId", True)],
+        [
+            ("ApplicationId", True),
+            ("Decision", True),
+            ("Reason", True),
+            ("ActorId", True),
+            ("Source", True),
+            ("CorrelationId", True),
+            ("CandidateId", True),
+        ],
         [("Status", STRING), ("Checked", INTEGER)],
+    ),
+    "ta_VerifyFit": (
+        "FitPlugin",
+        "Verifies an open-requisition match's quotes and sorts it with the screening rules; moves nothing (ADR 0013).",
+        [("RequisitionMatchId", False)],
+        [("Queue", STRING), ("Reason", STRING)],
     ),
     "ta_Transition": (
         "TransitionPlugin",
@@ -215,6 +229,29 @@ def ensure_custom_api(dv: Dataverse, uniquename: str, type_id: str, description:
             print(f"custom api exists   {uniquename} (plugin type set)")
         else:
             print(f"custom api exists   {uniquename}")
+        # A parameter added later (optional only, so existing callers keep working) is created on the API.
+        have = {
+            p["uniquename"]
+            for p in dv.get_all(f"customapirequestparameters?$select=uniquename&$filter=_customapiid_value eq {row['customapiid']}")
+        }
+        for name, optional in params:
+            if name not in have:
+                if not optional:
+                    raise RuntimeError(f"{uniquename}: a required parameter {name} cannot be added to an existing API")
+                dv.create(
+                    "customapirequestparameters",
+                    {
+                        "uniquename": name,
+                        "name": f"{uniquename}.{name}",
+                        "displayname": name,
+                        "description": name,
+                        "type": STRING,
+                        "isoptional": True,
+                        "CustomAPIId@odata.bind": f"/customapis({row['customapiid']})",
+                    },
+                    in_solution=True,
+                )
+                print(f"  parameter added   {uniquename}.{name}")
         return
     dv.create(
         "customapis",

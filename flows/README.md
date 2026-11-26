@@ -14,7 +14,7 @@ text starts Extract criteria, and uploading a resume file starts Parse resume. E
 | Fetch market data | Requisition | `TA - Fetch market data` (ADR 0008) | must-have criteria names of the latest version | a Market fetch with the query and the Research request for the TA OS assistant; a hand-made Copilot Studio workflow asks the assistant and writes Research text |
 | (Market fetch Research text arrives) | Market fetch | `TA - Auto build market brief` (ADR 0008) | the fetch: research present, Kept empty | Requested action = Build market brief on its requisition |
 | (uploading a file to a resume) | Resume | `TA - Auto parse resume` | the resume's application | Name (`<application name> resume`) and Requisition when empty, then Requested action = Parse resume; skips step 8's seeded resumes |
-| Parse resume | Resume | `TA - Parse resume` | Original file | Parsed text; then `ta_Redact` writes Redacted text |
+| Parse resume | Resume | `TA - Parse resume` | Original file | Parsed text; then `ta_Redact` writes Redacted text and checks the candidate against the watchlists; a clean parse sets the application's Current resume and the candidate's Fit requested at |
 | Run matching | Requisition | `TA - Run matching` | latest criteria, every application's redacted resume | Evidence version and items (model verdict and quote) per application; then `ta_Screen` verifies quotes, sets verdicts, Current evidence version and queue |
 | Build interview kit | Requisition | `TA - Build interview kit` | latest criteria; evidence gaps of applications in Interview | Interview kit (Draft), questions with rubric, probes per application |
 
@@ -89,6 +89,15 @@ Automate refuses to save a flow that calls a missing Custom API, so step 7 stops
 
 Re-running matching: `ta_Screen` retriages an application in an automatic queue (Strong evidence, Mixed, Unclear, Needs
 review). An application a person put in Interview or Hold stays there; the new evidence version still records its triage.
+
+## Open requisition matches (ADR 0013)
+
+| Starts | Table | Flow | Reads | Writes |
+|---|---|---|---|---|
+| Fit requested at set (column filter; empty skipped) | Candidate | `TA - Match open requisitions` | the candidate's newest parsed resume; open requisitions (Criteria locked, Screening, Interviewing, with a current criteria version) the candidate has not applied to, newest 20; each one's locked must-haves | per requisition: `TA Match evidence v2` (no tools), Parse JSON with `match-evidence.v2.json`, a Requisition match (Suggested), then `ta_VerifyFit` verifies the quotes and sets Triage queue and reason; Last run and Fit requested at cleared on the candidate |
+
+Idempotency: one run at a time; a second request while one runs starts another run after it, which adds newer match
+rows (the app shows the newest per requisition). Failure: Last run on the candidate says which step failed.
 
 ## Inbox intake (ADR 0007, step 12)
 

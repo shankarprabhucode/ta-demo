@@ -5,6 +5,7 @@ import { usePage } from '../components/page/styles';
 import { Chip, QueueChip } from '../components/ui/Chip';
 import { C } from '../components/ui/colors';
 import { Segmented } from '../components/ui/Parts';
+import { CandidateProfile } from './CandidateProfile';
 import { BOARD_COLUMNS } from '../domain/board';
 import type { HomeData, Queue, TaOsData } from '../data/types';
 import {
@@ -17,6 +18,7 @@ import {
   timeInQueue,
   type CandidateFilter,
   type CandidateSort,
+  type PersonLine,
 } from '../domain/candidates';
 import { formatDay, plural } from '../domain/format';
 import type { ListFilter } from '../domain/requisitions';
@@ -57,16 +59,18 @@ const useStyles = makeStyles({
 });
 
 /**
- * Every candidate (the person), each with their applications across requisitions (ADR 0005). Opening an application
- * shows its record on that requisition's Candidates tab.
+ * Every candidate (the person), each with their applications across requisitions (ADR 0005). Opening a candidate shows
+ * their profile (ADR 0013); opening an application shows its record on that requisition's Candidates tab.
  */
 export function AllCandidates({
   data,
   reloadKey,
+  actorId,
   onOpen,
 }: {
   data: TaOsData;
   reloadKey: number;
+  actorId: string | null;
   onOpen: (requisitionId: string, applicationId: string) => void;
 }) {
   const styles = useStyles();
@@ -76,6 +80,8 @@ export function AllCandidates({
   const [sort, setSort] = useState<CandidateSort>('Candidate ID');
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => new Date());
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const [loads, setLoads] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +92,7 @@ export function AllCandidates({
     return () => {
       cancelled = true;
     };
-  }, [data, reloadKey]);
+  }, [data, reloadKey, loads]);
 
   const all = useMemo(() => (homes ? listedApplications(homes) : []), [homes]);
   // A candidate shows when any of their applications matches, with just the applications that match.
@@ -96,6 +102,30 @@ export function AllCandidates({
     [homes, filter.show],
   );
   const set = (over: Partial<CandidateFilter>) => setFilter((f) => ({ ...f, ...over }));
+  // The profile shows every application of the person, whatever the filter.
+  const profile: PersonLine | null = useMemo(
+    () => (profileId ? (people(all, 'Candidate ID').find((p) => p.candidateId === profileId) ?? null) : null),
+    [all, profileId],
+  );
+  const requisitionCodes = useMemo(
+    () => Object.fromEntries((homes ?? []).map((h) => [h.requisition.id, { code: h.requisition.code, name: h.requisition.name, status: h.requisition.status }])),
+    [homes],
+  );
+
+  if (profile) {
+    return (
+      <CandidateProfile
+        data={data}
+        person={profile}
+        requisitionCodes={requisitionCodes}
+        actorId={actorId}
+        reloadKey={reloadKey + loads}
+        onBack={() => setProfileId(null)}
+        onOpenApplication={onOpen}
+        onChanged={() => setLoads((n) => n + 1)}
+      />
+    );
+  }
 
   return (
     <div className={page.root}>
@@ -103,7 +133,7 @@ export function AllCandidates({
         <div>
           <h1 className={styles.h1}>Candidates</h1>
           <Body1 className={styles.muted}>
-            Every candidate by ID, with each requisition they applied to. Open an application to see its evidence, scorecards, outcome and activity.
+            Every candidate by ID, with each requisition they applied to. Open a candidate for their profile, or an application for its evidence, scorecards and outcome.
           </Body1>
         </div>
         {error && (
@@ -171,7 +201,9 @@ export function AllCandidates({
                     <Fragment key={p.candidateId}>
                       <tr aria-label={p.code}>
                         <td className={styles.person} colSpan={6}>
-                          <Text weight="semibold">{p.code}</Text>{' '}
+                          <button type="button" className={styles.open} onClick={() => setProfileId(p.candidateId)} aria-label={`Open ${p.code}'s profile`}>
+                            <Text weight="semibold">{p.code}</Text>
+                          </button>{' '}
                           <Caption1 className={styles.muted}>· {plural(p.applications.length, 'application')}</Caption1>
                         </td>
                       </tr>

@@ -38,19 +38,19 @@ const useStyles = makeStyles({
 });
 
 /**
- * The candidate's watchlist check (ADR 0012): the employers and universities on the TA team's watchlists that the
- * kernel found in the redacted resume, each with the resume line. A person clears or confirms a hit; the system never
- * rejects, and a hit keeps the candidate out of Interview until someone has cleared it.
+ * The candidate's watchlist check (ADR 0012, 0013): the employers and universities on the TA team's watchlists that the
+ * kernel found in the person's newest redacted resume, each with the resume line. A person clears or confirms a hit once
+ * for every application; the system never rejects, and a hit keeps the candidate out of Interview until it is cleared.
  */
 export function WatchlistPanel({
   data,
-  applicationId,
+  candidateId,
   actorId,
   reloadKey,
   onDecided,
 }: {
   data: TaOsData;
-  applicationId: string;
+  candidateId: string;
   actorId: string | null;
   reloadKey: number;
   onDecided?: () => void;
@@ -64,15 +64,15 @@ export function WatchlistPanel({
   useEffect(() => {
     let cancelled = false;
     data
-      .readWatchlistFlag(applicationId)
-      .then((value) => !cancelled && setFlag({ id: applicationId, value }))
+      .readWatchlistFlag(candidateId)
+      .then((value) => !cancelled && setFlag({ id: candidateId, value }))
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       cancelled = true;
     };
-  }, [data, applicationId, reloadKey, loads]);
+  }, [data, candidateId, reloadKey, loads]);
 
-  const current = flag?.id === applicationId ? flag.value : null;
+  const current = flag?.id === candidateId ? flag.value : null;
   const hit = current?.status === 'Match' || current?.status === 'Possible match';
 
   return (
@@ -120,7 +120,7 @@ export function WatchlistPanel({
               {current.decision === 'Confirmed' ? ' The candidate stays out of Interview until the hit is cleared.' : ''}
             </Body1>
           ) : (
-            <Body1 className={styles.muted}>A person decides: clear the hit (a different organisation, or verified) or confirm it. Interview waits for the decision.</Body1>
+            <Body1 className={styles.muted}>A person decides once for every application: clear the hit (a different organisation, or verified) or confirm it. Interview waits for the decision.</Body1>
           )}
           <div className={styles.actions}>
             <Button appearance={current.decision ? 'secondary' : 'primary'} disabled={!actorId} onClick={() => setDeciding(true)}>
@@ -134,7 +134,7 @@ export function WatchlistPanel({
           initial={current.decision}
           onCancel={() => setDeciding(false)}
           onSave={async (decision, reason) => {
-            await data.decideWatchlist(applicationId, decision, reason, actorId);
+            await data.decideWatchlist(candidateId, decision, reason, actorId);
             setDeciding(false);
             setLoads((n) => n + 1);
             onDecided?.();

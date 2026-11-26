@@ -67,7 +67,7 @@ public sealed class TransitionPlugin : IPlugin
 
             if (scope == Scope.Application && action == "MoveToInterview")
             {
-                var watchlist = WatchlistCheck.Read(service, targetId);
+                var watchlist = WatchlistCheck.ReadForApplication(service, targetId);
                 Watchlist.CheckMoveToInterview(watchlist.Status, watchlist.Decision);
             }
 

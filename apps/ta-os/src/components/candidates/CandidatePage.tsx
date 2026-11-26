@@ -258,7 +258,7 @@ export function CandidatePage({
             </SectionCard>
           </div>
           <div className={styles.column}>
-            <WatchlistPanel data={data} applicationId={line.id} actorId={actorId} reloadKey={reloadKey} onDecided={onChanged} />
+            {line.candidateId && <WatchlistPanel data={data} candidateId={line.candidateId} actorId={actorId} reloadKey={reloadKey} onDecided={onChanged} />}
             <Scorecards line={line} home={home} mine={mine} onOpenScorecard={onOpenScorecard} onOpenRatings={() => onTab('ratings')} />
             <Outcome line={line} />
             <OtherApplications others={others} onOpenApplication={onOpenApplication} />
@@ -295,7 +295,7 @@ export function CandidatePage({
             </SectionCard>
           </div>
           <div className={styles.column}>
-            <WatchlistPanel data={data} applicationId={line.id} actorId={actorId} reloadKey={reloadKey} onDecided={onChanged} />
+            {line.candidateId && <WatchlistPanel data={data} candidateId={line.candidateId} actorId={actorId} reloadKey={reloadKey} onDecided={onChanged} />}
             <QueueDecision data={data} actorId={actorId} candidate={screened ?? null} code={line.code} onMoved={onChanged} />
           </div>
         </div>

@@ -19,10 +19,11 @@ export class Ta_CheckWatchlistService {
    * @param ActorId type: `String`
    * @param Source type: `String`
    * @param CorrelationId type: `String`
+   * @param CandidateId type: `String`
    */
-  public static async ta_CheckWatchlist(ApplicationId?: string, Decision?: string, Reason?: string, ActorId?: string, Source?: string, CorrelationId?: string): Promise<IOperationResult<Record<string, unknown>>> {
-    const params: { ApplicationId?: string, Decision?: string, Reason?: string, ActorId?: string, Source?: string, CorrelationId?: string } = { ApplicationId, Decision, Reason, ActorId, Source, CorrelationId };
-    const result = await Ta_CheckWatchlistService.client.executeAsync<{ ApplicationId?: string, Decision?: string, Reason?: string, ActorId?: string, Source?: string, CorrelationId?: string }, Record<string, unknown>>(
+  public static async ta_CheckWatchlist(ApplicationId?: string, Decision?: string, Reason?: string, ActorId?: string, Source?: string, CorrelationId?: string, CandidateId?: string): Promise<IOperationResult<Record<string, unknown>>> {
+    const params: { ApplicationId?: string, Decision?: string, Reason?: string, ActorId?: string, Source?: string, CorrelationId?: string, CandidateId?: string } = { ApplicationId, Decision, Reason, ActorId, Source, CorrelationId, CandidateId };
+    const result = await Ta_CheckWatchlistService.client.executeAsync<{ ApplicationId?: string, Decision?: string, Reason?: string, ActorId?: string, Source?: string, CorrelationId?: string, CandidateId?: string }, Record<string, unknown>>(
       {
         dataverseRequest: {
           action: 'customapi',

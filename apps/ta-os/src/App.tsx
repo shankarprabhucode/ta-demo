@@ -416,7 +416,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         />
       )}
       {!reqId && requisitions && section === 'requisitions' && <RequisitionList data={data} reloadKey={reloadKey} onOpen={open} onNew={() => void openDialog('new')} />}
-      {!reqId && requisitions && section === 'candidates' && <AllCandidates data={data} reloadKey={reloadKey} onOpen={(r, c) => openCandidate(r, c)} />}
+      {!reqId && requisitions && section === 'candidates' && <AllCandidates data={data} reloadKey={reloadKey} actorId={actorId} onOpen={(r, c) => openCandidate(r, c)} />}
       {!reqId && requisitions && section === 'inbox' && (
         <Inbox data={data} actorId={actorId} reloadKey={reloadKey} requisitions={requisitions} onOpenApplication={(r, c) => openCandidate(r, c)} />
       )}

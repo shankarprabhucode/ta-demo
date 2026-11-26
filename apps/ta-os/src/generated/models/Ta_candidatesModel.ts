@@ -12,6 +12,17 @@ export const Ta_candidatesstatuscode = {
   2: 'Inactive'
 } as const;
 export type Ta_candidatesstatuscode = keyof typeof Ta_candidatesstatuscode;
+export const Ta_candidatesta_watchlistdecision = {
+  710000000: 'Cleared',
+  710000001: 'Confirmed'
+} as const;
+export type Ta_candidatesta_watchlistdecision = keyof typeof Ta_candidatesta_watchlistdecision;
+export const Ta_candidatesta_watchliststatus = {
+  710000000: 'Clear',
+  710000001: 'Possible match',
+  710000002: 'Match'
+} as const;
+export type Ta_candidatesta_watchliststatus = keyof typeof Ta_candidatesta_watchliststatus;
 
 export interface Ta_candidatesBase {
   importsequencenumber?: number;
@@ -22,7 +33,16 @@ export interface Ta_candidatesBase {
   ta_candidateid: string;
   ta_correlationid?: string;
   ta_externalref?: string;
+  ta_fitrequestedat?: string;
+  ta_lastrun?: string;
   ta_name?: string;
+  ta_watchlistcheckedat?: string;
+  ta_watchlistdecidedat?: string;
+  "ta_watchlistdecidedby@odata.bind"?: string;
+  ta_watchlistdecision?: Ta_candidatesta_watchlistdecision;
+  ta_watchlisthits?: string;
+  ta_watchlistreason?: string;
+  ta_watchliststatus?: Ta_candidatesta_watchliststatus;
   timezoneruleversionnumber?: number;
   utcconversiontimezonecode?: number;
 }
@@ -33,6 +53,8 @@ export interface Ta_candidates extends Ta_candidatesBase {
   ownerid: string;
   statecodename?: string;
   statuscodename?: string;
+  ta_watchlistdecisionname?: string;
+  ta_watchliststatusname?: string;
   versionnumber?: number;
   createdby?: object;
   _createdby_value?: string;
@@ -48,4 +70,6 @@ export interface Ta_candidates extends Ta_candidatesBase {
   _owningteam_value?: string;
   owninguser?: object;
   _owninguser_value?: string;
+  ta_watchlistdecidedby?: object;
+  _ta_watchlistdecidedby_value?: string;
 }

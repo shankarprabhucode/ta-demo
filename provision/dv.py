@@ -88,6 +88,8 @@ CHOICES: dict[str, list[str]] = {
     "Watchlist status": ["Clear", "Possible match", "Match"],
     "Watchlist decision": ["Cleared", "Confirmed"],
     "Watchlist": ["India employer", "India university", "USA company"],
+    # An open-requisition match (ADR 0013): what the recruiter did with the suggestion.
+    "Match status": ["Suggested", "Added", "Dismissed"],
 }
 
 

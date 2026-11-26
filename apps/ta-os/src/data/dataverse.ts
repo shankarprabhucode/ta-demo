@@ -42,8 +42,11 @@ import { Ta_tasksService } from '../generated/services/Ta_tasksService';
 import { Ta_CheckWatchlistService } from '../generated/services/Ta_CheckWatchlistService';
 import { Ta_watchlistentrysService } from '../generated/services/Ta_watchlistentrysService';
 import { Ta_watchlistentrysta_list, type Ta_watchlistentrys } from '../generated/models/Ta_watchlistentrysModel';
-import { Ta_applicationsta_watchlistdecision, Ta_applicationsta_watchliststatus } from '../generated/models/Ta_applicationsModel';
+import { Ta_candidatesta_watchlistdecision, Ta_candidatesta_watchliststatus, type Ta_candidates } from '../generated/models/Ta_candidatesModel';
+import { Ta_requisitionmatchesService } from '../generated/services/Ta_requisitionmatchesService';
+import { Ta_requisitionmatchesta_matchstatus, Ta_requisitionmatchesta_triagequeue, type Ta_requisitionmatches } from '../generated/models/Ta_requisitionmatchesModel';
 import { parseHits } from '../domain/watchlist';
+import { parseFitEvidence } from '../domain/fit';
 import { Ta_videointerviewsta_videointerviewstatus } from '../generated/models/Ta_videointerviewsModel';
 import { Ta_marketfetchesService } from '../generated/services/Ta_marketfetchesService';
 import { Ta_videoanswersService } from '../generated/services/Ta_videoanswersService';
@@ -70,6 +73,7 @@ import type {
   WatchlistDecision,
   WatchlistFlag,
   WatchlistName,
+  MatchStatus,
   CriterionFlag,
   ArtifactVersion,
   BriefContent,
@@ -1715,30 +1719,74 @@ export function createDataverseData(): TaOsData {
     },
 
     // Watchlists (ADR 0012). The entries are reference data the app writes; the check and the decision are the kernel's.
-    async readWatchlistFlag(applicationId) {
+    async readWatchlistFlag(candidateId) {
       const a = unwrap(
-        await Ta_applicationsService.get(guid(applicationId), {
+        await Ta_candidatesService.get(guid(candidateId), {
           select: ['ta_watchliststatus', 'ta_watchlisthits', 'ta_watchlistcheckedat', 'ta_watchlistdecision', 'ta_watchlistreason', '_ta_watchlistdecidedby_value', 'ta_watchlistdecidedat'],
         }),
         'the watchlist check',
       );
       const { entries, hits } = parseHits(a.ta_watchlisthits);
       return {
-        status: a.ta_watchliststatus !== undefined ? (Ta_applicationsta_watchliststatus[a.ta_watchliststatus] as WatchlistFlag['status']) : null,
+        status: a.ta_watchliststatus !== undefined ? (Ta_candidatesta_watchliststatus[a.ta_watchliststatus] as WatchlistFlag['status']) : null,
         hits,
         entries,
         checkedAt: a.ta_watchlistcheckedat ?? null,
-        decision: a.ta_watchlistdecision !== undefined ? (Ta_applicationsta_watchlistdecision[a.ta_watchlistdecision] as WatchlistDecision) : null,
+        decision: a.ta_watchlistdecision !== undefined ? (Ta_candidatesta_watchlistdecision[a.ta_watchlistdecision] as WatchlistDecision) : null,
         reason: a.ta_watchlistreason ?? null,
         decidedBy: a._ta_watchlistdecidedby_value ?? null,
         decidedAt: a.ta_watchlistdecidedat ?? null,
       };
     },
 
-    async decideWatchlist(applicationId, decision, reason, actorId) {
+    async decideWatchlist(candidateId, decision, reason, actorId) {
       unwrap(
-        await Ta_CheckWatchlistService.ta_CheckWatchlist(guid(applicationId), decision, reason.trim() || undefined, actorId ? guid(actorId) : undefined, 'App', crypto.randomUUID()),
+        await Ta_CheckWatchlistService.ta_CheckWatchlist(
+          undefined,
+          decision,
+          reason.trim() || undefined,
+          actorId ? guid(actorId) : undefined,
+          'App',
+          crypto.randomUUID(),
+          guid(candidateId),
+        ),
         'ta_CheckWatchlist',
+      );
+    },
+
+    // Open requisition matches (ADR 0013): written by the flow and the kernel; the app sets Fit requested at and Match status.
+    async loadFit(candidateId) {
+      const [c, rows] = await Promise.all([
+        Ta_candidatesService.get(guid(candidateId), { select: ['ta_fitrequestedat', 'ta_lastrun'] }),
+        Ta_requisitionmatchesService.getAll({ select: MATCH_COLUMNS, filter: `_ta_candidate_value eq ${guid(candidateId)} and statecode eq 0`, orderBy: ['createdon desc'] }),
+      ]);
+      const candidate = unwrap(c, 'the candidate') as Ta_candidates;
+      return {
+        requestedAt: candidate.ta_fitrequestedat ?? null,
+        lastRun: candidate.ta_lastrun ?? null,
+        matches: unwrap(rows, 'the open requisition matches').map((m) => ({
+          id: m.ta_requisitionmatchid,
+          requisitionId: m._ta_requisition_value ?? '',
+          queue: m.ta_triagequeue !== undefined ? (Ta_requisitionmatchesta_triagequeue[m.ta_triagequeue] as Queue) : null,
+          reason: m.ta_triagereason ?? null,
+          status: m.ta_matchstatus !== undefined ? (Ta_requisitionmatchesta_matchstatus[m.ta_matchstatus] as MatchStatus) : 'Suggested',
+          createdAt: m.createdon ?? null,
+          evidence: parseFitEvidence(m.ta_evidence),
+        })),
+      };
+    },
+
+    async requestFit(candidateId) {
+      unwrap(
+        await Ta_candidatesService.update(guid(candidateId), { ta_fitrequestedat: new Date().toISOString() } as unknown as Partial<Ta_candidates>),
+        'the open requisition check',
+      );
+    },
+
+    async setMatchStatus(matchId, status) {
+      unwrap(
+        await Ta_requisitionmatchesService.update(guid(matchId), { ta_matchstatus: choiceValue(Ta_requisitionmatchesta_matchstatus, status) } as unknown as Partial<Ta_requisitionmatches>),
+        'the match',
       );
     },
 
@@ -2151,6 +2199,16 @@ function taskFields(input: TaskInput) {
 function taskPriorityValue(priority: TaskPriority): Ta_tasksta_priority {
   return Number(Object.entries(Ta_tasksta_priority).find(([, label]) => label === priority)![0]) as Ta_tasksta_priority;
 }
+
+const MATCH_COLUMNS: (keyof Ta_requisitionmatches)[] = [
+  'ta_requisitionmatchid',
+  '_ta_requisition_value',
+  'ta_triagequeue',
+  'ta_triagereason',
+  'ta_matchstatus',
+  'ta_evidence',
+  'createdon',
+];
 
 const WATCHLIST_COLUMNS: (keyof Ta_watchlistentrys)[] = [
   'ta_watchlistentryid',

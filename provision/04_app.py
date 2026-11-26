@@ -29,6 +29,7 @@ NAV: list[tuple[str, list[tuple[str, ...]]]] = [
             ("Requisitions", "Requisition"),
             ("Applications to review", "Application", "TA OS: applications to review"),
             ("Candidates", "Candidate"),
+            ("Open requisition matches", "Requisition match"),
             ("My scorecards", "Scorecard", "TA OS: my scorecards to submit"),
             ("Interviews", "Interview"),
             ("Interview levels", "Interview level"),

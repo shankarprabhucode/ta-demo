@@ -44,13 +44,14 @@
 | Watchlist status | Clear, Possible match, Match |
 | Watchlist decision | Cleared, Confirmed |
 | Watchlist | India employer, India university, USA company |
+| Match status | Suggested, Added, Dismissed |
 
 ## Flows, prompts, cards, kernel
 
 - Flows: `TA - <What it does>`, one per Requested action value, e.g. `TA - Extract criteria`.
 - AI Builder prompts: `TA <Purpose> v<N>`, e.g. `TA Extract criteria v1`. Never edit a released prompt; create v2.
 - Cards: `cards/<decision>.json`.
-- Custom APIs: `ta_Redact`, `ta_Screen`, `ta_Transition`, `ta_VerifyMarket`, `ta_CheckWatchlist`.
+- Custom APIs: `ta_Redact`, `ta_Screen`, `ta_Transition`, `ta_VerifyMarket`, `ta_CheckWatchlist`, `ta_VerifyFit`.
 
 ## Demo users
 

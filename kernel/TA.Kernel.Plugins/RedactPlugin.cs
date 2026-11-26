@@ -8,7 +8,7 @@ namespace TA.Kernel.Plugins;
 
 /// <summary>
 /// Custom API ta_Redact. Input: ResumeId. Reads Parsed text, writes Redacted text, Redaction map, Parse status,
-/// Redaction version, then checks the resume's application against the watchlists (ADR 0012). Output: ParseStatus,
+/// Redaction version, then checks the resume's candidate against the watchlists (ADR 0012, 0013). Output: ParseStatus,
 /// PlaceholderCount.
 /// </summary>
 public sealed class RedactPlugin : IPlugin
@@ -48,7 +48,10 @@ public sealed class RedactPlugin : IPlugin
 
         if (resume.GetAttributeValue<EntityReference>("ta_application") is { } application)
         {
-            WatchlistCheck.Run(service, application.Id, WatchlistCheck.Entries(service), resume.GetAttributeValue<string>("ta_correlationid"));
+            if (WatchlistCheck.CandidateOf(service, application.Id) is { } candidate)
+            {
+                WatchlistCheck.Run(service, candidate, WatchlistCheck.Entries(service), resume.GetAttributeValue<string>("ta_correlationid"));
+            }
         }
 
         context.OutputParameters["ParseStatus"] = "Parsed";

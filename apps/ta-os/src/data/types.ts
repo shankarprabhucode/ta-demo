@@ -81,7 +81,7 @@ export interface TransitionResult {
 }
 
 export interface TaOsData
-  extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, InterviewDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource, WatchlistDataSource {
+  extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, InterviewDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource, WatchlistDataSource, FitDataSource {
   currentUserId(): Promise<string | null>;
   /** The signed-in person's display name, for "Viewing as". */
   userName(userId: string): Promise<string | null>;
@@ -1002,12 +1002,52 @@ export interface WatchlistEntryRow extends NewWatchlistEntry {
 }
 
 export interface WatchlistDataSource {
-  readWatchlistFlag(applicationId: string): Promise<WatchlistFlag>;
+  /** The person's watchlist check (ADR 0013: on the candidate, one decision for every application). */
+  readWatchlistFlag(candidateId: string): Promise<WatchlistFlag>;
   /** ta_CheckWatchlist with a decision: the kernel checks it and writes the Activity log row. */
-  decideWatchlist(applicationId: string, decision: WatchlistDecision, reason: string, actorId: string | null): Promise<void>;
+  decideWatchlist(candidateId: string, decision: WatchlistDecision, reason: string, actorId: string | null): Promise<void>;
   listWatchlistEntries(): Promise<WatchlistEntryRow[]>;
   /** Replaces one list's entries with a new upload (reference data, written by the app). */
   replaceWatchlist(list: WatchlistName, entries: Omit<NewWatchlistEntry, 'list'>[], onProgress?: (done: number, total: number) => void): Promise<void>;
   /** ta_CheckWatchlist with nothing: every application with a redacted resume is checked again. Returns how many. */
   recheckWatchlist(): Promise<number>;
+}
+
+// Open requisitions a candidate may fit (ADR 0013): the matching prompt per open requisition, verified and sorted by the
+// kernel with the screening rules. Suggestions only; a recruiter adds the candidate or dismisses the match.
+export const MATCH_STATUSES = ['Suggested', 'Added', 'Dismissed'] as const;
+export type MatchStatus = (typeof MATCH_STATUSES)[number];
+
+export interface FitEvidence {
+  criterionId: string;
+  criterion: string | null;
+  mustHave: boolean;
+  verdict: Verdict;
+  quote: string;
+  verified: boolean;
+}
+
+export interface RequisitionMatch {
+  id: string;
+  requisitionId: string;
+  /** Strong evidence, Mixed, Unclear or Needs review; null until the kernel has verified it. */
+  queue: Queue | null;
+  reason: string | null;
+  status: MatchStatus;
+  createdAt: string | null;
+  evidence: FitEvidence[];
+}
+
+export interface CandidateFit {
+  /** When the last check was asked for; a run is under way while it is newer than lastRun's time. */
+  requestedAt: string | null;
+  lastRun: string | null;
+  matches: RequisitionMatch[];
+}
+
+export interface FitDataSource {
+  loadFit(candidateId: string): Promise<CandidateFit>;
+  /** Sets the candidate's Fit requested at, which starts TA - Match open requisitions. */
+  requestFit(candidateId: string): Promise<void>;
+  setMatchStatus(matchId: string, status: MatchStatus): Promise<void>;
 }

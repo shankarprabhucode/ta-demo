@@ -5593,6 +5593,67 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "ta_checkwatchlist": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "",
+    "dataSourceType": "Dataverse",
+    "apis": {
+      "ta_CheckWatchlist": {
+        "path": "/api/data/v9.2/ta_CheckWatchlist",
+        "method": "POST",
+        "parameters": [
+          {
+            "name": "ApplicationId",
+            "in": "body",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "Decision",
+            "in": "body",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "Reason",
+            "in": "body",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "ActorId",
+            "in": "body",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "Source",
+            "in": "body",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "CorrelationId",
+            "in": "body",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "CandidateId",
+            "in": "body",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
   "ta_criteriaversions": {
     "tableId": "",
     "version": "",
@@ -5705,6 +5766,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "ta_requisitionmatches": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_requisitionmatchid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "ta_requisitions": {
     "tableId": "",
     "version": "",
@@ -5739,61 +5807,6 @@ export const dataSourcesInfo = {
     "primaryKey": "ta_taskid",
     "dataSourceType": "Dataverse",
     "apis": {}
-  },
-  "ta_checkwatchlist": {
-    "tableId": "",
-    "version": "",
-    "primaryKey": "",
-    "dataSourceType": "Dataverse",
-    "apis": {
-      "ta_CheckWatchlist": {
-        "path": "/api/data/v9.2/ta_CheckWatchlist",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "ApplicationId",
-            "in": "body",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "Decision",
-            "in": "body",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "Reason",
-            "in": "body",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "ActorId",
-            "in": "body",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "Source",
-            "in": "body",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "CorrelationId",
-            "in": "body",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
-          }
-        }
-      }
-    }
   },
   "ta_transition": {
     "tableId": "",

@@ -1107,7 +1107,17 @@ def flow_parse_resume(ocr_model_id: str) -> dict:
                             "@{triggerOutputs()?['body/_ta_application_value']}",
                             {"ta_currentresume@odata.bind": bind("ta_resumes", "triggerOutputs()?['body/ta_resumeid']")},
                         ),
-                    )
+                    ),
+                    # A new resume is the candidate entering TA OS: match them against the other open requisitions
+                    # (TA - Match open requisitions, ADR 0013).
+                    (
+                        "Get_candidate",
+                        list_rows("ta_applications", "ta_applicationid eq @{triggerOutputs()?['body/_ta_application_value']}", None, 1),
+                    ),
+                    (
+                        "Ask_fit",
+                        update_row("ta_candidates", "@{" + first("Get_candidate", "_ta_candidate_value") + "}", {"ta_fitrequestedat": NOW}),
+                    ),
                 ],
             ),
         )
@@ -1286,6 +1296,160 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
     actions = {"Try": scope(try_actions)}
     actions.update(dict(finish("ta_requisitions", REQ, "Run matching", summary)))
     return definition(row_trigger("ta_requisition", "ta_requestedaction", "Run matching"), actions)
+
+
+def flow_match_open(prompts: dict[str, str]) -> dict:
+    """ADR 0013: the candidate's newest parsed resume against each open requisition they have not applied to (locked
+    must-haves only, newest 20), with the matching prompt; the kernel verifies each match (ta_VerifyFit). Suggestions
+    only: nothing is applied or moved."""
+    trigger = {
+        "type": "OpenApiConnectionWebhook",
+        "runtimeConfiguration": {"concurrency": {"runs": 1}},
+        "inputs": {
+            "host": {"apiId": DV_API, "connectionName": DV_CONN, "operationId": "SubscribeWebhookTrigger"},
+            "parameters": {
+                "subscriptionRequest/message": 3,
+                "subscriptionRequest/entityname": "ta_candidate",
+                "subscriptionRequest/scope": 4,
+                "subscriptionRequest/filteringattributes": "ta_fitrequestedat",
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        "conditions": [{"expression": "@not(empty(triggerOutputs()?['body/ta_fitrequestedat']))"}],
+    }
+    candidate = "triggerOutputs()?['body/ta_candidateid']"
+    source = "first(body('Applications_with_resume'))"
+    req = "items('For_each_requisition')"
+    open_statuses = " or ".join(f"ta_status eq {v('Requisition status', st)}" for st in ("Criteria locked", "Screening", "Interviewing"))
+    applied = "join(body('Applied_requisitions'), ',')"
+    corr = "@{coalesce(triggerOutputs()?['body/ta_correlationid'], workflow()?['run']?['name'])}"
+    name_expr = f"concat(triggerOutputs()?['body/ta_candidatecode'], ' for ', {req}?['ta_requisitioncode'])"
+    per_requisition = [
+        (
+            "List_must_haves",
+            list_rows(
+                "ta_criterions",
+                f"_ta_criteriaversion_value eq @{{{req}?['_ta_currentcriteriaversion_value']}} and ta_includedinlock eq true "
+                f"and ta_criteriontype eq {v('Criterion type', 'Must have')}",
+                "ta_ordinal asc",
+            ),
+        ),
+        (
+            "If_criteria",
+            condition(
+                {"and": [{"greater": ["@length(outputs('List_must_haves')?['body/value'])", 0]}]},
+                [
+                    ("Select_criteria", select("@outputs('List_must_haves')?['body/value']", CRITERIA_JSON)),
+                    (
+                        "Run_prompt",
+                        run_prompt(
+                            prompts["TA Match evidence v2"],
+                            {
+                                "resume_text": "@{" + first("Get_resume", "ta_redactedtext") + "}",
+                                "criteria_json": "@{string(body('Select_criteria'))}",
+                            },
+                        ),
+                    ),
+                    ("Parse_items", parse_json("Run_prompt", "match-evidence.v2.json")),
+                    (
+                        "Create_match",
+                        create_row(
+                            "ta_requisitionmatches",
+                            {
+                                "ta_name": "@{" + truncate(name_expr, 200) + "}",
+                                "ta_requisition@odata.bind": bind("ta_requisitions", f"{req}?['ta_requisitionid']"),
+                                "ta_candidate@odata.bind": bind("ta_candidates", candidate),
+                                "ta_sourceapplication@odata.bind": bind("ta_applications", f"{source}?['ta_applicationid']"),
+                                "ta_resume@odata.bind": bind("ta_resumes", first("Get_resume", "ta_resumeid")),
+                                "ta_criteriaversion@odata.bind": bind("ta_criteriaversions", f"{req}?['_ta_currentcriteriaversion_value']"),
+                                "ta_evidence": "@{string(body('Parse_items'))}",
+                                "ta_matchstatus": v("Match status", "Suggested"),
+                                "ta_promptversion": "TA Match evidence v2",
+                                "ta_model": MODEL_LABEL,
+                                "ta_correlationid": corr,
+                            },
+                        ),
+                    ),
+                    (
+                        "Verify_fit",
+                        unbound_action("ta_VerifyFit", {"RequisitionMatchId": "@{outputs('Create_match')?['body/ta_requisitionmatchid']}"}),
+                    ),
+                ],
+            ),
+        ),
+    ]
+    try_actions = [
+        ("List_applications", list_rows("ta_applications", f"_ta_candidate_value eq @{{{candidate}}}", "modifiedon desc")),
+        (
+            "Applications_with_resume",
+            filter_array("@outputs('List_applications')?['body/value']", "@not(empty(item()?['_ta_currentresume_value']))"),
+        ),
+        (
+            "Applied_requisitions",
+            select("@outputs('List_applications')?['body/value']", "@item()?['_ta_requisition_value']"),
+        ),
+        (
+            "If_no_resume",
+            condition(
+                {"and": [{"equals": ["@length(body('Applications_with_resume'))", 0]}]},
+                [
+                    (
+                        "Say_no_resume",
+                        update_row(
+                            "ta_candidates",
+                            f"@{{{candidate}}}",
+                            {"ta_lastrun": f"Check open requisitions: no parsed resume yet at {NOW}", "ta_fitrequestedat": None},
+                        ),
+                    ),
+                    ("Nothing_to_match", {"type": "Terminate", "inputs": {"runStatus": "Succeeded"}}),
+                ],
+            ),
+        ),
+        ("Get_resume", list_rows("ta_resumes", f"ta_resumeid eq @{{{source}?['_ta_currentresume_value']}}", None, 1)),
+        (
+            "List_open_requisitions",
+            list_rows(
+                "ta_requisitions",
+                f"statecode eq 0 and _ta_currentcriteriaversion_value ne null and ({open_statuses})",
+                "modifiedon desc",
+                20,
+            ),
+        ),
+        (
+            "Not_applied",
+            filter_array(
+                "@outputs('List_open_requisitions')?['body/value']",
+                f"@not(contains({applied}, item()?['ta_requisitionid']))",
+            ),
+        ),
+        ("For_each_requisition", foreach("@body('Not_applied')", per_requisition)),
+    ]
+    summary = "Check open requisitions: matched against @{length(body('Not_applied'))} open requisitions"
+    # Clearing Fit requested at tells the app the run is over (the trigger's condition skips the empty value).
+    ok = {"ta_lastrun": f"{summary} at {NOW}", "ta_fitrequestedat": None}
+    err_expr = truncate("join(body('Failed_messages'), ' | ')", 3500)
+    message = (
+        "@concat(item()?['name'], ': ', coalesce(item()?['error']?['message'], ''), ' ', string(coalesce("
+        "item()?['outputs']?['body']?['error']?['message'], item()?['outputs']?['errors'], item()?['outputs']?['body']?['errors'], '')))"
+    )
+    actions = {
+        "Try": scope(try_actions),
+        "Finish": {**update_row("ta_candidates", f"@{{{candidate}}}", ok), "runAfter": {"Try": ["Succeeded"]}},
+        "Failed_steps": {
+            **filter_array("@result('Try')", "@equals(item()?['status'], 'Failed')"),
+            "runAfter": {"Try": ["Failed", "TimedOut"]},
+        },
+        "Failed_messages": {**select("@body('Failed_steps')", message), "runAfter": {"Failed_steps": ["Succeeded"]}},
+        "Catch": {
+            **update_row(
+                "ta_candidates",
+                f"@{{{candidate}}}",
+                {"ta_lastrun": f"Check open requisitions FAILED at {NOW}: @{{{err_expr}}}", "ta_fitrequestedat": None},
+            ),
+            "runAfter": {"Failed_messages": ["Succeeded"]},
+        },
+    }
+    return definition(trigger, actions)
 
 
 def flow_interview_kit(prompts: dict[str, str]) -> dict:
@@ -1611,6 +1775,11 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
             flow_run_matching(prompts),
         ),
         (
+            "TA - Match open requisitions",
+            "Candidate Fit requested at set (a resume parsed, or Check open requisitions) -> each open requisition's locked must-haves -> verified matches (ADR 0013)",
+            flow_match_open(prompts),
+        ),
+        (
             "TA - Build interview kit",
             "Requested action = Build interview kit: questions and rubric per criterion, probes per application in Interview",
             flow_interview_kit(prompts),
@@ -1628,7 +1797,7 @@ NEEDED = [
     "TA Optimize JD v2",
 ]
 PLACEHOLDER = "00000000-0000-0000-0000-000000000000"
-KERNEL_APIS = ["ta_Redact", "ta_Screen", "ta_Transition", "ta_VerifyMarket"]
+KERNEL_APIS = ["ta_Redact", "ta_Screen", "ta_Transition", "ta_VerifyMarket", "ta_VerifyFit"]
 
 
 def run(dv: Dataverse) -> None:
