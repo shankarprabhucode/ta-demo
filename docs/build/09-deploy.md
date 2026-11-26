@@ -1,11 +1,11 @@
 # Build step 9: deploy TA OS into another environment (the demo environment)
 
-TA OS travels as one **managed solution**, `TAOS`: tables, choices, the kernel plugin and its four Custom APIs, every
+TA OS travels as one **managed solution**, `TAOS`: tables, choices, the kernel plugin and its six Custom APIs, every
 flow, the eight AI Builder prompts, the model-driven back office, the TA OS code app, the TA OS assistant (Copilot
 Studio agent) with its tools, and the `ta_CodeAppUrl` environment variable. No data travels: no requisitions,
 candidates or test rows (CLAUDE.md rule 1).
 
-The only tool on the deploying laptop is the Power Platform CLI (`pac`), signed in to the target tenant. The
+The deploying laptop needs Python only (standard library) and a browser for one sign-in; no Power Platform CLI. The
 `provision/` scripts are not used for a deploy; they build a development environment from scratch.
 
 Proven on 2026-11-20 with release 1.0.1 in a new, empty Sandbox (TA-Test, tatest.crm3) in TA-Dev's tenant: import,
@@ -36,21 +36,22 @@ the five agent tools (the tenant had no Copilot Credits) and Inbox intake (no Ou
 
 ## B. Deploy (about 15 minutes)
 
-1. **Laptop**: .NET 10 or later and `pac` (`dotnet tool install --global Microsoft.PowerApps.CLI.Tool`), then
-   `pac auth create --environment https://<org>.crm<n>.dynamics.com` and sign in.
+1. **Laptop**: Python 3.9 or later. Nothing to install or sign in beforehand: the deploy opens the browser once.
+   (`make release` on the source side still uses `pac`.)
 2. **Connections**, in the target, signed in as the account the flows run as: Power Automate > Connections > New
    connection: **Microsoft Dataverse**, **Microsoft Teams**, **Office 365 Outlook**.
 3. **The release**: `dist/TAOS_managed.zip`, made from TA-Dev with `make release ENV_URL=<TA-Dev url> VERSION=1.0.N`
    (each release a higher N). Hand the zip over with the repo, or make it on the deploying laptop.
 4. **Deploy**: `make deploy ENV_URL=https://<org>.crm<n>.dynamics.com ACCOUNT=<you@tenant>`
+   - signs in once in the browser, as a System Administrator of the target who owns the connections
    - finds the three connections and fills the deployment settings (with two of a kind it stops and asks for a settings
      file: copy `deploy/settings.template.json`, put the connection ids in, pass `SETTINGS=<file>`)
    - sets `ta_CodeAppUrl` to the TA OS app in the target, so every Teams card links to the target's app
    - imports the managed solution, turns on plug-ins and flows, publishes
-   - signs in once in the browser, associates every TA flow with the TA OS code app (the Flow admin API call behind
+   - associates every TA flow with the TA OS code app (the Flow admin API call behind
      `Add-AdminFlowPowerAppContext`), then turns on every flow that can run; a flow that cannot run stays off and says
-     why (licence, capacity, connection). If the tenant blocks the sign-in, do both in Power Automate > Solutions >
-     TA OS > each flow: Associated apps > Edit > TA OS, then Turn on
+     why (licence, capacity, connection). If the tenant blocks the sign-in, import the zip by hand (Solutions > Import
+     solution), then in Power Automate > Solutions > TA OS > each flow: Associated apps > Edit > TA OS, then Turn on
    - checks the code app is there, then lists what is left by hand
    - after fixing a licence or connection: `make deploy ... CHECK=1` turns the rest on without importing again
 5. Run it again for a newer release; it upgrades in place.

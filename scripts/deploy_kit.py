@@ -6,7 +6,7 @@ The kit keeps the repo's paths, so scripts/deploy.py runs unchanged inside it:
   deploy.cmd / deploy.sh                one command: deploy.cmd <environment url> <your account> [check]
   README.txt                            the runbook (docs/build/10-deploy-on-a-laptop.md)
   dist/TAOS_managed.zip                 the release (make release first)
-  scripts/deploy.py, provision/dv.py    the deploy and its Dataverse sign-in (Python standard library only)
+  scripts/deploy.py, provision/dv.py    the deploy and its Dataverse sign-in (Python standard library only; no pac)
   deploy/settings.template.json         connections and the app link, filled in by the deploy
   solutions/.../power.config.json       the code app's id in the release
   docs/build/09-*.md                    the deploy guide and the platform team's checklist
