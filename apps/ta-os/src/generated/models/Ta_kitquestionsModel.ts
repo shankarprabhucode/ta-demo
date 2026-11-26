@@ -12,9 +12,18 @@ export const Ta_kitquestionsstatuscode = {
   2: 'Inactive'
 } as const;
 export type Ta_kitquestionsstatuscode = keyof typeof Ta_kitquestionsstatuscode;
+export const Ta_kitquestionsta_answertype = {
+  710000000: 'Text',
+  710000001: 'Number',
+  710000002: 'Yes or no',
+  710000003: 'Date',
+  710000004: 'Choice'
+} as const;
+export type Ta_kitquestionsta_answertype = keyof typeof Ta_kitquestionsta_answertype;
 export const Ta_kitquestionsta_kind = {
   710000000: 'Question',
-  710000001: 'Probe'
+  710000001: 'Probe',
+  710000002: 'Screening'
 } as const;
 export type Ta_kitquestionsta_kind = keyof typeof Ta_kitquestionsta_kind;
 
@@ -23,6 +32,8 @@ export interface Ta_kitquestionsBase {
   overriddencreatedon?: string;
   statecode: Ta_kitquestionsstatecode;
   statuscode?: Ta_kitquestionsstatuscode;
+  ta_answerchoices?: string;
+  ta_answertype?: Ta_kitquestionsta_answertype;
   "ta_application@odata.bind"?: string;
   "ta_criterion@odata.bind"?: string;
   "ta_evidenceitem@odata.bind"?: string;
@@ -33,6 +44,7 @@ export interface Ta_kitquestionsBase {
   ta_kitquestionid: string;
   ta_name?: string;
   ta_ordinal?: number;
+  ta_required?: boolean;
   "ta_requisition@odata.bind"?: string;
   ta_rubricbelowbar?: string;
   ta_rubricexceeds?: string;
@@ -48,7 +60,9 @@ export interface Ta_kitquestions extends Ta_kitquestionsBase {
   ownerid: string;
   statecodename?: string;
   statuscodename?: string;
+  ta_answertypename?: string;
   ta_kindname?: string;
+  ta_requiredname?: string;
   versionnumber?: number;
   createdby?: object;
   _createdby_value?: string;

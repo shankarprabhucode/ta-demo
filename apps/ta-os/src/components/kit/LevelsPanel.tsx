@@ -10,15 +10,19 @@ import {
   DialogTitle,
   Field,
   Input,
+  Select,
   Text,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
 import { Add16Regular, ArrowDown16Regular, ArrowUp16Regular, Delete16Regular, Edit16Regular, Layer20Regular } from '@fluentui/react-icons';
 import { useState } from 'react';
-import type { InterviewLevel, InterviewLevelInput, InterviewRow, TaOsData } from '../../data/types';
+import type { InterviewLevel, InterviewLevelInput, InterviewRow, RoundType, TaOsData } from '../../data/types';
+import { ROUND_TYPES } from '../../data/types';
 import { moveLevel } from '../../domain/interviews';
 import { plural } from '../../domain/format';
+import { isScreen } from '../../domain/screeningForm';
+import { ScreenRoundQuestions } from './ScreenRoundQuestions';
 import { SectionCard } from '../page/Page';
 import { C } from '../ui/colors';
 
@@ -41,9 +45,11 @@ const useStyles = makeStyles({
   actions: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
 });
 
+const SCREEN: InterviewLevelInput = { name: 'Recruiter screen', lengthMinutes: 30, focus: 'Notice period, pay, location and interest in the role', roundType: 'Recruiter screen' };
 const SUGGESTED: InterviewLevelInput[] = [
-  { name: 'L1 Technical', lengthMinutes: 60, focus: 'The must-have skills in depth' },
-  { name: 'L2 Hiring manager', lengthMinutes: 45, focus: 'The role, the team and how they work' },
+  SCREEN,
+  { name: 'L1 Technical', lengthMinutes: 60, focus: 'The must-have skills in depth', roundType: 'Interview' },
+  { name: 'L2 Hiring manager', lengthMinutes: 45, focus: 'The role, the team and how they work', roundType: 'Interview' },
 ];
 
 /**
@@ -95,8 +101,8 @@ export function LevelsPanel({
       }
     >
       <Caption1 className={styles.muted}>
-        The rounds each shortlisted candidate goes through, in order. Assign each question below to a level; interviews are scheduled per level on the
-        candidate's Interviews tab.
+        The rounds each shortlisted candidate goes through, in order. A recruiter screen has a screening form; assign each kit question below to an
+        interview level. Interviews are scheduled per level on the candidate's Interviews tab.
       </Caption1>
       {error && !editing && <Body1 role="alert">{error}</Body1>}
       {sorted.length === 0 ? (
@@ -109,10 +115,10 @@ export function LevelsPanel({
             onClick={() =>
               void run(async () => {
                 for (const l of SUGGESTED) await data.addLevel(requisitionId, l);
-              }, 'Levels L1 and L2 added. Rename or remove them as you need.')
+              }, 'Recruiter screen, L1 and L2 added. Rename or remove them as you need.')
             }
           >
-            Add L1 Technical and L2 Hiring manager
+            Add Recruiter screen, L1 Technical and L2 Hiring manager
           </Button>
         </div>
       ) : (
@@ -123,7 +129,7 @@ export function LevelsPanel({
               <div className={styles.text}>
                 <Text weight="semibold">{l.name}</Text>
                 <Caption1 className={styles.muted}>
-                  {[l.lengthMinutes ? `${l.lengthMinutes} min` : null, l.focus, used(l.id) ? plural(used(l.id), 'interview') : null].filter(Boolean).join(' · ') ||
+                  {[isScreen(l) ? 'Recruiter screen with a form' : null, l.lengthMinutes ? `${l.lengthMinutes} min` : null, l.focus, used(l.id) ? plural(used(l.id), 'interview') : null].filter(Boolean).join(' · ') ||
                     'No length or focus yet'}
                 </Caption1>
               </div>
@@ -159,6 +165,26 @@ export function LevelsPanel({
           ))}
         </ol>
       )}
+      {sorted.length > 0 && !sorted.some(isScreen) && (
+        <div className={styles.actions}>
+          <Button
+            size="small"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await data.addLevel(requisitionId, SCREEN);
+                const added = (await data.listLevels(requisitionId)).find((l) => l.name === SCREEN.name);
+                if (added) await data.reorderLevels([added.id, ...sorted.map((l) => l.id)]);
+              }, 'Recruiter screen added as the first round. Add its screening questions below.')
+            }
+          >
+            Add a recruiter screen first
+          </Button>
+        </div>
+      )}
+      {sorted.filter(isScreen).map((l) => (
+        <ScreenRoundQuestions key={l.id} data={data} requisitionId={requisitionId} level={l} onChanged={onChanged} />
+      ))}
       {editing && (
         <LevelDialog
           level={editing === 'new' ? null : editing}
@@ -194,6 +220,7 @@ function LevelDialog({
   const [name, setName] = useState(level?.name ?? '');
   const [length, setLength] = useState(level?.lengthMinutes ? String(level.lengthMinutes) : '');
   const [focus, setFocus] = useState(level?.focus ?? '');
+  const [roundType, setRoundType] = useState<RoundType>(level?.roundType ?? 'Interview');
   const [missing, setMissing] = useState(false);
   const minutes = length.trim() ? Number(length) : null;
   const badLength = minutes !== null && (!Number.isInteger(minutes) || minutes <= 0 || minutes > 480);
@@ -212,6 +239,15 @@ function LevelDialog({
             <Field label="Focus" hint="What this level is for, in a sentence">
               <Input value={focus} maxLength={500} onChange={(_, d) => setFocus(d.value)} />
             </Field>
+            <Field label="Round type" hint="A recruiter screen carries the screening form; an interview carries the kit's questions and a rating">
+              <Select value={roundType} onChange={(_, d) => setRoundType(d.value as RoundType)}>
+                {ROUND_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             {error && <Body1 role="alert">{error}</Body1>}
           </DialogContent>
           <DialogActions>
@@ -221,7 +257,7 @@ function LevelDialog({
             <Button
               appearance="primary"
               disabled={busy || badLength}
-              onClick={() => (name.trim() ? onSave({ name, lengthMinutes: minutes, focus: focus.trim() || null }) : setMissing(true))}
+              onClick={() => (name.trim() ? onSave({ name, lengthMinutes: minutes, focus: focus.trim() || null, roundType }) : setMissing(true))}
             >
               {level ? 'Save' : 'Add level'}
             </Button>

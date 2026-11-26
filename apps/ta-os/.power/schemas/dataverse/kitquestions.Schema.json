@@ -316,6 +316,55 @@
           "x-ms-dataverse-attribute-of": "statuscode",
           "x-ms-read-only": true
         },
+        "ta_answerchoices": {
+          "type": "string",
+          "title": "Answer choices",
+          "x-ms-dataverse-attribute": "ta_answerchoices",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "ta_answerchoices",
+          "maxLength": 1000
+        },
+        "ta_answertype": {
+          "type": "string",
+          "title": "Answer type",
+          "x-ms-dataverse-attribute": "ta_answertype",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "ta_answertype",
+          "enum": [
+            "Text",
+            "Number",
+            "Yes or no",
+            "Date",
+            "Choice"
+          ],
+          "x-ms-enum-values": [
+            710000000,
+            710000001,
+            710000002,
+            710000003,
+            710000004
+          ],
+          "Color": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "52a25907-46e9-f111-b1ec-70a8a510fe8d",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Answer type",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "ta_answertypename": {
+          "type": "string",
+          "title": "ta_answertypename",
+          "x-ms-dataverse-attribute": "ta_answertypename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "ta_answertypeName",
+          "x-ms-dataverse-attribute-of": "ta_answertype",
+          "x-ms-read-only": true
+        },
         "ta_application": {
           "type": "string",
           "title": "Application",
@@ -432,13 +481,16 @@
           "x-ms-schema-name": "ta_kind",
           "enum": [
             "Question",
-            "Probe"
+            "Probe",
+            "Screening"
           ],
           "x-ms-enum-values": [
             710000000,
-            710000001
+            710000001,
+            710000002
           ],
           "Color": [
+            null,
             null,
             null
           ],
@@ -481,6 +533,38 @@
           "x-ms-dataverse-attribute": "ta_ordinal",
           "x-ms-dataverse-type": "IntegerType",
           "x-ms-schema-name": "ta_ordinal"
+        },
+        "ta_required": {
+          "type": "string",
+          "title": "Required",
+          "x-ms-dataverse-attribute": "ta_required",
+          "x-ms-dataverse-type": "BooleanType",
+          "x-ms-schema-name": "ta_required",
+          "enum": [
+            "No",
+            "Yes"
+          ],
+          "x-ms-enum-values": [
+            0,
+            1
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "0d288b16-46e9-f111-b1ec-70a8a510fe8d",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Required",
+          "x-ms-optionSetType": "Boolean"
+        },
+        "ta_requiredname": {
+          "type": "string",
+          "title": "ta_requiredname",
+          "x-ms-dataverse-attribute": "ta_requiredname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "ta_requiredName",
+          "x-ms-dataverse-attribute-of": "ta_required",
+          "x-ms-read-only": true
         },
         "ta_requisition": {
           "type": "string",

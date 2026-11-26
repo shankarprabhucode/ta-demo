@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createFakeData } from '../data/fake';
-import type { InterviewRow, MyInterviewRow } from '../data/types';
+import type { InterviewLevel, InterviewRow, MyInterviewRow } from '../data/types';
 import { InterviewRefusedError, allFeedbackIn, candidatePlan, feedbackDue, interviewsOn, moveLevel, scheduleBlocker, scheduleInterview, submitFeedback } from './interviews';
 
 const row = (over: Partial<InterviewRow>): InterviewRow => ({
@@ -8,9 +8,9 @@ const row = (over: Partial<InterviewRow>): InterviewRow => ({
   kitId: 'k1', rating: null, feedback: null, submittedAt: null, rowVersion: '1', ...over,
 });
 const mine = (over: Partial<InterviewRow>): MyInterviewRow => ({ ...row(over), requisitionCode: 'REQ-1', roleTitle: 'Role', candidateCode: 'C-1', level: 'L1' });
-const levels = [
-  { id: 'l2', name: 'L2', ordinal: 2, lengthMinutes: null, focus: null },
-  { id: 'l1', name: 'L1', ordinal: 1, lengthMinutes: 60, focus: null },
+const levels: InterviewLevel[] = [
+  { id: 'l2', name: 'L2', ordinal: 2, lengthMinutes: null, focus: null, roundType: 'Interview' },
+  { id: 'l1', name: 'L1', ordinal: 1, lengthMinutes: 60, focus: null, roundType: 'Interview' },
 ];
 
 describe('interview plan', () => {

@@ -5801,6 +5801,20 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "ta_screeninganswers": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_screeninganswerid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "ta_screeningquestions": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "ta_screeningquestionid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "ta_tasks": {
     "tableId": "",
     "version": "",

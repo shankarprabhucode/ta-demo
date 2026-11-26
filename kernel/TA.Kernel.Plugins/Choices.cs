@@ -26,6 +26,9 @@ internal static class Choices
     public static readonly IReadOnlyList<string> WatchlistStatus = Watchlist.Statuses;
     public static readonly IReadOnlyList<string> WatchlistDecision = Watchlist.Decisions;
     public static readonly IReadOnlyList<string> WatchlistList = Watchlist.Lists;
+    public static readonly IReadOnlyList<string> QuestionKind = new[] { "Question", "Probe", "Screening" };
+    public static readonly IReadOnlyList<string> RoundType = ScreeningForm.RoundTypes;
+    public static readonly IReadOnlyList<string> AnswerType = ScreeningForm.AnswerTypeList;
 
     public static int Value(IReadOnlyList<string> choice, string label)
     {

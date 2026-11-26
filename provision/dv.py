@@ -61,7 +61,7 @@ CHOICES: dict[str, list[str]] = {
     "Parse status": ["Pending", "Parsed", "Failed"],
     "Log kind": ["Transition", "Decision", "Outcome", "Reminder", "Error", "Access", "Watchlist"],
     "Action source": ["App", "Card", "Flow", "Kernel"],
-    "Question kind": ["Question", "Probe"],
+    "Question kind": ["Question", "Probe", "Screening"],
     # The conscious call to action: a person picks one of these on the row and saves; one flow per value.
     "Requested action": [
         "Extract criteria",
@@ -90,6 +90,9 @@ CHOICES: dict[str, list[str]] = {
     "Watchlist": ["India employer", "India university", "USA company"],
     # An open-requisition match (ADR 0013): what the recruiter did with the suggestion.
     "Match status": ["Suggested", "Added", "Dismissed"],
+    # The recruiter screening form (ADR 0014); the order matches ScreeningForm.RoundTypes and AnswerTypeList.
+    "Round type": ["Interview", "Recruiter screen"],
+    "Answer type": ["Text", "Number", "Yes or no", "Date", "Choice"],
 }
 
 

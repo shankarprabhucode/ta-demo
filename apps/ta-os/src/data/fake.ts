@@ -32,7 +32,10 @@ import type {
   WatchlistEntryRow,
   WatchlistFlag,
   RequisitionMatch,
+  ScreeningAnswerRow,
+  ScreeningQuestionRow,
 } from './types';
+import { SUGGESTED_SCREENING_QUESTIONS, answersOf, formProblems, isScreen } from '../domain/screeningForm';
 
 /**
  * In-memory data for `npm run dev` outside Power Apps and for component tests. Synthetic only (CLAUDE.md rule 1).
@@ -304,9 +307,13 @@ export function createFakeData(): TaOsData {
   ];
   // REQ-0001's interview plan (ADR 0011): two levels; C-0005 had L1 with feedback, L2 is scheduled with Panel 2.
   const levels: InterviewLevel[] = [
-    { id: 'lv1', name: 'L1 Technical', ordinal: 1, lengthMinutes: 60, focus: 'Kubernetes and Terraform in depth' },
-    { id: 'lv2', name: 'L2 Hiring manager', ordinal: 2, lengthMinutes: 45, focus: 'Team fit and the role' },
+    { id: 'lv1', name: 'L1 Technical', ordinal: 1, lengthMinutes: 60, focus: 'Kubernetes and Terraform in depth', roundType: 'Interview' },
+    { id: 'lv2', name: 'L2 Hiring manager', ordinal: 2, lengthMinutes: 45, focus: 'Team fit and the role', roundType: 'Interview' },
   ];
+  // The recruiter screening form (ADR 0014): the TA team's standard list, round questions and recorded answers.
+  const standardQuestions: ScreeningQuestionRow[] = SUGGESTED_SCREENING_QUESTIONS.map((q, i) => ({ ...q, id: `sq${i + 1}`, ordinal: i + 1 }));
+  const roundQuestions: ScreeningQuestionRow[] = [];
+  const screeningAnswers: ScreeningAnswerRow[] = [];
   const inDays = (days: number, hour: number) => {
     const d = new Date();
     d.setDate(d.getDate() + days);
@@ -569,10 +576,11 @@ export function createFakeData(): TaOsData {
     listLevels: async () => structuredClone([...levels].sort((a, b) => a.ordinal - b.ordinal)),
     addLevel: async (_id, input) => {
       if (levels.some((l) => l.name.toLowerCase() === input.name.trim().toLowerCase())) throw new Error(`There is already a level called ${input.name.trim()}.`);
-      levels.push({ id: `lv${levels.length + 10}`, ordinal: Math.max(0, ...levels.map((l) => l.ordinal)) + 1, ...input, name: input.name.trim() });
+      levels.push({ id: `lv${levels.length + 10}`, ordinal: Math.max(0, ...levels.map((l) => l.ordinal)) + 1, ...input, name: input.name.trim(), roundType: input.roundType ?? 'Interview' });
     },
     updateLevel: async (id, input) => {
-      Object.assign(levels.find((l) => l.id === id)!, { ...input, name: input.name.trim() });
+      const level = levels.find((l) => l.id === id)!;
+      Object.assign(level, { ...input, name: input.name.trim(), roundType: input.roundType ?? level.roundType });
     },
     reorderLevels: async (ids) => {
       ids.forEach((id, i) => Object.assign(levels.find((l) => l.id === id)!, { ordinal: i + 1 }));
@@ -616,8 +624,46 @@ export function createFakeData(): TaOsData {
       const v = interviews.find((x) => x.id === id)!;
       if (v.status !== 'Scheduled') throw new Error(`SubmitFeedback is not allowed from '${v.status}' on Interview.`);
       if (!fb.feedback.trim()) throw new Error('Write the feedback before submitting: what you heard that supports the rating.');
+      if (isScreen(levels.find((l) => l.id === v.levelId))) {
+        const problems = formProblems(roundQuestions.filter((q) => q.levelId === v.levelId), answersOf(screeningAnswers, v.id));
+        if (Object.keys(problems).length) throw new Error('The screening form is not complete.');
+      }
       Object.assign(v, { rating: fb.rating, feedback: fb.feedback.trim(), status: 'Feedback submitted', submittedAt: new Date().toISOString() });
       log.push({ ...entry(`l${log.length + 1}`, 'Transition', 'SubmitFeedback', 'Scheduled', 'Feedback submitted', actorId, 'App', new Date().toISOString()), applicationId: v.applicationId, artifact: 'Interview' });
+    },
+    listStandardQuestions: async () => structuredClone([...standardQuestions].sort((a, b) => a.ordinal - b.ordinal)),
+    saveStandardQuestion: async (id, input) => {
+      if (id) Object.assign(standardQuestions.find((q) => q.id === id)!, input);
+      else standardQuestions.push({ ...input, id: `sq${standardQuestions.length + 100}`, ordinal: Math.max(0, ...standardQuestions.map((q) => q.ordinal)) + 1 });
+    },
+    deleteStandardQuestion: async (id) => {
+      standardQuestions.splice(standardQuestions.findIndex((q) => q.id === id), 1);
+    },
+    listRoundQuestions: async () => structuredClone([...roundQuestions].sort((a, b) => a.ordinal - b.ordinal)),
+    addRoundQuestions: async (_req, levelId, questions) => {
+      let ordinal = Math.max(0, ...roundQuestions.filter((q) => q.levelId === levelId).map((q) => q.ordinal));
+      for (const q of questions) roundQuestions.push({ ...q, id: `rq${roundQuestions.length + 1}`, ordinal: ++ordinal, levelId });
+    },
+    updateRoundQuestion: async (id, input) => {
+      Object.assign(roundQuestions.find((q) => q.id === id)!, input);
+    },
+    deleteRoundQuestion: async (id) => {
+      if (screeningAnswers.some((a) => a.questionId === id)) throw new Error('This question has answers on a screen, so it stays.');
+      roundQuestions.splice(roundQuestions.findIndex((q) => q.id === id), 1);
+    },
+    listScreeningAnswers: async () => structuredClone(screeningAnswers),
+    saveScreeningAnswers: async (interview, answers, actorId) => {
+      if (interview.status !== 'Scheduled') throw new Error('A submitted screen cannot be changed.');
+      for (const { question, answer } of answers) {
+        const at = screeningAnswers.findIndex((a) => a.interviewId === interview.id && a.questionId === question.id);
+        if (at >= 0) screeningAnswers.splice(at, 1);
+        if (answer.trim()) {
+          screeningAnswers.push({
+            id: `sa${screeningAnswers.length + 1}`, interviewId: interview.id, applicationId: interview.applicationId, questionId: question.id, question: question.text,
+            answerType: question.answerType, answer: answer.trim(), answeredBy: actorId, answeredAt: new Date().toISOString(),
+          });
+        }
+      }
     },
     decideKit: async (req) => {
       const k = kits.find((x) => x.id === req.interviewKitId);

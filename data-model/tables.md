@@ -273,9 +273,13 @@ A level of interview the recruiter plans for a requisition (ADR 0011): `L1 Techn
 | Ordinal | Whole number | The order the levels are held in |
 | Length minutes | Whole number | |
 | Focus | Text 500 | What this level is for, in a sentence |
+| Round type | Choice: Round type | Interview, or Recruiter screen: the round whose interview carries the screening form (ADR 0014) |
 | Correlation id | Text 64 | |
 
 Kit question gains **Interview level** (lookup, optional): the level the question is asked at; empty means every level.
+For a recruiter screen (ADR 0014), Kit question rows with Kind **Screening** sit on the round's level with no interview
+kit, and use three more columns: **Answer type** (Choice: Answer type), **Answer choices** (Multiline text 1000, one
+per ";" or line) and **Required** (Yes/No).
 
 ### 14b. Interview (`ta_interview`)
 
@@ -552,6 +556,41 @@ Written only by the code app's Watchlist page, which replaces one list at a time
 | DNH status | Text 50 | As written |
 | Listed at | Text 50 | The sheet's timestamp, as written |
 | Serial | Text 20 | Sr. No |
+| Correlation id | Text 64 | |
+
+## Recruiter screening (ADR 0014)
+
+### 27. Screening question (`ta_screeningquestion`)
+
+The TA team's standard recruiter screening questions, copied onto a requisition's Recruiter screen round. Reference
+data: no requisition data, so no parental lookup. Written only by the code app's Screening questions page.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 400 | The question as the recruiter asks it |
+| Answer type | Choice: Answer type | Text, Number, Yes or no, Date, Choice |
+| Answer choices | Multiline text 1000 | For Choice: one per ";" or line |
+| Required | Yes/No | The screen cannot be submitted without it |
+| Ordinal | Whole number | |
+| Correlation id | Text 64 | |
+
+### 28. Screening answer (`ta_screeninganswer`)
+
+One answer the recruiter recorded on a recruiter screen. A fact from the call, never a score: no screen sorts or ranks
+by it and no prompt reads it. Written by the code app while the interview is Scheduled; `ta_Transition` SubmitFeedback
+checks the form (`ScreeningForm.CheckAnswers`). Alternate key: Interview + Kit question.
+
+| Column | Type | Notes |
+|---|---|---|
+| Name | Text 400 | The question as it was asked |
+| Requisition | Lookup Requisition | Parental |
+| Application | Lookup Application | Required |
+| Interview | Lookup Interview | Required: the recruiter screen |
+| Kit question | Lookup Kit question | Required: the round's screening question |
+| Answer type | Choice: Answer type | As the question had it |
+| Answer | Multiline text 2000 | |
+| Answered by | Lookup User | |
+| Answered at | Date and time | |
 | Correlation id | Text 64 | |
 
 ---

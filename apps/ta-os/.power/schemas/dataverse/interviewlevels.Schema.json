@@ -385,6 +385,38 @@
           "x-ms-read-only": true,
           "maxLength": 850
         },
+        "ta_roundtype": {
+          "type": "string",
+          "title": "Round type",
+          "x-ms-dataverse-attribute": "ta_roundtype",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "ta_roundtype",
+          "enum": [
+            "Interview",
+            "Recruiter screen"
+          ],
+          "x-ms-enum-values": [
+            710000000,
+            710000001
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "8aaf2f01-46e9-f111-b1ec-70a8a510fe8d",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Round type",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "ta_roundtypename": {
+          "type": "string",
+          "title": "ta_roundtypename",
+          "x-ms-dataverse-attribute": "ta_roundtypename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "ta_roundtypeName",
+          "x-ms-dataverse-attribute-of": "ta_roundtype",
+          "x-ms-read-only": true
+        },
         "timezoneruleversionnumber": {
           "type": "string",
           "title": "Time Zone Rule Version Number",

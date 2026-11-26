@@ -29,6 +29,12 @@ import { Ta_applicationsService } from '../generated/services/Ta_applicationsSer
 import { Ta_candidatesService } from '../generated/services/Ta_candidatesService';
 import { Ta_resumesService } from '../generated/services/Ta_resumesService';
 import { Ta_interviewlevelsService } from '../generated/services/Ta_interviewlevelsService';
+import { Ta_interviewlevelsta_roundtype } from '../generated/models/Ta_interviewlevelsModel';
+import { Ta_kitquestionsta_answertype, type Ta_kitquestions } from '../generated/models/Ta_kitquestionsModel';
+import { Ta_screeninganswersService } from '../generated/services/Ta_screeninganswersService';
+import { Ta_screeninganswersta_answertype } from '../generated/models/Ta_screeninganswersModel';
+import { Ta_screeningquestionsService } from '../generated/services/Ta_screeningquestionsService';
+import { Ta_screeningquestionsta_answertype, type Ta_screeningquestions } from '../generated/models/Ta_screeningquestionsModel';
 import { Ta_interviewsService } from '../generated/services/Ta_interviewsService';
 import { Ta_interviewsta_interviewstatus, Ta_interviewsta_overallrating, type Ta_interviews } from '../generated/models/Ta_interviewsModel';
 import { Ta_hiringteammembersService } from '../generated/services/Ta_hiringteammembersService';
@@ -106,7 +112,9 @@ import type {
   JdSource,
   TeamMember,
   TeamRole,
+  AnswerType,
 } from './types';
+import { ANSWER_TYPES } from './types';
 
 /** Every artifact table shares the Version status choice; the criteria table's map serves for all four. */
 const VERSION_STATUS = Ta_criteriaversionsta_versionstatus;
@@ -796,7 +804,7 @@ export function createDataverseData(): TaOsData {
     async listLevels(requisitionId) {
       const rows = unwrap(
         await Ta_interviewlevelsService.getAll({
-          select: ['ta_interviewlevelid', 'ta_name', 'ta_ordinal', 'ta_lengthminutes', 'ta_focus'],
+          select: ['ta_interviewlevelid', 'ta_name', 'ta_ordinal', 'ta_lengthminutes', 'ta_focus', 'ta_roundtype'],
           filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`,
           orderBy: ['ta_ordinal asc'],
         }),
@@ -808,6 +816,7 @@ export function createDataverseData(): TaOsData {
         ordinal: l.ta_ordinal ?? 0,
         lengthMinutes: l.ta_lengthminutes ?? null,
         focus: l.ta_focus ?? null,
+        roundType: l.ta_roundtype !== undefined && Ta_interviewlevelsta_roundtype[l.ta_roundtype] === 'Recruiter screen' ? 'Recruiter screen' : 'Interview',
       }));
     },
 
@@ -821,6 +830,7 @@ export function createDataverseData(): TaOsData {
           ta_ordinal: Math.max(0, ...existing.map((l) => l.ordinal)) + 1,
           ta_lengthminutes: input.lengthMinutes ?? undefined,
           ta_focus: input.focus ?? undefined,
+          ta_roundtype: choiceValue(Ta_interviewlevelsta_roundtype, input.roundType ?? 'Interview'),
           ta_correlationid: crypto.randomUUID(),
           'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
         }),
@@ -834,6 +844,7 @@ export function createDataverseData(): TaOsData {
           ta_name: input.name.trim(),
           ta_lengthminutes: input.lengthMinutes ?? undefined,
           ta_focus: input.focus ?? '',
+          ...(input.roundType ? { ta_roundtype: choiceValue(Ta_interviewlevelsta_roundtype, input.roundType) } : {}),
         }),
         'the interview level',
       );
@@ -1790,6 +1801,165 @@ export function createDataverseData(): TaOsData {
       );
     },
 
+    // The recruiter screening form (ADR 0014). Questions and answers are not status, so the app writes them; the screen
+    // is submitted through ta_Transition SubmitFeedback, which checks the form in the kernel.
+    async listStandardQuestions() {
+      return unwrap(
+        await Ta_screeningquestionsService.getAll({
+          select: ['ta_screeningquestionid', 'ta_name', 'ta_answertype', 'ta_answerchoices', 'ta_required', 'ta_ordinal'],
+          filter: 'statecode eq 0',
+          orderBy: ['ta_ordinal asc'],
+        }),
+        'screening questions',
+      ).map((q) => ({ id: q.ta_screeningquestionid, ordinal: q.ta_ordinal ?? 0, ...questionFields(q, Ta_screeningquestionsta_answertype) }));
+    },
+
+    async saveStandardQuestion(id, input) {
+      const fields = {
+        ta_name: input.text.trim().slice(0, 400),
+        ta_answertype: choiceValue(Ta_screeningquestionsta_answertype, input.answerType),
+        ta_answerchoices: input.choices ?? '',
+        ta_required: input.required,
+      };
+      if (id) {
+        unwrap(await Ta_screeningquestionsService.update(guid(id), fields), 'the screening question');
+        return;
+      }
+      const existing = await this.listStandardQuestions();
+      unwrap(
+        await Ta_screeningquestionsService.create({
+          statecode: 0,
+          ...fields,
+          ta_ordinal: Math.max(0, ...existing.map((q) => q.ordinal)) + 1,
+          ta_correlationid: crypto.randomUUID(),
+        } as Parameters<typeof Ta_screeningquestionsService.create>[0]),
+        'the screening question',
+      );
+    },
+
+    async deleteStandardQuestion(id) {
+      unwrap(await Ta_screeningquestionsService.delete(guid(id)), 'the screening question');
+    },
+
+    async listRoundQuestions(requisitionId) {
+      const screening = choiceValue(Ta_kitquestionsta_kind, 'Screening');
+      return unwrap(
+        await Ta_kitquestionsService.getAll({
+          select: ['ta_kitquestionid', 'ta_name', 'ta_answertype', 'ta_answerchoices', 'ta_required', 'ta_ordinal', '_ta_interviewlevel_value'],
+          filter: `_ta_requisition_value eq ${guid(requisitionId)} and ta_kind eq ${screening} and statecode eq 0`,
+          orderBy: ['ta_ordinal asc'],
+        }),
+        'screening questions',
+      ).map((q) => ({ id: q.ta_kitquestionid, ordinal: q.ta_ordinal ?? 0, levelId: q._ta_interviewlevel_value ?? null, ...questionFields(q, Ta_kitquestionsta_answertype) }));
+    },
+
+    async addRoundQuestions(requisitionId, levelId, questions) {
+      const existing = (await this.listRoundQuestions(requisitionId)).filter((q) => q.levelId === levelId);
+      let ordinal = Math.max(0, ...existing.map((q) => q.ordinal));
+      for (const q of questions) {
+        unwrap(
+          await Ta_kitquestionsService.create({
+            statecode: 0,
+            ta_name: q.text.trim().slice(0, 400),
+            ta_kind: choiceValue(Ta_kitquestionsta_kind, 'Screening'),
+            ta_ordinal: ++ordinal,
+            ta_answertype: choiceValue(Ta_kitquestionsta_answertype, q.answerType),
+            ta_answerchoices: q.choices ?? undefined,
+            ta_required: q.required,
+            'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
+            'ta_interviewlevel@odata.bind': `/ta_interviewlevels(${guid(levelId)})`,
+          } as Parameters<typeof Ta_kitquestionsService.create>[0]),
+          'the screening question',
+        );
+      }
+    },
+
+    async updateRoundQuestion(id, input) {
+      unwrap(
+        await Ta_kitquestionsService.update(guid(id), {
+          ta_name: input.text.trim().slice(0, 400),
+          ta_answertype: choiceValue(Ta_kitquestionsta_answertype, input.answerType),
+          ta_answerchoices: input.choices ?? '',
+          ta_required: input.required,
+        }),
+        'the screening question',
+      );
+    },
+
+    async deleteRoundQuestion(id) {
+      const used = unwrap(await Ta_screeninganswersService.getAll({ select: ['ta_screeninganswerid'], filter: `_ta_kitquestion_value eq ${guid(id)}`, top: 1 }), 'answers');
+      if (used.length) throw new Error('This question has answers on a screen, so it stays. Edit its words instead.');
+      unwrap(await Ta_kitquestionsService.delete(guid(id)), 'the screening question');
+    },
+
+    async listScreeningAnswers(requisitionId) {
+      return unwrap(
+        await Ta_screeninganswersService.getAll({
+          select: [
+            'ta_screeninganswerid', '_ta_interview_value', '_ta_application_value', '_ta_kitquestion_value', 'ta_name', 'ta_answertype', 'ta_answer',
+            '_ta_answeredby_value', 'ta_answeredat',
+          ],
+          filter: `_ta_requisition_value eq ${guid(requisitionId)} and statecode eq 0`,
+        }),
+        'screening answers',
+      ).map((a) => ({
+        id: a.ta_screeninganswerid,
+        interviewId: a._ta_interview_value ?? '',
+        applicationId: a._ta_application_value ?? '',
+        questionId: a._ta_kitquestion_value ?? '',
+        question: a.ta_name ?? '',
+        answerType: answerTypeOf(Ta_screeninganswersta_answertype, a.ta_answertype),
+        answer: a.ta_answer ?? '',
+        answeredBy: a._ta_answeredby_value ?? null,
+        answeredAt: a.ta_answeredat ?? null,
+      }));
+    },
+
+    async saveScreeningAnswers(interview, answers, actorId) {
+      const current = unwrap(await Ta_interviewsService.get(guid(interview.id), { select: ['ta_interviewstatus'] }), 'the interview');
+      if (current.ta_interviewstatus !== undefined && Ta_interviewsta_interviewstatus[current.ta_interviewstatus] !== 'Scheduled') {
+        throw new Error('This screen is no longer open: submitted or cancelled answers cannot be changed.');
+      }
+      const existing = new Map(
+        unwrap(
+          await Ta_screeninganswersService.getAll({ select: ['ta_screeninganswerid', '_ta_kitquestion_value'], filter: `_ta_interview_value eq ${guid(interview.id)} and statecode eq 0` }),
+          'screening answers',
+        ).map((a) => [a._ta_kitquestion_value ?? '', a.ta_screeninganswerid]),
+      );
+      const correlationId = crypto.randomUUID();
+      for (const { question, answer } of answers) {
+        const id = existing.get(question.id);
+        const text = answer.trim();
+        if (!text) {
+          if (id) unwrap(await Ta_screeninganswersService.delete(id), 'the answer');
+          continue;
+        }
+        const fields = {
+          ta_name: question.text.slice(0, 400),
+          ta_answertype: choiceValue(Ta_screeninganswersta_answertype, question.answerType),
+          ta_answer: text.slice(0, 2000),
+          ta_answeredat: new Date().toISOString(),
+          ...(actorId ? { 'ta_answeredby@odata.bind': `/systemusers(${guid(actorId)})` } : {}),
+        };
+        if (id) {
+          unwrap(await Ta_screeninganswersService.update(id, fields as Parameters<typeof Ta_screeninganswersService.update>[1]), 'the answer');
+        } else {
+          unwrap(
+            await Ta_screeninganswersService.create({
+              statecode: 0,
+              ...fields,
+              ta_correlationid: correlationId,
+              'ta_requisition@odata.bind': `/ta_requisitions(${guid(interview.requisitionId)})`,
+              'ta_application@odata.bind': `/ta_applications(${guid(interview.applicationId)})`,
+              'ta_interview@odata.bind': `/ta_interviews(${guid(interview.id)})`,
+              'ta_kitquestion@odata.bind': `/ta_kitquestions(${guid(question.id)})`,
+            } as Parameters<typeof Ta_screeninganswersService.create>[0]),
+            'the answer',
+          );
+        }
+      }
+    },
+
     async listWatchlistEntries() {
       const rows = unwrap(
         await Ta_watchlistentrysService.getAll({ select: WATCHLIST_COLUMNS, filter: 'statecode eq 0', orderBy: ['ta_name asc'] }),
@@ -2036,6 +2206,19 @@ export function createDataverseData(): TaOsData {
 /** A choice's number from its label, for the generated enums (value -> label). */
 function choiceValue<E extends Record<number, string>>(choice: E, label: string): keyof E & number {
   return Number(Object.entries(choice).find(([, l]) => l === label)![0]) as keyof E & number;
+}
+
+function answerTypeOf<E extends Record<number, string>>(choice: E, value: keyof E | undefined): AnswerType {
+  const label = value !== undefined ? choice[value as number] : undefined;
+  return (ANSWER_TYPES as readonly string[]).includes(label ?? '') ? (label as AnswerType) : 'Text';
+}
+
+/** A screening question's fields, from the standard list or a round (the same columns on both tables). */
+function questionFields<E extends Record<number, string>>(
+  q: Pick<Ta_screeningquestions | Ta_kitquestions, 'ta_name' | 'ta_answerchoices' | 'ta_required'> & { ta_answertype?: keyof E },
+  choice: E,
+) {
+  return { text: q.ta_name ?? '', answerType: answerTypeOf(choice, q.ta_answertype), choices: q.ta_answerchoices ?? null, required: q.ta_required === true };
 }
 
 function teamRoleValue(role: TeamRole): Ta_hiringteammembersta_teamrole {

@@ -26,6 +26,7 @@ import { RequisitionList } from './screens/RequisitionList';
 import { RequisitionHome, type RequisitionHeading } from './screens/RequisitionHome';
 import { ScreeningMatrix } from './screens/ScreeningMatrix';
 import { Tasks, type TasksView } from './screens/Tasks';
+import { ScreeningQuestions } from './screens/ScreeningQuestions';
 import { Watchlists } from './screens/Watchlists';
 import type { WorkTarget } from './domain/tasks';
 
@@ -114,8 +115,8 @@ const TABS: [Page, string][] = [
   ['activity', 'Activity'],
 ];
 // The workspace (ADR 0010): My day keeps the key 'dashboard', so older links and saved places still open it.
-type Section = 'dashboard' | 'requisitions' | 'candidates' | 'inbox' | 'calendar' | 'tasks' | 'watchlist';
-const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'candidates', 'inbox', 'calendar', 'tasks', 'watchlist'];
+type Section = 'dashboard' | 'requisitions' | 'candidates' | 'inbox' | 'calendar' | 'tasks' | 'watchlist' | 'screening';
+const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'candidates', 'inbox', 'calendar', 'tasks', 'watchlist', 'screening'];
 const NAV: [Section, string][] = [
   ['dashboard', 'My day'],
   ['requisitions', 'Requisitions'],
@@ -124,6 +125,7 @@ const NAV: [Section, string][] = [
   ['calendar', 'Calendar'],
   ['tasks', 'My tasks'],
   ['watchlist', 'Watchlist'],
+  ['screening', 'Screening questions'],
 ];
 const BACK: Record<Section, string> = {
   dashboard: 'My day',
@@ -133,6 +135,7 @@ const BACK: Record<Section, string> = {
   calendar: 'Calendar',
   tasks: 'My tasks',
   watchlist: 'Watchlist',
+  screening: 'Screening questions',
 };
 
 export default function App({ data, launch }: { data: TaOsData; launch: LaunchParams }) {
@@ -425,6 +428,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         <Tasks key={tasksView} data={data} actorId={actorId} reloadKey={reloadKey} view={tasksView} onOpen={openWork} onOpenRequisition={open} />
       )}
       {!reqId && requisitions && section === 'watchlist' && <Watchlists data={data} reloadKey={reloadKey} />}
+      {!reqId && requisitions && section === 'screening' && <ScreeningQuestions data={data} reloadKey={reloadKey} />}
       {reqId && page === 'home' && (
         <RequisitionHome
           key={reqId}

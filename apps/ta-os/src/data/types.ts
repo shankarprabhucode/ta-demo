@@ -81,7 +81,7 @@ export interface TransitionResult {
 }
 
 export interface TaOsData
-  extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, InterviewDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource, WatchlistDataSource, FitDataSource {
+  extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, InterviewDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource, WatchlistDataSource, FitDataSource, ScreeningDataSource {
   currentUserId(): Promise<string | null>;
   /** The signed-in person's display name, for "Viewing as". */
   userName(userId: string): Promise<string | null>;
@@ -498,18 +498,25 @@ export interface KitDataSource {
 
 // Interview levels and interviews (ADR 0011)
 
+export const ROUND_TYPES = ['Interview', 'Recruiter screen'] as const;
+export type RoundType = (typeof ROUND_TYPES)[number];
+
 export interface InterviewLevel {
   id: string;
   name: string;
   ordinal: number;
   lengthMinutes: number | null;
   focus: string | null;
+  /** Recruiter screen: the round whose interview carries the screening form (ADR 0014). */
+  roundType: RoundType;
 }
 
 export interface InterviewLevelInput {
   name: string;
   lengthMinutes: number | null;
   focus: string | null;
+  /** Left out: Interview on a new level, unchanged on an edit. */
+  roundType?: RoundType;
 }
 
 export const INTERVIEW_STATUSES = ['Scheduled', 'Feedback submitted', 'Cancelled'] as const;
@@ -568,6 +575,57 @@ export interface InterviewDataSource {
   cancelInterview(interviewId: string, actorId: string | null, reason: string): Promise<void>;
   /** The interviewer's rating and feedback, then ta_Transition SubmitFeedback, which checks both. */
   submitFeedback(interviewId: string, feedback: { rating: Rating; feedback: string }, actorId: string | null): Promise<void>;
+}
+
+// Recruiter screening form (ADR 0014)
+
+export const ANSWER_TYPES = ['Text', 'Number', 'Yes or no', 'Date', 'Choice'] as const;
+export type AnswerType = (typeof ANSWER_TYPES)[number];
+
+export interface ScreeningQuestionInput {
+  text: string;
+  answerType: AnswerType;
+  /** One per ";" or line, for Choice. */
+  choices: string | null;
+  required: boolean;
+}
+
+/** A question on the TA team's standard list, or on one requisition's Recruiter screen round (then with its level). */
+export interface ScreeningQuestionRow extends ScreeningQuestionInput {
+  id: string;
+  ordinal: number;
+  levelId?: string | null;
+}
+
+/** One answer the recruiter recorded on a screen: a fact from the call, never a score. */
+export interface ScreeningAnswerRow {
+  id: string;
+  interviewId: string;
+  applicationId: string;
+  questionId: string;
+  /** The question as it was asked, kept with the answer. */
+  question: string;
+  answerType: AnswerType;
+  answer: string;
+  answeredBy: string | null;
+  answeredAt: string | null;
+}
+
+export interface ScreeningDataSource {
+  listStandardQuestions(): Promise<ScreeningQuestionRow[]>;
+  /** null id: a new question, placed last. */
+  saveStandardQuestion(id: string | null, input: ScreeningQuestionInput): Promise<void>;
+  deleteStandardQuestion(id: string): Promise<void>;
+  /** The screening questions of every Recruiter screen round on the requisition, in order. */
+  listRoundQuestions(requisitionId: string): Promise<ScreeningQuestionRow[]>;
+  /** Adds questions to a round, after its last one. */
+  addRoundQuestions(requisitionId: string, levelId: string, questions: ScreeningQuestionInput[]): Promise<void>;
+  updateRoundQuestion(id: string, input: ScreeningQuestionInput): Promise<void>;
+  /** Refuses a question that has answers. */
+  deleteRoundQuestion(id: string): Promise<void>;
+  listScreeningAnswers(requisitionId: string): Promise<ScreeningAnswerRow[]>;
+  /** Writes one answer row per question (a blank answer clears it). Submit is ta_Transition SubmitFeedback, which checks the form. */
+  saveScreeningAnswers(interview: InterviewRow, answers: { question: ScreeningQuestionRow; answer: string }[], actorId: string | null): Promise<void>;
 }
 
 // Scorecard entry

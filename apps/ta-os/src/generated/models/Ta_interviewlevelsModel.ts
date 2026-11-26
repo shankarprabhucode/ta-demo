@@ -12,6 +12,11 @@ export const Ta_interviewlevelsstatuscode = {
   2: 'Inactive'
 } as const;
 export type Ta_interviewlevelsstatuscode = keyof typeof Ta_interviewlevelsstatuscode;
+export const Ta_interviewlevelsta_roundtype = {
+  710000000: 'Interview',
+  710000001: 'Recruiter screen'
+} as const;
+export type Ta_interviewlevelsta_roundtype = keyof typeof Ta_interviewlevelsta_roundtype;
 
 export interface Ta_interviewlevelsBase {
   importsequencenumber?: number;
@@ -25,6 +30,7 @@ export interface Ta_interviewlevelsBase {
   ta_name?: string;
   ta_ordinal?: number;
   "ta_requisition@odata.bind"?: string;
+  ta_roundtype?: Ta_interviewlevelsta_roundtype;
   timezoneruleversionnumber?: number;
   utcconversiontimezonecode?: number;
 }
@@ -35,6 +41,7 @@ export interface Ta_interviewlevels extends Ta_interviewlevelsBase {
   ownerid: string;
   statecodename?: string;
   statuscodename?: string;
+  ta_roundtypename?: string;
   versionnumber?: number;
   createdby?: object;
   _createdby_value?: string;

@@ -87,6 +87,10 @@ It replaces `TA - Notify scorecard assigned` (a link-only notice), which step 11
 The flows call the four Custom APIs from step 9 (`ta_Redact`, `ta_Screen`, `ta_Transition`, `ta_VerifyMarket`) with the Dataverse action **Perform an unbound action**. Power
 Automate refuses to save a flow that calls a missing Custom API, so step 7 stops until step 9 has run.
 
+Recruiter screening (ADR 0014) adds no flow. The code app writes the screening answers; `ta_Transition` SubmitFeedback
+on a Recruiter screen interview refuses while a required answer is missing or of the wrong kind
+(`ScreeningForm.CheckAnswers`), whether the submit comes from the app or the feedback card.
+
 Re-running matching: `ta_Screen` retriages an application in an automatic queue (Strong evidence, Mixed, Unclear, Needs
 review). An application a person put in Interview or Hold stays there; the new evidence version still records its triage.
 

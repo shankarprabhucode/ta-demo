@@ -293,6 +293,8 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             whole("Ordinal"),
             whole("Length minutes"),
             text("Focus", 500),
+            # Recruiter screen: the round whose interview carries the screening form (ADR 0014).
+            choice("Round type", "Round type"),
             *COMMON,
         ],
     ),
@@ -313,6 +315,10 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             text("Rubric partly meets", 1000),
             text("Rubric meets", 1000),
             text("Rubric exceeds", 1000),
+            # Screening questions only (Kind Screening, on a Recruiter screen level, no kit; ADR 0014).
+            choice("Answer type", "Answer type"),
+            memo("Answer choices", 1000),  # one per ";" or line, for Answer type Choice
+            Col("Required", "bool"),
         ],
     ),
     "Scorecard": (
@@ -520,6 +526,34 @@ TABLES: dict[str, tuple[int, list[Col]]] = {
             *COMMON,
         ],
     ),
+    # The TA team's standard recruiter screening questions (ADR 0014), copied onto a requisition's Recruiter screen
+    # round from the code app. Reference data, no requisition data, so no parental lookup.
+    "Screening question": (
+        400,
+        [
+            choice("Answer type", "Answer type"),
+            memo("Answer choices", 1000),
+            Col("Required", "bool"),
+            whole("Ordinal"),
+            *COMMON,
+        ],
+    ),
+    # One answer the recruiter recorded on a recruiter screen (ADR 0014). Name keeps the question as it was asked.
+    # A fact from the call, never a score: no screen sorts or ranks candidates by it, and no prompt reads it.
+    "Screening answer": (
+        400,
+        [
+            REQ,
+            lookup("Application", "Application", required=True),
+            lookup("Interview", "Interview", required=True),
+            lookup("Kit question", "Kit question", required=True),
+            choice("Answer type", "Answer type"),
+            memo("Answer", 2000),
+            user("Answered by"),
+            dt("Answered at"),
+            *COMMON,
+        ],
+    ),
 }
 
 
@@ -533,6 +567,8 @@ KEYS: dict[str, list[tuple[str, list[str]]]] = {
     "Inbox message": [("Message id", ["Message id"])],
     # One answer per question position of a video interview.
     "Video answer": [("Interview ordinal", ["Video interview", "Ordinal"])],
+    # One answer per screening question per recruiter screen.
+    "Screening answer": [("Interview question", ["Interview", "Kit question"])],
 }
 
 

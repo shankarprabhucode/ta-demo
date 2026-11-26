@@ -36,7 +36,7 @@
 | Interview status | Scheduled, Feedback submitted, Cancelled |
 | Log kind | Transition, Decision, Outcome, Reminder, Error, Access (who opened an original resume), Watchlist (a check found a hit, ADR 0012) |
 | Action source | App, Card, Flow, Kernel |
-| Question kind | Question, Probe |
+| Question kind | Question, Probe, Screening (a recruiter screen question, ADR 0014) |
 | Requested action | Extract criteria, Build market brief, Parse resume, Run matching, Build interview kit, Optimize JD, Fetch market data |
 | Team role | Hiring manager, Recruiter, Coordinator |
 | Inbox status | Received, Matched, Unmatched, No resume, Imported, Already applied, Dismissed, Failed |
@@ -45,6 +45,8 @@
 | Watchlist decision | Cleared, Confirmed |
 | Watchlist | India employer, India university, USA company |
 | Match status | Suggested, Added, Dismissed |
+| Round type | Interview, Recruiter screen |
+| Answer type | Text, Number, Yes or no, Date, Choice |
 
 ## Flows, prompts, cards, kernel
 

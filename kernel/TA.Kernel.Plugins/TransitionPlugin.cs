@@ -202,7 +202,7 @@ public sealed class TransitionPlugin : IPlugin
                 table = "ta_interview";
                 column = "ta_interviewstatus";
                 choice = Choices.InterviewStatus;
-                columns = new ColumnSet(column, "ta_requisition", "ta_application", "ta_overallrating", "ta_feedback", "ta_correlationid");
+                columns = new ColumnSet(column, "ta_requisition", "ta_application", "ta_interviewlevel", "ta_overallrating", "ta_feedback", "ta_correlationid");
                 break;
             default:
                 table = "ta_videointerview";
@@ -240,6 +240,7 @@ public sealed class TransitionPlugin : IPlugin
             if (scope == Scope.Interview && action == "SubmitFeedback")
             {
                 Transitions.CheckFeedback(row.GetAttributeValue<OptionSetValue>("ta_overallrating") is not null, row.GetAttributeValue<string>("ta_feedback"));
+                CheckScreeningForm(service, targetId, row.GetAttributeValue<EntityReference>("ta_interviewlevel")?.Id);
             }
         }
         catch (TransitionNotAllowedException ex)
@@ -321,6 +322,55 @@ public sealed class TransitionPlugin : IPlugin
         Transitions.CheckSchedule(
             queue is null ? string.Empty : Choices.Label(Choices.Queue, queue.Value),
             status is null ? string.Empty : Choices.Label(Choices.RequisitionStatus, status.Value));
+    }
+
+    /// <summary>
+    /// A recruiter screen (ADR 0014) is submitted only with its form complete: every required screening question of the
+    /// round answered, each answer of its question's kind. Other rounds have no form.
+    /// </summary>
+    private static void CheckScreeningForm(IOrganizationService service, Guid interviewId, Guid? levelId)
+    {
+        if (levelId is null)
+        {
+            return;
+        }
+
+        var roundType = service.Retrieve("ta_interviewlevel", levelId.Value, new ColumnSet("ta_roundtype")).GetAttributeValue<OptionSetValue>("ta_roundtype");
+        if (!ScreeningForm.NeedsForm(roundType is null ? null : Choices.Label(Choices.RoundType, roundType.Value)))
+        {
+            return;
+        }
+
+        var questionQuery = new QueryExpression("ta_kitquestion") { ColumnSet = new ColumnSet("ta_name", "ta_answertype", "ta_answerchoices", "ta_required") };
+        questionQuery.Criteria.AddCondition("ta_interviewlevel", ConditionOperator.Equal, levelId.Value);
+        questionQuery.Criteria.AddCondition("ta_kind", ConditionOperator.Equal, Choices.Value(Choices.QuestionKind, "Screening"));
+        questionQuery.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+        questionQuery.AddOrder("ta_ordinal", OrderType.Ascending);
+        var questions = service.RetrieveMultiple(questionQuery).Entities.Select(e =>
+        {
+            var type = e.GetAttributeValue<OptionSetValue>("ta_answertype");
+            return new ScreeningQuestion(
+                e.Id.ToString(),
+                e.GetAttributeValue<string>("ta_name") ?? "Question",
+                type is null ? ScreeningForm.AnswerTypes.Text : Choices.Label(Choices.AnswerType, type.Value),
+                ScreeningForm.ParseChoices(e.GetAttributeValue<string>("ta_answerchoices")),
+                e.GetAttributeValue<bool?>("ta_required") == true);
+        }).ToList();
+
+        var answerQuery = new QueryExpression("ta_screeninganswer") { ColumnSet = new ColumnSet("ta_kitquestion", "ta_answer") };
+        answerQuery.Criteria.AddCondition("ta_interview", ConditionOperator.Equal, interviewId);
+        answerQuery.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+        var answers = new Dictionary<string, string?>();
+        foreach (var e in service.RetrieveMultiple(answerQuery).Entities)
+        {
+            var question = e.GetAttributeValue<EntityReference>("ta_kitquestion");
+            if (question is not null)
+            {
+                answers[question.Id.ToString()] = e.GetAttributeValue<string>("ta_answer");
+            }
+        }
+
+        ScreeningForm.CheckAnswers(questions, answers);
     }
 
     /// <summary>The status of every active interview on a requisition, for AllFeedbackIn.</summary>

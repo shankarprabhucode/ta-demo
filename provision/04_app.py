@@ -41,6 +41,7 @@ NAV: list[tuple[str, list[tuple[str, ...]]]] = [
             ("Market fetches", "Market fetch"),
             ("Market data", "Market data point"),
             ("Watchlist", "Watchlist entry"),
+            ("Screening questions", "Screening question"),
             ("Activity log", "Activity log"),
         ],
     ),

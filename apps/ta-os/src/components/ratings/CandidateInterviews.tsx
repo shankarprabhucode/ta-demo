@@ -19,15 +19,17 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { CalendarAdd16Regular, PeopleTeam20Regular } from '@fluentui/react-icons';
-import { useId, useState } from 'react';
-import type { InterviewLevel, InterviewRow, Rating, TaOsData } from '../../data/types';
+import { useEffect, useId, useState } from 'react';
+import type { InterviewLevel, InterviewRow, Rating, ScreeningAnswerRow, ScreeningQuestionRow, TaOsData } from '../../data/types';
 import { RATINGS } from '../../data/types';
 import { RATING_WORD, formatWhen } from '../../domain/format';
 import { candidatePlan, scheduleBlocker, scheduleInterview, submitFeedback } from '../../domain/interviews';
+import { answersOf, isScreen, roundQuestions, screenWarning } from '../../domain/screeningForm';
 import { SectionCard } from '../page/Page';
 import { Chip } from '../ui/Chip';
 import { C } from '../ui/colors';
 import { ScoreTile } from '../ui/Parts';
+import { ScreenAnswers, ScreeningFormDialog } from './ScreeningForm';
 
 const useStyles = makeStyles({
   levels: { display: 'flex', flexDirection: 'column', gap: '4px' },
@@ -104,6 +106,21 @@ export function CandidateInterviews({
   const blocker = scheduleBlocker({ queue, kitId: kit?.id ?? null, levels: levels.length });
   const owesFeedback = plan.some((p) => p.interviews.some((v) => v.interviewerId === actorId && v.status === 'Scheduled'));
   const who = (id: string | null) => (id && users[id]) || people.find((p) => p.id === id)?.name || 'Interviewer';
+  const [screening, setScreening] = useState<{ questions: ScreeningQuestionRow[]; answers: ScreeningAnswerRow[] } | null>(null);
+  const [screenLoads, setScreenLoads] = useState(0);
+  const hasScreen = levels.some(isScreen);
+
+  // The screening questions and answers (ADR 0014), only when the requisition has a recruiter screen round.
+  useEffect(() => {
+    if (!hasScreen) return;
+    let cancelled = false;
+    Promise.all([data.listRoundQuestions(requisitionId), data.listScreeningAnswers(requisitionId)])
+      .then(([questions, answers]) => !cancelled && setScreening({ questions, answers }))
+      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [data, requisitionId, hasScreen, interviews, screenLoads]);
 
   const run = async (work: () => Promise<void>, message: string, close: () => void) => {
     setBusy(true);
@@ -111,6 +128,7 @@ export function CandidateInterviews({
     try {
       await work();
       close();
+      setScreenLoads((n) => n + 1);
       onChanged(message);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -161,6 +179,7 @@ export function CandidateInterviews({
                   {rows.map((v) => {
                     const mine = v.interviewerId === actorId;
                     const hidden = owesFeedback && !mine && v.status === 'Feedback submitted';
+                    const screenAnswers = isScreen(level) && screening ? screening.answers.filter((a) => a.interviewId === v.id) : null;
                     return (
                       <div key={v.id} className={mergeClasses(styles.card, v.status === 'Cancelled' && styles.cancelled)} aria-label={`${level.name}, ${who(v.interviewerId)}`}>
                         <div className={styles.line}>
@@ -186,11 +205,12 @@ export function CandidateInterviews({
                               {v.feedback && <Body1 className={styles.feedback}>{v.feedback}</Body1>}
                             </>
                           ))}
+                        {screenAnswers && v.status !== 'Cancelled' && <ScreenAnswers questions={roundQuestions(screening!.questions, level.id)} answers={screenAnswers} />}
                         {v.status === 'Scheduled' && (
                           <div className={styles.line}>
                             {mine && (
-                              <Button size="small" appearance="primary" disabled={busy} onClick={() => (setError(null), setGiving(v))}>
-                                Give feedback
+                              <Button size="small" appearance="primary" disabled={busy || (isScreen(level) && !screening)} onClick={() => (setError(null), setGiving(v))}>
+                                {isScreen(level) ? 'Fill screening form' : 'Give feedback'}
                               </Button>
                             )}
                             <Button size="small" appearance="subtle" disabled={busy} onClick={() => void openSchedule(level, v)}>
@@ -216,6 +236,8 @@ export function CandidateInterviews({
           level={scheduling.level}
           interview={scheduling.interview}
           people={people}
+          defaultPerson={isScreen(scheduling.level) ? actorId : null}
+          warning={scheduling.interview ? null : screenWarning(levels, interviews, applicationId, scheduling.level.id)}
           busy={busy}
           error={error}
           onSave={(interviewerId, date, time) =>
@@ -240,7 +262,36 @@ export function CandidateInterviews({
           onCancel={() => setCancelling(null)}
         />
       )}
-      {giving && (
+      {giving && isScreen(levels.find((l) => l.id === giving.levelId)) && screening && (
+        <ScreeningFormDialog
+          code={code}
+          level={levels.find((l) => l.id === giving.levelId)?.name ?? 'Recruiter screen'}
+          questions={roundQuestions(screening.questions, giving.levelId)}
+          initial={answersOf(screening.answers, giving.id)}
+          busy={busy}
+          error={error}
+          rating={(value, onChange) => <RatingPicker value={value} onChange={onChange} />}
+          onSave={(answers) =>
+            void run(
+              () => data.saveScreeningAnswers(giving, roundQuestions(screening.questions, giving.levelId).map((q) => ({ question: q, answer: answers[q.id] ?? '' })), actorId),
+              `Screening answers for ${code} saved.`,
+              () => setGiving(null),
+            )
+          }
+          onSubmit={(answers, rating, feedback) =>
+            void run(
+              async () => {
+                await data.saveScreeningAnswers(giving, roundQuestions(screening.questions, giving.levelId).map((q) => ({ question: q, answer: answers[q.id] ?? '' })), actorId);
+                await submitFeedback(data, giving, rating, feedback, actorId);
+              },
+              `The recruiter screen for ${code} is submitted.`,
+              () => setGiving(null),
+            )
+          }
+          onCancel={() => setGiving(null)}
+        />
+      )}
+      {giving && !isScreen(levels.find((l) => l.id === giving.levelId)) && (
         <FeedbackDialog
           code={code}
           level={levels.find((l) => l.id === giving.levelId)?.name ?? 'Interview'}
@@ -261,6 +312,8 @@ function ScheduleDialog({
   level,
   interview,
   people,
+  defaultPerson,
+  warning,
   busy,
   error,
   onSave,
@@ -270,6 +323,10 @@ function ScheduleDialog({
   level: InterviewLevel;
   interview: InterviewRow | null;
   people: Person[];
+  /** Who is picked when the dialog opens: the recruiter for their own screen. */
+  defaultPerson: string | null;
+  /** A word of warning that does not block, such as a later round before the screen. */
+  warning: string | null;
   busy: boolean;
   error: string | null;
   onSave: (interviewerId: string | null, date: string, time: string) => void;
@@ -278,7 +335,7 @@ function ScheduleDialog({
   const styles = useStyles();
   const at = interview?.scheduledAt ? new Date(interview.scheduledAt) : null;
   const pad = (n: number) => String(n).padStart(2, '0');
-  const [person, setPerson] = useState<string | null>(interview?.interviewerId ?? null);
+  const [person, setPerson] = useState<string | null>(interview?.interviewerId ?? defaultPerson);
   const [date, setDate] = useState(at ? `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}` : '');
   const [time, setTime] = useState(at ? `${pad(at.getHours())}:${pad(at.getMinutes())}` : '10:00');
   const name = people.find((p) => p.id === person)?.name ?? '';
@@ -291,6 +348,7 @@ function ScheduleDialog({
           </DialogTitle>
           <DialogContent className={styles.form}>
             <Caption1 className={styles.muted}>TA OS records the interviewer and the date; it sends no invitation.</Caption1>
+            {warning && <Body1>{warning}</Body1>}
             <Field label="Interviewer" required>
               <Dropdown
                 placeholder="Choose a person"
@@ -374,7 +432,6 @@ function FeedbackDialog({
   onCancel: () => void;
 }) {
   const styles = useStyles();
-  const name = useId();
   const [rating, setRating] = useState<Rating | null>(null);
   const [feedback, setFeedback] = useState('');
   return (
@@ -386,15 +443,7 @@ function FeedbackDialog({
           </DialogTitle>
           <DialogContent className={styles.form}>
             <Caption1 className={styles.muted}>One overall rating against the kit's rubric, and what you heard that supports it. Submitted feedback cannot be changed.</Caption1>
-            <div role="radiogroup" aria-label="Overall rating" className={styles.options}>
-              {RATINGS.map((r) => (
-                <label key={r} className={mergeClasses(styles.option, rating === r && styles.optionOn)}>
-                  <input className={styles.radio} type="radio" name={name} value={r} checked={rating === r} onChange={() => setRating(r)} aria-label={RATING_WORD[r]} />
-                  <ScoreTile rating={r} />
-                  <Text>{RATING_WORD[r]}</Text>
-                </label>
-              ))}
-            </div>
+            <RatingPicker value={rating} onChange={setRating} />
             <Field label="Feedback" required>
               <Textarea value={feedback} rows={5} resize="vertical" maxLength={4000} onChange={(_, d) => setFeedback(d.value)} />
             </Field>
@@ -411,5 +460,22 @@ function FeedbackDialog({
         </DialogBody>
       </DialogSurface>
     </Dialog>
+  );
+}
+
+/** The one overall rating, against the kit's rubric: the interviewer's alone (rule 9). */
+function RatingPicker({ value, onChange }: { value: Rating | null; onChange: (rating: Rating) => void }) {
+  const styles = useStyles();
+  const name = useId();
+  return (
+    <div role="radiogroup" aria-label="Overall rating" className={styles.options}>
+      {RATINGS.map((r) => (
+        <label key={r} className={mergeClasses(styles.option, value === r && styles.optionOn)}>
+          <input className={styles.radio} type="radio" name={name} value={r} checked={value === r} onChange={() => onChange(r)} aria-label={RATING_WORD[r]} />
+          <ScoreTile rating={r} />
+          <Text>{RATING_WORD[r]}</Text>
+        </label>
+      ))}
+    </div>
   );
 }
