@@ -95,12 +95,15 @@ export function MarketBrief({
   requisitionCode,
   actorId,
   reloadKey,
+  onChanged,
 }: {
   data: TaOsData;
   requisitionId: string;
   requisitionCode: string | null;
   actorId: string | null;
   reloadKey: number;
+  /** Told after a change succeeds, so Overview's steps beside this page stay current. */
+  onChanged?: () => void;
 }) {
   const styles = useStyles();
   const page = usePage();
@@ -111,6 +114,10 @@ export function MarketBrief({
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  useEffect(() => {
+    if (message?.intent === 'success') onChanged?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new success message appears
+  }, [message]);
   const [loads, setLoads] = useState(0);
   const [showInputs, setShowInputs] = useState(false);
   const [showDropped, setShowDropped] = useState(false);

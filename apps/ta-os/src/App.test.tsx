@@ -322,7 +322,7 @@ async function openRoleSection(title: 'Job description' | 'Criteria' | 'Market b
   fireEvent.click(await screen.findByRole('tab', { name: 'Overview' }));
   const flow = await screen.findByRole('list', { name: 'Hiring workflow' });
   fireEvent.click(within(flow).getByRole('button', { name: title }));
-  await screen.findByRole('navigation', { name: 'Role sections' });
+  await waitFor(() => expect(within(flow).getByRole('listitem', { name: title }).getAttribute('aria-current')).toBe('step'));
 }
 
 async function openCriteria() {
@@ -599,7 +599,8 @@ describe('Market brief', () => {
     expect(within(pay).queryByText(/Citation:/)).toBeNull();
     const scarce = screen.getByRole('region', { name: 'Scarce skills' });
     expect(within(scarce).getByText(/cited data point was not found/)).toBeTruthy();
-    expect(screen.queryByText(/C-000/)).toBeNull();
+    // The brief itself names no candidate (the overview beside it may).
+    expect(within(screen.getByRole('main', { name: 'Open step' })).queryByText(/C-000/)).toBeNull();
   });
 
   it('says when the web data was fetched, why figures were dropped, and refetches', async () => {
@@ -711,7 +712,7 @@ describe('Dashboard', () => {
     const list = await screen.findByRole('list', { name: 'My tasks' });
     fireEvent.click(within(list).getByRole('button', { name: 'Review criteria' }));
     expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
-    expect((await screen.findByRole('button', { name: /^Criteria(,|$)/ })).getAttribute('aria-current')).toBe('page');
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Hiring workflow' })).getByRole('listitem', { name: 'Criteria' }).getAttribute('aria-current')).toBe('step'));
   });
 
   it('lists only the requisitions you recruit for or hire on', async () => {
@@ -1185,30 +1186,28 @@ describe('Interviews by level (ADR 0011)', () => {
   });
 });
 
-describe('Job description, criteria and market brief inside Overview', () => {
-  it('opens a section from the hiring workflow, switches between them with where each stands, and goes back', async () => {
+describe('Overview: the overview and the open step on one screen', () => {
+  it('opens the step that waits for you beside the overview, and switches from the workflow', async () => {
     renderApp();
     const flow = await screen.findByRole('list', { name: 'Hiring workflow' });
-    fireEvent.click(within(flow).getByRole('button', { name: 'Market brief' }));
-    const nav = await screen.findByRole('navigation', { name: 'Role sections' });
-    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
-    await waitFor(() => expect(within(nav).getByRole('button', { name: 'Market brief, Needs your review' }).getAttribute('aria-current')).toBe('page'));
-    expect(await screen.findByRole('button', { name: 'Acknowledge' })).toBeTruthy();
-    expect(within(nav).getByRole('button', { name: 'Criteria, Done' })).toBeTruthy();
-    fireEvent.click(within(nav).getByRole('button', { name: /^Job description/ }));
+    expect(screen.getByRole('complementary', { name: 'Overview' })).toBeTruthy();
+    // REQ-0001's market brief waits on a person: it opens beside the overview, with its decision.
+    await waitFor(() => expect(within(flow).getByRole('listitem', { name: 'Market brief' }).getAttribute('aria-current')).toBe('step'));
+    expect(await within(screen.getByRole('main', { name: 'Open step' })).findByRole('button', { name: 'Acknowledge' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Next actions' })).toBeTruthy();
+    fireEvent.click(within(flow).getByRole('button', { name: 'Job description' }));
     expect(await screen.findByRole('button', { name: /Approve JD/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
-    expect(await screen.findByRole('list', { name: 'Hiring workflow' })).toBeTruthy();
-    expect(screen.queryByRole('navigation', { name: 'Role sections' })).toBeNull();
+    expect(within(flow).getByRole('listitem', { name: 'Job description' }).getAttribute('aria-current')).toBe('step');
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
   });
 
-  it('opens a section from an older link to the Criteria page', async () => {
+  it('opens a step from an older link to the Criteria page', async () => {
     render(
       <FluentProvider theme={webLightTheme}>
         <App data={createFakeData()} launch={{ reqId: 'r1', applicationId: null, page: 'criteria' }} />
       </FluentProvider>,
     );
     expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toBeTruthy();
-    expect((await screen.findByRole('button', { name: /^Criteria(,|$)/ })).getAttribute('aria-current')).toBe('page');
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Hiring workflow' })).getByRole('listitem', { name: 'Criteria' }).getAttribute('aria-current')).toBe('step'));
   });
 });

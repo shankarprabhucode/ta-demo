@@ -1,8 +1,8 @@
 import { Button, Caption1, MessageBar, MessageBarBody, Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { People20Regular, TaskListSquareLtr20Regular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HiringWorkflow } from '../components/home/HiringWorkflow';
-import { workflowSteps } from '../domain/workflow';
+import { ROLE_SECTIONS, firstRoleSection, workflowSteps, type RoleSection, type StepTab } from '../domain/workflow';
 import { LifecycleRail } from '../components/home/LifecycleRail';
 import { StatusStep } from '../components/home/StatusStep';
 import { SectionCard } from '../components/page/Page';
@@ -48,8 +48,30 @@ const useStyles = makeStyles({
   },
   text: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
   muted: { color: C.muted },
-  rail: { padding: '16px 20px' },
+  rail: { padding: '12px 20px' },
   lastRun: { color: C.muted, whiteSpace: 'pre-wrap' },
+  // One screen (Overview): the stage across the top, then the overview on the left and the open step's page beside it.
+  shell: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', backgroundColor: '#F3F4F6' },
+  top: { padding: '16px 24px 0', display: 'flex', flexDirection: 'column', gap: '12px' },
+  panes: {
+    flex: 1,
+    minHeight: 0,
+    display: 'flex',
+    '@media (max-width: 960px)': { flexDirection: 'column', overflowY: 'auto' },
+  },
+  aside: {
+    width: '380px',
+    flexShrink: 0,
+    overflowY: 'auto',
+    padding: '20px 0 24px 24px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+    '@media (max-width: 960px)': { width: 'auto', overflowY: 'visible', padding: '16px 24px 0' },
+  },
+  main: { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (max-width: 960px)': { flex: 'none' } },
+  actionCompact: { gridTemplateColumns: '1fr', gap: '6px', '@media (max-width: 640px)': { gridTemplateColumns: '1fr' } },
+  actionButton: { justifySelf: 'start' },
 });
 
 type Message = { intent: 'success' | 'error' | 'warning'; text: string };
@@ -61,12 +83,20 @@ export function RequisitionHome({
   reloadKey,
   onOpen,
   onLoaded,
+  section,
+  onSection,
+  renderSection,
 }: {
   data: TaOsData;
   requisitionId: string;
   actorId: string | null;
   reloadKey: number;
   onOpen: (tab: Tab) => void;
+  /** The step open beside the overview; null: the one that waits for a person, else the one the AI can start. */
+  section: RoleSection | null;
+  onSection: (section: RoleSection) => void;
+  /** The open step's page. Its reload key moves on when the overview reloads, and it says when it changed something. */
+  renderSection: (section: RoleSection, reloadKey: number, onChanged: () => void) => ReactNode;
   /** Told the requisition after each load, so the header above shows its current name, stage and people. */
   onLoaded?: (r: RequisitionHeading) => void;
 }) {
@@ -235,19 +265,23 @@ export function RequisitionHome({
   const actions = [...all].sort((a, b) => rank(a) - rank(b) || (b.ageDays ?? -1) - (a.ageDays ?? -1));
   const roles = rolesOn(home, actorId);
   const ai = aiActionStates(home).map((s) => ({ ...s, primary: s.primary && mine.length === 0 }));
+  const steps = workflowSteps(home, ai, leftOut);
+  const isSection = (tab: string): tab is RoleSection => (ROLE_SECTIONS as readonly string[]).includes(tab);
+  const open = (tab: StepTab | Tab) => (isSection(tab) ? onSection(tab) : onOpen(tab as Tab));
+  // No step chosen yet: the one that waits for a person, else the one the AI can start, else the JD.
+  const shown = section ?? firstRoleSection(steps);
 
   return (
-    <div className={page.root}>
-      <div className={page.page}>
+    <div className={styles.shell}>
+      <div className={styles.top}>
+        <section className={mergeClasses(page.card, styles.rail)} aria-label="Stage">
+          <LifecycleRail status={r.status} day={daysSince(stageStart, now)} />
+        </section>
         {message && (
           <MessageBar intent={message.intent}>
             <MessageBarBody>{message.text}</MessageBarBody>
           </MessageBar>
         )}
-        <section className={mergeClasses(page.card, styles.rail)} aria-label="Stage">
-          <LifecycleRail status={r.status} day={daysSince(stageStart, now)} />
-        </section>
-
         {step && !((step.action === 'AllScorecardsIn' || step.action === 'AllFeedbackIn') && !step.enabled) && (
           <StatusBanner
             tone="info"
@@ -258,57 +292,62 @@ export function RequisitionHome({
             {step.note}
           </StatusBanner>
         )}
-
-        {actions.length > 0 && (
-          <SectionCard
-            title="Next actions"
-            icon={<People20Regular />}
-            aside={<Caption1 className={styles.muted}>{actions.filter((d) => !d.blocker).length} ready · {actions.filter((d) => d.blocker).length} blocked</Caption1>}
-          >
-            <ul className={styles.list} aria-label="Next actions">
-              {actions.map((d, i) => {
-                const me = d.assigneeId === actorId;
-                return (
-                  <li key={`${d.type}:${d.title}`} className={styles.action}>
-                    <span>{d.blocker ? <Chip kind="neutral">Blocked</Chip> : <Chip kind={d.sla.kind}>{d.sla.text}</Chip>}</span>
-                    <div className={styles.text}>
-                      <Text weight="semibold">{d.title}</Text>
-                      <Caption1 className={styles.muted}>
-                        {[me ? 'You' : `${d.assignee} · ${d.role.toLowerCase()}`, d.blocker ?? d.scope].join(' · ')}
-                      </Caption1>
-                    </div>
-                    <Button
-                      appearance={i === 0 && me && !d.blocker ? 'primary' : d.blocker ? 'transparent' : 'secondary'}
-                      onClick={() => onOpen(d.target.kind as Tab)}
-                    >
-                      {d.blocker ? 'See why' : d.verb}
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-            {!roles.hiringManager && !roles.recruiter && (
-              <Caption1 className={styles.muted}>You are not the recruiter or hiring manager on this requisition; anything you decide is logged under your name.</Caption1>
-            )}
+      </div>
+      <div className={styles.panes}>
+        <aside className={styles.aside} aria-label="Overview">
+          {actions.length > 0 && (
+            <SectionCard
+              title="Next actions"
+              icon={<People20Regular />}
+              aside={<Caption1 className={styles.muted}>{actions.filter((d) => !d.blocker).length} ready · {actions.filter((d) => d.blocker).length} blocked</Caption1>}
+            >
+              <ul className={styles.list} aria-label="Next actions">
+                {actions.map((d, i) => {
+                  const me = d.assigneeId === actorId;
+                  return (
+                    <li key={`${d.type}:${d.title}`} className={mergeClasses(styles.action, styles.actionCompact)}>
+                      <span>{d.blocker ? <Chip kind="neutral">Blocked</Chip> : <Chip kind={d.sla.kind}>{d.sla.text}</Chip>}</span>
+                      <div className={styles.text}>
+                        <Text weight="semibold">{d.title}</Text>
+                        <Caption1 className={styles.muted}>
+                          {[me ? 'You' : `${d.assignee} · ${d.role.toLowerCase()}`, d.blocker ?? d.scope].join(' · ')}
+                        </Caption1>
+                      </div>
+                      <Button
+                        size="small"
+                        className={styles.actionButton}
+                        appearance={i === 0 && me && !d.blocker ? 'primary' : d.blocker ? 'transparent' : 'secondary'}
+                        onClick={() => open(d.target.kind as Tab)}
+                      >
+                        {d.blocker ? 'See why' : d.verb}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {!roles.hiringManager && !roles.recruiter && (
+                <Caption1 className={styles.muted}>You are not the recruiter or hiring manager on this requisition; anything you decide is logged under your name.</Caption1>
+              )}
+            </SectionCard>
+          )}
+          <SectionCard title="Hiring workflow" icon={<TaskListSquareLtr20Regular />}>
+            <Caption1 className={styles.muted}>AI drafts each step; nothing goes live without a person&apos;s decision. Pick a step to open it here.</Caption1>
+            <HiringWorkflow
+              steps={steps}
+              running={(run?.action as AiAction | undefined) ?? null}
+              busy={busy}
+              onRun={(action) => void onRun(action)}
+              onOpen={open}
+              compact
+              selected={shown}
+            />
+            {run && <RunningNote action={run.action} startedAt={run.at} busy={busy} onStop={() => void onStop()} />}
+            {r.lastRun && <Caption1 className={styles.lastRun}>Last AI run: {readableTimes(r.lastRun)}</Caption1>}
           </SectionCard>
-        )}
-
-        <SectionCard
-          title="Hiring workflow"
-          icon={<TaskListSquareLtr20Regular />}
-          aside={<Caption1 className={styles.muted}>AI drafts each step; nothing goes live without a person's decision</Caption1>}
-        >
-          <HiringWorkflow
-            steps={workflowSteps(home, ai, leftOut)}
-            running={(run?.action as AiAction | undefined) ?? null}
-            busy={busy}
-            onRun={(action) => void onRun(action)}
-            onOpen={onOpen}
-          />
-          {run && <RunningNote action={run.action} startedAt={run.at} busy={busy} onStop={() => void onStop()} />}
-          {r.lastRun && <Caption1 className={styles.lastRun}>Last AI run: {readableTimes(r.lastRun)}</Caption1>}
-        </SectionCard>
-
+        </aside>
+        <main className={styles.main} aria-label="Open step">
+          {renderSection(shown, reloadKey + loads, () => setLoads((n) => n + 1))}
+        </main>
       </div>
     </div>
   );

@@ -17,6 +17,10 @@ const useStyles = makeStyles({
     borderTop: `1px solid ${C.divider}`,
     ':first-child': { borderTop: 'none' },
   },
+  // Beside a page (Overview's left pane): the action under the text, the step that is open marked.
+  compactRow: { gridTemplateColumns: '28px 1fr', gap: tokens.spacingHorizontalS, padding: '12px 8px', margin: '0 -8px', borderRadius: '6px' },
+  compactAction: { gridColumn: '2' },
+  selected: { backgroundColor: C.selectedRow, boxShadow: `inset 3px 0 0 ${C.text}` },
   badge: {
     width: '28px',
     height: '28px',
@@ -78,6 +82,8 @@ export function HiringWorkflow({
   busy,
   onRun,
   onOpen,
+  compact = false,
+  selected = null,
 }: {
   steps: WorkflowStep[];
   /** The AI action running now, if any; every other AI action waits for it. */
@@ -85,6 +91,10 @@ export function HiringWorkflow({
   busy: boolean;
   onRun: (action: AiAction) => void;
   onOpen: (tab: StepTab) => void;
+  /** Laid out for a narrow pane beside a page. */
+  compact?: boolean;
+  /** The step whose page is open beside the list. */
+  selected?: StepTab | null;
 }) {
   const styles = useStyles();
   return (
@@ -105,7 +115,12 @@ export function HiringWorkflow({
               </Caption1>
             </li>
           ),
-          <li key={s.tab} className={mergeClasses(styles.row, opens && styles.firstInStage)} aria-label={s.title}>
+          <li
+            key={s.tab}
+            className={mergeClasses(styles.row, opens && styles.firstInStage, compact && styles.compactRow, selected === s.tab && styles.selected)}
+            aria-label={s.title}
+            aria-current={selected === s.tab ? 'step' : undefined}
+          >
             <span
               className={mergeClasses(
                 styles.badge,
@@ -136,7 +151,7 @@ export function HiringWorkflow({
               )}
               {s.detail && <Caption1 className={styles.muted}>{s.detail}</Caption1>}
             </div>
-            <div className={styles.action}>
+            <div className={mergeClasses(styles.action, compact && styles.compactAction)}>
               {s.action?.kind === 'ai' && (
                 <Button
                   size="small"

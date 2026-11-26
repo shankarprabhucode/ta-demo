@@ -60,7 +60,20 @@ const useStyles = makeStyles({
 
 type Message = { intent: 'success' | 'error'; text: string };
 
-export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: TaOsData; requisitionId: string; actorId: string | null; reloadKey: number }) {
+export function JdReview({
+  data,
+  requisitionId,
+  actorId,
+  reloadKey,
+  onChanged,
+}: {
+  data: TaOsData;
+  requisitionId: string;
+  actorId: string | null;
+  reloadKey: number;
+  /** Told after a change succeeds, so Overview's steps beside this page stay current. */
+  onChanged?: () => void;
+}) {
   const styles = useStyles();
   const page = usePage();
   const [jds, setJds] = useState<JdVersionRow[] | null>(null);
@@ -71,6 +84,10 @@ export function JdReview({ data, requisitionId, actorId, reloadKey }: { data: Ta
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  useEffect(() => {
+    if (message?.intent === 'success') onChanged?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new success message appears
+  }, [message]);
   const [loads, setLoads] = useState(0);
   const reload = useCallback(() => setLoads((n) => n + 1), []);
   const [adding, setAdding] = useState(false);

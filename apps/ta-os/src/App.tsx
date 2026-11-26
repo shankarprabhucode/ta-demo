@@ -27,8 +27,6 @@ import { RequisitionHome, type RequisitionHeading } from './screens/RequisitionH
 import { ScreeningMatrix } from './screens/ScreeningMatrix';
 import { Tasks, type TasksView } from './screens/Tasks';
 import { ScreeningQuestions } from './screens/ScreeningQuestions';
-import { RoleLayout } from './components/role/RoleLayout';
-import type { RoleSection } from './domain/workflow';
 import { Watchlists } from './screens/Watchlists';
 import type { WorkTarget } from './domain/tasks';
 
@@ -105,8 +103,8 @@ export interface LaunchParams {
   orgUrl?: string | null;
 }
 
-// 'jd', 'criteria' and 'market' open inside Overview, with a row to switch between them and a way back; 'role' opens
-// the one that needs a person. Card links and saved places to the old tabs still land there.
+// Overview is one screen: the overview beside the open step's page. 'jd', 'criteria' and 'market' open that step;
+// 'home' and 'role' open the one that needs a person. Card links and saved places to the old tabs still land there.
 type Page = 'home' | 'role' | 'jd' | 'criteria' | 'market' | 'queues' | 'candidates' | 'kit' | 'ratings' | 'activity' | 'scorecards';
 const PAGES: readonly Page[] = ['home', 'role', 'jd', 'criteria', 'market', 'queues', 'candidates', 'kit', 'ratings', 'activity', 'scorecards'];
 const ROLE_PAGES: readonly Page[] = ['role', 'jd', 'criteria', 'market'];
@@ -432,7 +430,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       )}
       {!reqId && requisitions && section === 'watchlist' && <Watchlists data={data} reloadKey={reloadKey} />}
       {!reqId && requisitions && section === 'screening' && <ScreeningQuestions data={data} reloadKey={reloadKey} />}
-      {reqId && page === 'home' && (
+      {reqId && (page === 'home' || ROLE_PAGES.includes(page)) && (
         <RequisitionHome
           key={reqId}
           data={data}
@@ -441,21 +439,18 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           reloadKey={reloadKey}
           onOpen={(p) => setPage(p)}
           onLoaded={onLoaded}
+          section={page === 'jd' || page === 'criteria' || page === 'market' ? page : null}
+          onSection={setPage}
+          renderSection={(s, key, onChanged) =>
+            s === 'jd' ? (
+              <JdReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={key} onChanged={onChanged} />
+            ) : s === 'criteria' ? (
+              <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={key} onChanged={onChanged} />
+            ) : (
+              <MarketBrief key={reqId} data={data} requisitionId={reqId} requisitionCode={current?.code ?? null} actorId={actorId} reloadKey={key} onChanged={onChanged} />
+            )
+          }
         />
-      )}
-      {reqId && ROLE_PAGES.includes(page) && (
-        <RoleLayout
-          data={data}
-          requisitionId={reqId}
-          reloadKey={reloadKey}
-          section={page === 'role' ? null : (page as RoleSection)}
-          onSection={(s) => setPage(s)}
-          onBack={() => setPage('home')}
-        >
-          {page === 'jd' && <JdReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
-          {page === 'criteria' && <CriteriaReview key={reqId} data={data} requisitionId={reqId} actorId={actorId} reloadKey={reloadKey} />}
-          {page === 'market' && <MarketBrief key={reqId} data={data} requisitionId={reqId} requisitionCode={current?.code ?? null} actorId={actorId} reloadKey={reloadKey} />}
-        </RoleLayout>
       )}
       {reqId && page === 'kit' && <InterviewPlan key={reqId} data={data} requisitionId={reqId} reloadKey={reloadKey} />}
       {reqId && page === 'scorecards' && (
