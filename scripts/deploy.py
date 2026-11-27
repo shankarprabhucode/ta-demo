@@ -211,22 +211,29 @@ def turn_on_flows(client) -> None:
             print(f"stays off       {row['name']}: {(reason.group(1) if reason else str(exc))[:160]}")
 
 
-def associate_flows(client, env_id: str, app: str) -> list[str]:
+def associate_flows(client, env_id: str, app: str, last: bool = True) -> list[str]:
     """Associate every TA flow with the TA OS code app, so a flow owner with Power Apps Premium covers them as in-context
     flows (no Power Automate Premium). The Flow admin API call behind Add-AdminFlowPowerAppContext; the flow is named by
     its workflow resourceid, the app by its Power Apps id (the model-driven app is refused). Safe to repeat. Returns the
-    flows it could not associate."""
+    flows it could not associate. A flow that has never been on has no resourceid yet: with last=False it is left for a
+    second pass after the flows are turned on."""
     url = "https://api.flow.microsoft.com/providers/Microsoft.ProcessSimple/scopes/admin/environments/{}/flows/{}/associateBillingContext?api-version=2016-11-01"
     missed = []
     rows = client.get_all("workflows?$select=name,resourceid&$filter=category eq 5 and startswith(name,'TA - ')")
     for row in rows:
+        if not row.get("resourceid"):
+            if last:
+                print(f"not associated  {row['name']}: it has never been turned on, so Power Automate does not know it yet")
+            missed.append(row["name"])
+            continue
         try:
             client.admin_post(url.format(env_id, row["resourceid"]), {"contextLinkType": "unifiedApp", "contextLinkId": app})
         except RuntimeError as exc:
             reason = re.search(r'"message":"([^"]+)', str(exc))
             print(f"not associated  {row['name']}: {(reason.group(1) if reason else str(exc))[:160]}")
             missed.append(row["name"])
-    print(f"associated      {len(rows) - len(missed)} of {len(rows)} TA flows with the TA OS app")
+    if last or not missed:
+        print(f"associated      {len(rows) - len(missed)} of {len(rows)} TA flows with the TA OS app")
     return missed
 
 
@@ -287,8 +294,13 @@ def main() -> None:
             set_app_link(client, f"https://apps.powerapps.com/play/e/{env_id}/app/{app}")
     # Associated first: a flow whose owner has Power Apps Premium only can be turned on once it is in context.
     app = deployed_code_app(client)
-    missed = associate_flows(client, env_id, app) if app else []
+    missed = associate_flows(client, env_id, app, last=False) if app else []
     turn_on_flows(client)
+    if missed:
+        # Flows that had never been on are known to Power Automate only now; one more try at turning on covers a flow
+        # that needed the association for its licence.
+        missed = associate_flows(client, env_id, app)
+        turn_on_flows(client)
     notes = check(client)
     if missed:
         notes.append(
