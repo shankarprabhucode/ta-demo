@@ -64,6 +64,17 @@ def connections(client, env_id: str, connector_id: str) -> list[tuple[str, str]]
     return out
 
 
+def connection_in_use(client, logical_name: str) -> str | None:
+    """The connection the target's connection reference already points to, if the solution is installed there."""
+    try:
+        row = client.first(
+            f"connectionreferences?$select=connectionid&$filter=connectionreferencelogicalname eq '{logical_name}'"
+        )
+    except RuntimeError:
+        return None
+    return (row or {}).get("connectionid") or None
+
+
 def code_app_id() -> str | None:
     """The code app's id in the exported solution; an import keeps it, and check() confirms that in the target."""
     return json.loads(CODE_APP_CONFIG.read_text()).get("appId") if CODE_APP_CONFIG else None
@@ -84,10 +95,15 @@ def fill_settings(client, env_id: str, given: Path | None) -> tuple[dict, list[s
             print(f"connection      {ref['LogicalName']}: none ({OPTIONAL[ref['LogicalName']]}); deploying without it")
         elif not found:
             problems.append(f"no {connector} connection: Power Automate > Connections > New connection, signed in as the flow account")
+        elif (used := connection_in_use(client, ref["LogicalName"])) in [i for i, _ in found]:
+            # An upgrade: the target already runs on one of them, so that one stays.
+            ref["ConnectionId"] = used
+            print(f"connection      {ref['LogicalName']} -> {dict(found)[used]} ({used}), already in use here")
         else:
             names = ", ".join(f"{n} ({i})" for i, n in found)
             problems.append(f"{len(found)} {connector} connections ({names}): put the one to use in a settings file and pass --settings")
-    app = code_app_id()
+    # An upgrade keeps the id the app already has in the target; a first import cannot know it until afterwards.
+    app = deployed_code_app(client) or code_app_id()
     for var in settings["EnvironmentVariables"]:
         if var["SchemaName"] == "ta_CodeAppUrl" and not var.get("Value") and app:
             var["Value"] = f"https://apps.powerapps.com/play/e/{env_id}/app/{app}"
