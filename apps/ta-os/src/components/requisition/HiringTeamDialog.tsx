@@ -22,6 +22,7 @@ import { TEAM_ROLES, type HomeData, type TaOsData, type TeamRole } from '../../d
 import { addBlocker, teamLines } from '../../domain/team';
 import { Chip } from '../ui/Chip';
 import { C } from '../ui/colors';
+import { PersonCombobox } from '../ui/PersonCombobox';
 
 const useStyles = makeStyles({
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
@@ -185,20 +186,7 @@ export function HiringTeamDialog({
             </Text>
             <div className={styles.add}>
               <Field label="Person">
-                <Dropdown
-                  className={styles.dropdown}
-                  aria-label="Person"
-                  placeholder="Choose a person"
-                  value={people.find((p) => p.id === userId)?.name ?? ''}
-                  selectedOptions={userId ? [userId] : []}
-                  onOptionSelect={(_, d) => setUserId(d.optionValue ?? null)}
-                >
-                  {people.map((p) => (
-                    <Option key={p.id} value={p.id}>
-                      {p.name}
-                    </Option>
-                  ))}
-                </Dropdown>
+                <PersonCombobox className={styles.dropdown} label="Person" people={people} value={userId} onChange={setUserId} />
               </Field>
               <Field label="Role">
                 <Dropdown className={styles.dropdown} aria-label="Role" value={role} selectedOptions={[role]} onOptionSelect={(_, d) => d.optionValue && setRole(d.optionValue as TeamRole)}>

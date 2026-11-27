@@ -8,10 +8,8 @@ import {
   DialogContent,
   DialogSurface,
   DialogTitle,
-  Dropdown,
   Field,
   Input,
-  Option,
   Textarea,
   makeStyles,
   tokens,
@@ -20,6 +18,7 @@ import { useState } from 'react';
 import type { JdSource, RequisitionInput } from '../../data/types';
 import { JD_FILE_TYPES, jdProblems, requisitionProblems, toSource, type JdDraft } from '../../domain/requisitions';
 import { C } from '../ui/colors';
+import { PersonCombobox } from '../ui/PersonCombobox';
 import { Segmented } from '../ui/Parts';
 
 const useStyles = makeStyles({
@@ -89,19 +88,7 @@ export function JdSourceField({ value, rows, onChange }: { value: JdDraft; rows:
 export function PersonField({ label, people, value, onChange, required = true, hint }: { label: string; people: Person[]; value: string | null; onChange: (id: string | null) => void; required?: boolean; hint?: string }) {
   return (
     <Field label={label} required={required} hint={hint}>
-      <Dropdown
-        aria-label={label}
-        placeholder="Choose a person"
-        value={people.find((p) => p.id === value)?.name ?? ''}
-        selectedOptions={value ? [value] : []}
-        onOptionSelect={(_, d) => onChange(d.optionValue ?? null)}
-      >
-        {people.map((p) => (
-          <Option key={p.id} value={p.id}>
-            {p.name}
-          </Option>
-        ))}
-      </Dropdown>
+      <PersonCombobox label={label} people={people} value={value} onChange={onChange} />
     </Field>
   );
 }

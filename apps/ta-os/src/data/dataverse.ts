@@ -121,6 +121,8 @@ import { ANSWER_TYPES } from './types';
 /** Every artifact table shares the Version status choice; the criteria table's map serves for all four. */
 const VERSION_STATUS = Ta_criteriaversionsta_versionstatus;
 const LOG_LIMIT = 200;
+/** Pages of users read for the people pickers, 500 a page. */
+const PEOPLE_PAGES = 40;
 // Log kinds Access and Watchlist (ADR 0012), added after the generated model; their values follow Error's.
 const ACCESS_KIND = 710000005;
 const WATCHLIST_KIND = 710000006;
@@ -1141,14 +1143,26 @@ export function createDataverseData(): TaOsData {
     },
 
     async listPeople() {
-      const rows = unwrap(
-        await SystemusersService.getAll({
+      // An environment can hold thousands of users and a read returns one page, so every page is read: a person on a
+      // later page would otherwise be missing from the pickers.
+      const rows: { systemuserid: string; fullname?: string }[] = [];
+      const seen = new Set<string>();
+      let skipToken: string | undefined;
+      for (let page = 0; page < PEOPLE_PAGES; page++) {
+        const result = await SystemusersService.getAll({
           select: ['systemuserid', 'fullname'],
           filter: 'isdisabled eq false and accessmode eq 0 and applicationid eq null',
           orderBy: ['fullname asc'],
-        }),
-        'people',
-      );
+          ...(skipToken ? { skipToken } : {}),
+        });
+        const fresh = unwrap(result, 'people').filter((u) => !seen.has(u.systemuserid));
+        // A page with nothing new means the continuation was not honoured: stop, not loop.
+        if (fresh.length === 0) break;
+        for (const u of fresh) seen.add(u.systemuserid);
+        rows.push(...fresh);
+        skipToken = result.skipToken;
+        if (!skipToken) break;
+      }
       return rows.filter((u) => u.fullname && !u.fullname.startsWith('#')).map((u) => ({ id: u.systemuserid, name: u.fullname ?? '' }));
     },
 
