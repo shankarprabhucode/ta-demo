@@ -459,6 +459,34 @@ describe('Criteria review', () => {
     expect(screen.getByText('Added by a person')).toBeTruthy();
   });
 
+  it('keeps the ticks a person made when a criterion is saved or its type changes', async () => {
+    await openCriteria();
+    const tick = (n: number) => screen.getByRole('checkbox', { name: `Include criterion ${n} in the lock` }) as HTMLInputElement;
+    // Leave criterion 1 out, and put the flagged criterion 4 back in.
+    fireEvent.click(tick(1));
+    fireEvent.click(tick(4));
+    expect([tick(1).checked, tick(4).checked]).toEqual([false, true]);
+    // Saving an edit reloads the criteria; the ticks are the person's and stay.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit criterion 2' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox', { name: /Criterion/ }), { target: { value: 'Edited criterion text' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Criterion 2 saved.')).toBeTruthy();
+    expect(await screen.findByText('Edited criterion text')).toBeTruthy();
+    expect([tick(1).checked, tick(4).checked]).toEqual([false, true]);
+    // So does changing a type, which saves at once.
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Criterion 3 is' })).getByRole('radio', { name: /Nice to have|Must have/, checked: false }));
+    expect(await screen.findByText(/^Criterion 3 is now /)).toBeTruthy();
+    await waitFor(() => expect([tick(1).checked, tick(4).checked]).toEqual([false, true]));
+    // A criterion added afterwards starts in the lock, and the ticks still stand.
+    fireEvent.click(screen.getByRole('button', { name: 'Add a criterion' }));
+    const add = within(screen.getByRole('dialog', { name: 'Add criterion' }));
+    fireEvent.change(add.getByRole('textbox', { name: /Criterion/ }), { target: { value: 'Has run on-call for production services' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add criterion' }));
+    expect(await screen.findByText('Has run on-call for production services')).toBeTruthy();
+    expect([tick(1).checked, tick(4).checked, tick(5).checked]).toEqual([false, true, true]);
+  });
+
   it('locks through the decision dialog and becomes read-only', async () => {
     await openCriteria();
     fireEvent.click(screen.getByRole('button', { name: 'Lock criteria' }));

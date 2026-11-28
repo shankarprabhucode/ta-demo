@@ -1,6 +1,6 @@
 import { MessageBar, MessageBarBody, Spinner, makeStyles } from '@fluentui/react-components';
 import { ShieldCheckmark24Regular } from '@fluentui/react-icons';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BiasPanel } from '../components/criteria/BiasPanel';
 import { CriterionCard } from '../components/criteria/CriterionCard';
 import { DecisionDialog, EditDialog } from '../components/criteria/Dialogs';
@@ -48,6 +48,8 @@ export function CriteriaReview({
   // The JD the criteria came from, for the protected-ground wording check (fixed rules, not the AI).
   const [jd, setJd] = useState<{ id: string; text: string | null } | null>(null);
   const [leaveOut, setLeaveOut] = useState<Set<string>>(new Set());
+  // The version and criteria the ticks were last set for: a reload of the same version keeps the person's ticks.
+  const ticked = useRef<{ versionId: string; ids: Set<string> } | null>(null);
   // A criterion being edited, or 'new' while one is added.
   const [editing, setEditing] = useState<CriterionDetail | 'new' | null>(null);
   const [deciding, setDeciding] = useState<CriteriaDecision | null>(null);
@@ -101,7 +103,16 @@ export function CriteriaReview({
       .then((rows) => {
         if (cancelled) return;
         setCriteria(ordered(rows));
-        setLeaveOut(canDecide(version.status) ? defaultLeaveOut(rows) : new Set());
+        // Saving an edit, changing a type or adding a criterion reloads this version. The ticks are not saved until
+        // the lock, so they are kept here; only a criterion not seen before takes its default.
+        const seen = ticked.current?.versionId === version.id ? ticked.current.ids : null;
+        ticked.current = { versionId: version.id, ids: new Set(rows.map((r) => r.id)) };
+        const defaults = defaultLeaveOut(rows);
+        setLeaveOut((current) => {
+          if (!canDecide(version.status)) return new Set();
+          if (!seen) return defaults;
+          return new Set(rows.filter((r) => (seen.has(r.id) ? current.has(r.id) : defaults.has(r.id))).map((r) => r.id));
+        });
       })
       .catch((e: unknown) => !cancelled && setMessage({ intent: 'error', text: errorText(e) }));
     return () => {
