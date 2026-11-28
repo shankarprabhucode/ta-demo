@@ -80,8 +80,18 @@ export interface TransitionResult {
   to: string;
 }
 
+/** The in-app assistant (ADR 0018). */
+export interface AssistantDataSource {
+  /**
+   * Runs TA - App assistant answer: the prompt writes an answer from the facts given (people as tokens, candidates as
+   * codes) and the flow checks its shape. `result` is "ok" with the answer's JSON in `answer`, otherwise "failed" with
+   * why in `message`; the chat then answers by its fixed rules.
+   */
+  askAssistant(request: { question: string; historyJson: string; factsJson: string }): Promise<{ result: string; answer: string; promptVersion: string | null; message: string }>;
+}
+
 export interface TaOsData
-  extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, InterviewDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource, WatchlistDataSource, FitDataSource, ScreeningDataSource {
+  extends HomeDataSource, CriteriaDataSource, RatingsDataSource, KitDataSource, ScorecardDataSource, InterviewDataSource, MarketDataSource, JdDataSource, InboxDataSource, VideoDataSource, WorkspaceDataSource, WatchlistDataSource, FitDataSource, ScreeningDataSource, AssistantDataSource {
   currentUserId(): Promise<string | null>;
   /** The signed-in person's display name, for "Viewing as". */
   userName(userId: string): Promise<string | null>;

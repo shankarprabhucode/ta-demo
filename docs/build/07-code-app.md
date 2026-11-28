@@ -134,7 +134,7 @@ environment run `pa app init` there, then refresh the generated services:
 ```
 npx pa app add data-source --non-interactive --connector dataverse --table ta_requisition   # likewise ta_candidate, ta_evidenceversion, ta_evidenceitem, ta_criterion, ta_activitylog, ta_jdversion, ta_criteriaversion, ta_marketbrief, ta_interviewkit, systemuser
 npx pa app add dataverse-api --non-interactive --api-name ta_Transition                     # and WhoAmI
-npx pa app list-flows                                                                         # then, for each TA - App flow:
+npx pa app list-flows                                                                         # then, for each TA - App flow (six, the assistant answer among them):
 npx pa app add flow --non-interactive --flow-id <flow id>
 ```
 

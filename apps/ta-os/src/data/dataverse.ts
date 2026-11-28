@@ -12,6 +12,7 @@ import { Ta_criterionsta_criteriontype, Ta_criterionsta_flag } from '../generate
 import { Ta_evidenceitemsta_verdict } from '../generated/models/Ta_evidenceitemsModel';
 import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status, type Ta_requisitions } from '../generated/models/Ta_requisitionsModel';
 import { SystemusersService } from '../generated/services/SystemusersService';
+import { TA_AppassistantanswerService } from '../generated/services/TA_AppassistantanswerService';
 import { TA_AppcriteriadecisionService } from '../generated/services/TA_AppcriteriadecisionService';
 import { TA_AppbriefacknowledgeService } from '../generated/services/TA_AppbriefacknowledgeService';
 import { TA_AppJDdecisionService } from '../generated/services/TA_AppJDdecisionService';
@@ -1344,6 +1345,15 @@ export function createDataverseData(): TaOsData {
             }
           : null,
       };
+    },
+
+    // The in-app assistant (ADR 0018): the flow runs the prompt and checks the answer's shape. A run that fails is the
+    // chat's to handle (it answers by its fixed rules), so the failure comes back as a result, not an exception.
+    async askAssistant(req) {
+      const result = await TA_AppassistantanswerService.Run({ question: req.question, historyJson: req.historyJson, factsJson: req.factsJson });
+      if (!result.success) return { result: 'failed', answer: '', promptVersion: null, message: graphMessage(result.error?.message) ?? 'the assistant flow could not be reached' };
+      const out = result.data;
+      return { result: out.result ?? 'failed', answer: out.answer ?? '', promptVersion: out.promptversion ?? null, message: out.message ?? '' };
     },
 
     async acknowledgeBrief(req) {

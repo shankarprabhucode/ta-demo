@@ -2,7 +2,7 @@ import { makeStyles, mergeClasses } from '@fluentui/react-components';
 import { Chat24Filled, Dismiss20Regular, Send20Filled } from '@fluentui/react-icons';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { TaOsData } from '../../data/types';
-import { SUGGESTIONS, answer, intentOf, type Reply, type ReplyLink } from '../../domain/assistant';
+import { ASSISTANT_PROMPT, SUGGESTIONS, answer, factsFor, fromAi, historyFor, intentOf, type Reply, type ReplyLink } from '../../domain/assistant';
 import type { PendingTarget } from '../../domain/home';
 import { T } from '../../tokens';
 import { Chip } from '../ui/Chip';
@@ -125,20 +125,23 @@ const useStyles = makeStyles({
   note: { fontSize: T.type.label, color: T.color.muted, textAlign: 'center' },
 });
 
-type Message = { id: number; from: 'you'; text: string } | { id: number; from: 'assistant'; reply: Reply };
+type Message = { id: number; from: 'you'; text: string } | { id: number; from: 'assistant'; reply: Reply; /** Why the fixed rules answered. */ note?: string };
+
+const textOf = (r: Reply) => r.sent ?? [r.title, ...r.lines].filter(Boolean).join('\n');
 
 const WELCOME: Reply = {
   title: 'Hello. Ask me about a requisition.',
-  lines: ['I can tell you what is pending, give the status of a requisition, and start a new one.', 'Market research and open questions need the TA OS assistant in Teams.'],
+  lines: ['I can tell you what is pending, where a requisition stands and who it waits on, and start a new one.', 'Market research needs the TA OS assistant in Teams.'],
   links: [],
   live: true,
 };
 
 /**
- * The simulated assistant (ADR 0018): a chat button at the bottom right of every page, which opens a chat panel. It
- * stands in for the TA OS assistant in Teams until that one is published. Each question is matched by fixed rules
- * and answered from the case file as it is now; it reads only, and every decision is still made on the app's pages.
- * The conversation is kept while the panel is closed and gone on a refresh.
+ * The in-app assistant (ADR 0018): a chat button at the bottom right of every page, which opens a chat panel. It
+ * stands in for the TA OS assistant in Teams until that one is published. An AI Builder prompt writes each answer
+ * from the case file as it is now, with people sent as tokens; a market question is never sent to it, and when the
+ * prompt cannot answer, the fixed rules do. It reads only: every decision is still made on the app's pages. The
+ * conversation is kept while the panel is closed and gone on a refresh.
  */
 export function AssistantChat({
   data,
@@ -178,14 +181,35 @@ export function AssistantChat({
     setText('');
     setBusy(true);
     setMessages((m) => [...m, { id: nextId.current++, from: 'you', text: q }]);
+    const earlier = messages.slice(1).map((m) => (m.from === 'you' ? { from: m.from, text: m.text } : { from: m.from, text: textOf(m.reply) }));
     let reply: Reply;
+    let note: string | undefined;
     try {
       // Read again for every question, so the answer is the case file as it is now.
-      reply = answer(intentOf(q), { homes: await data.loadAllRequisitions(), viewerId: actorId, now: new Date() });
+      const context = { homes: await data.loadAllRequisitions(), viewerId: actorId, now: new Date() };
+      const intent = intentOf(q);
+      const byRules = (): Reply => ({ ...answer(intent, context), source: 'rules' });
+      if (intent.kind === 'market') {
+        // A labour-market question never reaches the prompt: no figure can come back that no source stands behind.
+        reply = byRules();
+      } else {
+        const facts = factsFor(context);
+        let ai: Reply | null = null;
+        let why = 'its answer was not in the agreed shape';
+        try {
+          const out = await data.askAssistant({ question: facts.mask(q), historyJson: historyFor(earlier, facts.mask), factsJson: facts.json });
+          if (out.result === 'ok') ai = fromAi(out.answer, facts);
+          else why = out.message || 'the prompt did not answer';
+        } catch (e) {
+          why = e instanceof Error ? e.message : String(e);
+        }
+        reply = ai ?? byRules();
+        if (!ai) note = `The AI answer was not available (${why}), so this one is by fixed rules.`;
+      }
     } catch (e) {
       reply = { title: 'I could not read the case file', lines: [e instanceof Error ? e.message : String(e)], links: [], live: false };
     }
-    setMessages((m) => [...m, { id: nextId.current++, from: 'assistant', reply }]);
+    setMessages((m) => [...m, { id: nextId.current++, from: 'assistant', reply, note }]);
     setBusy(false);
     input.current?.focus();
   };
@@ -208,19 +232,19 @@ export function AssistantChat({
 
   if (!isOpen)
     return (
-      <button ref={launcher} type="button" className={styles.launcher} aria-label="Open the assistant (simulated)" aria-expanded={false} title="Assistant (simulated)" onClick={() => setIsOpen(true)}>
+      <button ref={launcher} type="button" className={styles.launcher} aria-label="Open the assistant" aria-expanded={false} title="Assistant" onClick={() => setIsOpen(true)}>
         <Chat24Filled aria-hidden />
       </button>
     );
 
   return (
-    <section className={styles.panel} role="dialog" aria-label="Assistant (simulated)" onKeyDown={onKeyDown}>
+    <section className={styles.panel} role="dialog" aria-label="Assistant" onKeyDown={onKeyDown}>
       <header className={styles.head}>
         <div className={styles.headText}>
           <h2 className={styles.headTitle}>
-            Assistant <Chip kind="partly" size="small">Simulated</Chip>
+            Assistant <Chip kind="aiDraft" size="small">AI answers</Chip>
           </h2>
-          <div className={styles.headSub}>Answers from the case file by fixed rules; no AI writes them.</div>
+          <div className={styles.headSub}>AI writes the answers from the case file. People decide.</div>
         </div>
         <button type="button" className={styles.close} aria-label="Close the assistant" onClick={() => setIsOpen(false)}>
           <Dismiss20Regular aria-hidden />
@@ -234,7 +258,9 @@ export function AssistantChat({
             </div>
           ) : (
             <div key={m.id} className={styles.row}>
-              <span className={styles.who}>Assistant (simulated)</span>
+              <span className={styles.who} title={m.reply.source === 'ai' ? ASSISTANT_PROMPT : undefined}>
+                {m.reply.source === 'ai' ? 'Assistant · AI answer' : 'Assistant'}
+              </span>
               <div className={mergeClasses(styles.bubble, !m.reply.live && styles.bubbleOff)}>
                 {m.reply.title && <div className={styles.title}>{m.reply.title}</div>}
                 {m.reply.lines.length > 0 && (
@@ -259,12 +285,13 @@ export function AssistantChat({
                   </div>
                 )}
               </div>
+              {m.note && <span className={styles.who}>{m.note}</span>}
             </div>
           ),
         )}
         {busy && (
           <div className={styles.row}>
-            <div className={mergeClasses(styles.bubble, styles.typing)}>Reading the case file…</div>
+            <div className={mergeClasses(styles.bubble, styles.typing)}>Thinking…</div>
           </div>
         )}
         <div ref={end} />

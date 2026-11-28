@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TA Assistant answer v1 output: the in-app assistant's answer to one question, from the case file facts the app sent (ADR 0018)",
+  "type": "object",
+  "required": ["kind", "title", "lines", "requisitions", "new_requisition"],
+  "additionalProperties": false,
+  "properties": {
+    "kind": { "type": "string", "enum": ["answer", "needs_teams", "unknown"] },
+    "title": { "type": "string", "maxLength": 300 },
+    "lines": { "type": "array", "maxItems": 12, "items": { "type": "string", "maxLength": 500 } },
+    "requisitions": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 20 } },
+    "new_requisition": { "type": "boolean" }
+  }
+}

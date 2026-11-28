@@ -485,6 +485,8 @@ export function createFakeData(): TaOsData {
         droppedReasons: "Average pay 150000: quote not in the agent's reply",
       },
     }),
+    // No prompt runs in the local preview, so the chat answers by its fixed rules.
+    askAssistant: async () => ({ result: 'failed', answer: '', promptVersion: null, message: 'the prompt does not run in the local preview' }),
     acknowledgeBrief: async (req) => {
       const b = briefs.find((x) => x.id === req.marketBriefId);
       if (!b || b.status !== 'Proposed') return { result: 'refused', message: 'This brief is no longer Proposed.' };

@@ -30,6 +30,9 @@ QUICK_TEST = {
     "query_json": '{"role":"Senior data engineer","level":"Senior","location":"Toronto","must_have_criteria":["Spark"]}',
     "datapoints_json": '[{"id":"MDP-0001","role":"Senior data engineer","level":"Senior","location":"Toronto","metric":"Median pay","value":134000,"currency":"CAD","as_of":"2026-09-01"}]',
     "research_text": '- "The median salary for a senior data engineer in Toronto is $134,000 per year." | Source: Example Salary Guide | URL: https://salaries.example.com/de-toronto | Date: 2026-09',
+    "question": "What is pending for me?",
+    "history_json": "[]",
+    "facts_json": '{"today":"2026-11-25","viewer":"[P1]","requisitions":[{"code":"REQ-1000","title":"Senior data engineer","status":"Screening","stage":"Screening","hiring_manager":"[P2]","recruiter":"[P1]","criteria":"v2 Locked","market_brief":"v1 Proposed","candidates":{"Unclear":["C-1002"]},"pending":[{"who":"[P1]","what":"Acknowledge market research v1","waits_on":"","days":5}],"last_run":""}]}',
     "gaps_json": '[{"criterion_id":"c1","evidence_item_id":"e1","criterion":"Spark pipelines","verdict":"Unclear","quote":"","rationale":"No mention of Spark"}]',
 }
 
@@ -146,7 +149,7 @@ def publish(dv: Dataverse, tpl: str, model_id: str, name: str, path: Path, schem
     raise RuntimeError(f"AIModelPublish refused every model type ({', '.join(MODEL_TYPES)}): {last[:300]}")
 
 
-def run(dv: Dataverse) -> None:
+def run(dv: Dataverse, only: str | None = None) -> None:
     tpl = template_id(dv)
     existing = {
         m["msdyn_name"]: m
@@ -155,6 +158,8 @@ def run(dv: Dataverse) -> None:
         )
     }
     for name, path, schema_path in prompt_files():
+        if only and name != only:
+            continue
         model = existing.get(name)
         if model and model["statecode"] == 1 and model.get("_msdyn_activerunconfigurationid_value"):
             # A published prompt cannot be patched (AI Builder answers "Unexpected parameter msdyn_customconfiguration");
@@ -195,6 +200,7 @@ def plan() -> None:
 def main() -> None:
     p = parser(__doc__)
     p.add_argument("--dump", metavar="NAME", help="Print the raw rows of one prompt and exit")
+    p.add_argument("--only", metavar="NAME", help="Create or republish only this prompt, e.g. 'TA Assistant answer v1'")
     args = p.parse_args()
     print(f"{len(prompt_files())} prompts in prompts/")
     plan()
@@ -209,7 +215,7 @@ def main() -> None:
             configs = dv.get_all(f"msdyn_aiconfigurations?$filter=_msdyn_aimodelid_value eq {model['msdyn_aimodelid']}")
             print(json.dumps({"model": model, "configurations": configs}, indent=2))
             return
-        run(dv)
+        run(dv, args.only)
         print("done")
     except StepSkipped as exc:
         print(f"\nSKIPPED: {exc}")

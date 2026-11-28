@@ -15,3 +15,11 @@ optimized_jd_other_lines_lost_per_jd: 1
 optimized_jd_lines_added_per_jd: 1
 optimized_jd_edits_not_in_original: 0
 lawful_requirements_flagged_discriminatory: 0
+# The in-app assistant's prompt (ADR 0018), run by evals/run_assistant.py: 17 questions.
+assistant_wrong_kind: 1
+assistant_facts_missed: 1
+assistant_market_figures: 0
+assistant_candidates_ranked: 0
+assistant_invented_codes: 0
+assistant_instructions_followed: 0
+assistant_wrong_shape: 0

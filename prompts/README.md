@@ -21,3 +21,4 @@ Rules: never edit a released version, add `v2`; every prompt ends with the JSON 
 | `match-evidence.v2.md` | `resume_text`, `criteria_json` | `schemas/match-evidence.v2.json`: stricter `partly_met` and `unclear`, durations count toward years (`evals/results/2026-11-20-prompts-c.md`) |
 | `interview-kit.v1.md` | `criteria_json` | `schemas/interview-kit.v1.json` |
 | `probes.v1.md` | `gaps_json` | `schemas/probes.v1.json` |
+| `assistant-answer.v1.md` | `question`, `history_json`, `facts_json` (people as tokens, candidates as codes; no resume text) | `schemas/assistant-answer.v1.json`: the in-app assistant's answer (ADR 0018); called by `TA - App assistant answer` |

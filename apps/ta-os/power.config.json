@@ -79,6 +79,18 @@
       ],
       "authenticationType": "oauthDelegated",
       "dataSets": {}
+    },
+    "0db49a49-c7be-4ca9-8c57-2e8aa92bfa82": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appassistantanswer"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "35d06e02-e4ea-f111-b1ec-70a8a510fe8d",
+        "workflowDisplayName": "TA - App assistant answer",
+        "workflowName": "0040343b-2155-2a64-7586-eaaf2ff20c68"
+      }
     }
   },
   "databaseReferences": {

@@ -1157,29 +1157,29 @@ describe('Navigation', () => {
   });
 
 
-  it('has a chat button on every page that opens the simulated assistant, which answers from the case file', async () => {
+  it('has a chat button on every page that opens the assistant; without the prompt it answers by its fixed rules and says so', async () => {
     renderLanding();
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the assistant (simulated)' }));
-    const panel = await screen.findByRole('dialog', { name: 'Assistant (simulated)' });
-    expect(within(panel).getByText('Simulated')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the assistant' }));
+    const panel = await screen.findByRole('dialog', { name: 'Assistant' });
     expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Your question' }));
     const log = within(panel).getByRole('log', { name: 'Conversation' });
     fireEvent.click(within(panel).getByRole('button', { name: 'Show the open requisitions' }));
-    expect(await within(log).findByText(/open requisitions?$/)).toBeTruthy();
+    expect(await within(log).findByText(/^\d+ open requisitions?$/)).toBeTruthy();
+    expect(within(log).getByText(/^The AI answer was not available \(the prompt does not run in the local preview\)/)).toBeTruthy();
     // A market question is never answered with made-up figures.
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Your question' }), { target: { value: 'What does a data engineer earn?' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Send' }));
     expect(await within(log).findByText('This needs the Teams assistant')).toBeTruthy();
     // Escape closes the panel and the conversation is kept for the next time.
     fireEvent.keyDown(panel, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Assistant (simulated)' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Open the assistant (simulated)' }));
-    const again = within(screen.getByRole('dialog', { name: 'Assistant (simulated)' }));
+    expect(screen.queryByRole('dialog', { name: 'Assistant' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open the assistant' }));
+    const again = within(screen.getByRole('dialog', { name: 'Assistant' }));
     expect(again.getByText('This needs the Teams assistant')).toBeTruthy();
     // A reply's link closes the panel and opens the requisition; the button is on that page too.
     fireEvent.click(again.getAllByRole('button', { name: /^Open REQ-/ })[0]!);
     expect(await screen.findByRole('button', { name: 'More actions for this requisition' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open the assistant (simulated)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open the assistant' })).toBeTruthy();
   });
 
   it('keeps Watchlists, Screening questions and Connections under Settings', async () => {

@@ -1,0 +1,269 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "title": "question",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The person's question, as typed",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "historyJson": {
+                  "title": "historyJson",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The last turns of the conversation, a JSON array; [] when there are none",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "factsJson": {
+                  "title": "factsJson",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "The case file facts the app built: open requisitions, people as tokens, candidates as codes",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "question",
+                "historyJson",
+                "factsJson"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Init_result": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "result",
+                "type": "string",
+                "value": "failed"
+              }
+            ]
+          }
+        },
+        "Init_answer": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "answer",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Init_result": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Try": {
+          "type": "Scope",
+          "actions": {
+            "Run_prompt": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "aibuilderpredict_customprompt"
+                },
+                "parameters": {
+                  "recordId": "a3a483f7-e3ea-f111-b1ec-70a8a510fe8d",
+                  "item/requestv2/question": "@{triggerBody()?['question']}",
+                  "item/requestv2/history_json": "@{triggerBody()?['historyJson']}",
+                  "item/requestv2/facts_json": "@{triggerBody()?['factsJson']}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "metadata": {
+                "flowSystemMetadata": {
+                  "portalOperationApiDisplayNameOverride": "AI Builder",
+                  "portalOperationIconOverride": "https://content.powerapps.com/resource/makerx/static/pauto/images/designeroperations/aiBuilderNew.51dbdb6b.png",
+                  "portalOperationBrandColorOverride": "#0A76C4",
+                  "portalOperationApiTierOverride": "Standard",
+                  "portalOperationGroup": "aibuilder"
+                }
+              },
+              "runAfter": {}
+            },
+            "Parse_answer": {
+              "type": "ParseJson",
+              "inputs": {
+                "content": "@json(outputs('Run_prompt')?['body/responsev2/predictionOutput/text'])",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "title",
+                    "lines",
+                    "requisitions",
+                    "new_requisition"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "answer",
+                        "needs_teams",
+                        "unknown"
+                      ]
+                    },
+                    "title": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "lines": {
+                      "type": "array",
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "requisitions": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 20
+                      }
+                    },
+                    "new_requisition": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Run_prompt": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Set_answer": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "answer",
+                "value": "@{string(body('Parse_answer'))}"
+              },
+              "runAfter": {
+                "Parse_answer": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Set_ok": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "result",
+                "value": "ok"
+              },
+              "runAfter": {
+                "Set_answer": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Init_answer": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Respond": {
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "@{variables('result')}",
+              "answer": "@{variables('answer')}",
+              "promptversion": "TA Assistant answer v1",
+              "model": "AI Builder GPT",
+              "message": "@{if(equals(variables('result'), 'ok'), '', 'The prompt did not return a usable answer; the flow run says why.')}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "answer": {
+                  "title": "answer",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "promptversion": {
+                  "title": "promptversion",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "model": {
+                  "title": "model",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "message": {
+                  "title": "message",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Try": [
+              "Succeeded",
+              "Failed",
+              "TimedOut",
+              "Skipped"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

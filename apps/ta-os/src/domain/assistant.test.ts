@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeData } from '../data/types';
-import { answer, intentOf } from './assistant';
+import { answer, factsFor, fromAi, historyFor, intentOf } from './assistant';
 
 // Midday, so the local date is the same in every time zone the tests run in.
 const now = new Date('2026-11-25T12:00:00Z');
@@ -125,5 +125,78 @@ describe('the answers', () => {
     const reply = answer({ kind: 'unknown' }, context);
     expect(reply.live).toBe(false);
     expect(reply.lines).toHaveLength(3);
+  });
+});
+
+describe('the facts an AI answer is written from', () => {
+  const facts = factsFor(context);
+  const sent = JSON.parse(facts.json) as { today: string; viewer: string; requisitions: Record<string, unknown>[] };
+
+  it('names people by token only, the viewer first, and candidates by code', () => {
+    expect(sent.viewer).toBe('[P1]');
+    expect(facts.people.get('[P1]')).toBe('Recruiter 1');
+    expect(facts.json).not.toMatch(/Recruiter 1|Hiring Manager/);
+    expect(sent.requisitions[0]).toMatchObject({ code: 'REQ-1000', title: 'Senior data engineer', status: 'Screening', recruiter: '[P1]', criteria: 'v2 Locked', market_brief: 'v1 Proposed' });
+    expect(sent.requisitions[0]!.candidates).toEqual({ Unclear: ['C-1002', 'C-1003'], Interview: ['C-1001'] });
+  });
+
+  it('lists what is pending with who owes it, and masks a name inside what it waits on', () => {
+    const blocked = factsFor({
+      ...context,
+      homes: [home({ interviews: [{ id: 'iv1', requisitionId: 'r1', applicationId: 'c1', levelId: 'lv1', interviewerId: 'hm', scheduledAt: ago(1), status: 'Scheduled', kitId: null, rating: null, recommendation: null, feedback: null, submittedAt: null, rowVersion: '1' }] })],
+    });
+    const pending = (JSON.parse(blocked.json) as { requisitions: { pending: { who: string; what: string; waits_on: string }[] }[] }).requisitions[0]!.pending;
+    expect(pending.map((p) => p.who)).toContain('[P1]');
+    const outcome = pending.find((p) => p.what.startsWith('Record outcome'))!;
+    expect(outcome.waits_on).toMatch(/waiting for feedback from \[P\d\]/);
+    expect(blocked.json).not.toContain('Hiring Manager 1');
+  });
+
+  it('holds nothing that scores or ranks a candidate, and leaves closed requisitions out', () => {
+    expect(facts.json).not.toMatch(/score|rating|rank|recommendation/i);
+    const closed = home({ requisition: { ...home().requisition, id: 'r9', code: 'REQ-0900', status: 'Closed' } });
+    expect(factsFor({ ...context, homes: [closed] }).json).not.toContain('REQ-0900');
+  });
+
+  it('keeps the last turns of the conversation, as they were sent', () => {
+    const turns = Array.from({ length: 9 }, (_, i) => ({ from: i % 2 ? ('assistant' as const) : ('you' as const), text: `turn ${i}` }));
+    const kept = JSON.parse(historyFor(turns)) as { from: string; text: string }[];
+    expect(kept).toHaveLength(6);
+    expect(kept[0]).toEqual({ from: 'assistant', text: 'turn 3' });
+    // A name typed in a question goes as its token.
+    expect(facts.mask('Is Hiring Manager 1 late?')).toBe('Is [P2] late?');
+    expect(historyFor([{ from: 'you', text: 'ask Recruiter 1' }], facts.mask)).toBe('[{"from":"you","text":"ask [P1]"}]');
+  });
+});
+
+describe('an AI answer shown in the chat', () => {
+  const facts = factsFor(context);
+  const ai = (over: object) => JSON.stringify({ kind: 'answer', title: 'One decision waits on [P1]', lines: ['[P2] locks criteria v1 on REQ-1001'], requisitions: ['REQ-1001', 'REQ-7777'], new_requisition: false, ...over });
+
+  it('puts the names back and links only requisitions that exist', () => {
+    const reply = fromAi(ai({}), facts)!;
+    expect(reply.title).toBe('One decision waits on Recruiter 1');
+    expect(reply.lines).toEqual(['Hiring Manager 1 locks criteria v1 on REQ-1001']);
+    expect(reply.links).toEqual([{ label: 'Open REQ-1001', reqId: 'r2' }]);
+    expect(reply).toMatchObject({ live: true, source: 'ai' });
+    // What goes back as history keeps the tokens.
+    expect(reply.sent).toBe('One decision waits on [P1]\n[P2] locks criteria v1 on REQ-1001');
+  });
+
+  it('never shows a token it cannot name', () => {
+    expect(fromAi(ai({ title: 'Ask [P99]', lines: [] }), facts)!.title).toBe('Ask someone');
+  });
+
+  it('marks a market or unknown answer as not live, and offers the form for a new requisition', () => {
+    expect(fromAi(ai({ kind: 'needs_teams' }), facts)!.live).toBe(false);
+    expect(fromAi(ai({ kind: 'unknown' }), facts)!.live).toBe(false);
+    expect(fromAi(ai({ new_requisition: true }), facts)!.action).toBe('newRequisition');
+  });
+
+  it('refuses anything that is not the agreed shape', () => {
+    expect(fromAi('not json', facts)).toBeNull();
+    expect(fromAi(ai({ kind: 'verdict' }), facts)).toBeNull();
+    expect(fromAi(ai({ lines: 'one' }), facts)).toBeNull();
+    expect(fromAi(ai({ title: '', lines: [] }), facts)).toBeNull();
   });
 });

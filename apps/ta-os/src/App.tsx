@@ -16,7 +16,7 @@ import { stageOf } from './domain/stages';
 import type { PendingTarget } from './domain/home';
 import { sessionStore, writePlace } from './domain/place';
 import { roleLabel } from './domain/work';
-import { SIMULATED_ASSISTANT } from './domain/assistant';
+import { IN_APP_ASSISTANT } from './domain/assistant';
 import { Activity } from './screens/Activity';
 import { AddCandidate } from './screens/AddCandidate';
 import { AllCandidates } from './screens/AllCandidates';
@@ -466,8 +466,8 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         />
       )}
       {reqId && !addingTo && page === 'activity' && <Activity key={reqId} data={data} requisitionId={reqId} reloadKey={reloadKey} />}
-      {/* The simulated assistant (ADR 0018): a chat button on every page while the assistant in Teams cannot be published. */}
-      {SIMULATED_ASSISTANT && requisitions && (
+      {/* The in-app assistant (ADR 0018): a chat button on every page while the assistant in Teams cannot be published. */}
+      {IN_APP_ASSISTANT && requisitions && (
         <AssistantChat
           data={data}
           actorId={actorId}

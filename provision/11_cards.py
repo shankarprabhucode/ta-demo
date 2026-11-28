@@ -1931,6 +1931,82 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
     ]
 
 
+ASSISTANT_PROMPT = "TA Assistant answer v1"
+ASSISTANT_INPUTS = {
+    "question": "The person's question, as typed",
+    "historyJson": "The last turns of the conversation, a JSON array; [] when there are none",
+    "factsJson": "The case file facts the app built: open requisitions, people as tokens, candidates as codes",
+}
+
+
+def flow_app_assistant_answer(prompts: dict[str, str]) -> dict:
+    """The code app's in-app assistant (ADR 0018): one question in, one answer out. Runs the prompt on the facts the app
+    sent, checks the answer against schemas/assistant-answer.v1.json and hands it back. It reads and writes no table:
+    the app built the facts from what the person can already see, with people as tokens. When the prompt or the check
+    fails it answers result "failed", and the app falls back to its fixed rules; there is no requisition to put an
+    Error row on, so the failure is in the flow run history only."""
+    try_actions = [
+        (
+            "Run_prompt",
+            F.run_prompt(
+                prompts[ASSISTANT_PROMPT],
+                {
+                    "question": f"@{{{TB('question')}}}",
+                    "history_json": f"@{{{TB('historyJson')}}}",
+                    "facts_json": f"@{{{TB('factsJson')}}}",
+                },
+            ),
+        ),
+        ("Parse_answer", F.parse_json("Run_prompt", "assistant-answer.v1.json")),
+        ("Set_answer", set_var("answer", "@{string(body('Parse_answer'))}")),
+        ("Set_ok", set_var("result", "ok")),
+    ]
+    text = {"x-ms-dynamically-added": True, "type": "string"}
+    actions = {
+        "Init_result": {"type": "InitializeVariable", "inputs": {"variables": [{"name": "result", "type": "string", "value": "failed"}]}},
+        "Init_answer": {
+            "type": "InitializeVariable",
+            "inputs": {"variables": [{"name": "answer", "type": "string", "value": ""}]},
+            "runAfter": {"Init_result": ["Succeeded"]},
+        },
+        "Try": {**scope(try_actions), "runAfter": {"Init_answer": ["Succeeded"]}},
+        "Respond": {
+            "type": "Response",
+            "kind": "PowerApp",
+            "inputs": {
+                "statusCode": 200,
+                "body": {
+                    "result": "@{variables('result')}",
+                    "answer": "@{variables('answer')}",
+                    "promptversion": ASSISTANT_PROMPT,
+                    "model": F.MODEL_LABEL,
+                    "message": "@{if(equals(variables('result'), 'ok'), '', 'The prompt did not return a usable answer; the flow run says why.')}",
+                },
+                "schema": {
+                    "type": "object",
+                    "properties": {key: {"title": key, **text} for key in ["result", "answer", "promptversion", "model", "message"]},
+                },
+            },
+            "runAfter": {"Try": ["Succeeded", "Failed", "TimedOut", "Skipped"]},
+        },
+    }
+    return {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "parameters": {
+            "$connections": {"defaultValue": {}, "type": "Object"},
+            "$authentication": {"defaultValue": {}, "type": "SecureObject"},
+        },
+        "triggers": {"manual": app_trigger(ASSISTANT_INPUTS, ["question", "historyJson", "factsJson"])},
+        "actions": actions,
+    }
+
+
+ASSISTANT_FLOW = (
+    "TA - App assistant answer",
+    "Called by the TA OS code app: the in-app assistant's answer to one question, written by a prompt from the facts the app sends (ADR 0018)",
+)
+
 APP_FLOWS = [
     (
         "TA - App criteria decision",
@@ -1960,8 +2036,19 @@ APP_FLOWS = [
 ]
 
 
-def run(dv: Dataverse, new_code_app_url: str | None = None) -> None:
+def assistant_flow(dv: Dataverse, dataverse: str | None) -> None:
+    """The one app flow that runs a prompt, so it needs the prompt's id (step 6 creates it)."""
+    prompts = F.prompt_ids(dv)
+    if ASSISTANT_PROMPT not in prompts:
+        raise RuntimeError(f"prompt missing: {ASSISTANT_PROMPT}. Run 06_prompts.py first.")
+    F.upsert_flow(dv, *ASSISTANT_FLOW, flow_app_assistant_answer(prompts), bool(dataverse))
+
+
+def run(dv: Dataverse, new_code_app_url: str | None = None, only_assistant: bool = False) -> None:
     dataverse = F.ensure_connection_reference(dv)
+    if only_assistant:
+        assistant_flow(dv, dataverse)
+        return
     teams = ensure_teams_reference(dv)
     code_app_setting(dv, new_code_app_url)  # stores a new link if one is given; the flows read it when they run
     failed = []
@@ -1971,6 +2058,11 @@ def run(dv: Dataverse, new_code_app_url: str | None = None) -> None:
         except RuntimeError as exc:
             print(f"flow FAILED     {name}: {str(exc)[:1500]}")
             failed.append(name)
+    try:
+        assistant_flow(dv, dataverse)
+    except RuntimeError as exc:
+        print(f"flow FAILED     {ASSISTANT_FLOW[0]}: {str(exc)[:1500]}")
+        failed.append(ASSISTANT_FLOW[0])
     for name, description, defn in build_all(A.app_url(dv), F.APP_IN_STRING):
         try:
             F.upsert_flow(dv, name, description, defn, bool(dataverse and teams), teams_reference())
@@ -1996,21 +2088,23 @@ def retire_flow(dv: Dataverse, name: str) -> None:
 def main() -> None:
     p = parser(__doc__)
     p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
+    p.add_argument("--only-assistant", action="store_true", help="Create or update only TA - App assistant answer (ADR 0018)")
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
     print(
-        "6 card flows: criteria review, market brief, candidate evidence, kit ready, scorecard, record outcome; the daily reminders; 5 app flows: criteria decision, record outcome, kit decision, brief acknowledge, JD decision"
+        "6 card flows: criteria review, market brief, candidate evidence, kit ready, scorecard, record outcome; the daily reminders; 6 app flows: criteria decision, record outcome, kit decision, brief acknowledge, JD decision, assistant answer"
     )
     if args.write_only:
         for name, description, build in APP_FLOWS:
             F.upsert_flow(None, name, description, build(), False)
+        F.upsert_flow(None, *ASSISTANT_FLOW, flow_app_assistant_answer({ASSISTANT_PROMPT: F.PLACEHOLDER}), False)
         for name, description, defn in build_all(A.app_url(None), F.APP_IN_STRING):
             F.upsert_flow(None, name, description, defn, False, teams_reference())
         return
     if args.dry_run:
         return
     try:
-        run(connect(args), args.code_app_url)
+        run(connect(args), args.code_app_url, args.only_assistant)
         print("done")
     except StepSkipped as exc:
         print(f"\nSKIPPED: {exc}")
