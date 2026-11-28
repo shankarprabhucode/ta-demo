@@ -1150,10 +1150,28 @@ describe('Navigation', () => {
   it('has Today, Requisitions, Candidates and Inbox, with what waits in the inbox counted', async () => {
     renderLanding();
     const nav = await screen.findByRole('navigation', { name: 'TA OS' });
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Today', 'Requisitions', 'Candidates', 'Inbox']);
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Today', 'Requisitions', 'Candidates', 'Inbox', 'Assistant']);
     expect(within(nav).getByRole('button', { name: 'Today' }).getAttribute('aria-current')).toBe('page');
     // The fake inbox has one application with a resume and no matching requisition.
     expect(await within(nav).findByRole('button', { name: /^Inbox, \d+ waiting for a person$/ })).toBeTruthy();
+  });
+
+
+  it('has a simulated assistant that answers from the case file and says what only the Teams assistant can do', async () => {
+    renderLanding();
+    fireEvent.click(await within(await screen.findByRole('navigation', { name: 'TA OS' })).findByRole('button', { name: 'Assistant' }));
+    expect(await screen.findByRole('heading', { name: 'Assistant' })).toBeTruthy();
+    expect(screen.getByText('Simulated')).toBeTruthy();
+    const log = screen.getByRole('log', { name: 'Conversation' });
+    fireEvent.click(screen.getByRole('button', { name: 'Show the open requisitions' }));
+    expect(await within(log).findByText(/open requisitions?$/)).toBeTruthy();
+    // A market question is never answered with made-up figures.
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), { target: { value: 'What does a data engineer earn?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await within(log).findByText('This needs the Teams assistant')).toBeTruthy();
+    // A reply's link opens the requisition.
+    fireEvent.click((await within(log).findAllByRole('button', { name: /^Open REQ-/ }))[0]!);
+    expect(await screen.findByRole('button', { name: 'More actions for this requisition' })).toBeTruthy();
   });
 
 

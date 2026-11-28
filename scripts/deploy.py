@@ -67,9 +67,7 @@ def connections(client, env_id: str, connector_id: str) -> list[tuple[str, str]]
 def connection_in_use(client, logical_name: str) -> str | None:
     """The connection the target's connection reference already points to, if the solution is installed there."""
     try:
-        row = client.first(
-            f"connectionreferences?$select=connectionid&$filter=connectionreferencelogicalname eq '{logical_name}'"
-        )
+        row = client.first(f"connectionreferences?$select=connectionid&$filter=connectionreferencelogicalname eq '{logical_name}'")
     except RuntimeError:
         return None
     return (row or {}).get("connectionid") or None

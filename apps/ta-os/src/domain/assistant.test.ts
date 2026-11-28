@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import type { HomeData } from '../data/types';
+import { answer, intentOf } from './assistant';
+
+// Midday, so the local date is the same in every time zone the tests run in.
+const now = new Date('2026-11-25T12:00:00Z');
+const ago = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+
+const home = (over: Partial<HomeData> = {}): HomeData => ({
+  requisition: { id: 'r1', code: 'REQ-1000', name: 'Senior data engineer', status: 'Screening', level: 'C2', location: 'Toronto', hiringManagerId: 'hm', recruiterId: 'rec', ownerId: 'hm', openedAt: ago(20), requestedAction: null, lastRun: null, rowVersion: '1' },
+  jd: null,
+  criteria: { id: 'k1', table: 'ta_criteriaversion', version: 2, status: 'Locked', decidedAt: ago(8), decidedById: 'hm', createdAt: ago(10) },
+  brief: { id: 'b1', table: 'ta_marketbrief', version: 1, status: 'Proposed', decidedAt: null, decidedById: null, createdAt: ago(5) },
+  kit: null,
+  applications: [
+    { id: 'c1', candidateId: 'p1', code: 'C-1001', queue: 'Interview', since: ago(6) },
+    { id: 'c2', candidateId: 'p2', code: 'C-1002', queue: 'Unclear', since: ago(4) },
+    { id: 'c3', candidateId: 'p3', code: 'C-1003', queue: 'Unclear', since: ago(1) },
+  ],
+  log: [],
+  scorecards: { submitted: 0, pending: 0 },
+  cards: [],
+  interviews: [],
+  users: { hm: 'Hiring Manager 1', rec: 'Recruiter 1' },
+  ...over,
+});
+const other = home({
+  requisition: { id: 'r2', code: 'REQ-1001', name: 'Cloud architect', status: 'Criteria review', level: null, location: null, hiringManagerId: 'hm2', recruiterId: 'rec2', ownerId: 'hm2', openedAt: ago(3), requestedAction: null, lastRun: null, rowVersion: '1' },
+  criteria: { id: 'k2', table: 'ta_criteriaversion', version: 1, status: 'Proposed', decidedAt: null, decidedById: null, createdAt: ago(2) },
+  brief: null,
+  applications: [],
+  users: { hm2: 'Hiring Manager 2', rec2: 'Recruiter 2' },
+});
+const context = { homes: [home(), other], viewerId: 'rec', now };
+
+describe('what the question asks for', () => {
+  it('reads the requisition code however it is typed', () => {
+    expect(intentOf('Status of REQ-1000')).toEqual({ kind: 'summary', code: 'REQ-1000' });
+    expect(intentOf('where is req 1000?')).toEqual({ kind: 'summary', code: 'REQ-1000' });
+    expect(intentOf('REQ1000')).toEqual({ kind: 'summary', code: 'REQ-1000' });
+  });
+
+  it('tells pending decisions, a summary, a new requisition and market research apart', () => {
+    expect(intentOf('What is pending for me?')).toEqual({ kind: 'pending', code: null });
+    expect(intentOf('pending decisions on REQ-1001')).toEqual({ kind: 'pending', code: 'REQ-1001' });
+    expect(intentOf('Show me the requisitions')).toEqual({ kind: 'summary', code: null });
+    expect(intentOf('Start a new requisition')).toEqual({ kind: 'new' });
+    expect(intentOf('Fetch market data for REQ-1000')).toEqual({ kind: 'market', code: 'REQ-1000' });
+    expect(intentOf('What does a data engineer earn in Toronto?')).toEqual({ kind: 'market', code: null });
+  });
+
+  it('does not guess at anything else', () => {
+    expect(intentOf('Who is the best candidate?')).toEqual({ kind: 'unknown' });
+    expect(intentOf('   ')).toEqual({ kind: 'unknown' });
+  });
+});
+
+describe('the answers', () => {
+  it("lists the viewer's own decisions and what waits on others, with a link to each requisition", () => {
+    const reply = answer({ kind: 'pending', code: null }, context);
+    expect(reply.live).toBe(true);
+    expect(reply.title).toBe('Waiting on you: 2 decisions');
+    expect(reply.lines[0]).toContain('REQ-1000 Senior data engineer: Acknowledge market research v1');
+    expect(reply.lines[1]).toContain('Screen 2 candidates');
+    expect(reply.links).toEqual([{ label: 'Open REQ-1000', reqId: 'r1' }]);
+  });
+
+  it('says so when nothing waits on the viewer, and what waits on other people', () => {
+    const reply = answer({ kind: 'pending', code: null }, { ...context, homes: [other], viewerId: 'rec2' });
+    expect(reply.title).toBe('Nothing is waiting on you');
+    expect(reply.lines).toEqual(['Waiting on others:', 'Hiring Manager 2: Lock criteria v1 · REQ-1001 Cloud architect']);
+  });
+
+  it('lists every decision on one requisition with who owes it', () => {
+    const reply = answer({ kind: 'pending', code: 'req-1001' }, context);
+    expect(reply.title).toBe('REQ-1001 · Cloud architect: 1 decision pending');
+    expect(reply.lines).toEqual(['Hiring Manager 2: Lock criteria v1 · Due today']);
+    expect(reply.links).toEqual([{ label: 'Open REQ-1001', reqId: 'r2' }]);
+  });
+
+  it('summarises a requisition: status, people, versions and candidates by queue, never a score', () => {
+    const reply = answer({ kind: 'summary', code: 'REQ-1000' }, context);
+    expect(reply.title).toBe('REQ-1000 · Senior data engineer');
+    expect(reply.lines).toEqual([
+      'Status: Screening',
+      'Hiring manager: Hiring Manager 1 · Recruiter: Recruiter 1',
+      'Criteria: v2 Locked',
+      'Market brief: v1 Proposed',
+      'Candidates (3):',
+      'Unclear: C-1002, C-1003',
+      'Interview: C-1001',
+      'Last run: nothing yet',
+    ]);
+    expect(reply.links).toEqual([{ label: 'Open REQ-1000', reqId: 'r1' }]);
+  });
+
+  it('lists the open requisitions when none is named', () => {
+    const reply = answer({ kind: 'summary', code: null }, context);
+    expect(reply.title).toBe('2 open requisitions');
+    expect(reply.lines).toEqual(['REQ-1000 Senior data engineer · Screening · 3 candidates', 'REQ-1001 Cloud architect · Criteria · 0 candidates']);
+    expect(reply.links.map((l) => l.reqId)).toEqual(['r1', 'r2']);
+  });
+
+  it('names the open requisitions when the code is not one of them', () => {
+    const reply = answer({ kind: 'summary', code: 'REQ-9999' }, context);
+    expect(reply.title).toBe('I could not find REQ-9999');
+    expect(reply.lines[0]).toBe('Open requisitions: REQ-1000, REQ-1001');
+  });
+
+  it('offers the New requisition form', () => {
+    expect(answer({ kind: 'new' }, context)).toMatchObject({ live: true, action: 'newRequisition' });
+  });
+
+  it('never makes up market data: it says the Teams assistant is needed, and points at research already saved', () => {
+    const named = answer({ kind: 'market', code: 'REQ-1000' }, context);
+    expect(named.live).toBe(false);
+    expect(named.lines.join(' ')).toContain('REQ-1000 has market brief v1 (Proposed)');
+    expect(named.links).toEqual([{ label: 'Open market research', reqId: 'r1', target: { kind: 'market' } }]);
+    const general = answer({ kind: 'market', code: null }, context);
+    expect(general.live).toBe(false);
+    expect(general.links).toEqual([]);
+  });
+
+  it('says what it can do when it does not understand', () => {
+    const reply = answer({ kind: 'unknown' }, context);
+    expect(reply.live).toBe(false);
+    expect(reply.lines).toHaveLength(3);
+  });
+});

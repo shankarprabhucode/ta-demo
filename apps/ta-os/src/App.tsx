@@ -15,7 +15,9 @@ import { stageOf } from './domain/stages';
 import type { PendingTarget } from './domain/home';
 import { sessionStore, writePlace } from './domain/place';
 import { roleLabel } from './domain/work';
+import { SIMULATED_ASSISTANT } from './domain/assistant';
 import { Activity } from './screens/Activity';
+import { Assistant } from './screens/Assistant';
 import { AddCandidate } from './screens/AddCandidate';
 import { AllCandidates } from './screens/AllCandidates';
 import { Candidates } from './screens/Candidates';
@@ -93,14 +95,16 @@ const tabsFor = (candidates: number | null): [Page, string][] => [
 ];
 // The top bar's sections. Today keeps the key 'dashboard', so older links and saved places still open it; Interviews
 // (the week) is opened from Today. Watchlists, Screening questions and Connections live under Settings.
-type Section = 'dashboard' | 'requisitions' | 'candidates' | 'inbox' | 'interviews' | 'settings';
-const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'candidates', 'inbox', 'interviews', 'settings'];
-type NavKey = 'dashboard' | 'requisitions' | 'candidates' | 'inbox';
+// Assistant is the simulated one (ADR 0018), there only while the assistant in Teams cannot be published.
+type Section = 'dashboard' | 'requisitions' | 'candidates' | 'inbox' | 'interviews' | 'settings' | 'assistant';
+const SECTIONS: readonly Section[] = ['dashboard', 'requisitions', 'candidates', 'inbox', 'interviews', 'settings', ...(SIMULATED_ASSISTANT ? (['assistant'] as const) : [])];
+type NavKey = 'dashboard' | 'requisitions' | 'candidates' | 'inbox' | 'assistant';
 const NAV: [NavKey, string][] = [
   ['dashboard', 'Today'],
   ['requisitions', 'Requisitions'],
   ['candidates', 'Candidates'],
   ['inbox', 'Inbox'],
+  ...(SIMULATED_ASSISTANT ? ([['assistant', 'Assistant']] as [NavKey, string][]) : []),
 ];
 // Sections from before Settings: an older link or saved place to them opens the Settings page that replaced them.
 const OLD_SETTINGS: Record<string, SettingsPage> = { watchlist: 'watchlists', screening: 'screening' };
@@ -422,6 +426,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
       {!reqId && !creating && requisitions && section === 'inbox' && (
         <Inbox data={data} actorId={actorId} reloadKey={reloadKey} requisitions={requisitions} onOpenApplication={(r, c) => openCandidate(r, c)} onAddCandidate={() => setAddingTo({ reqId: null, back: 'Inbox' })} />
       )}
+      {!reqId && !creating && requisitions && section === 'assistant' && <Assistant data={data} actorId={actorId} onOpenRequisition={open} onNewRequisition={() => void openDialog('new')} />}
       {!reqId && !creating && requisitions && section === 'settings' && (
         <Settings page={settingsPage} onPage={setSettingsPage}>
           {settingsPage === 'watchlists' && <Watchlists data={data} reloadKey={reloadKey} onReview={(r, c) => openCandidate(r, c, 'watchlist')} />}
