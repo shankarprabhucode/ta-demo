@@ -203,10 +203,13 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   const roleText = (label: string, primary: string | null | undefined, primaryId: string | null | undefined, role: TeamRole) => {
     const others = (shownReq?.team ?? []).filter((m) => m.role === role).map((m) => `${m.name}${you(m.userId)}`);
     const names = [primary ? `${primary}${you(primaryId)}` : null, ...others].filter((n): n is string => !!n);
-    if (names.length === 0) return role === 'Coordinator' ? null : `${label} not set`;
-    return `${label} ${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}`;
+    if (names.length === 0) return role === 'Coordinator' ? null : { label, value: 'not set' };
+    return { label, value: `${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}` };
   };
+  const fact = (label: string, value: string | null | undefined) => (value ? { label, value } : null);
   const [teamOpen, setTeamOpen] = useState(false);
+  // The assistant's chat panel, opened by Ask TA OS in the top bar.
+  const [asking, setAsking] = useState(false);
 
   // New requisition, Edit details and Delete: dialogs over any page.
   const [dialog, setDialog] = useState<{ kind: 'new' | 'edit' | 'delete'; initial?: RequisitionInput } | null>(null);
@@ -296,6 +299,8 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         onHome={() => go('dashboard')}
         settingsOpen={!reqId && section === 'settings'}
         onSettings={() => go('settings')}
+        onAsk={IN_APP_ASSISTANT ? () => setAsking((a) => !a) : undefined}
+        asking={asking}
         user={viewer}
       />
       {reqId && !addingTo && (
@@ -305,17 +310,16 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
           meta={
             shownReq?.hiringManager !== undefined
               ? [
-                  shownReq.code,
-                  shownReq.atsId ? `ATS ${shownReq.atsId}` : null,
-                  gradeLabel(shownReq.level),
-                  shownReq.location,
+                  fact('Req', shownReq.code),
+                  fact('ATS', shownReq.atsId),
+                  // A value from before grades (Senior) is shown as it is, under the same label.
+                  fact('Grade', gradeLabel(shownReq.level)?.replace(/^Grade /, '')),
+                  fact('Location', shownReq.location),
                   roleText('Hiring manager', shownReq.hiringManager, shownReq.hiringManagerId, 'Hiring manager'),
                   roleText('Recruiter', shownReq.recruiter, shownReq.recruiterId, 'Recruiter'),
                   roleText('Coordinator', null, null, 'Coordinator'),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              : (shownReq?.code ?? '')
+                ].filter((f): f is { label: string; value: string } => !!f)
+              : [fact('Req', shownReq?.code)].filter((f): f is { label: string; value: string } => !!f)
           }
           actions={
             <Menu>
@@ -466,11 +470,13 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
         />
       )}
       {reqId && !addingTo && page === 'activity' && <Activity key={reqId} data={data} requisitionId={reqId} reloadKey={reloadKey} />}
-      {/* The in-app assistant (ADR 0018): a chat button on every page while the assistant in Teams cannot be published. */}
+      {/* The in-app assistant (ADR 0018), opened from the top bar while the assistant in Teams cannot be published. */}
       {IN_APP_ASSISTANT && requisitions && (
         <AssistantChat
           data={data}
           actorId={actorId}
+          open={asking}
+          onOpenChange={setAsking}
           onOpenRequisition={(id, target) => {
             setDialog(null);
             setAddingTo(null);

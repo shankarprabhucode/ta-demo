@@ -73,3 +73,24 @@ automatic dismissal of no-reply mail; "Hide test data"; "In your criteria" tags 
   opens the first candidate waiting for an outcome, Tasks and Calendar open Today.
 - The Teams scorecard notice's deep link to a legacy scorecard opens the requisition's Brief; scorecards submitted
   before ADR 0015 are counted on the outcome page, not shown criterion by criterion.
+
+## Amendment, 2026-11-29: the Brief as "Brief setup", and Ask TA OS in the top bar
+
+The owner supplied a new design for the requisition's Brief and asked for it to be replicated ("go ahead"). A layout
+change only: no table, flow or rule.
+
+- **Brief setup.** The numbered strip and the three cards side by side are one card of four rows: Job description,
+  Criteria, Market research, Open for candidates. Each row has a tick (a person decided the newest version) or its
+  number, one line of who drafted and who decided, a status in words, and opens to what its card used to show. The
+  row that needs someone is open, marked at its left edge, with its one action as the primary button: a row the
+  chain is on (ADR 0019), else the first draft waiting for a person, else the first step the AI can start. "n of 4
+  steps done" counts decisions, not drafts.
+- **Beside it.** The next stage (Move to Decision, Close requisition) when it applies, and the last AI run in words
+  with a link to Activity. The next-step banner above the cards is gone: the open row says it.
+- **The chain's progress** shows on the rows ("Running", "Needs a look" and what is happening), not as a strip of its
+  own on this page. Requisitions, Today and the chat keep theirs.
+- **Market research not yet done** offers Fetch market data, not Build market brief as the picture shows: the brief
+  can only be built once research has arrived.
+- **Requisition header.** Its facts are labelled values (Req, ATS, Grade, Location, Hiring manager, Recruiter).
+- **Ask TA OS** in the top bar opens the assistant's panel (ADR 0018), under the bar at the right. The round button
+  at the bottom right is gone.

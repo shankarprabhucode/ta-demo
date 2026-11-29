@@ -1,5 +1,5 @@
 import { makeStyles, mergeClasses } from '@fluentui/react-components';
-import { Chat24Filled, Dismiss20Regular, Send20Filled } from '@fluentui/react-icons';
+import { Dismiss20Regular, Send20Filled } from '@fluentui/react-icons';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { TaOsData } from '../../data/types';
 import { ASSISTANT_PROMPT, SUGGESTIONS, answer, factsFor, fromAi, historyFor, intentOf, type Reply, type ReplyLink } from '../../domain/assistant';
@@ -11,34 +11,15 @@ import { ChainProgress, RequisitionDraftCard } from './ChatCards';
 const focusRing = { outline: `2px solid ${T.color.accent}`, outlineOffset: '2px' };
 
 const useStyles = makeStyles({
-  launcher: {
-    position: 'fixed',
-    right: '24px',
-    bottom: '24px',
-    zIndex: 1000,
-    width: '56px',
-    height: '56px',
-    borderRadius: '50%',
-    border: 'none',
-    backgroundColor: T.color.accent,
-    color: T.color.surface,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    boxShadow: '0 6px 20px rgba(22, 24, 29, 0.22)',
-    ':hover': { backgroundColor: T.color.accentHover },
-    ':focus-visible': focusRing,
-  },
   panel: {
     position: 'fixed',
     right: '24px',
-    bottom: '24px',
+    top: '72px',
     zIndex: 1000,
     width: '400px',
     maxWidth: 'calc(100vw - 32px)',
-    height: '600px',
-    maxHeight: 'calc(100vh - 48px)',
+    height: '640px',
+    maxHeight: 'calc(100vh - 96px)',
     display: 'flex',
     flexDirection: 'column',
     backgroundColor: T.color.surface,
@@ -152,7 +133,7 @@ const WELCOME: Reply = {
 };
 
 /**
- * The in-app assistant (ADR 0018): a chat button at the bottom right of every page, which opens a chat panel. It
+ * The in-app assistant (ADR 0018): a chat panel opened by Ask TA OS in the top bar, on every page. It
  * stands in for the TA OS assistant in Teams until that one is published. An AI Builder prompt writes each answer
  * from the case file as it is now, with people sent as tokens; a market question is never sent to it, and when the
  * prompt cannot answer, the fixed rules do. Two things can be started from it, each by a person's click (ADR 0019):
@@ -162,11 +143,16 @@ const WELCOME: Reply = {
 export function AssistantChat({
   data,
   actorId,
+  open: isOpen,
+  onOpenChange,
   onOpenRequisition,
   onNewRequisition,
   onRequisitionCreated,
 }: {
   data: TaOsData;
+  /** Whether the panel shows: Ask TA OS in the top bar opens and closes it. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   actorId: string | null;
   onOpenRequisition: (reqId: string, target?: PendingTarget) => void;
   onNewRequisition: () => void;
@@ -174,20 +160,19 @@ export function AssistantChat({
   onRequisitionCreated?: () => void;
 }) {
   const styles = useStyles();
-  const [isOpen, setIsOpen] = useState(false);
+  const setIsOpen = onOpenChange;
   const [messages, setMessages] = useState<Message[]>([{ id: 0, from: 'assistant', reply: WELCOME }]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const launcher = useRef<HTMLButtonElement>(null);
   const nextId = useRef(1);
   // Focus goes back to the button only after a close, not when the app first shows it.
   const wasOpen = useRef(false);
 
   useEffect(() => {
     if (isOpen) input.current?.focus();
-    else if (wasOpen.current) launcher.current?.focus();
+    else if (wasOpen.current) document.getElementById('ask-ta-os')?.focus();
     wasOpen.current = isOpen;
   }, [isOpen]);
   const log = useRef<HTMLDivElement>(null);
@@ -285,12 +270,7 @@ export function AssistantChat({
     onNewRequisition();
   };
 
-  if (!isOpen)
-    return (
-      <button ref={launcher} type="button" className={styles.launcher} aria-label="Open the assistant" aria-expanded={false} title="Assistant" onClick={() => setIsOpen(true)}>
-        <Chat24Filled aria-hidden />
-      </button>
-    );
+  if (!isOpen) return null;
 
   return (
     <section className={styles.panel} role="dialog" aria-label="Assistant" onKeyDown={onKeyDown}>

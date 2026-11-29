@@ -1,4 +1,5 @@
 import { makeStyles, mergeClasses } from '@fluentui/react-components';
+import { Chat20Regular } from '@fluentui/react-icons';
 import { initialsOf } from '../../domain/format';
 import { T } from '../../tokens';
 import { Chip } from './Chip';
@@ -48,6 +49,24 @@ const useStyles = makeStyles({
     ':hover': { backgroundColor: T.color.navHover, color: T.color.ink },
     ':focus-visible': { outline: `2px solid ${T.color.accent}`, outlineOffset: '1px' },
   },
+  ask: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+    minHeight: T.size.compactControl,
+    padding: '0 14px',
+    borderRadius: T.radius.control,
+    border: `1px solid ${T.color.inputBorder}`,
+    backgroundColor: T.color.surface,
+    font: 'inherit',
+    fontSize: T.type.body.size,
+    fontWeight: 600,
+    color: T.color.ink,
+    cursor: 'pointer',
+    ':hover': { backgroundColor: T.color.navHover },
+    ':focus-visible': { outline: `2px solid ${T.color.accent}`, outlineOffset: '1px' },
+  },
+  askOn: { backgroundColor: T.color.accentTint, border: `1px solid ${T.color.accentPanelBorder}`, color: T.color.status.info.text },
   on: { backgroundColor: T.color.accentTint, color: T.color.status.info.text, ':hover': { backgroundColor: T.color.accentTint, color: T.color.status.info.text } },
   user: { display: 'inline-flex', alignItems: 'center', gap: '10px', fontWeight: 500, minWidth: 0 },
   initials: {
@@ -74,7 +93,8 @@ export interface NavItem<K extends string> {
 }
 
 /**
- * The top bar: the mark and "TA OS" (which opens Today), the main sections, Settings, and who is signed in. The open
+ * The top bar: the mark and "TA OS" (which opens Today), the main sections, Ask TA OS (the assistant), Settings, and
+ * who is signed in. The open
  * section is marked by `aria-current` as well as its tint.
  */
 export function TopBar<K extends string>({
@@ -84,6 +104,8 @@ export function TopBar<K extends string>({
   onHome,
   settingsOpen,
   onSettings,
+  onAsk,
+  asking,
   user,
 }: {
   items: NavItem<K>[];
@@ -92,6 +114,9 @@ export function TopBar<K extends string>({
   onHome: () => void;
   settingsOpen: boolean;
   onSettings: () => void;
+  /** Opens or closes the assistant's chat panel (ADR 0018); the button is absent without it. */
+  onAsk?: () => void;
+  asking?: boolean;
   /** The signed-in person and the roles they hold on open requisitions (labels, not permissions). */
   user: { name: string; role: string } | null;
 }) {
@@ -122,6 +147,12 @@ export function TopBar<K extends string>({
             </button>
           ))}
         </nav>
+        {onAsk && (
+          <button id="ask-ta-os" type="button" className={mergeClasses(styles.ask, asking && styles.askOn)} aria-expanded={!!asking} aria-haspopup="dialog" onClick={onAsk}>
+            <Chat20Regular aria-hidden />
+            Ask TA OS
+          </button>
+        )}
         <button type="button" className={mergeClasses(styles.item, settingsOpen && styles.on)} aria-current={settingsOpen ? 'page' : undefined} onClick={onSettings}>
           Settings
         </button>

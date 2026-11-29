@@ -37,7 +37,8 @@ Job description in → file read → criteria extracted → market research aske
 `apps/ta-os/src/domain/progress.ts` says where the chain is, from what the flows already write: Requested action,
 Last run, and which versions exist. No new column, table or flow. It is shown:
 
-- on the **Brief**, as a strip of the four steps (done, running, waiting, needs a look) with what is happening now;
+- on the **Brief**, on the rows of Brief setup (running, needs a look, and what is happening now; a strip of its
+  own until 1.0.19);
   the page reads again every 10 seconds while the chain is at work, for up to 20 minutes;
 - on **Requisitions**, as "Processing" or "Needs a look" in the Next step column;
 - on **Today**, as an "AI at work" card;

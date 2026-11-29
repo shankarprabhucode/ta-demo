@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ArtifactVersion, HomeData } from '../data/types';
-import { progressOf } from './progress';
+import { lastRunSummary, progressOf } from './progress';
 
 // Midday, so the local date is the same in every time zone the tests run in.
 const now = new Date('2026-11-25T12:00:00Z');
@@ -81,5 +81,17 @@ describe('Where a requisition is between the job description and the first decis
 
   it('has nothing to do without a job description', () => {
     expect(progressOf(home({ jd: null }), now)).toMatchObject({ overall: 'idle' });
+  });
+});
+
+describe('The last AI run in words', () => {
+  it('names the action and what it said', () => {
+    expect(lastRunSummary('Run matching: matched 1 application against criteria v1 at 2026-11-26T19:04:00Z')).toEqual({ action: 'Run matching', text: 'Matched 1 application against criteria v1 at 2026-11-26T19:04:00Z', failed: false });
+  });
+
+  it('says a failure with its reason, and nothing when nothing ran', () => {
+    expect(lastRunSummary('Extract criteria FAILED at 2026-11-26T19:04:00Z: Run_prompt: no credits')).toEqual({ action: 'Extract criteria', text: 'Run_prompt: no credits', failed: true });
+    expect(lastRunSummary(null)).toBeNull();
+    expect(lastRunSummary('  ')).toBeNull();
   });
 });

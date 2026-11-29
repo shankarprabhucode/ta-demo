@@ -9,13 +9,15 @@ const useStyles = makeStyles({
   top: { display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'flex-start', justifyContent: 'space-between' },
   titleRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' },
   title: { margin: 0, fontSize: T.type.detailTitle.size, lineHeight: T.type.detailTitle.lineHeight, letterSpacing: T.type.detailTitle.letterSpacing, fontWeight: 700, color: T.color.ink },
-  meta: { marginTop: '6px', color: T.color.muted },
+  meta: { marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px 28px', color: T.color.ink },
+  fact: { whiteSpace: 'nowrap' },
+  factLabel: { color: T.color.muted },
   actions: { display: 'flex', gap: '8px', flexWrap: 'wrap' },
   tabs: { marginTop: '10px', marginLeft: '-10px', flexWrap: 'wrap' },
 });
 
 /**
- * The header of one requisition: its title, the stage as a chip, one line of facts, the actions, and the tabs. The
+ * The header of one requisition: its title, the stage as a chip, its facts as labelled values, the actions, and the tabs. The
  * stage is display only: it changes through ta_Transition, never from here.
  */
 export function RequisitionHeader<P extends string>({
@@ -29,8 +31,8 @@ export function RequisitionHeader<P extends string>({
 }: {
   title: string;
   stage: string | null;
-  /** The code, level, location and people, as one line. */
-  meta: string;
+  /** The code, ATS number, grade, location and people: each a label and its value, in one line that wraps. */
+  meta: { label: string; value: string }[];
   actions?: ReactNode;
   tabs: readonly (readonly [P, string])[];
   selected: P;
@@ -46,7 +48,15 @@ export function RequisitionHeader<P extends string>({
               <h1 className={styles.title}>{title}</h1>
               {stage && <Chip kind="info">{stage}</Chip>}
             </div>
-            {meta && <div className={styles.meta}>{meta}</div>}
+            {meta.length > 0 && (
+              <div className={styles.meta} role="group" aria-label="Requisition details">
+                {meta.map((m) => (
+                  <span key={m.label} className={styles.fact}>
+                    <span className={styles.factLabel}>{m.label}</span> {m.value}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           {actions && <div className={styles.actions}>{actions}</div>}
         </div>

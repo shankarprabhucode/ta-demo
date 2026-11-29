@@ -14,10 +14,9 @@ function open(askAssistant: Ask) {
   const onOpenRequisition = vi.fn();
   render(
     <FluentProvider theme={webLightTheme}>
-      <AssistantChat data={{ ...createFakeData(), askAssistant }} actorId="u1" onOpenRequisition={onOpenRequisition} onNewRequisition={() => undefined} />
+      <AssistantChat data={{ ...createFakeData(), askAssistant }} actorId="u1" open onOpenChange={() => undefined} onOpenRequisition={onOpenRequisition} onNewRequisition={() => undefined} />
     </FluentProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Open the assistant' }));
   const panel = within(screen.getByRole('dialog', { name: 'Assistant' }));
   const send = (text: string) => {
     fireEvent.change(panel.getByRole('textbox', { name: 'Your question' }), { target: { value: text } });
@@ -74,14 +73,15 @@ describe('The in-app assistant', () => {
         <AssistantChat
           data={{ ...data, createRequisition: create as TaOsData['createRequisition'], askAssistant: async () => ok({ kind: 'answer', title: 'A draft is ready to check', lines: ['The job description is still missing.'], requisitions: [], new_requisition: true, requisition: { role: 'Cloud architect', grade: 'c2', location: 'Pune' } }) }}
           actorId="u1"
+          open
+          onOpenChange={() => undefined}
           onOpenRequisition={() => undefined}
           onNewRequisition={() => undefined}
           onRequisitionCreated={onCreated}
         />
       </FluentProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Open the assistant' }));
-    const panel = within(screen.getByRole('dialog', { name: 'Assistant' }));
+      const panel = within(screen.getByRole('dialog', { name: 'Assistant' }));
     fireEvent.change(panel.getByRole('textbox', { name: 'Your question' }), { target: { value: 'Open a requisition for a cloud architect in Pune, grade C2' } });
     fireEvent.click(panel.getByRole('button', { name: 'Send' }));
     const draft = within(await panel.findByRole('group', { name: 'New requisition draft' }));
@@ -116,11 +116,10 @@ describe('The in-app assistant', () => {
     const ask = vi.fn<Ask>(async () => ok({ kind: 'answer', title: 'x', lines: [], requisitions: [], new_requisition: false }));
     render(
       <FluentProvider theme={webLightTheme}>
-        <AssistantChat data={{ ...data, requestAction: request as TaOsData['requestAction'], askAssistant: ask }} actorId="u1" onOpenRequisition={() => undefined} onNewRequisition={() => undefined} />
+        <AssistantChat data={{ ...data, requestAction: request as TaOsData['requestAction'], askAssistant: ask }} actorId="u1" open onOpenChange={() => undefined} onOpenRequisition={() => undefined} onNewRequisition={() => undefined} />
       </FluentProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Open the assistant' }));
-    const panel = within(screen.getByRole('dialog', { name: 'Assistant' }));
+      const panel = within(screen.getByRole('dialog', { name: 'Assistant' }));
     fireEvent.change(panel.getByRole('textbox', { name: 'Your question' }), { target: { value: 'Fetch market data for REQ-0001' } });
     fireEvent.click(panel.getByRole('button', { name: 'Send' }));
     const go = await panel.findByRole('button', { name: 'Fetch market data' });

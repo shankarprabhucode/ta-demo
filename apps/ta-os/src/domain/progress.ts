@@ -105,3 +105,15 @@ export function progressOf(home: HomeData, now: Date): Progress {
 
 /** How each status reads beside its step. */
 export const PROGRESS_TEXT: Record<ProgressStatus, string> = { done: 'Done', running: 'Running', waiting: 'Waiting', attention: 'Needs a look' };
+
+/** The last AI run as the Brief shows it: which action, what it said in a sentence, and whether it failed. */
+export function lastRunSummary(lastRun: string | null | undefined): { action: string; text: string; failed: boolean } | null {
+  const raw = (lastRun ?? '').trim();
+  if (!raw) return null;
+  const failed = /^(.*?) FAILED\b/.exec(raw);
+  if (failed) return { action: failed[1]!, text: reason(raw), failed: true };
+  const at = raw.indexOf(': ');
+  if (at < 0) return { action: 'AI run', text: raw, failed: false };
+  // "… at 2026-11-26T19:04:00Z" reads as " · <time>" once the caller has made the time readable.
+  return { action: raw.slice(0, at), text: raw.slice(at + 2).replace(/^./, (c) => c.toUpperCase()), failed: false };
+}

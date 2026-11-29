@@ -1,25 +1,23 @@
 import { MessageBar, MessageBarBody, Spinner, makeStyles, mergeClasses } from '@fluentui/react-components';
+import { Checkmark16Filled, ChevronDown20Regular, ChevronUp20Regular } from '@fluentui/react-icons';
 import { Fragment, useEffect, useState, type ReactNode, useRef } from 'react';
 import { RoleQuestions } from '../components/brief/RoleQuestions';
 import { StatusStep } from '../components/home/StatusStep';
 import { AskInTeams } from '../components/page/AskInTeams';
-import { ProgressStrip } from '../components/page/ProgressStrip';
 import { RunningNote } from '../components/page/RunningNote';
 import { usePage } from '../components/page/styles';
 import { Button } from '../components/ui/Button';
-import { Chip } from '../components/ui/Chip';
-import { NextStepBanner } from '../components/ui/NextStepBanner';
-import { StatusBanner } from '../components/ui/Parts';
+import { Chip, type ChipKind } from '../components/ui/Chip';
 import type { AiAction, BriefContent, BriefVersionRow, CriteriaVersionRow, CriterionDetail, HomeData, InterviewRow, JdVersionRow, Requisition, RunState, TaOsData, TeamRole } from '../data/types';
 import { editCounts, marketHighlights } from '../domain/brief';
 import { defaultLeaveOut, ordered } from '../domain/criteria';
-import { daysSince, formatDay, readableTimes } from '../domain/format';
+import { daysSince, formatDay, plural, readableTimes } from '../domain/format';
 import { aiActionStates, chainedTo, runFinished, runStatusAction, startAction, statusAction, stopAction } from '../domain/home';
 import { inlineBold, jdBlocks, jdEdits } from '../domain/jd';
 import { formatValue } from '../domain/market';
 import { decisions } from '../domain/work';
 import { roleSteps, workflowSteps } from '../domain/workflow';
-import { progressOf } from '../domain/progress';
+import { lastRunSummary, progressOf } from '../domain/progress';
 import { T } from '../tokens';
 
 /** What the requisition header shows: the requisition and its people, by name. */
@@ -50,20 +48,47 @@ const WATCH_LIMIT_MS = 20 * 60_000;
 const bold = (t: string): ReactNode => inlineBold(t).map((x, i) => (x.bold ? <strong key={i}>{x.text}</strong> : <Fragment key={i}>{x.text}</Fragment>));
 
 const useStyles = makeStyles({
-  strip: { display: 'flex', flexWrap: 'wrap', backgroundColor: T.color.surface, border: `1px solid ${T.color.border}`, borderRadius: T.radius.card, overflow: 'hidden', listStyle: 'none', margin: 0, padding: 0 },
-  step: { flex: '1 1 200px', display: 'flex', gap: '12px', alignItems: 'center', padding: '14px 18px', borderLeft: `1px solid ${T.color.divider}`, ':first-child': { borderLeft: 'none' } },
-  stepOpen: { backgroundColor: T.color.accentPanel },
-  num: { width: '28px', height: '28px', flexShrink: 0, borderRadius: '50%', backgroundColor: T.color.accent, color: '#FFFFFF', fontWeight: 700, fontSize: T.type.meta, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
-  numOff: { backgroundColor: T.color.status.neutral.bg, color: T.color.status.neutral.text },
-  stepTitle: { fontWeight: 600 },
+  columns: { display: 'flex', flexWrap: 'wrap', gap: T.space.cardGap, alignItems: 'flex-start' },
+  mainCol: { flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: T.space.cardGap },
+  sideCol: { flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: T.space.cardGap, marginTop: '46px', '@media (max-width: 900px)': { marginTop: 0 } },
+  setupHead: { display: 'flex', flexWrap: 'wrap', gap: '4px 16px', alignItems: 'baseline', justifyContent: 'space-between' },
+  setupTitle: { margin: 0, fontSize: '20px', lineHeight: '28px', fontWeight: 700 },
+  setup: { listStyle: 'none', margin: 0, padding: 0, backgroundColor: T.color.surface, border: `1px solid ${T.color.border}`, borderRadius: T.radius.card, overflow: 'hidden' },
+  row: { borderTop: `1px solid ${T.color.divider}`, borderLeft: '3px solid transparent', ':first-child': { borderTop: 'none' } },
+  rowCurrent: { borderLeft: `3px solid ${T.color.accent}` },
+  rowHead: {
+    width: '100%',
+    boxSizing: 'border-box',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '14px',
+    padding: '16px 20px',
+    background: 'none',
+    border: 'none',
+    font: 'inherit',
+    color: 'inherit',
+    textAlign: 'left',
+    ':focus-visible': { outline: `2px solid ${T.color.accent}`, outlineOffset: '-2px' },
+  },
+  rowToggle: { cursor: 'pointer', ':hover': { backgroundColor: T.color.surfaceSubtle } },
+  mark: { width: '28px', height: '28px', flexShrink: 0, borderRadius: '50%', backgroundColor: T.color.status.neutral.bg, color: T.color.status.neutral.text, fontWeight: 700, fontSize: T.type.meta, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
+  markDone: { backgroundColor: T.color.status.green.bg, color: T.color.status.green.text },
+  markCurrent: { backgroundColor: T.color.accent, color: '#FFFFFF' },
+  rowText: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' },
+  rowTitle: { fontWeight: 600, fontSize: '15px' },
+  rowSummary: { fontSize: T.type.meta, color: T.color.muted, overflowWrap: 'anywhere' },
+  pipeline: { fontSize: T.type.meta, fontWeight: 400 },
+  chevron: { width: '20px', height: '20px', flexShrink: 0, color: T.color.muted, display: 'inline-flex' },
+  panel: { padding: '0 20px 20px 62px', '@media (max-width: 700px)': { paddingLeft: '20px' } },
+  lead: { margin: 0, maxWidth: '640px' },
+  actions: { display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center', marginTop: '18px' },
+  sideCard: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', padding: '20px', backgroundColor: T.color.surface, border: `1px solid ${T.color.border}`, borderRadius: T.radius.card },
+  sideLabel: { fontSize: T.type.label, fontWeight: 700, letterSpacing: T.type.sectionLabelSpacing, textTransform: 'uppercase', color: T.color.muted },
+  sideTitle: { fontWeight: 700, fontSize: '16px', lineHeight: '22px' },
+  sideText: { fontSize: T.type.meta, color: T.color.muted, overflowWrap: 'anywhere' },
+  failed: { color: T.color.status.red.text },
   small: { fontSize: T.type.label, color: T.color.muted },
-  note: { fontSize: T.type.meta, color: T.color.muted, marginTop: '-8px' },
-  cards: { display: 'flex', flexWrap: 'wrap', gap: T.space.cardGap, alignItems: 'stretch' },
-  col: { flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', backgroundColor: T.color.surface, border: `1px solid ${T.color.border}`, borderRadius: T.radius.card },
-  body: { padding: '20px 24px 24px', flex: 1 },
-  cardHead: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' },
-  h2: { margin: 0, fontSize: '17px', lineHeight: '24px', fontWeight: 700 },
-  label: { fontSize: T.type.label, fontWeight: 700, letterSpacing: T.type.sectionLabelSpacing, textTransform: 'uppercase', color: T.color.muted, margin: '18px 0 8px' },
+  label: { fontSize: T.type.label, fontWeight: 700, letterSpacing: T.type.sectionLabelSpacing, textTransform: 'uppercase', color: T.color.muted, margin: '14px 0 8px', ':first-child': { marginTop: 0 } },
   labelOut: { color: T.color.status.red.text },
   // The JD's own text: scrolls inside the card, so a long posting does not push the other two cards down.
   jdText: { maxHeight: '420px', overflowY: 'auto', paddingRight: '8px' },
@@ -86,7 +111,6 @@ const useStyles = makeStyles({
   track: { height: '8px', borderRadius: '4px', backgroundColor: '#F0F0EB', display: 'block' },
   fill: { height: '8px', borderRadius: '4px', backgroundColor: T.color.accent, display: 'block' },
   skillValue: { fontWeight: 700, textAlign: 'right' },
-  foot: { padding: '12px 24px', borderTop: `1px solid ${T.color.divider}`, display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' },
   link: { background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 600, color: T.color.accent, cursor: 'pointer', ':hover': { color: T.color.accentHover, textDecoration: 'underline' }, ':focus-visible': { outline: `2px solid ${T.color.accent}`, outlineOffset: '2px', borderRadius: '2px' } },
   muted: { color: T.color.muted, fontSize: T.type.meta },
 });
@@ -94,8 +118,10 @@ const useStyles = makeStyles({
 type Message = { intent: 'success' | 'error' | 'warning'; text: string };
 
 /**
- * The requisition brief (design B): the job description, the criteria and the market research on one page, each drafted
- * by the AI and counted only when a person approves it, with the role's own screening questions under them.
+ * The requisition brief: "Brief setup" lists the job description, the criteria, the market research and the pipeline
+ * as four rows, each with where it stands; the row that needs someone is open, with its one action. The AI drafts
+ * each step and it counts only when a person approves it. Beside them: the next stage, and the last AI run. The
+ * role's own screening questions follow.
  */
 export function Brief({
   data,
@@ -132,6 +158,8 @@ export function Brief({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [now] = useState(() => new Date());
+  // Rows a person opened or closed; a row not touched is open when it is the one that needs someone.
+  const [toggled, setToggled] = useState<Partial<Record<RowKey, boolean>>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -339,17 +367,11 @@ export function Brief({
   const can = (action: AiAction) => !!ai.find((a) => a.action === action)?.available;
   const name = (id: string | null) => (id ? (home.users[id] ?? null) : null);
 
-  // The first step a person has to decide, else the first the AI can draft: said once, above the cards.
+  // The row that needs someone now: the first step a person has to decide, else the first the AI can draft.
   const role = roleSteps(steps);
   const next = role.find((s) => s.state === 'waiting') ?? role.find((s) => s.state === 'ready' && s.action?.kind === 'ai') ?? null;
-  const STEP_NO: Record<string, number> = { jd: 1, criteria: 2, market: 3 };
   const open = home.applications.length;
-  const date = (v: { decidedAt: string | null } | null) => (v?.decidedAt ? ` · ${formatDay(v.decidedAt)}` : '');
-  const strip: { title: string; text: string; done: boolean }[] = [
-    { title: 'Job description', text: home.jd?.status === 'Approved' ? `Approved${date(home.jd)}` : home.jd?.status === 'Proposed' ? 'Waiting for approval' : home.jd ? 'Original received' : 'Not started', done: home.jd?.status === 'Approved' },
-    { title: 'Criteria', text: home.criteria?.status === 'Locked' ? `Locked${date(home.criteria)}` : home.criteria?.status === 'Proposed' ? 'Waiting to be locked' : home.criteria ? (home.criteria.status ?? 'Draft') : 'Not started', done: home.criteria?.status === 'Locked' },
-    { title: 'Market research', text: home.brief?.status === 'Acknowledged' ? `Acknowledged${date(home.brief)}` : home.brief?.status === 'Proposed' ? 'Waiting to be acknowledged' : home.brief ? (home.brief.status ?? 'Draft') : 'Not researched yet', done: home.brief?.status === 'Acknowledged' },
-  ];
+  const on = (iso: string | null | undefined) => (iso ? ` · ${formatDay(iso)}` : '');
 
   const shownJd = jds ? (jds.find((j) => j.status === 'Approved') ?? jds[0] ?? null) : null;
   const newestJd = jds?.[0] ?? null;
@@ -363,6 +385,272 @@ export function Brief({
   const out = (criteria ?? []).filter(isOut);
   const highlights = market ? marketHighlights(market.content.dataPoints, must.map((c) => c.text), formatValue, (iso) => formatDay(iso)) : null;
 
+  // The chain (ADR 0019) on each row: a step that is running, or one that stopped, says so in place of its status.
+  const chainOf = (key: RowKey) => {
+    const keys = key === 'market' ? ['research', 'brief'] : [key];
+    const own = progress.steps.filter((s) => keys.includes(s.key));
+    return own.find((s) => s.status === 'running') ?? own.find((s) => s.status === 'attention') ?? null;
+  };
+  // The row that needs someone: one the chain is on, else the first draft waiting for a person, else the first step
+  // the AI can start.
+  const waits: Record<RowKey, boolean> = { jd: newestJd?.status === 'Proposed', criteria: criteriaVersion?.status === 'Proposed', market: market?.brief.status === 'Proposed' };
+  const order = ['jd', 'criteria', 'market'] as const;
+  const current: RowKey | null = order.find((k) => chainOf(k)) ?? order.find((k) => waits[k]) ?? (next?.state === 'ready' ? (next.tab as RowKey) : null);
+  const status = (key: RowKey, own: RowChip): RowChip => {
+    const c = chainOf(key);
+    if (c) return c.status === 'running' ? { kind: 'stage', text: 'Running' } : { kind: 'partly', text: 'Needs a look' };
+    return own;
+  };
+  const start = (key: RowKey): RowChip => (current === key ? { kind: 'info', text: 'Next step' } : { kind: 'neutral', text: 'Not yet' });
+  // Done is a person's decision on the newest version: a newer draft waiting for one makes the step open again.
+  const jdDone = shownJd?.status === 'Approved' && !waits.jd;
+  const criteriaDone = (criteriaVersion ?? home.criteria)?.status === 'Locked';
+  const marketDone = (market ? market.brief.status : home.brief?.status) === 'Acknowledged';
+  const rows: Row[] = [
+    {
+      key: 'jd',
+      title: 'Job description',
+      done: jdDone,
+      summary: !shownJd
+        ? 'No job description yet'
+        : `v${shownJd.version}, ${shownJd.kind === 'Optimized' ? 'optimized by AI' : 'your original'}${shownJd.approvedBy ? ` · approved by ${shownJd.approvedBy}` : ''}${shownJd.status === 'Approved' ? on(home.jd?.decidedAt) : ''}`,
+      chip: status(
+        'jd',
+        newestJd?.status === 'Proposed'
+          ? { kind: 'partly', text: 'To approve' }
+          : shownJd?.status === 'Approved'
+            ? { kind: 'met', text: 'Approved' }
+            : shownJd
+              ? { kind: 'neutral', text: shownJd.kind === 'Original' ? 'Original' : (shownJd.status ?? 'Draft') }
+              : start('jd'),
+      ),
+    },
+    {
+      key: 'criteria',
+      title: 'Criteria',
+      done: criteriaDone,
+      summary: !criteriaVersion
+        ? 'Not extracted yet'
+        : `${plural(must.length, 'must-have')} · v${criteriaVersion.version}, extracted from the JD by AI${criteriaVersion.status === 'Locked' && name(criteriaVersion.lockedById) ? ` · locked by ${name(criteriaVersion.lockedById)}` : ''}${criteriaVersion.status === 'Locked' ? on(criteriaVersion.lockedAt) : ''}`,
+      chip: status('criteria', criteriaVersion ? (criteriaVersion.status === 'Locked' ? { kind: 'met', text: 'Locked' } : criteriaVersion.status === 'Proposed' ? { kind: 'partly', text: 'To lock' } : { kind: 'neutral', text: criteriaVersion.status ?? 'Draft' }) : start('criteria')),
+    },
+    {
+      key: 'market',
+      title: 'Market research',
+      done: marketDone,
+      summary: !market ? 'Not researched yet · advisory' : `v${market.brief.version}, researched by AI${market.content.fetch?.fetchedAt ? ` on ${formatDay(market.content.fetch.fetchedAt)}` : ''} · advisory`,
+      chip: status('market', market ? (market.brief.status === 'Acknowledged' ? { kind: 'met', text: 'Acknowledged' } : market.brief.status === 'Proposed' ? { kind: 'partly', text: 'To acknowledge' } : { kind: 'neutral', text: market.brief.status ?? 'Draft' }) : start('market')),
+    },
+  ];
+  const doneCount = rows.filter((x) => x.done).length + (open > 0 ? 1 : 0);
+  const isOpen = (key: RowKey) => toggled[key] ?? key === current;
+  // The row's own action: the accent button on the row that needs someone, a plain one elsewhere.
+  const main = (key: RowKey, label: string, onClick: () => void, disabled = false) => (
+    <Button compact appearance={current === key ? 'primary' : 'secondary'} disabled={disabled} onClick={onClick}>
+      {label}
+    </Button>
+  );
+  const last = lastRunSummary(r.lastRun);
+
+  const panels: Record<RowKey, ReactNode> = {
+    jd: (
+      <>
+        {!jds ? (
+          <Spinner size="tiny" label="Loading" />
+        ) : !shownJd ? (
+          <p className={styles.lead}>Add the job description, and the AI extracts the criteria from it.</p>
+        ) : (
+          <>
+            <div className={styles.label}>{shownJd.status === 'Approved' ? 'Posting text' : 'Text'}</div>
+            {!shownJd.text.trim() ? (
+              <p className={styles.muted}>{shownJd.fileName ? `${shownJd.fileName} is being read.` : 'No text yet.'}</p>
+            ) : (
+              // The whole text of the version shown, so an approved rewrite is read here as it will be posted.
+              <div className={styles.jdText} role="region" aria-label="Job description text" tabIndex={0}>
+                {jdBlocks(shownJd.text).map((b, i) =>
+                  b.kind === 'ul' ? (
+                    <ul key={i} className={styles.ul}>
+                      {b.items.map((item, n) => (
+                        <li key={n}>{bold(item)}</li>
+                      ))}
+                    </ul>
+                  ) : b.kind === 'p' ? (
+                    <p key={i} className={styles.p}>
+                      {bold(b.text)}
+                    </p>
+                  ) : b.kind === 'h1' ? (
+                    <h3 key={i} className={styles.postTitle}>
+                      {bold(b.text)}
+                    </h3>
+                  ) : (
+                    <h4 key={i} className={styles.postHead}>
+                      {bold(b.text)}
+                    </h4>
+                  ),
+                )}
+              </div>
+            )}
+            {edits.length > 0 && (
+              <>
+                <div className={styles.label}>
+                  What the AI changed · {edits.length} {edits.length === 1 ? 'edit' : 'edits'}
+                </div>
+                <div className={styles.chips}>
+                  {editCounts(edits).map((c) => (
+                    <Chip key={c.text} kind={c.kind}>
+                      {c.text}
+                    </Chip>
+                  ))}
+                </div>
+              </>
+            )}
+            {newestJd && newestJd.id !== shownJd.id && newestJd.status === 'Proposed' && (
+              <p className={styles.p}>
+                <Chip kind="partly" size="small">
+                  v{newestJd.version} waits for approval
+                </Chip>
+              </p>
+            )}
+          </>
+        )}
+        <div className={styles.actions}>
+          {main('jd', !shownJd ? 'Add the job description' : newestJd?.status === 'Proposed' ? 'Review and approve' : 'Read the full JD', () => onOpen('jd'))}
+          {edits.length > 0 && (
+            <button type="button" className={styles.link} onClick={() => onOpen('jd')}>
+              See all changes
+            </button>
+          )}
+          {can('Optimize JD') && !running && newestJd?.status !== 'Proposed' && (
+            <button type="button" className={styles.link} disabled={busy} onClick={() => void onRun('Optimize JD')} aria-label="Optimize JD">
+              Optimize with AI
+            </button>
+          )}
+        </div>
+      </>
+    ),
+    criteria: (
+      <>
+        {criteria === null ? (
+          <Spinner size="tiny" label="Loading" />
+        ) : !criteriaVersion ? (
+          <p className={styles.lead}>The AI extracts testable criteria from the job description and flags any that are vague, inflated or discriminatory. A person locks them.</p>
+        ) : (
+          <>
+            <div className={styles.label}>Must have · {must.length}</div>
+            <ol className={styles.list} aria-label="Must have">
+              {must.map((c, i) => (
+                <li key={c.id} className={styles.li}>
+                  <span className={styles.n}>{i + 1}</span>
+                  {c.text}
+                </li>
+              ))}
+            </ol>
+            {nice.length > 0 && (
+              <>
+                <div className={styles.label}>Nice to have · {nice.length}</div>
+                <ol className={styles.list} aria-label="Nice to have">
+                  {nice.map((c, i) => (
+                    <li key={c.id} className={styles.li}>
+                      <span className={styles.n}>{must.length + i + 1}</span>
+                      {c.text}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            {out.length > 0 && (
+              <>
+                <div className={mergeClasses(styles.label, styles.labelOut)}>
+                  {criteriaVersion.status === 'Proposed' ? 'Recommended to leave out' : 'Left out'} · {out.length}
+                </div>
+                <ul className={styles.list} aria-label="Left out">
+                  {out.map((c) => (
+                    <li key={c.id} className={mergeClasses(styles.li, styles.liOut)}>
+                      <span>{c.text}</span>
+                      {c.flag !== 'None' && (
+                        <Chip kind={c.flag === 'Discriminatory' ? 'notMet' : 'partly'} size="small">
+                          {c.flag}
+                        </Chip>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+        <div className={styles.actions}>
+          {criteriaVersion
+            ? main('criteria', criteriaVersion.status === 'Proposed' ? 'Review and lock' : 'Definitions and evidence rules', () => onOpen('criteria'))
+            : can('Extract criteria') && !running && main('criteria', 'Extract criteria', () => void onRun('Extract criteria'), busy)}
+        </div>
+      </>
+    ),
+    market: (
+      <>
+        {market === undefined ? (
+          <Spinner size="tiny" label="Loading" />
+        ) : !market || !highlights ? (
+          <p className={styles.lead}>
+            The AI looks up pay, open roles and how often each skill is asked for. It uses the role, location and criterion names only, and TA OS checks every
+            figure against its source.
+          </p>
+        ) : (
+          <>
+            {highlights.tiles.length > 0 && (
+              <div className={styles.tiles}>
+                {highlights.tiles.map((t) => (
+                  <div key={t.label} className={styles.tile}>
+                    <div className={styles.tileLabel}>{t.label}</div>
+                    <div className={styles.tileValue}>{t.value}</div>
+                    <div className={styles.small}>{t.source}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {highlights.skills.length > 0 && (
+              <>
+                <div className={styles.label}>{highlights.mustHaveSkills ? 'Your must-haves in job postings' : 'Skills in job postings'}</div>
+                {highlights.skills.map((s) => (
+                  <div key={s.name} className={styles.skill}>
+                    <span className={styles.skillName}>{s.name}</span>
+                    <span className={styles.track} aria-hidden>
+                      <span className={styles.fill} style={{ width: `${s.percent}%` }} />
+                    </span>
+                    <span className={styles.skillValue}>{s.text}</span>
+                  </div>
+                ))}
+                <div className={styles.small}>Share of postings that mention the skill. Inputs were role, location and skill names only; no candidate data.</div>
+              </>
+            )}
+          </>
+        )}
+        <div className={styles.actions}>
+          {market && main('market', market.brief.status === 'Proposed' ? 'Read and acknowledge' : `All ${market.content.dataPoints.length} figures and sources`, () => onOpen('market'))}
+          {!running &&
+            home.criteria &&
+            (market ? (
+              <button type="button" className={styles.link} disabled={busy} onClick={() => void onRun('Fetch market data')}>
+                Refetch
+              </button>
+            ) : (
+              <>
+                {main('market', 'Fetch market data', () => void onRun('Fetch market data'), busy)}
+                <span className={styles.muted}>Takes a few minutes. Results appear here.</span>
+              </>
+            ))}
+          {!home.criteria && !market && <span className={styles.muted}>Starts once there are criteria.</span>}
+        </div>
+        {/* The research itself is the assistant's (ADR 0008): where no workflow asks it, a person does, in Teams. */}
+        {home.criteria && (!market || chainOf('market')?.status === 'attention') && (
+          <div className={styles.ask}>
+            <AskInTeams code={home.requisition.code} />
+          </div>
+        )}
+      </>
+    ),
+  };
+
   return (
     <div className={page.root}>
       <div className={page.page}>
@@ -371,306 +659,106 @@ export function Brief({
             <MessageBarBody>{message.text}</MessageBarBody>
           </MessageBar>
         )}
-        {banner && step && (
-          <StatusBanner
-            tone="info"
-            label="Next stage"
-            lead={step.action === 'AllScorecardsIn' ? 'Every scorecard is in.' : step.action === 'AllFeedbackIn' ? 'All interview feedback is in.' : 'The requisition is at Decision.'}
-            actions={<StatusStep step={step} busy={busy} onConfirm={(c) => void onStatusStep(c)} />}
-          >
-            {step.note}
-          </StatusBanner>
-        )}
-        <ol className={styles.strip} aria-label="Brief steps">
-          {strip.map((s, i) => (
-            <li key={s.title} className={styles.step} aria-label={`${s.title}: ${s.text}`}>
-              <span className={mergeClasses(styles.num, !s.done && styles.numOff)} aria-hidden>
-                {i + 1}
-              </span>
-              <div>
-                <div className={styles.stepTitle}>{s.title}</div>
-                <div className={styles.small}>{s.text}</div>
-              </div>
-            </li>
-          ))}
-          <li className={mergeClasses(styles.step, styles.stepOpen)} aria-label="Open for candidates">
-            <span className={mergeClasses(styles.num, open === 0 && styles.numOff)} aria-hidden>
-              4
-            </span>
-            <div>
-              <div className={styles.stepTitle}>Open for candidates</div>
-              <button type="button" className={mergeClasses(styles.link, styles.small)} onClick={() => onOpen('candidates')}>
-                {open === 0 ? 'Nobody in the pipeline yet' : `${open} in the pipeline`}
-              </button>
+        <div className={styles.columns}>
+          <div className={styles.mainCol}>
+            <div className={styles.setupHead}>
+              <h2 className={styles.setupTitle}>Brief setup</h2>
+              <span className={styles.muted}>{doneCount} of 4 steps done. The AI drafts each step; it counts once a person approves it.</span>
             </div>
-          </li>
-        </ol>
-        <div className={styles.note}>You paste the job description once. The AI drafts each step; a step counts only when a person approves it.</div>
-
-        {(progress.overall === 'processing' || progress.overall === 'attention') && (
-          <>
-            <ProgressStrip progress={progress} />
-            {progress.steps.some((s) => s.key === 'research' && s.status === 'attention') && !run && <AskInTeams code={home.requisition.code} />}
-          </>
-        )}
-        {run ? (
-          <>
-            <RunningNote action={run.action} startedAt={run.at} busy={busy} onStop={() => void onStop()} />
-            {/* The research itself is the assistant's (ADR 0008): where no workflow asks it, a person does, in Teams. */}
-            {(run.action === 'Fetch market data' || run.action === 'Build market brief') && <AskInTeams code={home.requisition.code} />}
-          </>
-        ) : next ? (
-          <NextStepBanner
-            label={`Step ${STEP_NO[next.tab]} · ${next.state === 'waiting' ? 'waiting for a person' : 'ready for the AI to draft'}`}
-            title={next.state === 'waiting' ? `${next.title}: ${next.summary}` : `${next.title}: ${next.summary}`}
-            detail={next.detail}
-          >
-            {next.action?.kind === 'ai' ? (
-              <Button appearance="primary" disabled={busy} onClick={() => void onRun((next.action as { action: AiAction }).action)}>
-                {next.action.label}
-              </Button>
-            ) : (
-              <Button appearance="primary" onClick={() => onOpen(next.tab)}>
-                {next.action?.label ?? 'Review'}
-              </Button>
+            {run && (
+              <>
+                <RunningNote action={run.action} startedAt={run.at} busy={busy} onStop={() => void onStop()} />
+                {(run.action === 'Fetch market data' || run.action === 'Build market brief') && !isOpen('market') && <AskInTeams code={home.requisition.code} />}
+              </>
             )}
-          </NextStepBanner>
-        ) : null}
-
-        <div className={styles.cards}>
-          <section className={styles.col} aria-label="Job description">
-            <div className={styles.body}>
-              <div className={styles.cardHead}>
-                <h2 className={styles.h2}>1 · Job description</h2>
-                {shownJd && <Chip kind={shownJd.status === 'Approved' ? 'met' : shownJd.status === 'Proposed' ? 'partly' : 'neutral'}>{shownJd.status === 'Proposed' ? 'To approve' : (shownJd.status ?? (shownJd.kind === 'Original' ? 'Original' : 'Draft'))}</Chip>}
-              </div>
-              {!jds ? (
-                <Spinner size="tiny" label="Loading" />
-              ) : !shownJd ? (
-                <p className={styles.muted}>No job description yet. Add it, and the AI extracts the criteria from it.</p>
-              ) : (
+            <ol className={styles.setup} aria-label="Brief steps">
+              {rows.map((row, i) => {
+                const shown = isOpen(row.key);
+                const chain = chainOf(row.key);
+                return (
+                  <li key={row.key} className={mergeClasses(styles.row, current === row.key && styles.rowCurrent)} aria-label={`${row.title}: ${row.chip.text}`}>
+                    <button type="button" className={mergeClasses(styles.rowHead, styles.rowToggle)} aria-expanded={shown} aria-controls={`brief-${row.key}`} onClick={() => setToggled((t) => ({ ...t, [row.key]: !shown }))}>
+                      <span className={mergeClasses(styles.mark, row.done ? styles.markDone : current === row.key ? styles.markCurrent : undefined)} aria-hidden>
+                        {row.done ? <Checkmark16Filled /> : i + 1}
+                      </span>
+                      <span className={styles.rowText}>
+                        <span className={styles.rowTitle}>{row.title}</span>
+                        <span className={styles.rowSummary}>{chain?.note || row.summary}</span>
+                      </span>
+                      <Chip kind={row.chip.kind}>{row.chip.text}</Chip>
+                      <span className={styles.chevron} aria-hidden>
+                        {shown ? <ChevronUp20Regular /> : <ChevronDown20Regular />}
+                      </span>
+                    </button>
+                    {shown && (
+                      <section id={`brief-${row.key}`} className={styles.panel} aria-label={row.title}>
+                        {panels[row.key]}
+                      </section>
+                    )}
+                  </li>
+                );
+              })}
+              <li className={styles.row} aria-label={`Open for candidates: ${open > 0 ? 'Open' : 'Not yet'}`}>
+                <div className={styles.rowHead}>
+                  <span className={mergeClasses(styles.mark, open > 0 && styles.markDone)} aria-hidden>
+                    {open > 0 ? <Checkmark16Filled /> : 4}
+                  </span>
+                  <span className={styles.rowText}>
+                    <span className={styles.rowTitle}>Open for candidates</span>
+                    <button type="button" className={mergeClasses(styles.link, styles.pipeline)} onClick={() => onOpen('candidates')}>
+                      {open === 0 ? 'Nobody in the pipeline yet' : `${open} in the pipeline`}
+                    </button>
+                  </span>
+                  <Chip kind={open > 0 ? 'met' : 'neutral'}>{open > 0 ? 'Open' : 'Not yet'}</Chip>
+                  <span className={styles.chevron} aria-hidden />
+                </div>
+              </li>
+            </ol>
+            <RoleQuestions data={data} requisitionId={requisitionId} onOpenStandard={onOpenStandard} />
+          </div>
+          <aside className={styles.sideCol} aria-label="Next stage and last AI run">
+            {banner && step && (
+              <section className={styles.sideCard} aria-label="Next stage">
+                <div className={styles.sideLabel}>{step.enabled ? 'Ready when you are' : 'Next stage'}</div>
+                <div className={styles.sideTitle}>{step.action === 'AllScorecardsIn' ? 'Every scorecard is in' : step.action === 'AllFeedbackIn' ? 'All interview feedback is in' : 'The requisition is at Decision'}</div>
+                {step.note && <div className={styles.sideText}>{step.note}</div>}
+                <StatusStep step={step} busy={busy} onConfirm={(c) => void onStatusStep(c)} />
+              </section>
+            )}
+            <section className={styles.sideCard} aria-label="Last AI run">
+              <div className={styles.sideLabel}>Last AI run</div>
+              {last ? (
                 <>
-                  <div className={styles.small}>
-                    v{shownJd.version}, {shownJd.kind === 'Optimized' ? 'optimized by AI' : 'your original'}
-                    {shownJd.approvedBy ? ` · approved by ${shownJd.approvedBy}` : ''}
+                  <div className={styles.sideTitle}>{last.action}</div>
+                  <div className={mergeClasses(styles.sideText, last.failed && styles.failed)}>
+                    {last.failed ? 'Failed: ' : ''}
+                    {readableTimes(last.text).replace(/ at (?=[A-Z][a-z]{2} \d)/, ' · ')}
                   </div>
-                  <div className={styles.label}>{shownJd.status === 'Approved' ? 'Posting text' : 'Text'}</div>
-                  {!shownJd.text.trim() ? (
-                    <p className={styles.muted}>{shownJd.fileName ? `${shownJd.fileName} is being read.` : 'No text yet.'}</p>
-                  ) : (
-                    <>
-                      {/* The whole text of the version shown, so an approved rewrite is read here as it will be posted. */}
-                      <div className={styles.jdText} role="region" aria-label="Job description text" tabIndex={0}>
-                        {jdBlocks(shownJd.text).map((b, i) =>
-                          b.kind === 'ul' ? (
-                            <ul key={i} className={styles.ul}>
-                              {b.items.map((item, n) => (
-                                <li key={n}>{bold(item)}</li>
-                              ))}
-                            </ul>
-                          ) : b.kind === 'p' ? (
-                            <p key={i} className={styles.p}>
-                              {bold(b.text)}
-                            </p>
-                          ) : b.kind === 'h1' ? (
-                            <h3 key={i} className={styles.postTitle}>
-                              {bold(b.text)}
-                            </h3>
-                          ) : (
-                            <h4 key={i} className={styles.postHead}>
-                              {bold(b.text)}
-                            </h4>
-                          ),
-                        )}
-                      </div>
-                    </>
-                  )}
-                  {edits.length > 0 && (
-                    <>
-                      <div className={styles.label}>
-                        What the AI changed · {edits.length} {edits.length === 1 ? 'edit' : 'edits'}
-                      </div>
-                      <div className={styles.chips}>
-                        {editCounts(edits).map((c) => (
-                          <Chip key={c.text} kind={c.kind}>
-                            {c.text}
-                          </Chip>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                  {newestJd && newestJd.id !== shownJd.id && newestJd.status === 'Proposed' && (
-                    <p className={styles.p}>
-                      <Chip kind="partly" size="small">
-                        v{newestJd.version} waits for approval
-                      </Chip>
-                    </p>
-                  )}
                 </>
+              ) : (
+                <div className={styles.sideText}>Nothing has run yet.</div>
               )}
-            </div>
-            <div className={styles.foot}>
-              <button type="button" className={styles.link} onClick={() => onOpen('jd')}>
-                {!shownJd ? 'Add the job description' : newestJd?.status === 'Proposed' ? 'Review and approve' : 'Read the full JD'}
+              <button type="button" className={styles.link} onClick={() => onOpen('activity')}>
+                See all activity
               </button>
-              {edits.length > 0 && (
-                <button type="button" className={styles.link} onClick={() => onOpen('jd')}>
-                  See all changes
-                </button>
-              )}
-              {can('Optimize JD') && !running && newestJd?.status !== 'Proposed' && (
-                <button type="button" className={styles.link} disabled={busy} onClick={() => void onRun('Optimize JD')} aria-label="Optimize JD">
-                  Optimize with AI
-                </button>
-              )}
-            </div>
-          </section>
-
-          <section className={styles.col} aria-label="Criteria">
-            <div className={styles.body}>
-              <div className={styles.cardHead}>
-                <h2 className={styles.h2}>2 · Criteria</h2>
-                {criteriaVersion && <Chip kind={criteriaVersion.status === 'Locked' ? 'met' : criteriaVersion.status === 'Proposed' ? 'partly' : 'neutral'}>{criteriaVersion.status === 'Proposed' ? 'To lock' : (criteriaVersion.status ?? 'Draft')}</Chip>}
-              </div>
-              {criteria === null ? (
-                <Spinner size="tiny" label="Loading" />
-              ) : !criteriaVersion ? (
-                <p className={styles.muted}>No criteria yet. The AI extracts them from the job description; a person locks them.</p>
-              ) : (
-                <>
-                  <div className={styles.small}>
-                    v{criteriaVersion.version}, extracted from the JD by AI
-                    {criteriaVersion.status === 'Locked' && name(criteriaVersion.lockedById) ? ` · locked by ${name(criteriaVersion.lockedById)}` : ''}
-                  </div>
-                  <div className={styles.label}>Must have · {must.length}</div>
-                  <ol className={styles.list} aria-label="Must have">
-                    {must.map((c, i) => (
-                      <li key={c.id} className={styles.li}>
-                        <span className={styles.n}>{i + 1}</span>
-                        {c.text}
-                      </li>
-                    ))}
-                  </ol>
-                  {nice.length > 0 && (
-                    <>
-                      <div className={styles.label}>Nice to have · {nice.length}</div>
-                      <ol className={styles.list} aria-label="Nice to have">
-                        {nice.map((c, i) => (
-                          <li key={c.id} className={styles.li}>
-                            <span className={styles.n}>{must.length + i + 1}</span>
-                            {c.text}
-                          </li>
-                        ))}
-                      </ol>
-                    </>
-                  )}
-                  {out.length > 0 && (
-                    <>
-                      <div className={mergeClasses(styles.label, styles.labelOut)}>{criteriaVersion.status === 'Proposed' ? 'Recommended to leave out' : 'Left out'} · {out.length}</div>
-                      <ul className={styles.list} aria-label="Left out">
-                        {out.map((c) => (
-                          <li key={c.id} className={mergeClasses(styles.li, styles.liOut)}>
-                            <span>{c.text}</span>
-                            {c.flag !== 'None' && (
-                              <Chip kind={c.flag === 'Discriminatory' ? 'notMet' : 'partly'} size="small">
-                                {c.flag}
-                              </Chip>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-            <div className={styles.foot}>
-              {criteriaVersion ? (
-                <button type="button" className={styles.link} onClick={() => onOpen('criteria')}>
-                  {criteriaVersion.status === 'Proposed' ? 'Review and lock' : 'Definitions and evidence rules'}
-                </button>
-              ) : (
-                can('Extract criteria') &&
-                !running && (
-                  <button type="button" className={styles.link} disabled={busy} onClick={() => void onRun('Extract criteria')}>
-                    Extract criteria
-                  </button>
-                )
-              )}
-            </div>
-          </section>
-
-          <section className={styles.col} aria-label="Market research">
-            <div className={styles.body}>
-              <div className={styles.cardHead}>
-                <h2 className={styles.h2}>3 · Market research</h2>
-                {market && <Chip kind={market.brief.status === 'Acknowledged' ? 'met' : market.brief.status === 'Proposed' ? 'partly' : 'neutral'}>{market.brief.status === 'Proposed' ? 'To acknowledge' : (market.brief.status ?? 'Draft')}</Chip>}
-              </div>
-              {market === undefined ? (
-                <Spinner size="tiny" label="Loading" />
-              ) : !market || !highlights ? (
-                <>
-                  <p className={styles.muted}>Not researched yet. The AI looks up pay, open roles and how often each skill is asked for, from the role, location and skill names only. It is advisory.</p>
-                  {home.criteria && (
-                    <div className={styles.ask}>
-                      <AskInTeams code={home.requisition.code} />
-                    </div>
-                  )}
-                </>
-              ) : (
-                <>
-                  <div className={styles.small}>
-                    v{market.brief.version}, researched by AI{market.content.fetch?.fetchedAt ? ` on ${formatDay(market.content.fetch.fetchedAt)}` : ''} · advisory only
-                  </div>
-                  {highlights.tiles.length > 0 && (
-                    <div className={styles.tiles}>
-                      {highlights.tiles.map((t) => (
-                        <div key={t.label} className={styles.tile}>
-                          <div className={styles.tileLabel}>{t.label}</div>
-                          <div className={styles.tileValue}>{t.value}</div>
-                          <div className={styles.small}>{t.source}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {highlights.skills.length > 0 && (
-                    <>
-                      <div className={styles.label}>{highlights.mustHaveSkills ? 'Your must-haves in job postings' : 'Skills in job postings'}</div>
-                      {highlights.skills.map((s) => (
-                        <div key={s.name} className={styles.skill}>
-                          <span className={styles.skillName}>{s.name}</span>
-                          <span className={styles.track} aria-hidden>
-                            <span className={styles.fill} style={{ width: `${s.percent}%` }} />
-                          </span>
-                          <span className={styles.skillValue}>{s.text}</span>
-                        </div>
-                      ))}
-                      <div className={styles.small}>Share of postings that mention the skill. Inputs were role, location and skill names only; no candidate data.</div>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-            <div className={styles.foot}>
-              {market && (
-                <button type="button" className={styles.link} onClick={() => onOpen('market')}>
-                  {market.brief.status === 'Proposed' ? 'Read and acknowledge' : `All ${market.content.dataPoints.length} figures and sources`}
-                </button>
-              )}
-              {!running && home.criteria && (
-                <button type="button" className={styles.link} disabled={busy} onClick={() => void onRun('Fetch market data')}>
-                  {market ? 'Refetch' : 'Research the market'}
-                </button>
-              )}
-            </div>
-          </section>
+            </section>
+          </aside>
         </div>
-
-        <RoleQuestions data={data} requisitionId={requisitionId} onOpenStandard={onOpenStandard} />
-        {r.lastRun && <div className={styles.muted}>Last AI run: {readableTimes(r.lastRun)}</div>}
       </div>
     </div>
   );
+}
+
+type RowKey = 'jd' | 'criteria' | 'market';
+type RowChip = { kind: ChipKind; text: string };
+interface Row {
+  key: RowKey;
+  title: string;
+  /** One line under the title: the version, who drafted it and who decided. */
+  summary: string;
+  chip: RowChip;
+  /** A person has approved, locked or acknowledged it. */
+  done: boolean;
 }
 
 /** When a run started, read in event handlers only. */

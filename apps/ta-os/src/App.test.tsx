@@ -18,6 +18,17 @@ function renderApp() {
   );
 }
 
+/** The requisition header's facts, each a label and its value: "Req REQ-0001Grade C1Location Toronto…". */
+const facts = () => screen.queryByRole('group', { name: 'Requisition details' })?.textContent ?? '';
+
+/** Opens a row of Brief setup when it is closed, and gives back its content. */
+async function openRow(title: string) {
+  const steps = await screen.findByRole('list', { name: 'Brief steps' });
+  const toggle = await within(steps).findByRole('button', { name: new RegExp(`^${title}`) });
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+  return screen.findByRole('region', { name: title });
+}
+
 /** An action in the requisition header's More menu: Edit details, Hiring team, Refresh, Delete requisition. */
 async function more(action: string) {
   fireEvent.click(await screen.findByRole('button', { name: 'More actions for this requisition' }));
@@ -29,8 +40,8 @@ describe('App shell', () => {
   it('shows the requisition with its stage, people and the three tabs, and who is viewing', async () => {
     renderApp();
     expect(await screen.findByRole('heading', { level: 1, name: 'Platform Engineer (synthetic)' })).toBeTruthy();
-    // The code, grade, location and people in one line; the stage as a chip with its word.
-    expect(await screen.findByText(/^REQ-0001 · Grade C1 · Toronto · Hiring manager HR Manager 1 \(synthetic\) \(you\)/)).toBeTruthy();
+    // The code, grade, location and people, each with its label; the stage as a chip with its word.
+    await waitFor(() => expect(facts()).toMatch(/^Req REQ-0001Grade C1Location TorontoHiring manager HR Manager 1 \(synthetic\) \(you\)/));
     expect(screen.getAllByText('Interviewing').length).toBeGreaterThan(0);
     const tabs = within(screen.getByRole('tablist', { name: 'Requisition pages' }));
     expect(await tabs.findByRole('tab', { name: 'Candidates · 6' })).toBeTruthy();
@@ -42,34 +53,38 @@ describe('App shell', () => {
 });
 
 describe('Requisition brief', () => {
-  it('shows the four steps, the step that waits for a person, and the three cards with what was approved', async () => {
+  it('shows the four steps as rows, opens the one that waits for a person, and shows the others on a click', async () => {
     renderApp();
     const strip = await screen.findByRole('list', { name: 'Brief steps' });
-    expect(within(strip).getAllByRole('listitem').map((l) => l.getAttribute('aria-label')?.split(':')[0])).toEqual(['Job description', 'Criteria', 'Market research', 'Open for candidates']);
+    expect(within(strip).getAllByRole('listitem').map((l) => l.getAttribute('aria-label'))).toEqual(['Job description: To approve', 'Criteria: To lock', 'Market research: To acknowledge', 'Open for candidates: Open']);
     expect(within(strip).getByRole('button', { name: '6 in the pipeline' })).toBeTruthy();
-    // The market research waits on a person: said once, with its one action.
-    const next = await screen.findByRole('status');
-    expect(within(next).getByText(/^Step 3 · waiting for a person$/i)).toBeTruthy();
-    expect(within(next).getByRole('button', { name: 'Review research' })).toBeTruthy();
-    const criteria = await screen.findByRole('region', { name: 'Criteria' });
+    expect(screen.getByText(/^1 of 4 steps done\./)).toBeTruthy();
+    // The first draft that waits on a person is open, with its one action; the rest are closed.
+    const jd = await screen.findByRole('region', { name: 'Job description' });
+    expect(await within(jd).findByRole('button', { name: 'Review and approve' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Criteria' })).toBeNull();
+    const criteria = await openRow('Criteria');
     expect(await within(criteria).findByRole('list', { name: 'Must have' })).toBeTruthy();
     // What the AI flagged is shown as left out before the lock, with the reason in a word.
     expect(within(within(criteria).getByRole('list', { name: 'Left out' })).getByText('Discriminatory')).toBeTruthy();
-    const market = screen.getByRole('region', { name: 'Market research' });
+    const market = await openRow('Market research');
     expect(await within(market).findByText('Median pay')).toBeTruthy();
     expect(within(market).getByText(/Share of postings that mention the skill/)).toBeTruthy();
+    // Beside the steps: the last AI run in words, with the way to the whole log.
+    const last = within(screen.getByRole('region', { name: 'Last AI run' }));
+    expect(last.getByRole('button', { name: 'See all activity' })).toBeTruthy();
     expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
     expect(screen.queryByText(/\d{4}-\d{2}-\d{2}T/)).toBeNull();
   });
 
-  it('opens a review step from its card and comes back, and runs an AI step from the brief', async () => {
+  it('opens a review step from its row and comes back, and runs an AI step from the brief', async () => {
     renderApp();
-    const market = await screen.findByRole('region', { name: 'Market research' });
+    const market = await openRow('Market research');
     fireEvent.click(await within(market).findByRole('button', { name: 'Read and acknowledge' }));
     expect(await screen.findByRole('button', { name: 'Acknowledge' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Brief', selected: true })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '← Brief' }));
-    const again = await screen.findByRole('region', { name: 'Market research' });
+    const again = await openRow('Market research');
     fireEvent.click(await within(again).findByRole('button', { name: 'Refetch' }));
     expect(await screen.findByText(/Fetch market data is running/)).toBeTruthy();
   });
@@ -408,10 +423,10 @@ describe('Interview and outcome', () => {
 
 
 
-/** Opens one of the brief's three review steps from its card on the Brief. */
+/** Opens one of the brief's three review steps from its row on the Brief. */
 async function openRoleSection(title: 'Job description' | 'Criteria' | 'Market brief') {
   fireEvent.click(await screen.findByRole('tab', { name: 'Brief' }));
-  const card = await screen.findByRole('region', { name: title === 'Market brief' ? 'Market research' : title });
+  const card = await openRow(title === 'Market brief' ? 'Market research' : title);
   const link = { 'Job description': /Review and approve|Read the full JD|Add the job description/, Criteria: /Review and lock|Definitions and evidence rules/, 'Market brief': /Read and acknowledge|figures and sources/ }[title];
   fireEvent.click(await within(card).findByRole('button', { name: link }));
   await screen.findByRole('button', { name: '← Brief' });
@@ -735,7 +750,7 @@ describe('Adding and editing requisitions', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: /ATS requisition ID/ }), { target: { value: '20415' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save details' }));
     expect(await screen.findByText('Details saved.')).toBeTruthy();
-    expect(await screen.findByText(/^REQ-0001 · ATS 20415 · Grade C2 · Toronto/)).toBeTruthy();
+    await waitFor(() => expect(facts()).toMatch(/^Req REQ-0001ATS 20415Grade C2Location Toronto/));
     // Only a Draft can be deleted: this one is Interviewing.
     fireEvent.click(screen.getByRole('button', { name: 'More actions for this requisition' }));
     expect(await screen.findByRole('menuitem', { name: 'Hiring team' })).toBeTruthy();
@@ -762,8 +777,7 @@ describe('Hiring team', () => {
   it('shows the team in the header, and adds, removes and makes a primary from the team dialog', async () => {
     renderApp();
     // The header names the primary and counts the rest; the dialog lists everyone.
-    expect(await screen.findByText(/Hiring manager HR Manager 1 \(synthetic\) \(you\) \+1/)).toBeTruthy();
-    expect(screen.getByText(/Recruiter Recruiter 1 \(synthetic\) \+1/)).toBeTruthy();
+    await waitFor(() => expect(facts()).toMatch(/Hiring manager HR Manager 1 \(synthetic\) \(you\) \+1Recruiter Recruiter 1 \(synthetic\) \+1/));
     await more('Hiring team');
     const dialog = await screen.findByRole('dialog');
     const list = await within(dialog).findByRole('table', { name: 'Team members' });
@@ -1185,9 +1199,9 @@ describe('Navigation', () => {
   });
 
 
-  it('has a chat button on every page that opens the assistant; without the prompt it answers by its fixed rules and says so', async () => {
+  it('has Ask TA OS in the top bar on every page, which opens the assistant; without the prompt it answers by its fixed rules and says so', async () => {
     renderLanding();
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the assistant' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask TA OS' }));
     const panel = await screen.findByRole('dialog', { name: 'Assistant' });
     expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Your question' }));
     const log = within(panel).getByRole('log', { name: 'Conversation' });
@@ -1201,13 +1215,13 @@ describe('Navigation', () => {
     // Escape closes the panel and the conversation is kept for the next time.
     fireEvent.keyDown(panel, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Assistant' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Open the assistant' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask TA OS' }));
     const again = within(screen.getByRole('dialog', { name: 'Assistant' }));
     expect(again.getByText('This needs the Teams assistant')).toBeTruthy();
     // A reply's link closes the panel and opens the requisition; the button is on that page too.
     fireEvent.click(again.getAllByRole('button', { name: /^Open REQ-/ })[0]!);
     expect(await screen.findByRole('button', { name: 'More actions for this requisition' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open the assistant' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ask TA OS' })).toBeTruthy();
   });
 
   it('keeps Watchlists, Screening questions and Connections under Settings', async () => {

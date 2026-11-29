@@ -60,7 +60,11 @@ describe('shared components', () => {
       <RequisitionHeader
         title="Platform Engineer (synthetic)"
         stage="Interviewing"
-        meta="REQ-0001 · Senior · Toronto"
+        meta={[
+          { label: 'Req', value: 'REQ-0001' },
+          { label: 'Grade', value: 'C1' },
+          { label: 'Location', value: 'Toronto' },
+        ]}
         tabs={[
           ['brief', 'Brief'],
           ['candidates', 'Candidates · 6'],
