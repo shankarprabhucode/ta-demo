@@ -1931,7 +1931,7 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
     ]
 
 
-ASSISTANT_PROMPT = "TA Assistant answer v1"
+ASSISTANT_PROMPT = "TA Assistant answer v3"
 ASSISTANT_INPUTS = {
     "question": "The person's question, as typed",
     "historyJson": "The last turns of the conversation, a JSON array; [] when there are none",
@@ -1941,7 +1941,7 @@ ASSISTANT_INPUTS = {
 
 def flow_app_assistant_answer(prompts: dict[str, str]) -> dict:
     """The code app's in-app assistant (ADR 0018): one question in, one answer out. Runs the prompt on the facts the app
-    sent, checks the answer against schemas/assistant-answer.v1.json and hands it back. It reads and writes no table:
+    sent, checks the answer against schemas/assistant-answer.v3.json and hands it back. It reads and writes no table:
     the app built the facts from what the person can already see, with people as tokens. When the prompt or the check
     fails it answers result "failed", and the app falls back to its fixed rules; there is no requisition to put an
     Error row on, so the failure is in the flow run history only."""
@@ -1957,7 +1957,7 @@ def flow_app_assistant_answer(prompts: dict[str, str]) -> dict:
                 },
             ),
         ),
-        ("Parse_answer", F.parse_json("Run_prompt", "assistant-answer.v1.json")),
+        ("Parse_answer", F.parse_json("Run_prompt", "assistant-answer.v3.json")),
         ("Set_answer", set_var("answer", "@{string(body('Parse_answer'))}")),
         ("Set_ok", set_var("result", "ok")),
     ]

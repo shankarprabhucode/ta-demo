@@ -6,7 +6,7 @@
       <LocalizedName description="TA OS" languagecode="1033" />
     </LocalizedNames>
     <Descriptions />
-    <Version>1.0.18</Version>
+    <Version>1.0.19</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>taos</UniqueName>
@@ -143,6 +143,7 @@
       <RootComponent type="29" id="{eb775102-15da-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{eb8aee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="300" schemaName="ta_taos_dac95" behavior="0" />
+      <RootComponent type="401" id="{013ac4fe-43ec-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{04e6c5fd-01d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{08e6c5fd-01d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{18d4916e-6ae5-f111-b1ec-70a8a510fe8d}" behavior="0" />
@@ -150,6 +151,7 @@
       <RootComponent type="401" id="{1d18e935-92dc-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{2832364c-34e5-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{3fd965c2-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{4051bace-95eb-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{49790237-76e5-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{91d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{95d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />

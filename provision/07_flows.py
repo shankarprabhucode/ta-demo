@@ -503,7 +503,10 @@ def flow_extract_criteria(prompts: dict[str, str]) -> dict:
         ),
         *supersede_open("ta_criteriaversions", "ta_criteriaversionid", "Create_criteria_version"),
         mark_proposed("ta_criteriaversions", "outputs('Create_criteria_version')?['body/ta_criteriaversionid']"),
+        # The chain (ADR 0019): a requisition that has never been researched goes straight on to market research.
+        ("List_market_fetches", list_rows("ta_marketfetches", f"_ta_requisition_value eq {REQ}", None, 1)),
     ]
+    fetch_next = f"@if(empty(outputs('List_market_fetches')?['body/value']), {v('Requested action', 'Fetch market data')}, null)"
     summary = "criteria v@{outputs('Compose_version')} with @{length(body('Parse_criteria')?['criteria'])} criteria (review, then set Version status to Locked)"
     actions = {"Try": scope(try_actions)}
     actions.update(
@@ -513,8 +516,12 @@ def flow_extract_criteria(prompts: dict[str, str]) -> dict:
                 REQ,
                 "Extract criteria",
                 summary,
-                # the JD the criteria were read from becomes the requisition's current JD (shown on its Overview)
-                {"ta_currentjdversion@odata.bind": bind("ta_jdversions", first("List_JD_versions", "ta_jdversionid"))},
+                # the JD the criteria were read from becomes the requisition's current JD (shown on its Overview);
+                # the first extraction presses Fetch market data instead of clearing the call to action
+                {
+                    "ta_currentjdversion@odata.bind": bind("ta_jdversions", first("List_JD_versions", "ta_jdversionid")),
+                    "ta_requestedaction": fetch_next,
+                },
             )
         )
     )

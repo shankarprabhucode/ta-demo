@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TA Assistant answer v2 output: the in-app assistant's answer to one question, and the draft of a new requisition when one is asked for (ADR 0018, ADR 0019)",
+  "type": "object",
+  "required": [
+    "kind",
+    "title",
+    "lines",
+    "requisitions",
+    "new_requisition",
+    "requisition"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "answer",
+        "needs_teams",
+        "unknown"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "lines": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "maxLength": 500
+      }
+    },
+    "requisitions": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "maxLength": 20
+      }
+    },
+    "new_requisition": {
+      "type": "boolean"
+    },
+    "requisition": {
+      "type": "object",
+      "required": [
+        "title",
+        "grade",
+        "location"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 2
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 100
+        }
+      }
+    }
+  }
+}

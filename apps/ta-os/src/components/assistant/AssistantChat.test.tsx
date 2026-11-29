@@ -65,6 +65,72 @@ describe('The in-app assistant', () => {
     expect(await failed.panel.findByText(/^The AI answer was not available \(No AI Builder credits\)/)).toBeTruthy();
   });
 
+  it('drafts a new requisition from what was typed, and creates it only on the click', async () => {
+    const data = createFakeData();
+    const create = vi.spyOn(data, 'createRequisition');
+    const onCreated = vi.fn();
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <AssistantChat
+          data={{ ...data, createRequisition: create as TaOsData['createRequisition'], askAssistant: async () => ok({ kind: 'answer', title: 'A draft is ready to check', lines: ['The job description is still missing.'], requisitions: [], new_requisition: true, requisition: { role: 'Cloud architect', grade: 'c2', location: 'Pune' } }) }}
+          actorId="u1"
+          onOpenRequisition={() => undefined}
+          onNewRequisition={() => undefined}
+          onRequisitionCreated={onCreated}
+        />
+      </FluentProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open the assistant' }));
+    const panel = within(screen.getByRole('dialog', { name: 'Assistant' }));
+    fireEvent.change(panel.getByRole('textbox', { name: 'Your question' }), { target: { value: 'Open a requisition for a cloud architect in Pune, grade C2' } });
+    fireEvent.click(panel.getByRole('button', { name: 'Send' }));
+    const draft = within(await panel.findByRole('group', { name: 'New requisition draft' }));
+    expect((draft.getByRole('textbox', { name: /Role title/ }) as HTMLInputElement).value).toBe('Cloud architect');
+    expect((draft.getByRole('textbox', { name: 'Grade' }) as HTMLInputElement).value).toBe('C2');
+    expect((draft.getByRole('textbox', { name: /Location/ }) as HTMLInputElement).value).toBe('Pune');
+    // Nothing is created by asking, and not without a job description.
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.click(draft.getByRole('button', { name: 'Create requisition' }));
+    expect(await draft.findByText('Paste the job description.')).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.change(draft.getByRole('textbox', { name: /Job description/ }), { target: { value: 'Design and run our cloud platform. Required: 5 years of AWS.' } });
+    fireEvent.click(draft.getByRole('button', { name: 'Create requisition' }));
+    expect(await panel.findByText('Cloud architect is created')).toBeTruthy();
+    expect(create).toHaveBeenCalledWith({ name: 'Cloud architect', level: 'C2', location: 'Pune', hiringManagerId: 'u1', recruiterId: 'u1' }, { kind: 'text', text: 'Design and run our cloud platform. Required: 5 years of AWS.' }, 'u1');
+    expect(onCreated).toHaveBeenCalled();
+    // The chain is followed in the chat.
+    expect(await panel.findByRole('group', { name: 'Requisition progress' })).toBeTruthy();
+  });
+
+  it('puts a pasted job description into the draft', async () => {
+    const jd = `Open a requisition from this job description.\n${'We are hiring a platform engineer in Toronto. '.repeat(12)}`;
+    const { panel, send } = open(async () => ok({ kind: 'answer', title: 'A draft is ready', lines: [], requisitions: [], new_requisition: true, requisition: { role: 'Platform engineer', grade: '', location: 'Toronto' } }));
+    send(jd);
+    const draft = within(await panel.findByRole('group', { name: 'New requisition draft' }));
+    expect((draft.getByRole('textbox', { name: /Job description/ }) as HTMLTextAreaElement).value).toBe(jd.trim());
+  });
+
+  it('starts market research only after its button is pressed, and never asks the prompt to', async () => {
+    const data = createFakeData();
+    const request = vi.spyOn(data, 'requestAction');
+    const ask = vi.fn<Ask>(async () => ok({ kind: 'answer', title: 'x', lines: [], requisitions: [], new_requisition: false }));
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <AssistantChat data={{ ...data, requestAction: request as TaOsData['requestAction'], askAssistant: ask }} actorId="u1" onOpenRequisition={() => undefined} onNewRequisition={() => undefined} />
+      </FluentProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open the assistant' }));
+    const panel = within(screen.getByRole('dialog', { name: 'Assistant' }));
+    fireEvent.change(panel.getByRole('textbox', { name: 'Your question' }), { target: { value: 'Fetch market data for REQ-0001' } });
+    fireEvent.click(panel.getByRole('button', { name: 'Send' }));
+    const go = await panel.findByRole('button', { name: 'Fetch market data' });
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(go);
+    expect(await panel.findByText('Market research started for REQ-0001')).toBeTruthy();
+    expect(request).toHaveBeenCalledWith('r1', 'Fetch market data');
+    expect(ask).not.toHaveBeenCalled();
+  });
+
   it('sends the earlier turns with the question', async () => {
     const ask = vi.fn<Ask>(async () => ok({ kind: 'answer', title: 'Two are open', lines: [], requisitions: [], new_requisition: false }));
     const { panel, send } = open(ask);

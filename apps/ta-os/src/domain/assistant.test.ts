@@ -45,8 +45,11 @@ describe('what the question asks for', () => {
     expect(intentOf('pending decisions on REQ-1001')).toEqual({ kind: 'pending', code: 'REQ-1001' });
     expect(intentOf('Show me the requisitions')).toEqual({ kind: 'summary', code: null });
     expect(intentOf('Start a new requisition')).toEqual({ kind: 'new' });
-    expect(intentOf('Fetch market data for REQ-1000')).toEqual({ kind: 'market', code: 'REQ-1000' });
+    expect(intentOf('What is the market like for REQ-1000?')).toEqual({ kind: 'market', code: 'REQ-1000' });
     expect(intentOf('What does a data engineer earn in Toronto?')).toEqual({ kind: 'market', code: null });
+    // Starting the research is an action in the app; asking about the market is not.
+    expect(intentOf('Fetch market data for REQ-1000')).toEqual({ kind: 'fetch', code: 'REQ-1000' });
+    expect(intentOf('refresh the market research on req 1001')).toEqual({ kind: 'fetch', code: 'REQ-1001' });
   });
 
   it('does not guess at anything else', () => {
@@ -90,6 +93,7 @@ describe('the answers', () => {
       'Unclear: C-1002, C-1003',
       'Interview: C-1001',
       'Last run: nothing yet',
+      'Progress: Ready for review',
     ]);
     expect(reply.links).toEqual([{ label: 'Open REQ-1000', reqId: 'r1' }]);
   });
@@ -107,8 +111,22 @@ describe('the answers', () => {
     expect(reply.lines[0]).toBe('Open requisitions: REQ-1000, REQ-1001');
   });
 
-  it('offers the New requisition form', () => {
-    expect(answer({ kind: 'new' }, context)).toMatchObject({ live: true, action: 'newRequisition' });
+  it('offers an empty draft for a new requisition, and the form', () => {
+    expect(answer({ kind: 'new' }, context)).toMatchObject({ live: true, action: 'newRequisition', draft: { title: '', grade: '', location: '' } });
+  });
+
+  it('asks for one click before market research starts, and says why when it cannot', () => {
+    const ok = answer({ kind: 'fetch', code: 'req-1000' }, context);
+    expect(ok.title).toBe('Fetch market data for REQ-1000?');
+    expect(ok.confirm).toEqual({ kind: 'fetchMarket', reqId: 'r1', code: 'REQ-1000' });
+    const busy = answer({ kind: 'fetch', code: 'REQ-1000' }, { ...context, homes: [home({ requisition: { ...home().requisition, requestedAction: 'Extract criteria' } })] });
+    expect(busy.title).toBe('Extract criteria is running on REQ-1000');
+    expect(busy.confirm).toBeUndefined();
+    const early = answer({ kind: 'fetch', code: 'REQ-1000' }, { ...context, homes: [home({ criteria: null })] });
+    expect(early.title).toBe('Market research cannot start on REQ-1000 yet');
+    expect(early.confirm).toBeUndefined();
+    expect(answer({ kind: 'fetch', code: null }, context).title).toBe('Which requisition?');
+    expect(answer({ kind: 'fetch', code: 'REQ-9999' }, context).title).toBe('I could not find REQ-9999');
   });
 
   it('never makes up market data: it says the Teams assistant is needed, and points at research already saved', () => {
@@ -138,6 +156,7 @@ describe('the facts an AI answer is written from', () => {
     expect(facts.json).not.toMatch(/Recruiter 1|Hiring Manager/);
     expect(sent.requisitions[0]).toMatchObject({ code: 'REQ-1000', title: 'Senior data engineer', status: 'Screening', recruiter: '[P1]', criteria: 'v2 Locked', market_brief: 'v1 Proposed' });
     expect(sent.requisitions[0]!.candidates).toEqual({ Unclear: ['C-1002', 'C-1003'], Interview: ['C-1001'] });
+    expect(sent.requisitions[0]!.progress).toMatchObject({ state: 'ready', now: 'Ready for review' });
   });
 
   it('lists what is pending with who owes it, and masks a name inside what it waits on', () => {
@@ -191,6 +210,14 @@ describe('an AI answer shown in the chat', () => {
     expect(fromAi(ai({ kind: 'needs_teams' }), facts)!.live).toBe(false);
     expect(fromAi(ai({ kind: 'unknown' }), facts)!.live).toBe(false);
     expect(fromAi(ai({ new_requisition: true }), facts)!.action).toBe('newRequisition');
+  });
+
+  it('turns a new requisition into a draft with only what the form would take', () => {
+    const reply = fromAi(ai({ new_requisition: true, requisition: { role: ' Cloud architect ', grade: 'c2', location: 'Pune, Toronto' } }), facts)!;
+    expect(reply.draft).toEqual({ title: 'Cloud architect', grade: 'C2', location: 'Pune, Toronto' });
+    expect(fromAi(ai({ new_requisition: true, requisition: { role: 'X', grade: 'Senior', location: 7 } }), facts)!.draft).toEqual({ title: 'X', grade: '', location: '' });
+    expect(fromAi(ai({ new_requisition: true }), facts)!.draft).toEqual({ title: '', grade: '', location: '' });
+    expect(fromAi(ai({}), facts)!.draft).toBeUndefined();
   });
 
   it('refuses anything that is not the agreed shape', () => {

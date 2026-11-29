@@ -1,6 +1,7 @@
 import { QUEUES, type HomeData } from '../data/types';
 import { plural, readableTimes } from './format';
-import type { PendingTarget } from './home';
+import { aiActionStates, type PendingTarget } from './home';
+import { progressOf } from './progress';
 import { stageOf } from './stages';
 import { myScope } from './tasks';
 import { decisions, splitWork, type Decision } from './work';
@@ -15,18 +16,21 @@ import { decisions, splitWork, type Decision } from './work';
 export const IN_APP_ASSISTANT = true;
 
 /** The AI Builder prompt the answers come from; shown on each AI answer. */
-export const ASSISTANT_PROMPT = 'TA Assistant answer v1';
+export const ASSISTANT_PROMPT = 'TA Assistant answer v3';
 
 export type Intent =
   | { kind: 'pending'; code: string | null }
   | { kind: 'summary'; code: string | null }
   | { kind: 'new' }
   | { kind: 'market'; code: string | null }
+  /** Start market research for a requisition: an action in the app, not a market question. */
+  | { kind: 'fetch'; code: string | null }
   | { kind: 'unknown' };
 
 /** The questions offered as buttons; each is answered from the case file. */
 export const SUGGESTIONS = ['What is pending for me?', 'Show the open requisitions', 'Start a new requisition'] as const;
 
+const FETCH = /\b(fetch|refetch|refresh|start|run|redo)\b.*\bmarket\b/;
 const MARKET = /\b(market|salary|salaries|pay|paid|earns?|compensation|talent|supply|demand|labou?r)\b/;
 const NEW = /\b(new|start|open|create|raise)\b.*\b(requisition|req|role)\b/;
 const PENDING = /\b(pending|waiting|decisions?|owe|to do|todo|my plate)\b/;
@@ -37,6 +41,7 @@ export function intentOf(text: string): Intent {
   const t = text.trim().toLowerCase();
   const m = /\breq[-\s]?(\d+)\b/.exec(t);
   const code = m ? `REQ-${m[1]}` : null;
+  if (FETCH.test(t)) return { kind: 'fetch', code };
   if (MARKET.test(t)) return { kind: 'market', code };
   if (PENDING.test(t)) return { kind: 'pending', code };
   if (!code && NEW.test(t)) return { kind: 'new' };
@@ -57,12 +62,23 @@ export interface Reply {
   links: ReplyLink[];
   /** Offers the New requisition form. */
   action?: 'newRequisition';
+  /** A new requisition to check and create in the chat: what the person gave, nothing invented. */
+  draft?: RequisitionDraft;
+  /** An action the person confirms with one click; nothing starts without it. */
+  confirm?: { kind: 'fetchMarket'; reqId: string; code: string };
   /** False when the answer is that only the assistant in Teams can do it. */
   live: boolean;
   /** Who wrote it: the AI Builder prompt, or the fixed rules when the prompt could not run. */
   source?: 'ai' | 'rules';
   /** An AI answer's text as the prompt wrote it, people still as tokens: what goes back as history. */
   sent?: string;
+}
+
+/** The fields of a new requisition as far as the person gave them; the rest is filled in on the draft. */
+export interface RequisitionDraft {
+  title: string;
+  grade: string;
+  location: string;
 }
 
 export interface AssistantContext {
@@ -115,7 +131,7 @@ function pending(code: string | null, { homes, viewerId, now }: AssistantContext
   };
 }
 
-function summary(code: string | null, { homes, viewerId }: AssistantContext): Reply {
+function summary(code: string | null, { homes, viewerId, now }: AssistantContext): Reply {
   const { open } = myScope(homes, viewerId);
   if (!code) {
     return {
@@ -128,6 +144,7 @@ function summary(code: string | null, { homes, viewerId }: AssistantContext): Re
   const h = homes.find((x) => x.requisition.code.toLowerCase() === code.toLowerCase());
   if (!h) return notFound(code.toUpperCase(), open);
   const r = h.requisition;
+  const progress = progressOf(h, now);
   const person = (id: string | null) => (id && h.users[id]) || 'not set';
   const version = (name: string, v: HomeData['criteria']) => `${name}: ${v ? `v${v.version} ${v.status ?? ''}`.trim() : 'none yet'}`;
   // Candidates by queue, in the queues' own order: where each one is, never how they compare.
@@ -144,6 +161,7 @@ function summary(code: string | null, { homes, viewerId }: AssistantContext): Re
       `Candidates (${h.applications.length}):`,
       ...byQueue,
       `Last run: ${r.lastRun ? readableTimes(r.lastRun) : 'nothing yet'}`,
+      ...(progress.overall === 'idle' ? [] : [`Progress: ${progress.overall === 'processing' ? `working on it, ${progress.headline.toLowerCase()}` : progress.headline}`]),
     ],
     links: [openLink(h)],
     live: true,
@@ -160,6 +178,30 @@ function market(code: string | null, { homes }: AssistantContext): Reply {
   return { title: 'This needs the Teams assistant', lines, links: h?.brief ? [{ label: 'Open market research', reqId: h.requisition.id, target: { kind: 'market' } }] : [], live: false };
 }
 
+/** "Fetch market data for REQ-1000": the same request as Refetch on the Market page, confirmed with one click. */
+function fetchMarket(code: string | null, { homes, viewerId }: AssistantContext): Reply {
+  const { open } = myScope(homes, viewerId);
+  if (!code) return { title: 'Which requisition?', lines: [open.length ? `Say, for example: Fetch market data for ${open[0]!.requisition.code}` : 'There are no open requisitions.'], links: [], live: true };
+  const h = homes.find((x) => x.requisition.code.toLowerCase() === code.toLowerCase());
+  if (!h) return notFound(code.toUpperCase(), open);
+  const r = h.requisition;
+  if (r.requestedAction) return { title: `${r.requestedAction} is running on ${r.code}`, lines: ['Ask again when it has finished.'], links: [openLink(h)], live: true };
+  // The search is built from the must-have criteria names, so there has to be a criteria version first.
+  if (!h.criteria) return { title: `Market research cannot start on ${r.code} yet`, lines: ['It needs criteria first: they are extracted from the job description.'], links: [openLink(h)], live: true };
+  const state = aiActionStates(h).find((a) => a.action === 'Fetch market data');
+  if (state && !state.available) return { title: `Market research cannot start on ${r.code} yet`, lines: [state.context.replace(/^Not available · /, '').replace(/^./, (c) => c.toUpperCase())], links: [openLink(h)], live: true };
+  return {
+    title: `Fetch market data for ${r.code}?`,
+    lines: [
+      'The TA OS assistant searches the web from the role, the location and the must-have criteria names; nothing about candidates is sent.',
+      'TA OS checks each figure against its source, then builds the brief for the recruiter to acknowledge.',
+    ],
+    links: [],
+    confirm: { kind: 'fetchMarket', reqId: r.id, code: r.code },
+    live: true,
+  };
+}
+
 /** The reply to one question, from the case file as it is now. */
 export function answer(intent: Intent, context: AssistantContext): Reply {
   switch (intent.kind) {
@@ -168,7 +210,16 @@ export function answer(intent: Intent, context: AssistantContext): Reply {
     case 'summary':
       return summary(intent.code, context);
     case 'new':
-      return { title: 'New requisition', lines: ['The form takes the title, grade, location, people and the job description. Extract criteria starts once it is saved.'], links: [], action: 'newRequisition', live: true };
+      return {
+        title: 'New requisition: fill in the draft',
+        lines: ['Add the title, location and the job description, then press Create. The criteria and the market research start by themselves.'],
+        links: [],
+        action: 'newRequisition',
+        draft: { title: '', grade: '', location: '' },
+        live: true,
+      };
+    case 'fetch':
+      return fetchMarket(intent.code, context);
     case 'market':
       return market(intent.code, context);
     default:
@@ -226,6 +277,7 @@ export function factsFor({ homes, viewerId, now }: AssistantContext): Facts {
   const version = (v: HomeData['criteria']) => (v ? `v${v.version} ${v.status ?? ''}`.trim() : 'none yet');
   const requisitions = open.map((h) => {
     const r = h.requisition;
+    const progress = progressOf(h, now);
     return {
       code: r.code,
       title: r.name,
@@ -241,6 +293,7 @@ export function factsFor({ homes, viewerId, now }: AssistantContext): Facts {
       candidates: Object.fromEntries(QUEUES.map((q) => [q, h.applications.filter((a) => a.queue === q).map((a) => a.code).sort()] as const).filter(([, codes]) => codes.length > 0)),
       pending: decisions(h, now).map((d) => ({ who: token(d.assigneeId), what: d.title, waits_on: d.blocker ? mask(d.blocker) : '', days: d.ageDays ?? 0 })),
       last_run: r.lastRun ? mask(readableTimes(r.lastRun)) : '',
+      progress: { state: progress.overall, now: mask(progress.headline), steps: Object.fromEntries(progress.steps.map((s) => [s.label, s.status])) },
     };
   });
   return {
@@ -257,6 +310,14 @@ export function historyFor(turns: { from: 'you' | 'assistant'; text: string }[],
 }
 
 const KINDS = ['answer', 'needs_teams', 'unknown'];
+
+/** The prompt's draft, kept only as far as the form would accept it: a grade that is not A to F is dropped. */
+function draftFrom(raw: unknown): RequisitionDraft {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const grade = text(r.grade, 2).toUpperCase();
+  return { title: text(r.role, 200), grade: /^[A-F][0-9]?$/.test(grade) ? grade : '', location: text(r.location, 100) };
+}
 const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string');
 
 /**
@@ -264,7 +325,7 @@ const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) =
  * not the agreed shape (schemas/assistant-answer.v1.json), so the chat falls back to the fixed rules.
  */
 export function fromAi(raw: string, facts: Facts): Reply | null {
-  let out: { kind?: unknown; title?: unknown; lines?: unknown; requisitions?: unknown; new_requisition?: unknown };
+  let out: { kind?: unknown; title?: unknown; lines?: unknown; requisitions?: unknown; new_requisition?: unknown; requisition?: unknown };
   try {
     out = JSON.parse(raw) as typeof out;
   } catch {
@@ -282,6 +343,7 @@ export function fromAi(raw: string, facts: Facts): Reply | null {
     lines: lines.map(named),
     links: codes.map((c) => ({ label: `Open ${c}`, reqId: facts.reqIds.get(c)! })),
     action: out.new_requisition ? 'newRequisition' : undefined,
+    draft: out.new_requisition ? draftFrom(out.requisition) : undefined,
     live: out.kind === 'answer',
     source: 'ai',
     sent: [title, ...lines].filter(Boolean).join('\n'),

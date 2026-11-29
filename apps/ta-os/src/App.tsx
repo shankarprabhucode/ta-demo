@@ -481,6 +481,10 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
             setReqId(null);
             void openDialog('new');
           }}
+          onRequisitionCreated={() => {
+            void data.listRequisitions().then(setRequisitions).catch(() => undefined);
+            setReloadKey((k) => k + 1);
+          }}
         />
       )}
     </div>

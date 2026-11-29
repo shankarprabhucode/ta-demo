@@ -1,8 +1,9 @@
 import { MessageBar, MessageBarBody, Spinner, makeStyles, mergeClasses } from '@fluentui/react-components';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode, useRef } from 'react';
 import { RoleQuestions } from '../components/brief/RoleQuestions';
 import { StatusStep } from '../components/home/StatusStep';
 import { AskInTeams } from '../components/page/AskInTeams';
+import { ProgressStrip } from '../components/page/ProgressStrip';
 import { RunningNote } from '../components/page/RunningNote';
 import { usePage } from '../components/page/styles';
 import { Button } from '../components/ui/Button';
@@ -18,6 +19,7 @@ import { inlineBold, jdBlocks, jdEdits } from '../domain/jd';
 import { formatValue } from '../domain/market';
 import { decisions } from '../domain/work';
 import { roleSteps, workflowSteps } from '../domain/workflow';
+import { progressOf } from '../domain/progress';
 import { T } from '../tokens';
 
 /** What the requisition header shows: the requisition and its people, by name. */
@@ -41,6 +43,8 @@ type Tab = 'jd' | 'criteria' | 'market' | 'queues' | 'candidates' | 'kit' | 'rat
 
 const POLL_MS = 10_000;
 const POLL_LIMIT_MS = 5 * 60_000;
+// How long the page keeps reading while the chain is between steps (the assistant's research can take a while).
+const WATCH_LIMIT_MS = 20 * 60_000;
 
 /** "**bold**" in the JD's text as a strong tag, never as asterisks. */
 const bold = (t: string): ReactNode => inlineBold(t).map((x, i) => (x.bold ? <strong key={i}>{x.text}</strong> : <Fragment key={i}>{x.text}</Fragment>));
@@ -237,7 +241,10 @@ export function Brief({
           if (!runFinished(run.started, now)) return;
           clearInterval(timer);
           setRun(null);
-          setMessage({ intent: 'success', text: `${run.action} finished. Its draft waits for a person's decision.` });
+          setMessage({
+            intent: 'success',
+            text: run.action === 'Fetch market data' ? 'Market research was asked for. The brief is built when the assistant answers.' : `${run.action} finished. Its draft waits for a person's decision.`,
+          });
           setLoads((n) => n + 1);
         })
         .catch(() => undefined);
@@ -245,6 +252,20 @@ export function Brief({
     return () => clearInterval(timer);
   }, [data, requisitionId, run]);
 
+  // The chain runs by itself (ADR 0019), and between two of its steps no action is requested: while it is still at
+  // work, the page keeps reading, so the drafts appear without a refresh.
+  const chain = home ? progressOf(home, new Date()).overall : 'idle';
+  const watchedSince = useRef<number | null>(null);
+  useEffect(() => {
+    if (chain !== 'processing' || run) {
+      watchedSince.current = null;
+      return;
+    }
+    watchedSince.current ??= Date.now();
+    if (Date.now() - watchedSince.current > WATCH_LIMIT_MS) return;
+    const timer = setTimeout(() => setLoads((n) => n + 1), POLL_MS);
+    return () => clearTimeout(timer);
+  }, [chain, run, home]);
 
   const onRun = async (action: AiAction) => {
     if (!home) return;
@@ -308,6 +329,7 @@ export function Brief({
   }
 
   const r = home.requisition;
+  const progress = progressOf(home, new Date());
   const step = statusAction(home, interviews);
   const mine = decisions(home, now).filter((d) => d.assigneeId === actorId && !d.blocker);
   const ai = aiActionStates(home).map((s) => ({ ...s, primary: s.primary && mine.length === 0 }));
@@ -385,6 +407,12 @@ export function Brief({
         </ol>
         <div className={styles.note}>You paste the job description once. The AI drafts each step; a step counts only when a person approves it.</div>
 
+        {(progress.overall === 'processing' || progress.overall === 'attention') && (
+          <>
+            <ProgressStrip progress={progress} />
+            {progress.steps.some((s) => s.key === 'research' && s.status === 'attention') && !run && <AskInTeams code={home.requisition.code} />}
+          </>
+        )}
         {run ? (
           <>
             <RunningNote action={run.action} startedAt={run.at} busy={busy} onStop={() => void onStop()} />

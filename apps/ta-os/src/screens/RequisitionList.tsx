@@ -8,6 +8,7 @@ import { Pills } from '../components/ui/Pills';
 import type { HomeData, TaOsData } from '../data/types';
 import { briefChip, briefRows, filterBriefRows, type BriefListFilter } from '../domain/brief';
 import { formatDay } from '../domain/format';
+import { progressOf } from '../domain/progress';
 import { T } from '../tokens';
 
 const useStyles = makeStyles({
@@ -43,6 +44,8 @@ const useStyles = makeStyles({
 });
 
 const PAGE = 10;
+const WATCH_MS = 15_000;
+const WATCH_READS = 80;
 
 /**
  * Every requisition (design F): where its brief stands, its candidates as the pipeline's counts, and the one next
@@ -70,6 +73,7 @@ export function RequisitionList({
   const [limit, setLimit] = useState(PAGE);
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => new Date());
+  const [reads, setReads] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +84,17 @@ export function RequisitionList({
     return () => {
       cancelled = true;
     };
-  }, [data, reloadKey]);
+  }, [data, reloadKey, reads]);
+
+  // Where the chain is on each requisition (ADR 0019). While any is at work the list reads again, a limited number
+  // of times, so "Processing" turns into its next step by itself.
+  const working = useMemo(() => new Map((homes ?? []).map((h) => [h.requisition.id, progressOf(h, new Date())])), [homes]);
+  const anyWorking = [...working.values()].some((p) => p.overall === 'processing');
+  useEffect(() => {
+    if (!anyWorking || reads >= WATCH_READS) return;
+    const timer = setTimeout(() => setReads((n) => n + 1), WATCH_MS);
+    return () => clearTimeout(timer);
+  }, [anyWorking, reads, homes]);
 
   const rows = useMemo(() => (homes ? briefRows(homes, actorId, now) : []), [homes, actorId, now]);
   const count = (f: BriefListFilter) => filterBriefRows(rows, f, '', false).length;
@@ -152,7 +166,21 @@ export function RequisitionList({
                       </td>
                       <td className={`${styles.td} ${styles.small}`}>{r.candidates ?? <span className={styles.muted}>None yet</span>}</td>
                       <td className={styles.td}>
-                        {r.next ? (
+                        {working.get(r.id)?.overall === 'processing' ? (
+                          <>
+                            <Chip kind="stage" size="small">
+                              Processing
+                            </Chip>
+                            <div className={`${styles.meta} ${styles.small}`}>{working.get(r.id)!.headline}</div>
+                          </>
+                        ) : working.get(r.id)?.overall === 'attention' && !r.next ? (
+                          <>
+                            <Chip kind="partly" size="small">
+                              Needs a look
+                            </Chip>
+                            <div className={`${styles.meta} ${styles.small}`}>{working.get(r.id)!.headline}</div>
+                          </>
+                        ) : r.next ? (
                           <>
                             <div className={styles.next}>{r.next.title}</div>
                             <div className={styles.owner}>

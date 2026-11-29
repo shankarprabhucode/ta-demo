@@ -105,7 +105,7 @@
                   "operationId": "aibuilderpredict_customprompt"
                 },
                 "parameters": {
-                  "recordId": "a3a483f7-e3ea-f111-b1ec-70a8a510fe8d",
+                  "recordId": "013ac4fe-43ec-f111-b1ec-70a8a510fe8d",
                   "item/requestv2/question": "@{triggerBody()?['question']}",
                   "item/requestv2/history_json": "@{triggerBody()?['historyJson']}",
                   "item/requestv2/facts_json": "@{triggerBody()?['factsJson']}"
@@ -134,7 +134,8 @@
                     "title",
                     "lines",
                     "requisitions",
-                    "new_requisition"
+                    "new_requisition",
+                    "requisition"
                   ],
                   "additionalProperties": false,
                   "properties": {
@@ -168,6 +169,29 @@
                     },
                     "new_requisition": {
                       "type": "boolean"
+                    },
+                    "requisition": {
+                      "type": "object",
+                      "required": [
+                        "role",
+                        "grade",
+                        "location"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "grade": {
+                          "type": "string",
+                          "maxLength": 2
+                        },
+                        "location": {
+                          "type": "string",
+                          "maxLength": 100
+                        }
+                      }
                     }
                   }
                 }
@@ -217,7 +241,7 @@
             "body": {
               "result": "@{variables('result')}",
               "answer": "@{variables('answer')}",
-              "promptversion": "TA Assistant answer v1",
+              "promptversion": "TA Assistant answer v3",
               "model": "AI Builder GPT",
               "message": "@{if(equals(variables('result'), 'ok'), '', 'The prompt did not return a usable answer; the flow run says why.')}"
             },

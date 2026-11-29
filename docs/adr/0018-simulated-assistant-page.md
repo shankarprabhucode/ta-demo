@@ -5,6 +5,9 @@ assistant, confirmed the plan with "go ahead", then asked for a chat button and 
 this chat"). Temporary. Adds to ADR 0002 (chat is the Copilot Studio agent) and
 ADR 0017 (the top bar); changes neither. One screen, one prompt and one flow: no table, column, connector or kernel rule.
 
+Amended by ADR 0019 (2026-11-28): the chat can open a new requisition from a draft and start market research, each
+on a person's click; the prompt is `TA Assistant answer v3`. "Reads only" below is as it was in 1.0.17.
+
 ## Context
 
 Chat is one Copilot Studio agent published to Teams (ADR 0002). In a company environment the release can be imported

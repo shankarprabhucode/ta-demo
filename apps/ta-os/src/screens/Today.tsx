@@ -9,6 +9,7 @@ import type { HomeData, InboxMessage, MyInterviewRow, TaOsData } from '../data/t
 import type { CandidateView } from '../components/candidates/CandidatePage';
 import { formatToday, formatWhen, plural } from '../domain/format';
 import type { PendingTarget } from '../domain/home';
+import { progressOf } from '../domain/progress';
 import { SCORECARD_SLA_DAYS, buildToday } from '../domain/today';
 import { daysSince } from '../domain/format';
 import { sla, type Decision, type Sla } from '../domain/work';
@@ -73,6 +74,7 @@ export function Today({
   const [calendar, setCalendar] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => new Date());
+  const [reads, setReads] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,7 +100,23 @@ export function Today({
     return () => {
       cancelled = true;
     };
-  }, [data, actorId, reloadKey, now]);
+  }, [data, actorId, reloadKey, now, reads]);
+
+  // Requisitions the chain is at work on (ADR 0019), or where it stopped. While any is at work the page reads again.
+  const working = useMemo(
+    () =>
+      (homes ?? [])
+        .filter((h) => h.requisition.status !== 'Closed')
+        .map((h) => ({ home: h, progress: progressOf(h, new Date()) }))
+        .filter((w) => w.progress.overall === 'processing' || w.progress.overall === 'attention'),
+    [homes],
+  );
+  const anyWorking = working.some((w) => w.progress.overall === 'processing');
+  useEffect(() => {
+    if (!anyWorking || reads >= 80) return;
+    const timer = setTimeout(() => setReads((n) => n + 1), 15_000);
+    return () => clearTimeout(timer);
+  }, [anyWorking, reads, homes]);
 
   const today = useMemo(() => (homes ? buildToday({ homes, viewerId: actorId, myInterviews: mine, inbox, now }) : null), [homes, actorId, mine, inbox, now]);
   const overdue = (today?.decisions ?? []).filter((d) => d.sla.kind === 'overdue').length;
@@ -141,6 +159,28 @@ export function Today({
             </div>
             <div className={styles.columns}>
               <div className={styles.main}>
+                {working.length > 0 && (
+                  <Card title="AI at work" aside="These run by themselves. You are asked when a draft is ready.">
+                    {working.map(({ home: h, progress }) => (
+                      <CardRow
+                        key={h.requisition.id}
+                        actions={
+                          <div className={styles.actions}>
+                            <Chip kind={progress.overall === 'processing' ? 'stage' : 'partly'}>{progress.overall === 'processing' ? 'Processing' : 'Needs a look'}</Chip>
+                            <Button compact aria-label={`Open ${h.requisition.code}`} onClick={() => onOpenRequisition(h.requisition.id)}>
+                              Open
+                            </Button>
+                          </div>
+                        }
+                      >
+                        <div className={styles.title}>
+                          {h.requisition.code} {h.requisition.name}
+                        </div>
+                        <div className={styles.meta}>{progress.headline}</div>
+                      </CardRow>
+                    ))}
+                  </Card>
+                )}
                 <Card title="Needs your decision" aside="The AI drafted these. Nothing moves until you decide.">
                   {owed === 0 && (
                     <CardRow>

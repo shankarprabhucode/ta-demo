@@ -350,7 +350,7 @@ export function createDataverseData(): TaOsData {
         Ta_requisitionsService.getAll({
           select: [
             'ta_requisitionid', 'ta_requisitioncode', 'ta_name', 'ta_status', 'ta_level', 'ta_location', '_ta_hiringmanager_value',
-            '_ta_recruiter_value', '_owninguser_value', 'ta_openedat', 'createdon',
+            '_ta_recruiter_value', '_owninguser_value', 'ta_openedat', 'createdon', 'ta_requestedaction', 'ta_lastrun',
           ],
           filter: active,
         }),
@@ -437,8 +437,9 @@ export function createDataverseData(): TaOsData {
           recruiterId: r._ta_recruiter_value ?? null,
           ownerId: r._owninguser_value ?? null,
           openedAt: r.ta_openedat ?? r.createdon ?? null,
-          requestedAction: null,
-          lastRun: null,
+          // For where the chain is (domain/progress.ts): what is running, and what the last run said.
+          requestedAction: r.ta_requestedaction !== undefined ? Ta_requisitionsta_requestedaction[r.ta_requestedaction] : null,
+          lastRun: r.ta_lastrun ?? null,
           rowVersion: null,
           stageSince: since.get(`req:${r.ta_requisitionid}`) ?? null,
         },

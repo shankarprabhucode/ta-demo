@@ -21,4 +21,6 @@ Rules: never edit a released version, add `v2`; every prompt ends with the JSON 
 | `match-evidence.v2.md` | `resume_text`, `criteria_json` | `schemas/match-evidence.v2.json`: stricter `partly_met` and `unclear`, durations count toward years (`evals/results/2026-11-20-prompts-c.md`) |
 | `interview-kit.v1.md` | `criteria_json` | `schemas/interview-kit.v1.json` |
 | `probes.v1.md` | `gaps_json` | `schemas/probes.v1.json` |
-| `assistant-answer.v1.md` | `question`, `history_json`, `facts_json` (people as tokens, candidates as codes; no resume text) | `schemas/assistant-answer.v1.json`: the in-app assistant's answer (ADR 0018); called by `TA - App assistant answer` |
+| `assistant-answer.v1.md` | `question`, `history_json`, `facts_json` (people as tokens, candidates as codes; no resume text) | `schemas/assistant-answer.v1.json` (retired 2026-11-28: answers only) |
+| `assistant-answer.v2.md` | the same three | `schemas/assistant-answer.v2.json` (retired 2026-11-29, never released: the draft's `title` was mixed up with the reply's `title`, giving role titles like "Senior data engineer draft ready to check") |
+| `assistant-answer.v3.md` | the same three | `schemas/assistant-answer.v3.json`: the in-app assistant's answer, and the role, grade and location of a new requisition when one is asked for (ADR 0018, ADR 0019); called by `TA - App assistant answer` |
