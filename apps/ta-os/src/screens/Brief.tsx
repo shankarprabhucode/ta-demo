@@ -431,7 +431,7 @@ export function Brief({
       done: criteriaDone,
       summary: !criteriaVersion
         ? 'Not extracted yet'
-        : `${plural(must.length, 'must-have')} · v${criteriaVersion.version}, extracted from the JD by AI${criteriaVersion.status === 'Locked' && name(criteriaVersion.lockedById) ? ` · locked by ${name(criteriaVersion.lockedById)}` : ''}${criteriaVersion.status === 'Locked' ? on(criteriaVersion.lockedAt) : ''}`,
+        : `${plural(must.length, 'must-have')} · v${criteriaVersion.version}, extracted from the JD by AI${criteriaVersion.status === 'Locked' ? (name(criteriaVersion.lockedById) ? ` · locked by ${name(criteriaVersion.lockedById)}` : criteriaVersion.lockedById ? '' : ' · locked automatically') : ''}${criteriaVersion.status === 'Locked' ? on(criteriaVersion.lockedAt) : ''}`,
       chip: status('criteria', criteriaVersion ? (criteriaVersion.status === 'Locked' ? { kind: 'met', text: 'Locked' } : criteriaVersion.status === 'Proposed' ? { kind: 'partly', text: 'To lock' } : { kind: 'neutral', text: criteriaVersion.status ?? 'Draft' }) : start('criteria')),
     },
     {
@@ -450,6 +450,12 @@ export function Brief({
       {label}
     </Button>
   );
+  // A step the chain is running needs no button (ADR 0019): the row says it runs by itself. The button comes back
+  // only if the step stops or never starts, as the way to run it again.
+  const auto = (key: RowKey) => chainOf(key)?.status === 'running';
+  const byItself = <span className={styles.muted}>This runs by itself. Nothing to press: the result appears here when it is ready.</span>;
+  // Research was asked for and no flow is running: the assistant (its workflow, or a person in Teams) has to answer.
+  const waitingOnAssistant = auto('market') && !r.requestedAction;
   const last = lastRunSummary(r.lastRun);
 
   const panels: Record<RowKey, ReactNode> = {
@@ -582,7 +588,9 @@ export function Brief({
         <div className={styles.actions}>
           {criteriaVersion
             ? main('criteria', criteriaVersion.status === 'Proposed' ? 'Review and lock' : 'Definitions and evidence rules', () => onOpen('criteria'))
-            : can('Extract criteria') && !running && main('criteria', 'Extract criteria', () => void onRun('Extract criteria'), busy)}
+            : auto('criteria')
+              ? byItself
+              : can('Extract criteria') && !running && main('criteria', 'Extract criteria', () => void onRun('Extract criteria'), busy)}
         </div>
       </>
     ),
@@ -627,7 +635,9 @@ export function Brief({
         )}
         <div className={styles.actions}>
           {market && main('market', market.brief.status === 'Proposed' ? 'Read and acknowledge' : `All ${market.content.dataPoints.length} figures and sources`, () => onOpen('market'))}
+          {auto('market') && byItself}
           {!running &&
+            !auto('market') &&
             home.criteria &&
             (market ? (
               <button type="button" className={styles.link} disabled={busy} onClick={() => void onRun('Fetch market data')}>
@@ -642,7 +652,8 @@ export function Brief({
           {!home.criteria && !market && <span className={styles.muted}>Starts once there are criteria.</span>}
         </div>
         {/* The research itself is the assistant's (ADR 0008): where no workflow asks it, a person does, in Teams. */}
-        {home.criteria && (!market || chainOf('market')?.status === 'attention') && (
+        {/* While it waits on the assistant, the Teams way is shown too: with no workflow in the environment, nothing answers. */}
+        {home.criteria && (!auto('market') || waitingOnAssistant) && (!market || !!chainOf('market')) && (
           <div className={styles.ask}>
             <AskInTeams code={home.requisition.code} />
           </div>

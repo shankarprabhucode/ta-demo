@@ -12,7 +12,7 @@ import { NextStepBanner } from '../components/ui/NextStepBanner';
 import { BackLink } from '../components/ui/PageHead';
 import type { CriteriaDecision, CriteriaVersionRow, CriterionDetail, CriterionEdit, TaOsData } from '../data/types';
 import { coveredBy, protectedGroundWording } from '../domain/bias';
-import { addCriterion, canDecide, canEdit, decide, defaultLeaveOut, ordered, saveCriterion } from '../domain/criteria';
+import { addCriterion, canDecide, canEdit, canReopen, decide, defaultLeaveOut, lockedAutomatically, ordered, reopen, saveCriterion } from '../domain/criteria';
 import { formatWhen as formatTime, plural } from '../domain/format';
 import { T } from '../tokens';
 
@@ -141,6 +141,7 @@ export function CriteriaReview({
   }
 
   const editable = canEdit(version.status);
+  const automatic = lockedAutomatically(version);
   const open = canDecide(version.status);
   const leftOutNames = (criteria ?? []).filter((c) => leaveOut.has(c.id)).map((c) => `${c.ordinal}. ${c.text}`);
   const keeping = (criteria?.length ?? 0) - leftOutNames.length;
@@ -180,6 +181,21 @@ export function CriteriaReview({
       setLoads((n) => n + 1);
     } catch (e) {
       setDialogError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A locked version is never edited (ADR 0020): reopening gives the person the next version to change and lock.
+  const onReopen = async () => {
+    setBusy(true);
+    try {
+      const text = await reopen(data, { criteriaVersionId: version.id, rowVersion: version.rowVersion, actorId });
+      setMessage({ intent: 'success', text: text || 'The criteria are reopened as the next version, ready to edit and lock.' });
+      setVersionId(null);
+      setLoads((n) => n + 1);
+    } catch (e) {
+      setMessage({ intent: 'error', text: errorText(e) });
     } finally {
       setBusy(false);
     }
@@ -245,10 +261,24 @@ export function CriteriaReview({
           onSelect={setVersionId}
           status={version.status}
           open={open}
-          decided={version.lockedAt ? `Locked ${formatTime(version.lockedAt)}` : null}
+          decided={version.lockedAt ? `Locked ${automatic ? 'automatically ' : ''}${formatTime(version.lockedAt)}` : null}
           promptVersion={version.promptVersion}
           model={version.model}
         />
+        {canReopen(versions, version.id) && (
+          <Callout
+            tone="info"
+            title={automatic ? 'These criteria were locked automatically' : 'These criteria are locked'}
+            action={
+              <ActionButton disabled={busy} onClick={() => void onReopen()}>
+                Reopen criteria
+              </ActionButton>
+            }
+          >
+            {automatic ? 'No person reviewed them: the AI drafted them and anything it flagged was left out. ' : ''}A locked version is never edited. Reopen to get an editable copy as
+            v{version.version + 1}, change what you need, and lock it yourself. Candidates already matched keep their results until matching runs again.
+          </Callout>
+        )}
         {version.status === 'Draft' && version.id === versions[0]?.id && (
           <Callout tone="info" title="Changes were requested on this version">
             Use Extract criteria on the Brief to draft a new version from the job description for the hiring manager to lock.

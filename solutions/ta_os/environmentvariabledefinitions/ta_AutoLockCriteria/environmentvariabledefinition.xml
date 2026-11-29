@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="ta_AutoLockCriteria">
+  <defaultvalue>Yes</defaultvalue>
+  <description default="Yes: Extract criteria locks what it drafts, flagged criteria left out, no person named (ADR 0020). No: a person locks them on the card or in the app.">
+    <label description="Yes: Extract criteria locks what it drafts, flagged criteria left out, no person named (ADR 0020). No: a person locks them on the card or in the app." languagecode="1033" />
+  </description>
+  <displayname default="Lock criteria automatically">
+    <label description="Lock criteria automatically" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.20</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

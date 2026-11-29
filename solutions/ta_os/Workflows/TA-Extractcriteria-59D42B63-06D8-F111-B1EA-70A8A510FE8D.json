@@ -22,6 +22,13 @@
         "$authentication": {
           "defaultValue": {},
           "type": "SecureObject"
+        },
+        "Lock criteria automatically (ta_AutoLockCriteria)": {
+          "defaultValue": "Yes",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ta_AutoLockCriteria"
+          }
         }
       },
       "triggers": {
@@ -470,20 +477,180 @@
                 ]
               }
             },
-            "Mark_proposed": {
-              "type": "OpenApiConnection",
-              "inputs": {
-                "host": {
-                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
-                  "connectionName": "shared_commondataserviceforapps",
-                  "operationId": "UpdateRecord"
+            "If_auto_lock": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@equals(toLower(trim(coalesce(parameters('Lock criteria automatically (ta_AutoLockCriteria)'), 'yes'))), 'yes')",
+                      true
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "List_flagged_criteria": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords"
+                    },
+                    "parameters": {
+                      "entityName": "ta_criterions",
+                      "$filter": "_ta_criteriaversion_value eq @{outputs('Create_criteria_version')?['body/ta_criteriaversionid']} and ta_flag ne 710000000",
+                      "$orderby": "ta_ordinal asc"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
                 },
-                "parameters": {
-                  "entityName": "ta_criteriaversions",
-                  "recordId": "@{outputs('Create_criteria_version')?['body/ta_criteriaversionid']}",
-                  "item/ta_versionstatus": 710000001
+                "For_each_flagged_criterion": {
+                  "type": "Foreach",
+                  "foreach": "@outputs('List_flagged_criteria')?['body/value']",
+                  "actions": {
+                    "Leave_out": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateRecord"
+                        },
+                        "parameters": {
+                          "entityName": "ta_criterions",
+                          "recordId": "@{items('For_each_flagged_criterion')?['ta_criterionid']}",
+                          "item/ta_includedinlock": false
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    }
+                  },
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  },
+                  "runAfter": {
+                    "List_flagged_criteria": [
+                      "Succeeded"
+                    ]
+                  }
                 },
-                "authentication": "@parameters('$authentication')"
+                "Select_left_out": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@outputs('List_flagged_criteria')?['body/value']",
+                    "select": "@item()?['ta_name']"
+                  },
+                  "runAfter": {
+                    "For_each_flagged_criterion": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Lock_version": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_criteriaversions",
+                      "recordId": "@{outputs('Create_criteria_version')?['body/ta_criteriaversionid']}",
+                      "item/ta_versionstatus": 710000002,
+                      "item/ta_lockedat": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Select_left_out": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Record_lock": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "PerformUnboundAction"
+                    },
+                    "parameters": {
+                      "actionName": "ta_Transition",
+                      "item/Scope": "Requisition",
+                      "item/TargetId": "@{triggerOutputs()?['body/ta_requisitionid']}",
+                      "item/Action": "Advance",
+                      "item/To": "Criteria locked",
+                      "item/Source": "Flow",
+                      "item/Comment": "Criteria locked automatically after extraction (ADR 0020)",
+                      "item/CorrelationId": "@{triggerOutputs()?['body/ta_correlationid']}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Lock_version": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Log_lock": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "CreateRecord"
+                    },
+                    "parameters": {
+                      "entityName": "ta_activitylogs",
+                      "item/ta_name": "LockCriteria by flow at @{utcNow()}",
+                      "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/ta_requisitionid']})",
+                      "item/ta_kind": 710000001,
+                      "item/ta_action": "LockCriteria",
+                      "item/ta_artifact": "Criteria version",
+                      "item/ta_artifactid": "@{outputs('Create_criteria_version')?['body/ta_criteriaversionid']}",
+                      "item/ta_artifactversion": "@outputs('Compose_version')",
+                      "item/ta_comment": "@{concat('Locked automatically; no person locked them (ADR 0020) | left out of the lock: ', if(empty(body('Select_left_out')), 'none', join(body('Select_left_out'), '; ')))}",
+                      "item/ta_source": 710000002,
+                      "item/ta_occurredat": "@{utcNow()}",
+                      "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Record_lock": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Mark_proposed": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "UpdateRecord"
+                      },
+                      "parameters": {
+                        "entityName": "ta_criteriaversions",
+                        "recordId": "@{outputs('Create_criteria_version')?['body/ta_criteriaversionid']}",
+                        "item/ta_versionstatus": 710000001
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {}
+                  }
+                }
               },
               "runAfter": {
                 "For_each_open_version": [
@@ -507,7 +674,7 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Mark_proposed": [
+                "If_auto_lock": [
                   "Succeeded"
                 ]
               }
@@ -530,8 +697,8 @@
             "parameters": {
               "entityName": "ta_requisitions",
               "recordId": "@{triggerOutputs()?['body/ta_requisitionid']}",
-              "item/ta_requestedaction": "@if(empty(outputs('List_market_fetches')?['body/value']), 710000006, null)",
-              "item/ta_lastrun": "Extract criteria: criteria v@{outputs('Compose_version')} with @{length(body('Parse_criteria')?['criteria'])} criteria (review, then set Version status to Locked) at @{utcNow()}",
+              "item/ta_requestedaction": "@if(equals(toLower(trim(coalesce(parameters('Lock criteria automatically (ta_AutoLockCriteria)'), 'yes'))), 'yes'), 710000005, if(empty(outputs('List_market_fetches')?['body/value']), 710000006, null))",
+              "item/ta_lastrun": "Extract criteria: criteria v@{outputs('Compose_version')} with @{length(body('Parse_criteria')?['criteria'])} criteria @{if(equals(toLower(trim(coalesce(parameters('Lock criteria automatically (ta_AutoLockCriteria)'), 'yes'))), 'yes'), '(locked automatically; flagged criteria left out)', '(review, then lock)')} at @{utcNow()}",
               "item/ta_currentjdversion@odata.bind": "/ta_jdversions(@{first(outputs('List_JD_versions')?['body/value'])?['ta_jdversionid']})"
             },
             "authentication": "@parameters('$authentication')"

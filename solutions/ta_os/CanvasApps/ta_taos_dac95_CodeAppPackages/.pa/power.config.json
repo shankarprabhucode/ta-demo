@@ -91,6 +91,18 @@
         "workflowDisplayName": "TA - App assistant answer",
         "workflowName": "0040343b-2155-2a64-7586-eaaf2ff20c68"
       }
+    },
+    "6d9209bf-c894-4330-a988-f9b1156912e9": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appreopencriteria"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "eb94aa06-4dec-f111-b1ec-70a8a510fe8d",
+        "workflowDisplayName": "TA - App reopen criteria",
+        "workflowName": "1726895e-a13d-5ea1-b869-c8b20183512a"
+      }
     }
   },
   "databaseReferences": {

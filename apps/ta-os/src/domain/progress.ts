@@ -27,7 +27,7 @@ export interface Progress {
 /** A job description saved this recently is about to be picked up by TA - Auto extract criteria. */
 export const STARTING_MS = 3 * 60_000;
 /** How long the assistant may take to answer a research request before the step asks for a person. */
-export const RESEARCH_WAIT_MS = 15 * 60_000;
+export const RESEARCH_WAIT_MS = 6 * 60_000;
 
 /** "… at 2026-11-25T11:58:00Z": when the flow wrote Last run. */
 function ranAt(lastRun: string): number | null {
@@ -56,7 +56,11 @@ export function progressOf(home: HomeData, now: Date): Progress {
       ? step('jd', 'Job description', 'attention', failed('Extract criteria') ? reason(last) : last)
       : reading
         ? step('jd', 'Job description', 'running', 'Reading the job description file')
-        : step('jd', 'Job description', 'done');
+        : action === 'Optimize JD'
+          ? step('jd', 'Job description', 'running', 'Rewriting the job description from the locked criteria')
+          : failed('Optimize JD')
+            ? step('jd', 'Job description', 'attention', reason(last))
+            : step('jd', 'Job description', 'done');
 
   // 2. Criteria.
   const hasText = !!jd && !reading;

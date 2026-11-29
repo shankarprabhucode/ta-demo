@@ -511,6 +511,27 @@
                   "Succeeded"
                 ]
               }
+            },
+            "List_market_fetches": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_marketfetches",
+                  "$filter": "_ta_requisition_value eq @{triggerOutputs()?['body/ta_requisitionid']}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Mark_proposed": [
+                  "Succeeded"
+                ]
+              }
             }
           },
           "runAfter": {
@@ -530,7 +551,7 @@
             "parameters": {
               "entityName": "ta_requisitions",
               "recordId": "@{triggerOutputs()?['body/ta_requisitionid']}",
-              "item/ta_requestedaction": null,
+              "item/ta_requestedaction": "@if(empty(outputs('List_market_fetches')?['body/value']), 710000006, null)",
               "item/ta_lastrun": "Optimize JD: JD v@{outputs('Compose_version')} optimized from the locked criteria (review and approve it on the JD tab) at @{utcNow()}"
             },
             "authentication": "@parameters('$authentication')"

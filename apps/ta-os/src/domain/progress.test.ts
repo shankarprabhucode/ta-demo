@@ -75,8 +75,11 @@ describe('Where a requisition is between the job description and the first decis
     expect(states(again)).toEqual(['done', 'done', 'running', 'waiting']);
   });
 
-  it('names any other AI action that is running', () => {
-    expect(progressOf(home({ criteria: version({ status: 'Locked' }), brief: version({ status: 'Acknowledged' }), requestedAction: 'Optimize JD' }), now)).toMatchObject({ overall: 'processing', headline: 'Optimize JD is running' });
+  it('follows the JD rewrite after a lock, and names any other AI action that is running', () => {
+    const rewriting = progressOf(home({ criteria: version({ status: 'Locked' }), requestedAction: 'Optimize JD' }), now);
+    expect(rewriting).toMatchObject({ overall: 'processing', headline: 'Rewriting the job description from the locked criteria' });
+    expect(rewriting.steps.map((s) => s.status)).toEqual(['running', 'done', 'waiting', 'waiting']);
+    expect(progressOf(home({ criteria: version({ status: 'Locked' }), brief: version({ status: 'Acknowledged' }), requestedAction: 'Run matching' }), now)).toMatchObject({ overall: 'processing', headline: 'Run matching is running' });
   });
 
   it('has nothing to do without a job description', () => {

@@ -513,6 +513,22 @@ describe('Criteria review', () => {
     expect(screen.queryByRole('button', { name: /Edit criterion/ })).toBeNull();
   });
 
+  it('reopens locked criteria as an editable next version, never editing the locked one', async () => {
+    await openCriteria();
+    fireEvent.click(screen.getByRole('button', { name: 'Lock criteria' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Lock criteria' }));
+    expect(await screen.findByText('Criteria v2 locked.')).toBeTruthy();
+    // A person locked these, so they are not called automatic; they can still be reopened.
+    expect(await screen.findByText('These criteria are locked')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Edit criterion/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reopen criteria' }));
+    expect(await screen.findByText('Criteria v3 is ready to edit and lock.')).toBeTruthy();
+    // The copy is the next version, open for editing and for a person's lock.
+    expect(await screen.findByRole('button', { name: 'Lock criteria' })).toBeTruthy();
+    expect((await screen.findAllByRole('button', { name: /Edit criterion/ })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Reopen criteria' })).toBeNull();
+  });
+
   it('needs a comment to request changes', async () => {
     await openCriteria();
     fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));

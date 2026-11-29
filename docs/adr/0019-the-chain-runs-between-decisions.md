@@ -13,7 +13,8 @@ A requisition's first steps were already half automatic: saving a job descriptio
 research arriving started Build market brief. Between them a person had to press Fetch market data, and nothing
 showed the steps as one thing: each had its own running note on its own page, so people kept checking.
 
-The rule that people make every decision is not changed by this ADR.
+The rule that people make every decision is not changed by this ADR. (ADR 0020, the next day, changes it for the
+criteria lock, by a setting.)
 
 ## Decision
 
@@ -28,7 +29,7 @@ Job description in → file read → criteria extracted → market research aske
 - **Where it stops.** At each decision: approve the JD, lock the criteria, acknowledge the brief. Nothing here locks,
   approves, acknowledges, moves a candidate or records an outcome.
 - **Market research still needs the assistant** (ADR 0008): the Copilot Studio workflow, or a person asking in Teams.
-  Where neither answers, the chain shows the step as waiting on the assistant after 15 minutes, and the criteria are
+  Where neither answers, the chain shows the step as waiting on the assistant after 6 minutes, and the criteria are
   ready for review all the same.
 - **Cost.** A job description now spends AI Builder credits, and a research request, without a button press.
 

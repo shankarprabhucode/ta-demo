@@ -89,7 +89,8 @@ export function workflowSteps(home: HomeData, ai: AiActionState[], leftOut: stri
       tab: 'criteria',
       title: 'Criteria',
       state: 'done',
-      summary: `v${criteria.version} locked ${by(home, criteria)}.`,
+      // Locked with nobody named is the extraction flow's own lock (ADR 0020).
+      summary: `v${criteria.version} locked ${criteria.decidedById ? by(home, criteria) : `automatically${criteria.decidedAt ? ` on ${formatDay(criteria.decidedAt)}` : ''}`}.`,
       detail: leftOut.length ? `${plural(leftOut.length, 'criterion', 'criteria')} left out of the lock: ${leftOut.map((t) => `"${t}"`).join(', ')}` : null,
       action: { kind: 'open', label: 'View criteria' },
     });

@@ -9,7 +9,7 @@
 | (no status) | Open | Draft | Whoever creates the requisition: the New requisition form, step 8 |
 | Draft | SubmitCriteria | Criteria review | Flow, after criteria are extracted |
 | Criteria review | RequestChanges | Draft | Hiring manager, from the card |
-| Criteria review | LockCriteria | Criteria locked | Hiring manager, from the card |
+| Criteria review | LockCriteria | Criteria locked | Hiring manager, from the card or the app; or the extraction flow, recorded as automatic with no person (ADR 0020) |
 | Criteria locked | ReopenCriteria | Criteria review | App button; creates a new Criteria version copied from the locked one |
 | Criteria locked | StartScreening | Screening | App button |
 | Screening | ReopenCriteria | Criteria review | App button; candidates are re-screened on the next lock |

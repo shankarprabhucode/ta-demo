@@ -379,6 +379,14 @@ APP_PARAMETER = {APP_PARAM: {"defaultValue": "", "type": "String", "metadata": {
 # For inside a quoted string of a concat(...): closes the string, adds the link, opens the next string.
 APP_IN_STRING = f"', parameters('{APP_PARAM}'), '"
 
+# ADR 0020: whether the extraction flow locks the criteria it drafted, with flagged criteria left out and nobody named
+# as having locked them. An environment variable (default Yes), read when the flow runs; "No" brings back the hiring
+# manager's lock on the card or in the app.
+AUTO_LOCK_VARIABLE = "ta_AutoLockCriteria"
+AUTO_LOCK_PARAM = f"Lock criteria automatically ({AUTO_LOCK_VARIABLE})"
+AUTO_LOCK_PARAMETER = {AUTO_LOCK_PARAM: {"defaultValue": "Yes", "type": "String", "metadata": {"schemaName": AUTO_LOCK_VARIABLE}}}
+AUTO_LOCK = f"equals(toLower(trim(coalesce(parameters('{AUTO_LOCK_PARAM}'), 'yes'))), 'yes')"
+
 
 def definition(trigger: dict, actions: dict) -> dict:
     button = trigger.pop("x-ta-button", None)
@@ -425,7 +433,86 @@ CRITERIA_JSON = {
 # The five flows
 
 
+# Null when the requisition already has a Market fetch: a re-run never researches again by itself (ADR 0019).
+FETCH_IF_NEW = f"if(empty(outputs('List_market_fetches')?['body/value']), {v('Requested action', 'Fetch market data')}, null)"
+
+
+def auto_lock_steps(version_id: str, version_number: str) -> list[tuple[str, dict]]:
+    """Lock a criteria version nobody reviewed (ADR 0020). Every criterion the prompt flagged (vague, untestable,
+    discriminatory, inflated) is left out of the lock, as it starts on the manual lock; the version becomes Locked with
+    no Locked by; ta_Transition records the lock as automatic (no ActorId, Source Flow); a Decision row says what was
+    left out. A person reopens the criteria in the app to change them."""
+    flagged = "outputs('List_flagged_criteria')?['body/value']"
+    return [
+        (
+            "List_flagged_criteria",
+            list_rows(
+                "ta_criterions",
+                f"_ta_criteriaversion_value eq @{{{version_id}}} and ta_flag ne {v('Criterion flag', 'None')}",
+                "ta_ordinal asc",
+            ),
+        ),
+        (
+            "For_each_flagged_criterion",
+            foreach(
+                f"@{flagged}",
+                [
+                    (
+                        "Leave_out",
+                        update_row(
+                            "ta_criterions", "@{items('For_each_flagged_criterion')?['ta_criterionid']}", {"ta_includedinlock": False}
+                        ),
+                    )
+                ],
+            ),
+        ),
+        ("Select_left_out", select(f"@{flagged}", "@item()?['ta_name']")),
+        (
+            "Lock_version",
+            update_row(
+                "ta_criteriaversions", f"@{{{version_id}}}", {"ta_versionstatus": v("Version status", "Locked"), "ta_lockedat": NOW}
+            ),
+        ),
+        (
+            "Record_lock",
+            unbound_action(
+                "ta_Transition",
+                {
+                    "Scope": "Requisition",
+                    "TargetId": REQ,
+                    "Action": "Advance",
+                    "To": "Criteria locked",
+                    "Source": "Flow",
+                    "Comment": "Criteria locked automatically after extraction (ADR 0020)",
+                    "CorrelationId": CORR,
+                },
+            ),
+        ),
+        (
+            "Log_lock",
+            create_row(
+                "ta_activitylogs",
+                {
+                    "ta_name": f"LockCriteria by flow at {NOW}",
+                    "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+                    "ta_kind": v("Log kind", "Decision"),
+                    "ta_action": "LockCriteria",
+                    "ta_artifact": "Criteria version",
+                    "ta_artifactid": f"@{{{version_id}}}",
+                    "ta_artifactversion": f"@{version_number}",
+                    "ta_comment": "@{concat('Locked automatically; no person locked them (ADR 0020) | left out of the lock: ', "
+                    "if(empty(body('Select_left_out')), 'none', join(body('Select_left_out'), '; ')))}",
+                    "ta_source": v("Action source", "Flow"),
+                    "ta_occurredat": NOW,
+                    "ta_correlationid": CORR,
+                },
+            ),
+        ),
+    ]
+
+
 def flow_extract_criteria(prompts: dict[str, str]) -> dict:
+    new_version = "outputs('Create_criteria_version')?['body/ta_criteriaversionid']"
     jd_text = "@{" + first("List_JD_versions", "ta_text") + "}"
     criteria_type = choice_expr("item()?['type']", {"must_have": v("Criterion type", "Must have")}, v("Criterion type", "Nice to have"))
     flags = {name.lower(): v("Criterion flag", name) for name in ["None", "Vague", "Untestable", "Discriminatory", "Inflated"]}
@@ -502,12 +589,25 @@ def flow_extract_criteria(prompts: dict[str, str]) -> dict:
             ),
         ),
         *supersede_open("ta_criteriaversions", "ta_criteriaversionid", "Create_criteria_version"),
-        mark_proposed("ta_criteriaversions", "outputs('Create_criteria_version')?['body/ta_criteriaversionid']"),
-        # The chain (ADR 0019): a requisition that has never been researched goes straight on to market research.
+        # ADR 0020: with the setting on, the flow locks what it drafted; otherwise the version is proposed to a person.
+        (
+            "If_auto_lock",
+            condition(
+                {"and": [{"equals": [f"@{AUTO_LOCK}", True]}]},
+                auto_lock_steps(new_version, "outputs('Compose_version')"),
+                [mark_proposed("ta_criteriaversions", new_version)],
+            ),
+        ),
+        # The chain (ADR 0019): a requisition that has never been researched goes on to market research.
         ("List_market_fetches", list_rows("ta_marketfetches", f"_ta_requisition_value eq {REQ}", None, 1)),
     ]
-    fetch_next = f"@if(empty(outputs('List_market_fetches')?['body/value']), {v('Requested action', 'Fetch market data')}, null)"
-    summary = "criteria v@{outputs('Compose_version')} with @{length(body('Parse_criteria')?['criteria'])} criteria (review, then set Version status to Locked)"
+    # After an automatic lock the JD rewrite comes first (it presses Fetch market data when it finishes); otherwise
+    # the research starts now.
+    next_action = f"@if({AUTO_LOCK}, {v('Requested action', 'Optimize JD')}, {FETCH_IF_NEW})"
+    summary = (
+        "criteria v@{outputs('Compose_version')} with @{length(body('Parse_criteria')?['criteria'])} criteria "
+        f"@{{if({AUTO_LOCK}, '(locked automatically; flagged criteria left out)', '(review, then lock)')}}"
+    )
     actions = {"Try": scope(try_actions)}
     actions.update(
         dict(
@@ -520,12 +620,14 @@ def flow_extract_criteria(prompts: dict[str, str]) -> dict:
                 # the first extraction presses Fetch market data instead of clearing the call to action
                 {
                     "ta_currentjdversion@odata.bind": bind("ta_jdversions", first("List_JD_versions", "ta_jdversionid")),
-                    "ta_requestedaction": fetch_next,
+                    "ta_requestedaction": next_action,
                 },
             )
         )
     )
-    return definition(row_trigger("ta_requisition", "ta_requestedaction", "Extract criteria"), actions)
+    defn = definition(row_trigger("ta_requisition", "ta_requestedaction", "Extract criteria"), actions)
+    defn["parameters"].update(AUTO_LOCK_PARAMETER)
+    return defn
 
 
 def flow_auto_extract() -> dict:
@@ -791,6 +893,8 @@ def flow_optimize_jd(prompts: dict[str, str]) -> dict:
             ),
         ),
         mark_proposed("ta_jdversions", "outputs('Create_jd_version')?['body/ta_jdversionid']"),
+        # The chain (ADR 0019, ADR 0020): after the rewrite, a requisition never researched goes on to market research.
+        ("List_market_fetches", list_rows("ta_marketfetches", f"_ta_requisition_value eq {REQ}", None, 1)),
     ]
     actions = {"Try": scope(try_actions)}
     actions.update(
@@ -800,6 +904,7 @@ def flow_optimize_jd(prompts: dict[str, str]) -> dict:
                 REQ,
                 "Optimize JD",
                 "JD v@{outputs('Compose_version')} optimized from the locked criteria (review and approve it on the JD tab)",
+                {"ta_requestedaction": f"@{FETCH_IF_NEW}"},
             )
         )
     )
@@ -1806,7 +1911,30 @@ PLACEHOLDER = "00000000-0000-0000-0000-000000000000"
 KERNEL_APIS = ["ta_Redact", "ta_Screen", "ta_Transition", "ta_VerifyMarket", "ta_VerifyFit"]
 
 
+def ensure_auto_lock_setting(dv: Dataverse) -> None:
+    """The ta_AutoLockCriteria environment variable (ADR 0020), created in the solution with the default Yes. An
+    environment that wants the hiring manager's lock back sets its current value to No."""
+    found = dv.first(f"environmentvariabledefinitions?$select=environmentvariabledefinitionid&$filter=schemaname eq '{AUTO_LOCK_VARIABLE}'")
+    if found:
+        print(f"env variable    {AUTO_LOCK_VARIABLE} exists")
+        return
+    dv.create(
+        "environmentvariabledefinitions",
+        {
+            "schemaname": AUTO_LOCK_VARIABLE,
+            "displayname": "Lock criteria automatically",
+            "description": "Yes: Extract criteria locks what it drafts, flagged criteria left out, no person named (ADR 0020). "
+            "No: a person locks them on the card or in the app.",
+            "type": 100000000,
+            "defaultvalue": "Yes",
+        },
+        in_solution=True,
+    )
+    print(f"env variable    {AUTO_LOCK_VARIABLE} created (default Yes)")
+
+
 def run(dv: Dataverse) -> None:
+    ensure_auto_lock_setting(dv)
     prompts = prompt_ids(dv)
     missing = [n for n in NEEDED if n not in prompts]
     if missing:

@@ -136,17 +136,21 @@ public sealed class TransitionPlugin : IPlugin
         foreach (var step in path)
         {
             var isLock = step == "LockCriteria";
-            var stepActor = isLock ? latest?.GetAttributeValue<EntityReference>("ta_lockedby")?.Id ?? actorId : actorId;
+            var lockedBy = latest?.GetAttributeValue<EntityReference>("ta_lockedby")?.Id;
+            var stepActor = isLock ? lockedBy ?? actorId : actorId;
+
+            // A lock nobody made (ADR 0020): the flow that extracted the criteria locked them and names no person.
+            var automatic = Transitions.IsAutomaticLock(step, lockedBy.HasValue, stepActor.HasValue, source);
             try
             {
-                Transitions.CheckActor(step, stepActor.HasValue);
+                Transitions.CheckActor(step, stepActor.HasValue, automatic);
             }
             catch (TransitionNotAllowedException ex)
             {
                 throw new InvalidPluginExecutionException(ex.Message, ex);
             }
 
-            var stepComment = isLock ? $"Criteria v{latest?.GetAttributeValue<int>("ta_version")} was locked by a person in the app." : comment;
+            var stepComment = isLock ? Transitions.LockComment(latest?.GetAttributeValue<int>("ta_version") ?? 0, automatic) : comment;
             logId = Apply(service, Scope.Requisition, requisitionId, step, null, stepActor, source, stepComment, correlationId).LogId;
         }
 

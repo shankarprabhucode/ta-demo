@@ -13,6 +13,7 @@ export * as TA_AppbriefacknowledgeModel from './models/TA_AppbriefacknowledgeMod
 export * as TA_AppcriteriadecisionModel from './models/TA_AppcriteriadecisionModel';
 export * as TA_AppkitdecisionModel from './models/TA_AppkitdecisionModel';
 export * as TA_ApprecordoutcomeModel from './models/TA_ApprecordoutcomeModel';
+export * as TA_AppreopencriteriaModel from './models/TA_AppreopencriteriaModel';
 export * as Ta_CheckWatchlistModel from './models/Ta_CheckWatchlistModel';
 export * as Ta_TransitionModel from './models/Ta_TransitionModel';
 export * as Ta_activitylogsModel from './models/Ta_activitylogsModel';
@@ -56,6 +57,7 @@ export * from './services/TA_AppbriefacknowledgeService';
 export * from './services/TA_AppcriteriadecisionService';
 export * from './services/TA_AppkitdecisionService';
 export * from './services/TA_ApprecordoutcomeService';
+export * from './services/TA_AppreopencriteriaService';
 export * from './services/Ta_CheckWatchlistService';
 export * from './services/Ta_TransitionService';
 export * from './services/Ta_activitylogsService';

@@ -712,6 +712,16 @@ export function createFakeData(): TaOsData {
       if (!k) throw new Error('Criterion not found');
       Object.assign(k, edit, { rowVersion: String(Number(k.rowVersion ?? '0') + 1) });
     },
+    reopenCriteria: async (req) => {
+      const v = versions.find((x) => x.id === req.criteriaVersionId);
+      const newest = [...versions].sort((a, b) => b.version - a.version)[0];
+      if (!v || v.status !== 'Locked' || newest?.id !== v.id) return { result: 'refused', message: 'This is not the newest locked version any more.' };
+      // The fake keeps one list of criteria for cv2; the copy takes that id, and the locked one keeps its number.
+      Object.assign(v, { id: `cv${v.version}locked` });
+      versions.unshift({ ...v, id: 'cv2', version: v.version + 1, status: 'Proposed', lockedById: null, lockedAt: null });
+      log.push({ ...entry(`l${log.length + 1}`, 'Decision', 'ReopenCriteria', null, null, req.actorId, 'App', new Date().toISOString()), artifact: 'Criteria version', artifactVersion: v.version + 1 });
+      return { result: 'ok', message: `Criteria v${v.version + 1} is ready to edit and lock.` };
+    },
     decideCriteria: async (req) => {
       const v = versions.find((x) => x.id === req.criteriaVersionId);
       if (!v || v.status !== 'Proposed') return { result: 'refused', message: 'This version is no longer Proposed.' };

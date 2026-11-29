@@ -103,8 +103,9 @@ public static class Transitions
     };
 
     /// <summary>
-    /// The statuses a flow may advance a requisition to. Criteria locked only records a lock a person made (the card's
-    /// Lock button); decisions and closing stay with people.
+    /// The statuses a flow may advance a requisition to. Criteria locked only records a lock already made: a person's
+    /// (the card's or the app's Lock button), or the extraction flow's automatic one (ADR 0020). Other decisions and
+    /// closing stay with people.
     /// </summary>
     private static readonly string[] AdvanceTargets = { Status.CriteriaReview, Status.CriteriaLocked, Status.Screening, Status.Interviewing };
 
@@ -182,9 +183,27 @@ public static class Transitions
         "Schedule", "SubmitFeedback", "Cancel", "AllFeedbackIn",
     };
 
-    /// <summary>Throws when <paramref name="action"/> is a person's decision and no person is named.</summary>
-    public static void CheckActor(string action, bool hasActor)
+    /// <summary>
+    /// Whether a LockCriteria step records a lock no person made (ADR 0020): the latest criteria version is Locked with
+    /// nobody named on it, no person is named on the call, and the caller is a flow. The flow that extracts criteria
+    /// locks them when the environment's setting says so; the app and the cards can only ever record a person's lock.
+    /// </summary>
+    public static bool IsAutomaticLock(string action, bool lockedByPerson, bool hasActor, string source)
     {
+        return action == "LockCriteria" && !lockedByPerson && !hasActor && string.Equals(source, "Flow", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Throws when <paramref name="action"/> is a person's decision and no person is named. The one exception is a
+    /// criteria lock recorded as automatic (<see cref="IsAutomaticLock"/>); every other decision always names its person.
+    /// </summary>
+    public static void CheckActor(string action, bool hasActor, bool automaticLock = false)
+    {
+        if (automaticLock && action == "LockCriteria")
+        {
+            return;
+        }
+
         if (!hasActor && HumanActions.Contains(action, StringComparer.Ordinal))
         {
             throw new TransitionNotAllowedException($"{action} records a person's decision and needs the person (ActorId).");
@@ -246,7 +265,15 @@ public static class Transitions
         return live.Count > 0 && live.All(s => s == InterviewStatus.FeedbackSubmitted);
     }
 
-    /// <summary>LockCriteria only records a lock a person made: the latest criteria version must already be Locked.</summary>
+    /// <summary>The log comment of a LockCriteria step: who locked, or that nobody did.</summary>
+    public static string LockComment(int version, bool automatic)
+    {
+        return automatic
+            ? $"Criteria v{version} were locked automatically; no person locked them (ADR 0020)."
+            : $"Criteria v{version} was locked by a person in the app.";
+    }
+
+    /// <summary>LockCriteria only records a lock already made: the latest criteria version must already be Locked.</summary>
     public static void CheckLock(bool criteriaLocked)
     {
         if (!criteriaLocked)

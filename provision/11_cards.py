@@ -1931,6 +1931,120 @@ def build_all(app_url: str, code_app: str | None = None) -> list[tuple[str, str,
     ]
 
 
+REOPEN_INPUTS = {
+    "criteriaVersionId": "The locked criteria version the screen showed",
+    "actorId": "System user id of the person who reopened it",
+    "rowVersion": "The version's row version when the screen read it; empty skips the check",
+}
+
+
+def flow_app_reopen_criteria() -> dict:
+    """The code app's Reopen criteria (ADR 0020): a locked version is never edited, so the person gets an editable
+    copy as the next version, Proposed, to change and lock themselves. Refuses unless the version is Locked, is the
+    newest one, and is unchanged since the screen read it. The requisition goes back to Criteria review where the
+    kernel allows it (ReopenCriteria); the locked version stays as it is, for what was screened against it."""
+    cv_row = "first(outputs('Get_version')?['body/value'])"
+    req_id, cv_id, version = f"{cv_row}?['_ta_requisition_value']", f"{cv_row}?['ta_criteriaversionid']", f"{cv_row}?['ta_version']"
+    new_id = "outputs('Create_copy')?['body/ta_criteriaversionid']"
+    new_version = f"add({version}, 1)"
+    item = "items('For_each_criterion')"
+    reopen = [
+        ("List_criteria", list_rows("ta_criterions", f"_ta_criteriaversion_value eq @{{{cv_id}}}", "ta_ordinal asc")),
+        (
+            "Create_copy",
+            create_row(
+                "ta_criteriaversions",
+                {
+                    "ta_name": f"@{{{REQ_ROW}?['ta_requisitioncode']}} criteria v@{{{new_version}}}",
+                    "ta_requisition@odata.bind": f"/ta_requisitions(@{{{req_id}}})",
+                    "ta_jdversion@odata.bind": F.bind_or_null("ta_jdversions", f"{cv_row}?['_ta_jdversion_value']"),
+                    "ta_version": f"@{new_version}",
+                    "ta_versionstatus": v("Version status", "Draft"),
+                    "ta_promptversion": f"@{{{cv_row}?['ta_promptversion']}}",
+                    "ta_model": f"@{{{cv_row}?['ta_model']}}",
+                    "ta_correlationid": f"@{{{REQ_ROW}?['ta_correlationid']}}",
+                },
+            ),
+        ),
+        (
+            "For_each_criterion",
+            F.foreach(
+                "@outputs('List_criteria')?['body/value']",
+                [
+                    (
+                        "Copy_criterion",
+                        create_row(
+                            "ta_criterions",
+                            {
+                                "ta_name": f"@{{{item}?['ta_name']}}",
+                                "ta_requisition@odata.bind": f"/ta_requisitions(@{{{req_id}}})",
+                                "ta_criteriaversion@odata.bind": f"/ta_criteriaversions(@{{{new_id}}})",
+                                "ta_ordinal": f"@{item}?['ta_ordinal']",
+                                "ta_criteriontype": f"@{item}?['ta_criteriontype']",
+                                "ta_definition": f"@{{{item}?['ta_definition']}}",
+                                "ta_evidencerule": f"@{{{item}?['ta_evidencerule']}}",
+                                "ta_sourcequote": f"@{{{item}?['ta_sourcequote']}}",
+                                "ta_flag": f"@{item}?['ta_flag']",
+                                "ta_flagreason": f"@{{{item}?['ta_flagreason']}}",
+                                "ta_includedinlock": f"@{item}?['ta_includedinlock']",
+                            },
+                        ),
+                    )
+                ],
+            ),
+        ),
+        ("Mark_proposed", update_row("ta_criteriaversions", f"@{{{new_id}}}", {"ta_versionstatus": v("Version status", "Proposed")})),
+        (
+            "Reopen_status",
+            transition("Requisition", req_id, "Advance", "Criteria review", "'Criteria reopened to edit, from the TA OS app'", "App"),
+        ),
+        (
+            "Log_reopen",
+            log_row(
+                req_id,
+                "Decision",
+                "'ReopenCriteria'",
+                "Criteria version",
+                new_id,
+                new_version,
+                f"concat('Criteria v', string({version}), ' reopened as v', string({new_version}), ' to edit and lock')",
+                source="App",
+            ),
+        ),
+        ("Set_reopened", set_var("result", "ok")),
+        ("Set_reopened_message", set_var("message", f"@{{concat('Criteria v', string({new_version}), ' is ready to edit and lock.')}}")),
+    ]
+    current = {
+        "and": [
+            {"equals": [f"@{cv_row}?['ta_versionstatus']", v("Version status", "Locked")]},
+            {"equals": ["@first(outputs('Get_newest')?['body/value'])?['ta_criteriaversionid']", f"@{cv_id}"]},
+            {
+                "or": [
+                    {"equals": [f"@empty(coalesce({TB('rowVersion')}, ''))", True]},
+                    {"equals": [f"@string({cv_row}?['versionnumber'])", f"@{TB('rowVersion')}"]},
+                ]
+            },
+        ]
+    }
+    stale = [
+        (
+            "Set_stale",
+            set_var(
+                "message",
+                "@{concat('Criteria v', string(" + version + "), ' is not the newest locked version any more. Refresh and try again.')}",
+            ),
+        )
+    ]
+    try_actions = [
+        ("Get_version", list_rows("ta_criteriaversions", f"ta_criteriaversionid eq @{{{TB('criteriaVersionId')}}}", None, 1)),
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req_id}}}", None, 1)),
+        ("Get_actor", list_rows("systemusers", f"systemuserid eq @{{{TB('actorId')}}}", None, 1)),
+        ("Get_newest", list_rows("ta_criteriaversions", f"_ta_requisition_value eq @{{{req_id}}}", "ta_version desc", 1)),
+        ("If_current", condition(current, reopen, stale)),
+    ]
+    return app_flow(try_actions, req_id, "App reopen criteria", REOPEN_INPUTS, ["criteriaVersionId", "actorId"])
+
+
 ASSISTANT_PROMPT = "TA Assistant answer v3"
 ASSISTANT_INPUTS = {
     "question": "The person's question, as typed",
@@ -2033,6 +2147,11 @@ APP_FLOWS = [
         "Called by the TA OS code app: approve an optimized JD or request changes",
         flow_app_jd_decision,
     ),
+    (
+        "TA - App reopen criteria",
+        "Called by the TA OS code app: an editable copy of locked criteria as the next version, for a person to change and lock (ADR 0020)",
+        flow_app_reopen_criteria,
+    ),
 ]
 
 
@@ -2092,7 +2211,7 @@ def main() -> None:
     p.add_argument("--code-app-url", help="Store the TA OS code app play URL in ta_CodeAppUrl (what `pa app push` prints)")
     args = p.parse_args()
     print(
-        "6 card flows: criteria review, market brief, candidate evidence, kit ready, scorecard, record outcome; the daily reminders; 6 app flows: criteria decision, record outcome, kit decision, brief acknowledge, JD decision, assistant answer"
+        "6 card flows: criteria review, market brief, candidate evidence, kit ready, scorecard, record outcome; the daily reminders; 7 app flows: criteria decision, record outcome, kit decision, brief acknowledge, JD decision, reopen criteria, assistant answer"
     )
     if args.write_only:
         for name, description, build in APP_FLOWS:

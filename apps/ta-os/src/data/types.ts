@@ -363,6 +363,11 @@ export interface CriteriaDataSource {
   addCriterion(requisitionId: string, criteriaVersionId: string, ordinal: number, edit: CriterionEdit): Promise<void>;
   /** Runs the "TA - App criteria decision" flow: the Teams card's lock and request-changes steps. */
   decideCriteria(request: CriteriaDecisionRequest): Promise<CriteriaDecisionResult>;
+  /**
+   * Runs "TA - App reopen criteria" (ADR 0020): an editable copy of the newest locked version as the next version,
+   * Proposed, for a person to change and lock. The locked version stays as it is.
+   */
+  reopenCriteria(request: { criteriaVersionId: string; actorId: string; rowVersion: string | null }): Promise<CriteriaDecisionResult>;
 }
 
 // Ratings and outcome

@@ -6,7 +6,7 @@ System Administrator on the target environment. About 45 minutes the first time.
 Everything in the kit is synthetic (no real candidate data).
 
 What gets deployed: one managed solution "TA OS" - tables, the decision kernel (plug-in and six Custom APIs),
-33 flows, 14 AI Builder prompts (older versions kept beside the ones the flows use), the back-office app, the TA OS code app, and the TA OS assistant (Copilot Studio).
+34 flows, 14 AI Builder prompts (older versions kept beside the ones the flows use), the back-office app, the TA OS code app, and the TA OS assistant (Copilot Studio).
 No data comes with it.
 
 

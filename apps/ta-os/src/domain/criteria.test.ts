@@ -10,8 +10,7 @@ import {
   InvalidEditError,
   ordered,
   saveCriterion,
-  StaleCriterionError,
-} from './criteria';
+  StaleCriterionError, canReopen, lockedAutomatically, reopen } from './criteria';
 
 const criterion = (over: Partial<CriterionDetail>): CriterionDetail => ({
   id: 'k',
@@ -68,6 +67,7 @@ function source(rowVersion: string | null, result = { result: 'ok', message: 'Do
     updateCriterion: vi.fn<CriteriaDataSource['updateCriterion']>(async () => {}),
     addCriterion: vi.fn<CriteriaDataSource['addCriterion']>(async () => {}),
     decideCriteria: vi.fn<CriteriaDataSource['decideCriteria']>(async () => result),
+    reopenCriteria: vi.fn(async () => ({ result: 'ok', message: '' })),
   } satisfies CriteriaDataSource & { updateCriterion: Mock; decideCriteria: Mock; addCriterion: Mock };
 }
 
@@ -139,5 +139,34 @@ describe('addCriterion', () => {
     await expect(addCriterion(data, 'r1', { id: 'cv1', status: 'Locked' }, [], edit)).rejects.toBeInstanceOf(InvalidEditError);
     await expect(addCriterion(data, 'r1', { id: 'cv1', status: 'Proposed' }, [], { ...edit, text: '  ' })).rejects.toBeInstanceOf(InvalidEditError);
     expect(data.addCriterion).not.toHaveBeenCalled();
+  });
+});
+
+describe('A lock nobody made, and reopening it', () => {
+  it('is automatic only when the version is locked with nobody named', () => {
+    expect(lockedAutomatically({ status: 'Locked', lockedById: null })).toBe(true);
+    expect(lockedAutomatically({ status: 'Locked', lockedById: 'hm' })).toBe(false);
+    expect(lockedAutomatically({ status: 'Proposed', lockedById: null })).toBe(false);
+  });
+
+  it('reopens only the newest version, and only when it is locked', () => {
+    const versions = [
+      { id: 'v2', version: 2, status: 'Locked' },
+      { id: 'v1', version: 1, status: 'Locked' },
+    ];
+    expect(canReopen(versions, 'v2')).toBe(true);
+    expect(canReopen(versions, 'v1')).toBe(false);
+    expect(canReopen([{ id: 'v3', version: 3, status: 'Proposed' }, ...versions], 'v2')).toBe(false);
+  });
+
+  it('needs the person, and passes a refusal on', async () => {
+    const calls: unknown[] = [];
+    const data = { reopenCriteria: async (r: unknown) => (calls.push(r), { result: 'ok', message: 'Criteria v3 is ready to edit and lock.' }) } as unknown as Parameters<typeof reopen>[0];
+    await expect(reopen(data, { criteriaVersionId: 'v2', rowVersion: '7', actorId: null })).rejects.toThrow(/could not be identified/);
+    expect(calls).toHaveLength(0);
+    expect(await reopen(data, { criteriaVersionId: 'v2', rowVersion: '7', actorId: 'hm' })).toBe('Criteria v3 is ready to edit and lock.');
+    expect(calls).toEqual([{ criteriaVersionId: 'v2', actorId: 'hm', rowVersion: '7' }]);
+    const refusing = { reopenCriteria: async () => ({ result: 'refused', message: 'Not the newest any more.' }) } as unknown as Parameters<typeof reopen>[0];
+    await expect(reopen(refusing, { criteriaVersionId: 'v2', rowVersion: null, actorId: 'hm' })).rejects.toThrow('Not the newest any more.');
   });
 });

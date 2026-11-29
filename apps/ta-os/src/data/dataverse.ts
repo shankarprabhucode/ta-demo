@@ -14,6 +14,7 @@ import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status, type Ta_re
 import { SystemusersService } from '../generated/services/SystemusersService';
 import { TA_AppassistantanswerService } from '../generated/services/TA_AppassistantanswerService';
 import { TA_AppcriteriadecisionService } from '../generated/services/TA_AppcriteriadecisionService';
+import { TA_AppreopencriteriaService } from '../generated/services/TA_AppreopencriteriaService';
 import { TA_AppbriefacknowledgeService } from '../generated/services/TA_AppbriefacknowledgeService';
 import { TA_AppJDdecisionService } from '../generated/services/TA_AppJDdecisionService';
 import { TA_AppkitdecisionService } from '../generated/services/TA_AppkitdecisionService';
@@ -1394,6 +1395,14 @@ export function createDataverseData(): TaOsData {
           actorId: guid(req.actorId),
         }),
         'the outcome',
+      );
+      return { result: out.result ?? 'refused', message: out.message ?? '' };
+    },
+
+    async reopenCriteria(req) {
+      const out = unwrap(
+        await TA_AppreopencriteriaService.Run({ criteriaVersionId: guid(req.criteriaVersionId), actorId: guid(req.actorId), rowVersion: req.rowVersion ?? '' }),
+        'the reopened criteria',
       );
       return { result: out.result ?? 'refused', message: out.message ?? '' };
     },

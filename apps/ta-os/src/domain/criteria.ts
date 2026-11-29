@@ -18,6 +18,17 @@ export function defaultLeaveOut(criteria: CriterionDetail[]): Set<string> {
   return new Set(criteria.filter((c) => !c.includedInLock || c.flag !== 'None').map((c) => c.id));
 }
 
+/** Locked with nobody named: the extraction flow locked it (ADR 0020). A lock a person made always names them. */
+export function lockedAutomatically(version: { status: string | null; lockedById: string | null }): boolean {
+  return version.status === 'Locked' && !version.lockedById;
+}
+
+/** A locked version is never edited; the newest one can be reopened as an editable copy, the next version. */
+export function canReopen(versions: { id: string; version: number; status: string | null }[], versionId: string): boolean {
+  const newest = [...versions].sort((a, b) => b.version - a.version)[0];
+  return !!newest && newest.id === versionId && newest.status === 'Locked';
+}
+
 /** Must-haves first, then by ordinal. */
 export function ordered(criteria: CriterionDetail[]): CriterionDetail[] {
   return [...criteria].sort((a, b) => Number(b.mustHave) - Number(a.mustHave) || a.ordinal - b.ordinal);
@@ -90,5 +101,13 @@ export async function decide(
     rowVersion: input.rowVersion,
   });
   if (out.result !== 'ok') throw new DecisionRefusedError(out.message || 'The decision was refused.');
+  return out.message;
+}
+
+/** Reopens the newest locked version as an editable copy (ADR 0020); a refusal comes back as an error with the flow's message. */
+export async function reopen(data: CriteriaDataSource, input: { criteriaVersionId: string; rowVersion: string | null; actorId: string | null }): Promise<string> {
+  if (!input.actorId) throw new DecisionRefusedError('Your user could not be identified. Reload the app and try again.');
+  const out = await data.reopenCriteria({ criteriaVersionId: input.criteriaVersionId, actorId: input.actorId, rowVersion: input.rowVersion });
+  if (out.result !== 'ok') throw new DecisionRefusedError(out.message || 'The criteria could not be reopened.');
   return out.message;
 }
