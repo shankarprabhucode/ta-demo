@@ -12,7 +12,9 @@ import { Chip } from '../ui/Chip';
 import { BackLink, PageHead } from '../ui/PageHead';
 import { VideoInterviewSection } from '../video/VideoInterviewSection';
 import { CandidateJourney } from './CandidateJourney';
+import { fitSummary } from '../../domain/fitSummary';
 import { EvidencePage } from './EvidencePage';
+import { FitSummaryCard } from './FitSummaryCard';
 import { InterviewForm } from './InterviewForm';
 import { InterviewStep } from './InterviewStep';
 import { OutcomePage } from './OutcomePage';
@@ -97,6 +99,8 @@ export function CandidatePage({
   const [message, setMessage] = useState<string | null>(null);
   const [formId, setFormId] = useState<string | null>(null);
   const screened = useMemo(() => (board ? (BOARD_COLUMNS.flatMap((q) => board[q]).find((c) => c.id === line.id) ?? null) : null), [board, line.id]);
+  // What the AI match found, in one place (ADR 0021): a summary of the evidence, never a score.
+  const fit = useMemo(() => (screened ? fitSummary(screened.evidence, line.queue, screened.triageReason) : null), [screened, line.queue]);
   const log = useMemo(() => home.log.filter((l) => l.applicationId === line.id), [home, line.id]);
   const mine = interviews.filter((v) => v.applicationId === line.id && v.status !== 'Cancelled');
   const column = columnOf(line.queue, !!line.outcome);
@@ -148,6 +152,7 @@ export function CandidatePage({
               </MenuPopover>
             </Menu>
           </PageHead>
+          {fit && <FitSummaryCard code={line.code} fit={fit} onOpenEvidence={() => onView('evidence')} />}
           <CandidateJourney
             line={line}
             home={home}

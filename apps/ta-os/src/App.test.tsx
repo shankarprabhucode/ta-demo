@@ -205,6 +205,11 @@ describe('Candidate journey', () => {
     expect(within(glance).getByText('2 met')).toBeTruthy();
     expect(within(glance).getByText('None yet')).toBeTruthy();
     expect(within(journey).getByText(/shown by ID/)).toBeTruthy();
+    // The fit summary says what the AI match found in one place: the band, the counts and what is left to check.
+    const fit = within(screen.getByRole('region', { name: /^Fit summary for C-/ }));
+    expect(fit.getByText('Must-haves')).toBeTruthy();
+    expect(fit.getByRole('button', { name: 'See the quotes behind this' })).toBeTruthy();
+    expect(fit.getByText(/no number or grade, and candidates are put in no order/)).toBeTruthy();
     expect(screen.queryByText(/\b(score|rank(ed|ing)?)\b/i)).toBeNull();
   });
 

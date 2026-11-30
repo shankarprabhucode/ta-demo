@@ -2,6 +2,7 @@ import type { InterviewRow, Queue, Recommendation, WatchlistFlag, WatchlistName 
 import { timeInQueue, type ApplicationLine } from './candidates';
 import { formatDay } from './format';
 import { SCREENED } from './work';
+import { bandChip } from './fitSummary';
 
 /**
  * The candidate pipeline as the design shows it: four columns over the existing queues, one card per application with
@@ -45,6 +46,8 @@ export interface PipelineItem {
   code: string;
   column: PipelineColumn;
   watchlist: { kind: 'met' | 'notMet' | 'neutral'; text: string } | null;
+  /** The band the AI match sorted the candidate into, while they wait for the recruiter (ADR 0021). Never a rank. */
+  band: { kind: 'met' | 'partly' | 'unclear'; text: string } | null;
   bars: MatchBar[];
   summary: string;
   sub: string;
@@ -134,7 +137,7 @@ export function pipeline(input: PipelineInput): Record<PipelineColumn, PipelineI
     }
     // A watchlist match waiting for a person comes first, wherever the candidate is.
     if (hit && column !== 'Outcome') action = { kind: 'watchlist', label: 'Review match', primary: true };
-    out[column].push({ id: line.id, candidateId: line.candidateId, code: line.code, column, watchlist: watchlistChip(flag), bars, summary, sub, action });
+    out[column].push({ id: line.id, candidateId: line.candidateId, code: line.code, column, watchlist: watchlistChip(flag), band: column === 'Recruiter screen' ? bandChip(line.queue) : null, bars, summary, sub, action });
   }
   return out;
 }

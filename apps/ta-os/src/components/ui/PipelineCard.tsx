@@ -28,6 +28,7 @@ const useStyles = makeStyles({
     ':hover': { color: T.color.accentHover, textDecoration: 'underline' },
     ':focus-visible': { outline: `2px solid ${T.color.accent}`, outlineOffset: '2px', borderRadius: '2px' },
   },
+  band: { marginBottom: '8px' },
   bars: { display: 'flex', gap: '4px' },
   bar: { width: '18px', height: '8px', borderRadius: '3px', boxSizing: 'border-box' },
   met: { backgroundColor: T.color.matchBar.met },
@@ -47,6 +48,7 @@ const useStyles = makeStyles({
 export function PipelineCard({
   code,
   watchlist,
+  band,
   bars,
   summary,
   sub,
@@ -56,6 +58,8 @@ export function PipelineCard({
 }: {
   code: string;
   watchlist: { kind: ChipKind; text: string } | null;
+  /** The band the AI match sorted the candidate into; a word, never a rank. */
+  band?: { kind: ChipKind; text: string } | null;
   bars: MatchBar[];
   summary: string;
   sub?: string;
@@ -77,6 +81,13 @@ export function PipelineCard({
         )}
       </div>
       <div>
+        {band && (
+          <div className={styles.band}>
+            <Chip kind={band.kind} size="small">
+              {band.text}
+            </Chip>
+          </div>
+        )}
         <div className={styles.bars} role="img" aria-label={matchLabel(bars)}>
           {bars.map((b, i) => (
             <span key={i} className={mergeClasses(styles.bar, styles[b])} />

@@ -137,6 +137,7 @@ export function PipelineBoard({
                     key={k.id}
                     code={k.code}
                     watchlist={k.watchlist}
+                    band={k.band}
                     bars={k.bars}
                     summary={k.summary}
                     sub={k.sub}

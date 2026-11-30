@@ -4,6 +4,8 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Chip, PriorityChip, VerdictChip } from '../ui/Chip';
 import { BackLink, PageHead } from '../ui/PageHead';
+import { fitSummary } from '../../domain/fitSummary';
+import { FitSummaryCard } from './FitSummaryCard';
 import { useTask } from './taskStyles';
 
 /**
@@ -16,6 +18,7 @@ export function EvidencePage({ code, home, screened, onBack, onOpenResume }: { c
   const evidence = [...(screened?.evidence ?? [])].sort((a, b) => Number(b.mustHave) - Number(a.mustHave));
   const must = evidence.filter((e) => e.mustHave);
   const count = (v: string) => must.filter((e) => e.verdict === v).length;
+  const fit = screened ? fitSummary(screened.evidence, screened.queue, screened.triageReason) : null;
   const summary = [[count('Met'), 'met'], [count('Partly met'), 'partly'], [count('Unclear'), 'unclear']].filter(([n]) => (n as number) > 0).map(([n, w]) => `${n} ${w}`).join(', ');
   return (
     <div className={task.root} role="region" aria-label={`AI match evidence for ${code}`}>
@@ -32,6 +35,7 @@ export function EvidencePage({ code, home, screened, onBack, onOpenResume }: { c
         The AI compares the resume with each criterion&apos;s evidence rule. It sorts; it does not move or reject anyone. “Unclear” means the resume neither shows nor rules it out.
         {screened?.triageReason ? ` How it sorted this candidate: ${screened.triageReason}` : ''}
       </div>
+      {fit && <FitSummaryCard code={code} fit={fit} />}
       {evidence.length === 0 && (
         <Card padded className={task.stack} label="No evidence yet">
           <p className={task.text}>The AI match has not run for this resume yet. Run it from the pipeline once the criteria are locked.</p>
