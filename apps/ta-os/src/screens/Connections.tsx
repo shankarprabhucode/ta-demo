@@ -21,7 +21,7 @@ type Calendar = { state: 'checking' } | { state: 'ok'; events: number } | { stat
 
 /**
  * Settings, Connections (design V): where candidates come in and where interview forms go out. The Outlook calendar
- * is tested by reading this week; Teams cards are sent by the TA OS flows; the watched mail folders are set up here
+ * is tested by reading this week; Teams cards are sent by the GTAOS flows; the watched mail folders are set up here
  * and on the Inbox. The connections themselves are the person's own, managed in Power Apps.
  */
 export function Connections({ data, actorId, reloadKey, requisitions }: { data: TaOsData; actorId: string | null; reloadKey: number; requisitions: Requisition[] }) {
@@ -47,7 +47,7 @@ export function Connections({ data, actorId, reloadKey, requisitions }: { data: 
       <div className={page.page}>
         <div>
           <h2 className={styles.h2}>Connections</h2>
-          <p className={styles.muted}>Where candidates come in and where interview forms go out. TA OS uses your own Microsoft 365 connections.</p>
+          <p className={styles.muted}>Where candidates come in and where interview forms go out. GTAOS uses your own Microsoft 365 connections.</p>
         </div>
         <Card padded label="Outlook calendar">
           <div className={styles.head}>
@@ -60,10 +60,10 @@ export function Connections({ data, actorId, reloadKey, requisitions }: { data: 
           {calendar.state === 'failed' && (
             <>
               <p className={styles.text}>{calendar.why}</p>
-              <p className={styles.text}>TA OS reads the calendar through your Office 365 Outlook connection, and the account needs an Exchange Online mailbox.</p>
+              <p className={styles.text}>GTAOS reads the calendar through your Office 365 Outlook connection, and the account needs an Exchange Online mailbox.</p>
             </>
           )}
-          <p className={styles.text}>Working without it: decisions, scorecards and interviews scheduled in TA OS. Not shown: your other meetings.</p>
+          <p className={styles.text}>Working without it: decisions, scorecards and interviews scheduled in GTAOS. Not shown: your other meetings.</p>
           <div className={styles.actions}>
             <Button compact disabled={calendar.state === 'checking'} onClick={() => (setCalendar({ state: 'checking' }), setTests((n) => n + 1))}>
               Test again
@@ -76,9 +76,9 @@ export function Connections({ data, actorId, reloadKey, requisitions }: { data: 
         <Card padded label="Microsoft Teams">
           <div className={styles.head}>
             <h3 className={styles.h3}>Microsoft Teams</h3>
-            <Chip kind="neutral">Sent by the TA OS flows</Chip>
+            <Chip kind="neutral">Sent by the GTAOS flows</Chip>
           </div>
-          <p className={styles.text}>Decision cards, the interview form and the daily reminder of pending decisions are posted in Teams by the TA OS flows. The interview form goes to the interviewer as soon as an interview is scheduled.</p>
+          <p className={styles.text}>Decision cards, the interview form and the daily reminder of pending decisions are posted in Teams by the GTAOS flows. The interview form goes to the interviewer as soon as an interview is scheduled.</p>
           <p className={styles.text}>This page cannot test or change them: a flow that fails writes an Error line on the requisition&apos;s Activity tab.</p>
         </Card>
         <WatchedFolders data={data} actorId={actorId} reloadKey={reloadKey} requisitions={requisitions} />

@@ -135,7 +135,7 @@ export function InterviewForm({
             reasonLabel="Feedback"
             reasonMissing="Write your feedback: what you heard that supports your recommendation."
             reasonPlaceholder="What you heard that supports your recommendation (required)."
-            note="Your scorecard goes back to TA OS with your name. It is a recommendation: the hiring manager records the outcome once every scorecard is in."
+            note="Your scorecard goes back to GTAOS with your name. It is a recommendation: the hiring manager records the outcome once every scorecard is in."
             submitLabel="Submit scorecard"
             laterLabel="Not now"
             busy={busy}

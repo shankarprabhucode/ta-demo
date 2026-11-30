@@ -156,7 +156,7 @@ export type JdSource = { kind: 'text'; text: string } | { kind: 'file'; file: Fi
 // Requisition home
 
 export interface RequisitionInput {
-  /** The number this requisition has in the ATS, when it has one. TA OS's own code (REQ-1000…) is always automatic. */
+  /** The number this requisition has in the ATS, when it has one. GTAOS's own code (REQ-1000…) is always automatic. */
   atsId?: string;
   name: string;
   /** The grade band, A to F with a sub-level where there is one (B2); kept in the Level column. Optional. */
@@ -933,7 +933,7 @@ export interface InboxDataSource {
   dismissInboxMessage(messageId: string): Promise<void>;
 }
 
-// Video interviews (ADR 0003). The interview API writes them; TA OS shows them and can withdraw an invite.
+// Video interviews (ADR 0003). The interview API writes them; GTAOS shows them and can withdraw an invite.
 
 export const VIDEO_STATUSES = ['Invited', 'In progress', 'Submitted', 'Reviewed', 'Expired', 'Withdrawn'] as const;
 export type VideoStatus = (typeof VIDEO_STATUSES)[number];

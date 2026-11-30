@@ -235,7 +235,7 @@ export function InterviewStep({
           {interviews.length === 0 && <p className={styles.text}>Pick the date. That is all the setup there is.</p>}
           {fields(form, setForm, 'Schedule an interview')}
           <p className={styles.text}>
-            When you schedule it, TA OS sends the interview form to the interviewer in Teams. Their recommendation and feedback come back here as the scorecard.
+            When you schedule it, GTAOS sends the interview form to the interviewer in Teams. Their recommendation and feedback come back here as the scorecard.
           </p>
           <div className={styles.actions}>
             <Button appearance="primary" disabled={busy} onClick={() => void schedule()}>

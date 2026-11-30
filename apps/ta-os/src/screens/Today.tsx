@@ -147,7 +147,7 @@ export function Today({
                   ['Your decisions', owed, owed === 0 ? 'nothing waiting' : overdue === owed ? 'all overdue' : overdue > 0 ? `${overdue} overdue` : 'none overdue'],
                   ['Candidates to screen', screening, screening === 0 ? 'none waiting' : `on ${plural(today.toScreen.length, 'requisition')}`],
                   ['Applications to assign', today.toAssign, 'in the inbox'],
-                  ['Interviews today', today.interviewsToday.length, calendar === false ? 'scheduled in TA OS · calendar not connected' : 'scheduled in TA OS'],
+                  ['Interviews today', today.interviewsToday.length, calendar === false ? 'scheduled in GTAOS · calendar not connected' : 'scheduled in GTAOS'],
                 ] as const
               ).map(([label, n, sub]) => (
                 <div key={label} className={styles.tile} role="group" aria-label={`${label}: ${n}, ${sub}`}>
@@ -279,7 +279,7 @@ export function Today({
                 <Card title="Interviews this week">
                   <div className={styles.body}>
                     {today.interviewsThisWeek.length === 0 ? (
-                      <span>You have no interviews scheduled in TA OS this week.</span>
+                      <span>You have no interviews scheduled in GTAOS this week.</span>
                     ) : (
                       today.interviewsThisWeek.map((v) => (
                         <span key={v.id}>
@@ -287,7 +287,7 @@ export function Today({
                         </span>
                       ))
                     )}
-                    {calendar === false && <span>Your Outlook calendar could not be read, so your other meetings are not shown. Interviews scheduled in TA OS still are.</span>}
+                    {calendar === false && <span>Your Outlook calendar could not be read, so your other meetings are not shown. Interviews scheduled in GTAOS still are.</span>}
                     <div className={styles.actions}>
                       <Button compact onClick={onOpenInterviews}>
                         Open interviews

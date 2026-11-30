@@ -481,7 +481,7 @@ export function createFakeData(): TaOsData {
         },
       ],
       fetch: {
-        id: 'mf1', fetchedAt: '2026-11-09T16:10:00Z', source: 'TA OS assistant (web search)', kept: 3, dropped: 1,
+        id: 'mf1', fetchedAt: '2026-11-09T16:10:00Z', source: 'GTAOS assistant (web search)', kept: 3, dropped: 1,
         droppedReasons: "Average pay 150000: quote not in the agent's reply",
       },
     }),

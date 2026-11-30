@@ -105,7 +105,7 @@
                   "operationId": "aibuilderpredict_customprompt"
                 },
                 "parameters": {
-                  "recordId": "013ac4fe-43ec-f111-b1ec-70a8a510fe8d",
+                  "recordId": "7894e4ec-bfec-f111-b1ec-70a8a510fe8d",
                   "item/requestv2/question": "@{triggerBody()?['question']}",
                   "item/requestv2/history_json": "@{triggerBody()?['historyJson']}",
                   "item/requestv2/facts_json": "@{triggerBody()?['factsJson']}"
@@ -241,7 +241,7 @@
             "body": {
               "result": "@{variables('result')}",
               "answer": "@{variables('answer')}",
-              "promptversion": "TA Assistant answer v3",
+              "promptversion": "TA Assistant answer v4",
               "model": "AI Builder GPT",
               "message": "@{if(equals(variables('result'), 'ok'), '', 'The prompt did not return a usable answer; the flow run says why.')}"
             },

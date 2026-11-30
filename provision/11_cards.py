@@ -176,7 +176,7 @@ def card(name: str, values: dict[str, str], raw: frozenset[str] = frozenset()) -
     return filled
 
 
-RECEIVED = "Received. TA OS is recording your decision; if it cannot, you will get a message saying why."
+RECEIVED = "Received. GTAOS is recording your decision; if it cannot, you will get a message saying why."
 
 
 def post_card(recipient_upn: str, update_message: str = RECEIVED) -> dict:
@@ -225,9 +225,9 @@ def not_recorded(name: str, what: str, why_expr: str) -> list[tuple[str, dict]]:
     ]
 
 
-NO_REASON = "'A reason is required, as in TA OS. Nothing moved; record the decision with its reason in TA OS.'"
+NO_REASON = "'A reason is required, as in GTAOS. Nothing moved; record the decision with its reason in GTAOS.'"
 
-STALE = "'This card is out of date: the item changed after it was sent (a newer version, or a decision made in TA OS).'"
+STALE = "'This card is out of date: the item changed after it was sent (a newer version, or a decision made in GTAOS).'"
 
 
 def people_steps(req_id: str, who: str) -> list[tuple[str, dict]]:
@@ -341,7 +341,7 @@ def with_catch(try_actions: list[tuple[str, dict]], title: str, req_id: str) -> 
                 not_recorded(
                     "failed",
                     "Your response was not recorded",
-                    "concat('TA OS could not record it: ', " + F.truncate("join(body('Failed_messages'), ' | ')", 600) + ")",
+                    "concat('GTAOS could not record it: ', " + F.truncate("join(body('Failed_messages'), ' | ')", 600) + ")",
                 ),
             ),
             "runAfter": {"Answered_card": ["Succeeded"]},
@@ -600,7 +600,7 @@ TB = "triggerBody()?['{}']".format
 
 
 def app_trigger(inputs: dict[str, str], required: list[str]) -> dict:
-    """'When Power Apps calls a flow (V2)' with text inputs; the TA OS code app calls it (pa app add flow)."""
+    """'When Power Apps calls a flow (V2)' with text inputs; the GTAOS code app calls it (pa app add flow)."""
     return {
         "type": "Request",
         "kind": "PowerAppV2",
@@ -664,7 +664,7 @@ def flow_app_criteria_decision() -> dict:
         leave_out,
         comment,
         "App",
-        "'Criteria locked from the TA OS app'",
+        "'Criteria locked from the GTAOS app'",
     )
     refused["Set_refused"] = {
         **set_var(
@@ -1381,7 +1381,7 @@ def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
             compose(
                 card(
                     "scorecard-not-saved",
-                    {**not_saved, "problems": "'This scorecard was already submitted, or given to another interviewer, in TA OS.'"},
+                    {**not_saved, "problems": "'This scorecard was already submitted, or given to another interviewer, in GTAOS.'"},
                 )
             ),
         ),
@@ -1411,7 +1411,7 @@ def flow_scorecard_card(app_url: str, code_app: str | None = None) -> dict:
         (
             "Post_card",
             post_card(
-                f"{interviewer}?['domainname']", "Received. TA OS is saving your scorecard; if anything is missing, you will get a message."
+                f"{interviewer}?['domainname']", "Received. GTAOS is saving your scorecard; if anything is missing, you will get a message."
             ),
         ),
         ("Check_click", check_click()),
@@ -1494,7 +1494,7 @@ def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
         (
             "Post_card",
             post_card(
-                f"{interviewer}?['domainname']", "Received. TA OS is saving your feedback; if it cannot, you will get a message saying why."
+                f"{interviewer}?['domainname']", "Received. GTAOS is saving your feedback; if it cannot, you will get a message saying why."
             ),
         ),
         ("Check_click", check_click()),
@@ -1513,7 +1513,7 @@ def flow_interview_feedback(app_url: str, code_app: str | None = None) -> dict:
                 not_recorded(
                     "stale",
                     "Your feedback was not recorded",
-                    "'This interview was cancelled, already has feedback, or was given to another interviewer in TA OS.'",
+                    "'This interview was cancelled, already has feedback, or was given to another interviewer in GTAOS.'",
                 ),
             ),
         ),
@@ -1996,7 +1996,7 @@ def flow_app_reopen_criteria() -> dict:
         ("Mark_proposed", update_row("ta_criteriaversions", f"@{{{new_id}}}", {"ta_versionstatus": v("Version status", "Proposed")})),
         (
             "Reopen_status",
-            transition("Requisition", req_id, "Advance", "Criteria review", "'Criteria reopened to edit, from the TA OS app'", "App"),
+            transition("Requisition", req_id, "Advance", "Criteria review", "'Criteria reopened to edit, from the GTAOS app'", "App"),
         ),
         (
             "Log_reopen",
@@ -2045,7 +2045,7 @@ def flow_app_reopen_criteria() -> dict:
     return app_flow(try_actions, req_id, "App reopen criteria", REOPEN_INPUTS, ["criteriaVersionId", "actorId"])
 
 
-ASSISTANT_PROMPT = "TA Assistant answer v3"
+ASSISTANT_PROMPT = "TA Assistant answer v4"
 ASSISTANT_INPUTS = {
     "question": "The person's question, as typed",
     "historyJson": "The last turns of the conversation, a JSON array; [] when there are none",
@@ -2055,7 +2055,7 @@ ASSISTANT_INPUTS = {
 
 def flow_app_assistant_answer(prompts: dict[str, str]) -> dict:
     """The code app's in-app assistant (ADR 0018): one question in, one answer out. Runs the prompt on the facts the app
-    sent, checks the answer against schemas/assistant-answer.v3.json and hands it back. It reads and writes no table:
+    sent, checks the answer against schemas/assistant-answer.v4.json and hands it back. It reads and writes no table:
     the app built the facts from what the person can already see, with people as tokens. When the prompt or the check
     fails it answers result "failed", and the app falls back to its fixed rules; there is no requisition to put an
     Error row on, so the failure is in the flow run history only."""
@@ -2071,7 +2071,7 @@ def flow_app_assistant_answer(prompts: dict[str, str]) -> dict:
                 },
             ),
         ),
-        ("Parse_answer", F.parse_json("Run_prompt", "assistant-answer.v3.json")),
+        ("Parse_answer", F.parse_json("Run_prompt", "assistant-answer.v4.json")),
         ("Set_answer", set_var("answer", "@{string(body('Parse_answer'))}")),
         ("Set_ok", set_var("result", "ok")),
     ]

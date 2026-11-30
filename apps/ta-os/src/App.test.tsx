@@ -606,7 +606,7 @@ describe('Market brief', () => {
     expect(within(market).getByText("Average pay 150000: quote not in the agent's reply")).toBeTruthy();
     // Refetch asks the assistant through the workflow; asking in Teams is the other way (ADR 0008).
     fireEvent.click(screen.getByRole('button', { name: 'Refetch' }));
-    expect(await screen.findByText(/Asked the TA OS assistant to research the web/)).toBeTruthy();
+    expect(await screen.findByText(/Asked the GTAOS assistant to research the web/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Or ask in Teams' }));
     expect(await screen.findByText('Fetch market data for REQ-0001')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
@@ -728,7 +728,7 @@ describe('Adding and editing requisitions', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'New requisition' }));
     const dialog = await screen.findByRole('region', { name: 'New requisition' });
     await fill(dialog);
-    // Optional, beside TA OS's own automatic REQ number.
+    // Optional, beside GTAOS's own automatic REQ number.
     fireEvent.change(within(dialog).getByRole('textbox', { name: /ATS requisition ID/ }), { target: { value: '20415' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add another recruiter' }));
     const second = within(dialog).getByRole('combobox', { name: 'Recruiter 2' });
@@ -767,7 +767,7 @@ describe('Adding and editing requisitions', () => {
     expect(level.value).toBe('C1');
     // Typed in lower case, kept in capitals.
     fireEvent.change(level, { target: { value: 'c2' } });
-    // The ATS number can be added later; it shows beside TA OS's own code.
+    // The ATS number can be added later; it shows beside GTAOS's own code.
     fireEvent.change(within(dialog).getByRole('textbox', { name: /ATS requisition ID/ }), { target: { value: '20415' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save details' }));
     expect(await screen.findByText('Details saved.')).toBeTruthy();
@@ -1004,7 +1004,7 @@ describe('Interviews', () => {
     expect(screen.getByRole('region', { name: /^Scorecards outstanding/ })).toBeTruthy();
     expect(screen.getByRole('region', { name: /^Ready for an outcome/ })).toBeTruthy();
     // Today stays the current section while the week is open.
-    expect(within(screen.getByRole('navigation', { name: 'TA OS' })).getByRole('button', { name: 'Today' }).getAttribute('aria-current')).toBe('page');
+    expect(within(screen.getByRole('navigation', { name: 'GTAOS' })).getByRole('button', { name: 'Today' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('opens a candidate to schedule on their journey, at the Interview step', async () => {
@@ -1212,7 +1212,7 @@ describe('Settings', () => {
 describe('Navigation', () => {
   it('has Today, Requisitions, Candidates and Inbox, with what waits in the inbox counted', async () => {
     renderLanding();
-    const nav = await screen.findByRole('navigation', { name: 'TA OS' });
+    const nav = await screen.findByRole('navigation', { name: 'GTAOS' });
     expect(within(nav).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Today', 'Requisitions', 'Candidates', 'Inbox']);
     expect(within(nav).getByRole('button', { name: 'Today' }).getAttribute('aria-current')).toBe('page');
     // The fake inbox has one application with a resume and no matching requisition.
@@ -1220,9 +1220,9 @@ describe('Navigation', () => {
   });
 
 
-  it('has Ask TA OS in the top bar on every page, which opens the assistant; without the prompt it answers by its fixed rules and says so', async () => {
+  it('has Ask GTAOS in the top bar on every page, which opens the assistant; without the prompt it answers by its fixed rules and says so', async () => {
     renderLanding();
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask TA OS' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask GTAOS' }));
     const panel = await screen.findByRole('dialog', { name: 'Assistant' });
     expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Your question' }));
     const log = within(panel).getByRole('log', { name: 'Conversation' });
@@ -1236,13 +1236,13 @@ describe('Navigation', () => {
     // Escape closes the panel and the conversation is kept for the next time.
     fireEvent.keyDown(panel, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Assistant' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Ask TA OS' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask GTAOS' }));
     const again = within(screen.getByRole('dialog', { name: 'Assistant' }));
     expect(again.getByText('This needs the Teams assistant')).toBeTruthy();
     // A reply's link closes the panel and opens the requisition; the button is on that page too.
     fireEvent.click(again.getAllByRole('button', { name: /^Open REQ-/ })[0]!);
     expect(await screen.findByRole('button', { name: 'More actions for this requisition' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Ask TA OS' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ask GTAOS' })).toBeTruthy();
   });
 
   it('keeps Watchlists, Screening questions and Connections under Settings', async () => {

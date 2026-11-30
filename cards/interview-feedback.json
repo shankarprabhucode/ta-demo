@@ -8,7 +8,7 @@
     { "type": "FactSet", "facts": [{ "title": "When", "value": "${whenText}" }] },
     {
       "type": "TextBlock",
-      "text": "After the interview, recommend Move ahead, Hold or Reject, and say what you heard that supports it. It is a recommendation: the hiring manager records the outcome. Yours stays your own: the other interviewers' show in TA OS only after you submit.",
+      "text": "After the interview, recommend Move ahead, Hold or Reject, and say what you heard that supports it. It is a recommendation: the hiring manager records the outcome. Yours stays your own: the other interviewers' show in GTAOS only after you submit.",
       "wrap": true,
       "spacing": "Medium"
     },
@@ -38,6 +38,6 @@
       "style": "positive",
       "data": { "cardId": "interview-feedback", "reqId": "${reqId}", "applicationId": "${applicationId}", "artifact": "Interview", "artifactId": "${artifactId}", "version": "${version}", "action": "SubmitFeedback", "correlationId": "${correlationId}" }
     },
-    { "type": "Action.OpenUrl", "title": "Open in TA OS", "url": "${interviewUrl}" }
+    { "type": "Action.OpenUrl", "title": "Open in GTAOS", "url": "${interviewUrl}" }
   ]
 }

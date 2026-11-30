@@ -333,7 +333,7 @@
                       "item/Action": "Advance",
                       "item/ActorId": "@{coalesce(first(outputs('Get_actor')?['body/value'])?['systemuserid'], '')}",
                       "item/Source": "App",
-                      "item/Comment": "@{'Criteria reopened to edit, from the TA OS app'}",
+                      "item/Comment": "@{'Criteria reopened to edit, from the GTAOS app'}",
                       "item/CorrelationId": "@{first(outputs('Get_requisition')?['body/value'])?['ta_correlationid']}",
                       "item/To": "Criteria review"
                     },

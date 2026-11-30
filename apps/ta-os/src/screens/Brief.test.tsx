@@ -62,7 +62,7 @@ describe('Brief setup while the steps run by themselves', () => {
     await show((h) => {
       fresh(h, 30);
       h.criteria = { id: 'k1', table: 'ta_criteriaversion', version: 1, status: 'Proposed', decidedAt: null, decidedById: null, createdAt: new Date().toISOString() };
-      h.requisition.lastRun = `Fetch market data: asked the TA OS assistant for web research; the market brief is built when it answers at ${new Date(Date.now() - 60_000).toISOString()}`;
+      h.requisition.lastRun = `Fetch market data: asked the GTAOS assistant for web research; the market brief is built when it answers at ${new Date(Date.now() - 60_000).toISOString()}`;
     });
     const market = await screen.findByRole('region', { name: 'Market research' });
     expect(within(market).getByText(/^This runs by itself/)).toBeTruthy();

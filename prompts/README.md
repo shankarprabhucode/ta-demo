@@ -23,4 +23,5 @@ Rules: never edit a released version, add `v2`; every prompt ends with the JSON 
 | `probes.v1.md` | `gaps_json` | `schemas/probes.v1.json` |
 | `assistant-answer.v1.md` | `question`, `history_json`, `facts_json` (people as tokens, candidates as codes; no resume text) | `schemas/assistant-answer.v1.json` (retired 2026-11-28: answers only) |
 | `assistant-answer.v2.md` | the same three | `schemas/assistant-answer.v2.json` (retired 2026-11-29, never released: the draft's `title` was mixed up with the reply's `title`, giving role titles like "Senior data engineer draft ready to check") |
-| `assistant-answer.v3.md` | the same three | `schemas/assistant-answer.v3.json`: the in-app assistant's answer, and the role, grade and location of a new requisition when one is asked for (ADR 0018, ADR 0019); called by `TA - App assistant answer` |
+| `assistant-answer.v3.md` | the same three | `schemas/assistant-answer.v3.json` (retired 2026-11-30: named the app TA OS) |
+| `assistant-answer.v4.md` | the same three | `schemas/assistant-answer.v4.json`: v3 with the app named GTAOS, nothing else changed: the in-app assistant's answer, and the role, grade and location of a new requisition when one is asked for (ADR 0018, ADR 0019); called by `TA - App assistant answer` |

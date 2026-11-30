@@ -5,6 +5,7 @@ import { CandidatePage, type CandidateView } from '../components/candidates/Cand
 import { PipelineBoard } from '../components/candidates/PipelineBoard';
 import { usePage } from '../components/page/styles';
 import { WithdrawVideoDialog } from '../components/video/VideoInterviewSection';
+import { readableTimes } from '../domain/format';
 import type { HomeData, TaOsData, VideoInterview, WatchlistFlag } from '../data/types';
 import { buildBoard, type Board } from '../domain/board';
 import { applicationLines, listedApplications, otherApplications, sortApplications, type ListedApplication } from '../domain/candidates';
@@ -13,13 +14,16 @@ import { aiActionStates, startAction } from '../domain/home';
 import { needsWatchlistReview, pipeline } from '../domain/pipeline';
 
 type Adding = 'resume' | 'remove' | 'withdraw' | null;
-type Message = { intent: 'success' | 'error'; text: string };
+type Message = { intent: 'success' | 'error' | 'warning'; text: string };
 
 /**
  * The requisition's Candidates tab: the pipeline board (designs C and W), and one candidate's journey and task pages
  * (designs D, L, M, N, S and I) when a card is opened. The AI match is started here; every move is a person's and goes through
  * ta_Transition.
  */
+const MATCH_POLL_MS = 10_000;
+const MATCH_LIMIT_MS = 10 * 60_000;
+
 export function Candidates({
   data,
   requisitionId,
@@ -125,6 +129,34 @@ export function Candidates({
   const at = chosen ? lines.indexOf(chosen) : -1;
   const nextMatch = chosen ? ([...lines.slice(at + 1), ...lines.slice(0, at)].find((l) => l.candidateId !== chosen.candidateId && !l.outcome && needsWatchlistReview(flagOf(l.candidateId))) ?? null) : null;
 
+  // The AI match is followed to its end (ADR 0019): the page asks every 10 seconds, shows the new evidence when the
+  // flow has finished, and says so. Nobody has to refresh, and "Running" never outlives the run.
+  const matching = !!match?.running;
+  useEffect(() => {
+    if (!matching) return;
+    const since = Date.now();
+    const timer = setInterval(() => {
+      data
+        .readRun(requisitionId)
+        .then((run) => {
+          const waiting = run.requestedAction === 'Run matching';
+          if (waiting && Date.now() - since < MATCH_LIMIT_MS) return;
+          clearInterval(timer);
+          setMatchingStarted(false);
+          setMessage(
+            waiting
+              ? { intent: 'warning', text: 'The AI match is still waiting after 10 minutes. Its flow may be off; ask an admin to check TA - Run matching, then run it again.' }
+              : run.lastRun?.includes('FAILED')
+                ? { intent: 'error', text: readableTimes(run.lastRun) }
+                : { intent: 'success', text: 'The AI match finished. Each candidate below shows what it found.' },
+          );
+          setLoads((n) => n + 1);
+        })
+        .catch(() => undefined);
+    }, MATCH_POLL_MS);
+    return () => clearInterval(timer);
+  }, [matching, data, requisitionId]);
+
   const runMatching = async () => {
     if (!home) return;
     setBusy(true);
@@ -133,7 +165,7 @@ export function Candidates({
       const r = home.requisition;
       await startAction(data, requisitionId, { requestedAction: r.requestedAction, lastRun: r.lastRun, rowVersion: r.rowVersion }, 'Run matching');
       setMatchingStarted(true);
-      setMessage({ intent: 'success', text: 'The AI match started for every candidate not matched yet. Their cards move to Recruiter screen in a few minutes; refresh to see them.' });
+      setMessage({ intent: 'success', text: 'The AI match started for every candidate not matched yet. It takes a few minutes; this page shows the result when it is done.' });
       setLoads((n) => n + 1);
     } catch (e) {
       setMessage({ intent: 'error', text: e instanceof Error ? e.message : String(e) });

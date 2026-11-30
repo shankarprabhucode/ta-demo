@@ -4,7 +4,7 @@ import type { PendingTarget } from './home';
 import { decisions, SLA_DAYS, splitWork, type Decision, type WaitingGroup } from './work';
 
 /**
- * Everything on a person's list (ADR 0010): their own tasks, and what TA OS works out from the case files, which is
+ * Everything on a person's list (ADR 0010): their own tasks, and what GTAOS works out from the case files, which is
  * never stored and closes by itself when the work is done.
  */
 export type WorkKind = 'mine' | 'decision' | 'scorecard' | 'inbox';

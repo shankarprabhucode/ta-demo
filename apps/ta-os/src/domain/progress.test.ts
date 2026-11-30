@@ -45,7 +45,7 @@ describe('Where a requisition is between the job description and the first decis
   });
 
   it('waits for the assistant after research was asked for, then says it did not answer', () => {
-    const asked = (minutes: number) => home({ criteria: version(), lastRun: `Fetch market data: asked the TA OS assistant for web research; the market brief is built when it answers at ${ago(minutes)}` });
+    const asked = (minutes: number) => home({ criteria: version(), lastRun: `Fetch market data: asked the GTAOS assistant for web research; the market brief is built when it answers at ${ago(minutes)}` });
     expect(progressOf(asked(2), now)).toMatchObject({ overall: 'processing', headline: 'The assistant is researching the market on the web' });
     const late = progressOf(asked(25), now);
     expect(late.overall).toBe('attention');

@@ -104,7 +104,7 @@ export function NewRequisition({
               }}
             >
               <div className={styles.row}>
-                <Field label="ATS requisition ID" hint="Optional. The number this requisition has in the ATS. TA OS also gives it its own REQ number.">
+                <Field label="ATS requisition ID" hint="Optional. The number this requisition has in the ATS. GTAOS also gives it its own REQ number.">
                   <Input value={input.atsId ?? ''} maxLength={50} placeholder="e.g. 20415" onChange={(_, d) => set({ atsId: d.value })} />
                 </Field>
                 <Field label="Role title" required>

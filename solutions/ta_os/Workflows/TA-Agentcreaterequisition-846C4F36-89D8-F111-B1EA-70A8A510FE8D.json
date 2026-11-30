@@ -269,7 +269,7 @@
               "inputs": {
                 "statusCode": 200,
                 "body": {
-                  "answer": "@{concat('Created **', outputs('Create_requisition')?['body/ta_requisitioncode'], ' · ', trim(coalesce(triggerBody()?['title'], '')), '** with you as hiring manager and JD v1. ', 'Next: open it and choose Extract criteria.', decodeUriComponent('%0A'), 'Open in TA OS: ', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', outputs('Create_requisition')?['body/ta_requisitionid'])}"
+                  "answer": "@{concat('Created **', outputs('Create_requisition')?['body/ta_requisitioncode'], ' · ', trim(coalesce(triggerBody()?['title'], '')), '** with you as hiring manager and JD v1. ', 'Next: open it and choose Extract criteria.', decodeUriComponent('%0A'), 'Open in GTAOS: ', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', outputs('Create_requisition')?['body/ta_requisitionid'])}"
                 },
                 "schema": {
                   "type": "object",

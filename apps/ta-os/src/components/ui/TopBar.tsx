@@ -93,7 +93,7 @@ export interface NavItem<K extends string> {
 }
 
 /**
- * The top bar: the mark and "TA OS" (which opens Today), the main sections, Ask TA OS (the assistant), Settings, and
+ * The top bar: the mark and "GTAOS" (which opens Today), the main sections, Ask GTAOS (the assistant), Settings, and
  * who is signed in. The open
  * section is marked by `aria-current` as well as its tint.
  */
@@ -124,11 +124,11 @@ export function TopBar<K extends string>({
   return (
     <header className={styles.bar}>
       <div className={styles.inner}>
-        <button type="button" className={styles.brand} onClick={onHome} aria-label="TA OS, open Today">
+        <button type="button" className={styles.brand} onClick={onHome} aria-label="GTAOS, open Today">
           <span className={styles.mark} aria-hidden />
-          TA OS
+          GTAOS
         </button>
-        <nav className={styles.nav} aria-label="TA OS">
+        <nav className={styles.nav} aria-label="GTAOS">
           {items.map((i) => (
             <button
               key={i.key}
@@ -150,7 +150,7 @@ export function TopBar<K extends string>({
         {onAsk && (
           <button id="ask-ta-os" type="button" className={mergeClasses(styles.ask, asking && styles.askOn)} aria-expanded={!!asking} aria-haspopup="dialog" onClick={onAsk}>
             <Chat20Regular aria-hidden />
-            Ask TA OS
+            Ask GTAOS
           </button>
         )}
         <button type="button" className={mergeClasses(styles.item, settingsOpen && styles.on)} aria-current={settingsOpen ? 'page' : undefined} onClick={onSettings}>

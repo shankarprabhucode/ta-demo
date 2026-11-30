@@ -161,7 +161,7 @@
                     "actions": [
                       {
                         "type": "Action.OpenUrl",
-                        "title": "Open in TA OS",
+                        "title": "Open in GTAOS",
                         "url": "@{concat('', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', items('For_each_criteria')?['_ta_requisition_value'])}"
                       }
                     ]
@@ -353,7 +353,7 @@
                     "actions": [
                       {
                         "type": "Action.OpenUrl",
-                        "title": "Open in TA OS",
+                        "title": "Open in GTAOS",
                         "url": "@{concat('', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', items('For_each_jd')?['_ta_requisition_value'])}"
                       }
                     ]
@@ -545,7 +545,7 @@
                     "actions": [
                       {
                         "type": "Action.OpenUrl",
-                        "title": "Open in TA OS",
+                        "title": "Open in GTAOS",
                         "url": "@{concat('', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', items('For_each_brief')?['_ta_requisition_value'])}"
                       }
                     ]
@@ -737,7 +737,7 @@
                     "actions": [
                       {
                         "type": "Action.OpenUrl",
-                        "title": "Open in TA OS",
+                        "title": "Open in GTAOS",
                         "url": "@{concat('', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', items('For_each_kit')?['_ta_requisition_value'])}"
                       }
                     ]
@@ -929,7 +929,7 @@
                     "actions": [
                       {
                         "type": "Action.OpenUrl",
-                        "title": "Open in TA OS",
+                        "title": "Open in GTAOS",
                         "url": "@{concat('', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', items('For_each_scorecard')?['_ta_requisition_value'])}"
                       }
                     ]

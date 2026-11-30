@@ -7,7 +7,7 @@ import { myScope } from './tasks';
 import { decisions, splitWork, type Decision } from './work';
 
 /**
- * The in-app assistant (ADR 0018): a chat in the app that stands in for the TA OS assistant in Teams where that one
+ * The in-app assistant (ADR 0018): a chat in the app that stands in for the GTAOS assistant in Teams where that one
  * cannot be published yet. An AI Builder prompt writes each answer from the case file facts built here (factsFor);
  * when the prompt cannot run, the fixed rules below (intentOf, answer) answer three of the questions without it. It
  * reads only, and it never answers a labour-market question. Set this to false once the assistant is in Teams: the
@@ -16,7 +16,7 @@ import { decisions, splitWork, type Decision } from './work';
 export const IN_APP_ASSISTANT = true;
 
 /** The AI Builder prompt the answers come from; shown on each AI answer. */
-export const ASSISTANT_PROMPT = 'TA Assistant answer v3';
+export const ASSISTANT_PROMPT = 'TA Assistant answer v4';
 
 export type Intent =
   | { kind: 'pending'; code: string | null }
@@ -171,7 +171,7 @@ function summary(code: string | null, { homes, viewerId, now }: AssistantContext
 function market(code: string | null, { homes }: AssistantContext): Reply {
   const h = code ? homes.find((x) => x.requisition.code.toLowerCase() === code.toLowerCase()) : undefined;
   const lines = [
-    'Market research needs the TA OS assistant in Teams: it searches the web, and TA OS checks every figure against its source before it reaches the brief.',
+    'Market research needs the GTAOS assistant in Teams: it searches the web, and GTAOS checks every figure against its source before it reaches the brief.',
     'That assistant is not published in this environment yet, so I cannot fetch or quote market data here.',
   ];
   if (h?.brief) lines.push(`${h.requisition.code} has market brief v${h.brief.version} (${h.brief.status ?? 'no status'}) from earlier research.`);
@@ -193,8 +193,8 @@ function fetchMarket(code: string | null, { homes, viewerId }: AssistantContext)
   return {
     title: `Fetch market data for ${r.code}?`,
     lines: [
-      'The TA OS assistant searches the web from the role, the location and the must-have criteria names; nothing about candidates is sent.',
-      'TA OS checks each figure against its source, then builds the brief for the recruiter to acknowledge.',
+      'The GTAOS assistant searches the web from the role, the location and the must-have criteria names; nothing about candidates is sent.',
+      'GTAOS checks each figure against its source, then builds the brief for the recruiter to acknowledge.',
     ],
     links: [],
     confirm: { kind: 'fetchMarket', reqId: r.id, code: r.code },

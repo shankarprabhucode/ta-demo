@@ -1497,7 +1497,7 @@ export function createDataverseData(): TaOsData {
       if (atsId) {
         // One requisition per ATS number, so the same one is not opened twice.
         const taken = unwrap(await Ta_requisitionsService.getAll({ select: ['ta_requisitioncode'], filter: `ta_atsrequisitionid eq '${atsId.replace(/'/g, "''")}' and statecode eq 0`, top: 1 }), 'requisitions');
-        if (taken.length > 0) throw new Error(`ATS requisition ${atsId} is already in TA OS as ${taken[0]!.ta_requisitioncode ?? 'another requisition'}.`);
+        if (taken.length > 0) throw new Error(`ATS requisition ${atsId} is already in GTAOS as ${taken[0]!.ta_requisitioncode ?? 'another requisition'}.`);
       }
       const id = unwrap(
         await Ta_requisitionsService.create({
@@ -1515,7 +1515,7 @@ export function createDataverseData(): TaOsData {
       ).ta_requisitionid;
       // Its first status comes from the kernel like every other: Open (no status -> Draft), logged.
       unwrap(
-        await Ta_TransitionService.ta_Transition('Requisition', id, 'Open', undefined, actorId ?? undefined, 'App', 'Opened in TA OS', crypto.randomUUID()),
+        await Ta_TransitionService.ta_Transition('Requisition', id, 'Open', undefined, actorId ?? undefined, 'App', 'Opened in GTAOS', crypto.randomUUID()),
         'ta_Transition',
       );
       await createJd(id, jd);
@@ -2090,7 +2090,7 @@ export function createDataverseData(): TaOsData {
         await Ta_inboxmessagesService.update(guid(messageId), {
           'ta_requisition@odata.bind': `/ta_requisitions(${guid(requisitionId)})`,
           ta_inboxstatus: choiceValue(Ta_inboxmessagesta_inboxstatus, 'Matched'),
-          ta_detail: 'Assigned in TA OS; adding the candidate',
+          ta_detail: 'Assigned in GTAOS; adding the candidate',
         } as Parameters<typeof Ta_inboxmessagesService.update>[1]),
         'the email',
       );
@@ -2165,7 +2165,7 @@ export function createDataverseData(): TaOsData {
       unwrap(
         await Ta_inboxmessagesService.update(guid(messageId), {
           ta_inboxstatus: choiceValue(Ta_inboxmessagesta_inboxstatus, 'Dismissed'),
-          ta_detail: 'Dismissed in TA OS',
+          ta_detail: 'Dismissed in GTAOS',
         }),
         'the email',
       );

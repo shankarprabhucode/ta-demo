@@ -12,7 +12,7 @@ const useStyles = makeStyles({
 });
 
 /**
- * Market research by way of Teams (ADR 0008): the message to paste to the TA OS assistant, with a Copy button. The
+ * Market research by way of Teams (ADR 0008): the message to paste to the GTAOS assistant, with a Copy button. The
  * assistant builds the query itself from the requisition; a person only names the requisition.
  */
 export function AskInTeams({ code }: { code: string | null | undefined }) {
@@ -29,7 +29,7 @@ export function AskInTeams({ code }: { code: string | null | undefined }) {
   };
   return (
     <div className={styles.box} role="group" aria-label="Ask in Teams">
-      <div className={styles.title}>Paste this to the TA OS assistant in Teams</div>
+      <div className={styles.title}>Paste this to the GTAOS assistant in Teams</div>
       <div className={styles.line}>
         <code className={styles.message}>{message}</code>
         <Button size="small" appearance="secondary" icon={<Copy16Regular />} onClick={() => void copy()}>
@@ -37,7 +37,7 @@ export function AskInTeams({ code }: { code: string | null | undefined }) {
         </Button>
       </div>
       <div className={styles.muted}>
-        It searches the web and saves what it finds. TA OS then checks every figure against its source, and the research appears here in a few
+        It searches the web and saves what it finds. GTAOS then checks every figure against its source, and the research appears here in a few
         minutes.
       </div>
     </div>

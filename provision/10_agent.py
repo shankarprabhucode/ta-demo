@@ -183,7 +183,7 @@ def flow_summary(req_link: str) -> dict:
         "'Candidates (', string(length(body('Select_candidates'))), '):', decodeUriComponent('%0A'), "
         "join(body('Select_candidates'), decodeUriComponent('%0A')), decodeUriComponent('%0A'), "
         f"'Last run: ', coalesce({FOUND}?['ta_lastrun'], 'nothing yet'), decodeUriComponent('%0A'), "
-        f"'Open in TA OS: {req_link}', {REQ_ID}"
+        f"'Open in GTAOS: {req_link}', {REQ_ID}"
         ")}"
     )
     found = [*lookup_steps(), *team_steps(), ("Select_candidates", lines), ("Compose_answer", compose(answer))]
@@ -246,8 +246,8 @@ def flow_pending(req_link: str) -> dict:
                 "@{concat("
                 f"'**', {FOUND}?['ta_requisitioncode'], '** pending decisions', decodeUriComponent('%0A'), "
                 "if(empty(outputs('Compose_items')), 'Nothing is waiting for a person.', outputs('Compose_items')), "
-                f"decodeUriComponent('%0A'), {PEOPLE_LINE}, '. Anyone on the team in that role can act in TA OS; cards go to the primary.', "
-                f"decodeUriComponent('%0A'), 'Open in TA OS: {req_link}', {REQ_ID}"
+                f"decodeUriComponent('%0A'), {PEOPLE_LINE}, '. Anyone on the team in that role can act in GTAOS; cards go to the primary.', "
+                f"decodeUriComponent('%0A'), 'Open in GTAOS: {req_link}', {REQ_ID}"
                 ")}"
             ),
         ),
@@ -279,7 +279,7 @@ def flow_create_requisition(req_link: str) -> dict:
     answer = (
         f"@{{concat('Created **', {code}, ' · ', {field('title')}, '** with you as hiring manager and JD v1. ', "
         "'Next: open it and choose Extract criteria.', decodeUriComponent('%0A'), "
-        f"'Open in TA OS: {req_link}', {created('ta_requisitionid')})}}"
+        f"'Open in GTAOS: {req_link}', {created('ta_requisitionid')})}}"
     )
     corr = "@{outputs('Compose_correlation')}"
     create = [
@@ -416,7 +416,7 @@ def app_url(dv: Dataverse | None) -> str:
 # Saving starts TA - Build market brief, which extracts, verifies (ta_VerifyMarket) and writes the brief.
 
 MARKET_MESSAGE = (F.REPO / "prompts/agent/market-research.v1.txt").read_text()
-MARKET_SOURCE = "TA OS assistant (Teams, web search)"
+MARKET_SOURCE = "GTAOS assistant (Teams, web search)"
 RESEARCH_INPUTS = {
     "text": ("Requisition", "The requisition code, such as REQ-1000, or words from its role title"),
     "research": ("Research", "Your whole web research answer, unchanged: one line per figure as the research message asked"),
@@ -451,7 +451,7 @@ def flow_market_request() -> dict:
     code = f"{FOUND}?['ta_requisitioncode']"
     message = MARKET_MESSAGE.replace("{query_json}", "@{string(outputs('Compose_query'))}") + (
         '\nWhen you have the answer, call the tool "TA - Agent save market research" with Requisition = '
-        f"@{{{code}}} and Research = your whole answer, unchanged. Then tell the user it is saved and that TA OS checks "
+        f"@{{{code}}} and Research = your whole answer, unchanged. Then tell the user it is saved and that GTAOS checks "
         "every figure against its source before the market brief uses it."
     )
     found = [*market_query_steps(), ("Compose_answer", compose(message))]
@@ -462,9 +462,9 @@ def flow_market_save(req_link: str) -> dict:
     research = "trim(coalesce(triggerBody()?['research'], ''))"
     code = f"{FOUND}?['ta_requisitioncode']"
     saved = (
-        f"@{{concat('Saved the web research for ', {code}, '. TA OS is checking each figure against its source; the market brief ', "
+        f"@{{concat('Saved the web research for ', {code}, '. GTAOS is checking each figure against its source; the market brief ', "
         "'appears on the Market tab in a few minutes. Figures that cannot be verified are dropped.', decodeUriComponent('%0A'), "
-        f"'Open in TA OS: {req_link}', {REQ_ID})}}"
+        f"'Open in GTAOS: {req_link}', {REQ_ID})}}"
     )
     save = [
         *market_query_steps(),

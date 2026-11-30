@@ -32,7 +32,7 @@ const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digi
 const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
 
 /**
- * Interviews (design T): one week of interviews scheduled in TA OS, the candidates in Interview with nothing
+ * Interviews (design T): one week of interviews scheduled in GTAOS, the candidates in Interview with nothing
  * scheduled, the scorecards still outstanding and the candidates ready for an outcome. The person's other Outlook
  * meetings are counted per day when the calendar can be read; the page works without it.
  */
@@ -131,7 +131,7 @@ export function Interviews({
               })}
             </ol>
             {outlook === null && (
-              <NextStepBanner tone="warning" label="Outlook calendar" title="Your Outlook calendar could not be read." detail="Interviews scheduled in TA OS still show here; your other meetings do not.">
+              <NextStepBanner tone="warning" label="Outlook calendar" title="Your Outlook calendar could not be read." detail="Interviews scheduled in GTAOS still show here; your other meetings do not.">
                 <Button onClick={onOpenConnections}>Check the connection</Button>
               </NextStepBanner>
             )}

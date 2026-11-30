@@ -5,6 +5,6 @@
   "body": [
     { "type": "TextBlock", "text": "${what}", "size": "Large", "weight": "Bolder", "color": "Attention", "wrap": true },
     { "type": "TextBlock", "text": "${why}", "wrap": true },
-    { "type": "TextBlock", "text": "Nothing was changed. Open TA OS to see where things stand: the requisition's Activity tab lists every decision that was recorded.", "wrap": true, "spacing": "Medium" }
+    { "type": "TextBlock", "text": "Nothing was changed. Open GTAOS to see where things stand: the requisition's Activity tab lists every decision that was recorded.", "wrap": true, "spacing": "Medium" }
   ]
 }

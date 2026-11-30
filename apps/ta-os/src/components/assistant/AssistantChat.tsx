@@ -127,14 +127,14 @@ const textOf = (r: Reply) => r.sent ?? [r.title, ...r.lines].filter(Boolean).joi
 
 const WELCOME: Reply = {
   title: 'Hello. Ask me about a requisition.',
-  lines: ['I can tell you what is pending and where a requisition stands, open a new requisition from a description or a pasted job description, and start market research.', 'Questions about pay and the market need the TA OS assistant in Teams.'],
+  lines: ['I can tell you what is pending and where a requisition stands, open a new requisition from a description or a pasted job description, and start market research.', 'Questions about pay and the market need the GTAOS assistant in Teams.'],
   links: [],
   live: true,
 };
 
 /**
- * The in-app assistant (ADR 0018): a chat panel opened by Ask TA OS in the top bar, on every page. It
- * stands in for the TA OS assistant in Teams until that one is published. An AI Builder prompt writes each answer
+ * The in-app assistant (ADR 0018): a chat panel opened by Ask GTAOS in the top bar, on every page. It
+ * stands in for the GTAOS assistant in Teams until that one is published. An AI Builder prompt writes each answer
  * from the case file as it is now, with people sent as tokens; a market question is never sent to it, and when the
  * prompt cannot answer, the fixed rules do. Two things can be started from it, each by a person's click (ADR 0019):
  * a new requisition, from a draft the person checks, and market research for one. It decides nothing: every decision
@@ -150,7 +150,7 @@ export function AssistantChat({
   onRequisitionCreated,
 }: {
   data: TaOsData;
-  /** Whether the panel shows: Ask TA OS in the top bar opens and closes it. */
+  /** Whether the panel shows: Ask GTAOS in the top bar opens and closes it. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
   actorId: string | null;

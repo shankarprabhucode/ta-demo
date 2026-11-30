@@ -1,6 +1,6 @@
 import { FLAG_KINDS, type FlagKind, type ProctoringFlag, type VideoInterview } from '../data/types';
 
-// Video interviews (ADR 0003): how TA OS shows what the interview site recorded.
+// Video interviews (ADR 0003): how GTAOS shows what the interview site recorded.
 
 const FLAG_LABEL: Record<FlagKind, string> = {
   'tab-hidden': 'Tab switched',

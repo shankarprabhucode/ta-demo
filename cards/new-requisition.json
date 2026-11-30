@@ -4,7 +4,7 @@
   "version": "1.4",
   "body": [
     { "type": "TextBlock", "text": "New requisition", "size": "Large", "weight": "Bolder", "wrap": true },
-    { "type": "TextBlock", "text": "You become its hiring manager. Nothing runs until someone chooses Extract criteria in TA OS.", "wrap": true, "isSubtle": true, "spacing": "Small" },
+    { "type": "TextBlock", "text": "You become its hiring manager. Nothing runs until someone chooses Extract criteria in GTAOS.", "wrap": true, "isSubtle": true, "spacing": "Small" },
     { "type": "Input.Text", "id": "title", "label": "Role title", "placeholder": "Senior data engineer", "maxLength": 200, "isRequired": true, "errorMessage": "Give the role title." },
     {
       "type": "Input.ChoiceSet",

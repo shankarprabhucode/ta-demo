@@ -969,7 +969,7 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
             "ta_requisitions",
             REQ,
             "Build market brief",
-            f"no answered web research to check yet. A Refetch still waiting for the assistant is built when its answer arrives; or ask TA OS assistant in Teams: Fetch market data for {REQ_CODE}",
+            f"no answered web research to check yet. A Refetch still waiting for the assistant is built when its answer arrives; or ask GTAOS assistant in Teams: Fetch market data for {REQ_CODE}",
         ),
         # The query the research answered, as stored on its fetch (rule 8); built again only for a fetch saved without
         # one, or one cut at the column's 1000 characters.
@@ -1128,7 +1128,7 @@ def flow_fetch_market() -> dict:
                     ),
                     "ta_query": "@{" + truncate("string(outputs('Compose_query'))", 1000) + "}",
                     "ta_fetchedat": NOW,
-                    "ta_source": "TA OS assistant (workflow, web search)",
+                    "ta_source": "GTAOS assistant (workflow, web search)",
                     "ta_researchrequest": RESEARCH_MESSAGE.replace("{query_json}", "@{string(outputs('Compose_query'))}"),
                     "ta_correlationid": CORR,
                 },
@@ -1142,7 +1142,7 @@ def flow_fetch_market() -> dict:
                 "ta_requisitions",
                 REQ,
                 "Fetch market data",
-                "asked the TA OS assistant for web research; the market brief is built when it answers",
+                "asked the GTAOS assistant for web research; the market brief is built when it answers",
             )
         )
     )

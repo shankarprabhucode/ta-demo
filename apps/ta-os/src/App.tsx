@@ -208,7 +208,7 @@ export default function App({ data, launch }: { data: TaOsData; launch: LaunchPa
   };
   const fact = (label: string, value: string | null | undefined) => (value ? { label, value } : null);
   const [teamOpen, setTeamOpen] = useState(false);
-  // The assistant's chat panel, opened by Ask TA OS in the top bar.
+  // The assistant's chat panel, opened by Ask GTAOS in the top bar.
   const [asking, setAsking] = useState(false);
 
   // New requisition, Edit details and Delete: dialogs over any page.

@@ -600,7 +600,7 @@ export function Brief({
           <Spinner size="tiny" label="Loading" />
         ) : !market || !highlights ? (
           <p className={styles.lead}>
-            The AI looks up pay, open roles and how often each skill is asked for. It uses the role, location and criterion names only, and TA OS checks every
+            The AI looks up pay, open roles and how often each skill is asked for. It uses the role, location and criterion names only, and GTAOS checks every
             figure against its source.
           </p>
         ) : (

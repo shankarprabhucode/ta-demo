@@ -87,7 +87,7 @@ export function PipelineBoard({
         <NextStepBanner
           label="AI match"
           title={match.running ? 'The AI match is running.' : `${match.waiting} new ${match.waiting === 1 ? 'candidate has' : 'candidates have'} not been matched to the criteria yet.`}
-          detail={match.running ? 'Cards move to Recruiter screen as each resume is matched; refresh in a few minutes.' : (match.blocked ?? 'It sorts each resume against the must-haves. It moves nobody on its own.')}
+          detail={match.running ? 'Cards move to Recruiter screen as each resume is matched. This page updates when it is done.' : (match.blocked ?? 'It sorts each resume against the must-haves. It moves nobody on its own.')}
         >
           <Button appearance="primary" disabled={busy || match.running || !!match.blocked} onClick={onRunMatch} aria-label="Run matching">
             {match.running ? 'Running…' : 'Run AI match'}

@@ -120,7 +120,7 @@ export function MarketBrief({
   const [fetching, setFetching] = useState(false);
   const [now] = useState(() => Date.now());
 
-  // Refetch is Fetch market data (ADR 0008): a Copilot Studio workflow asks the TA OS assistant to search the web and
+  // Refetch is Fetch market data (ADR 0008): a Copilot Studio workflow asks the GTAOS assistant to search the web and
   // saves its answer; Build market brief then checks every figure and writes the new brief version. Asking the
   // assistant in Teams does the same, and is the way when the workflow is not set up.
   const ask = `Fetch market data for ${requisitionCode ?? 'this requisition'}`;
@@ -131,7 +131,7 @@ export function MarketBrief({
       await data.requestAction(requisitionId, 'Fetch market data');
       setMessage({
         intent: 'success',
-        text: 'Asked the TA OS assistant to research the web. The new brief appears here in a few minutes, once every figure is checked against its source.',
+        text: 'Asked the GTAOS assistant to research the web. The new brief appears here in a few minutes, once every figure is checked against its source.',
       });
     } catch (e) {
       setMessage({ intent: 'error', text: errorText(e) });
@@ -160,12 +160,12 @@ export function MarketBrief({
   const teamsPanel = askingTeams && (
     <MessageBar intent="info">
       <MessageBarBody>
-        <Text weight="semibold">Or ask the TA OS assistant in Teams:</Text> <code>{ask}</code>{' '}
+        <Text weight="semibold">Or ask the GTAOS assistant in Teams:</Text> <code>{ask}</code>{' '}
         <Button size="small" appearance="transparent" onClick={() => void copy()}>
           {copied ? 'Copied' : 'Copy'}
         </Button>
         <div>
-          It searches the web and saves what it finds. TA OS then checks every figure against its source, and the new brief version appears here in
+          It searches the web and saves what it finds. GTAOS then checks every figure against its source, and the new brief version appears here in
           a few minutes.
         </div>
       </MessageBarBody>
@@ -213,7 +213,7 @@ export function MarketBrief({
             </MessageBar>
           )}
           <Body1>
-            No market research yet. The TA OS assistant in Teams searches the web for this role&apos;s pay, demand and skills; TA OS checks each figure
+            No market research yet. The GTAOS assistant in Teams searches the web for this role&apos;s pay, demand and skills; GTAOS checks each figure
             against its source and writes a brief from them. Best once the criteria are proposed or locked, so the skills are known.
           </Body1>
           <div>{refetchButton('Fetch market data')}</div>
@@ -300,7 +300,7 @@ export function MarketBrief({
             <Body1>
               <Text weight="semibold">Inputs:</Text> role, location and must-have skill names only; no candidate or employee data.{' '}
               {brief.fetchId
-                ? 'Live web research by the TA OS assistant; every figure below was checked against the source text it came from.'
+                ? 'Live web research by the GTAOS assistant; every figure below was checked against the source text it came from.'
                 : 'Built from the synthetic market dataset, before live web research.'}{' '}
               Advisory: it decides nothing about candidates.
             </Body1>

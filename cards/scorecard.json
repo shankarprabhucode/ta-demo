@@ -15,7 +15,7 @@
     },
     {
       "type": "TextBlock",
-      "text": "Rate each criterion against the kit and note the evidence you heard. Must-haves need a rating and evidence; any rating you give needs its evidence. Your ratings stay your own: the other interviewers' show in TA OS only after you submit. To save a draft, use Open in TA OS.",
+      "text": "Rate each criterion against the kit and note the evidence you heard. Must-haves need a rating and evidence; any rating you give needs its evidence. Your ratings stay your own: the other interviewers' show in GTAOS only after you submit. To save a draft, use Open in GTAOS.",
       "wrap": true,
       "spacing": "Medium"
     },
@@ -37,6 +37,6 @@
       "style": "positive",
       "data": { "cardId": "scorecard", "reqId": "${reqId}", "applicationId": "${applicationId}", "artifact": "Scorecard", "artifactId": "${artifactId}", "version": "${version}", "action": "SubmitScorecard", "correlationId": "${correlationId}" }
     },
-    { "type": "Action.OpenUrl", "title": "Open in TA OS", "url": "${scorecardUrl}" }
+    { "type": "Action.OpenUrl", "title": "Open in GTAOS", "url": "${scorecardUrl}" }
   ]
 }

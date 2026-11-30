@@ -8,6 +8,6 @@
     { "type": "TextBlock", "text": "Waiting for you since ${since}.", "wrap": true }
   ],
   "actions": [
-    { "type": "Action.OpenUrl", "title": "Open in TA OS", "url": "${url}" }
+    { "type": "Action.OpenUrl", "title": "Open in GTAOS", "url": "${url}" }
   ]
 }

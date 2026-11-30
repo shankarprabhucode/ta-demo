@@ -186,7 +186,7 @@
                       "item/ta_criteriaversion@odata.bind": "@if(empty(first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid']), null, concat('/ta_criteriaversions(', first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid'], ')'))",
                       "item/ta_query": "@{take(coalesce(string(outputs('Compose_query')), ''), 1000)}",
                       "item/ta_fetchedat": "@{utcNow()}",
-                      "item/ta_source": "TA OS assistant (Teams, web search)",
+                      "item/ta_source": "GTAOS assistant (Teams, web search)",
                       "item/ta_researchtext": "@{take(coalesce(trim(coalesce(triggerBody()?['research'], '')), ''), 100000)}",
                       "item/ta_correlationid": "@{guid()}"
                     },
@@ -200,7 +200,7 @@
                 },
                 "Compose_answer": {
                   "type": "Compose",
-                  "inputs": "@{concat('Saved the web research for ', first(outputs('Find_requisition')?['body/value'])?['ta_requisitioncode'], '. TA OS is checking each figure against its source; the market brief ', 'appears on the Market tab in a few minutes. Figures that cannot be verified are dropped.', decodeUriComponent('%0A'), 'Open in TA OS: ', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid'])}",
+                  "inputs": "@{concat('Saved the web research for ', first(outputs('Find_requisition')?['body/value'])?['ta_requisitioncode'], '. GTAOS is checking each figure against its source; the market brief ', 'appears on the Market tab in a few minutes. Figures that cannot be verified are dropped.', decodeUriComponent('%0A'), 'Open in GTAOS: ', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?reqId=', first(outputs('Find_requisition')?['body/value'])?['ta_requisitionid'])}",
                   "runAfter": {
                     "Create_fetch": [
                       "Succeeded"

@@ -181,7 +181,7 @@ export function OutcomePage({
                   { value: 'Hold', label: 'Hold', detail: 'Keep in the pipeline for now.' },
                   { value: 'Close', label: 'Do not proceed', detail: 'Close this application.' },
                 ]}
-                note={`${allIn || live.length === 0 ? '' : `${live.length - fedBack.length === 1 ? '1 scorecard is' : `${live.length - fedBack.length} scorecards are`} not in yet; you can still decide. `}Recording the outcome is written to the activity log with your name. The candidate stays shown by ID: TA OS holds no names.`}
+                note={`${allIn || live.length === 0 ? '' : `${live.length - fedBack.length === 1 ? '1 scorecard is' : `${live.length - fedBack.length} scorecards are`} not in yet; you can still decide. `}Recording the outcome is written to the activity log with your name. The candidate stays shown by ID: GTAOS holds no names.`}
                 aside={alsoReady.length ? `Also ready for an outcome: ${alsoReady.join(', ')}.` : undefined}
                 submitLabel="Record outcome"
                 busy={busy}

@@ -155,7 +155,7 @@ export function CandidateJourney({
             <>
               <p className={styles.text}>
                 {match.running
-                  ? 'The AI match is running. This resume is matched in a few minutes; refresh to see it.'
+                  ? 'The AI match is running. This resume is matched in a few minutes; the result appears here when it is done.'
                   : (match.blocked ?? 'The AI match has not run for this resume yet. It runs for every candidate here who is not matched yet. It sorts; it moves nobody.')}
               </p>
               <div className={styles.actions}>

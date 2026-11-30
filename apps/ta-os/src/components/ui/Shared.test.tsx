@@ -36,7 +36,7 @@ describe('shared components', () => {
         user={{ name: 'Recruiter 1 (synthetic)', role: 'Recruiter' }}
       />,
     );
-    const nav = screen.getByRole('navigation', { name: 'TA OS' });
+    const nav = screen.getByRole('navigation', { name: 'GTAOS' });
     expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Today', 'Requisitions', 'Candidates', 'Inbox2']);
     expect(within(nav).getByRole('button', { name: 'Requisitions' }).getAttribute('aria-current')).toBe('page');
     fireEvent.click(within(nav).getByRole('button', { name: 'Inbox, 2 waiting for a person' }));

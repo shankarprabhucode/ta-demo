@@ -124,7 +124,7 @@ export function HiringTeamDialog({
           <DialogTitle>Hiring team</DialogTitle>
           <DialogContent className={styles.form}>
             <Body1>
-              Decision cards and reminders go to the primary hiring manager and recruiter. Everyone else here sees the same work in TA OS and can act on it
+              Decision cards and reminders go to the primary hiring manager and recruiter. Everyone else here sees the same work in GTAOS and can act on it
               for their role.
             </Body1>
             {!home && !error ? (
@@ -157,7 +157,7 @@ export function HiringTeamDialog({
                                 Primary
                               </Chip>
                             ) : (
-                              <Caption1 className={styles.muted}>{l.role === 'Coordinator' ? 'None' : 'In TA OS only'}</Caption1>
+                              <Caption1 className={styles.muted}>{l.role === 'Coordinator' ? 'None' : 'In GTAOS only'}</Caption1>
                             )}
                           </td>
                           <td className={mergeClasses(styles.td, first && i > 0 && styles.groupStart)}>

@@ -213,7 +213,7 @@
                       "entityName": "ta_requisitions",
                       "recordId": "@{triggerOutputs()?['body/ta_requisitionid']}",
                       "item/ta_requestedaction": null,
-                      "item/ta_lastrun": "Build market brief: no answered web research to check yet. A Refetch still waiting for the assistant is built when its answer arrives; or ask TA OS assistant in Teams: Fetch market data for @{triggerOutputs()?['body/ta_requisitioncode']} at @{utcNow()}"
+                      "item/ta_lastrun": "Build market brief: no answered web research to check yet. A Refetch still waiting for the assistant is built when its answer arrives; or ask GTAOS assistant in Teams: Fetch market data for @{triggerOutputs()?['body/ta_requisitioncode']} at @{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
                   },

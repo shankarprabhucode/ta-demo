@@ -13,7 +13,7 @@ export interface InterviewLink {
 }
 
 export interface LinkedEvent extends CalendarEvent {
-  /** Set when the event names a requisition or candidate TA OS knows: then it is an interview. */
+  /** Set when the event names a requisition or candidate GTAOS knows: then it is an interview. */
   interview: InterviewLink | null;
 }
 
@@ -80,7 +80,7 @@ export function timeRange(event: CalendarEvent): string {
   return `${time.format(new Date(event.start))} – ${time.format(new Date(event.end))}`;
 }
 
-/** The subject TA OS suggests for an interview invitation, so it shows up as one. */
+/** The subject GTAOS suggests for an interview invitation, so it shows up as one. */
 export function suggestedSubject(reqCode: string, candidateCode: string): string {
   return `${reqCode} · ${candidateCode} interview`;
 }

@@ -400,7 +400,7 @@
                   },
                   {
                     "type": "TextBlock",
-                    "text": "Rate each criterion against the kit and note the evidence you heard. Must-haves need a rating and evidence; any rating you give needs its evidence. Your ratings stay your own: the other interviewers' show in TA OS only after you submit. To save a draft, use Open in TA OS.",
+                    "text": "Rate each criterion against the kit and note the evidence you heard. Must-haves need a rating and evidence; any rating you give needs its evidence. Your ratings stay your own: the other interviewers' show in GTAOS only after you submit. To save a draft, use Open in GTAOS.",
                     "wrap": true,
                     "spacing": "Medium"
                   },
@@ -436,7 +436,7 @@
                   },
                   {
                     "type": "Action.OpenUrl",
-                    "title": "Open in TA OS",
+                    "title": "Open in GTAOS",
                     "url": "@{concat('', parameters('TA OS code app URL (ta_CodeAppUrl)'), '?page=scorecards&reqId=', triggerOutputs()?['body/_ta_requisition_value'], '&scorecardId=', triggerOutputs()?['body/ta_scorecardid'])}"
                   }
                 ]
@@ -460,7 +460,7 @@
                   "location": "Chat with Flow bot",
                   "body/body/recipient/to": "@{first(outputs('Get_interviewer')?['body/value'])?['domainname']};",
                   "body/body/messageBody": "@{string(outputs('Compose_card'))}",
-                  "body/body/updateMessage": "Received. TA OS is saving your scorecard; if anything is missing, you will get a message."
+                  "body/body/updateMessage": "Received. GTAOS is saving your scorecard; if anything is missing, you will get a message."
                 },
                 "authentication": "@parameters('$authentication')"
               },
@@ -885,7 +885,7 @@
                             },
                             {
                               "type": "TextBlock",
-                              "text": "Nothing was written. Open the scorecard in TA OS to finish it; your ratings there are still your own until you submit.",
+                              "text": "Nothing was written. Open the scorecard in GTAOS to finish it; your ratings there are still your own until you submit.",
                               "wrap": true,
                               "spacing": "Medium"
                             }
@@ -951,12 +951,12 @@
                         },
                         {
                           "type": "TextBlock",
-                          "text": "@{'This scorecard was already submitted, or given to another interviewer, in TA OS.'}",
+                          "text": "@{'This scorecard was already submitted, or given to another interviewer, in GTAOS.'}",
                           "wrap": true
                         },
                         {
                           "type": "TextBlock",
-                          "text": "Nothing was written. Open the scorecard in TA OS to finish it; your ratings there are still your own until you submit.",
+                          "text": "Nothing was written. Open the scorecard in GTAOS to finish it; your ratings there are still your own until you submit.",
                           "wrap": true,
                           "spacing": "Medium"
                         }
@@ -1102,12 +1102,12 @@
                   },
                   {
                     "type": "TextBlock",
-                    "text": "@{concat('TA OS could not record it: ', take(coalesce(join(body('Failed_messages'), ' | '), ''), 600))}",
+                    "text": "@{concat('GTAOS could not record it: ', take(coalesce(join(body('Failed_messages'), ' | '), ''), 600))}",
                     "wrap": true
                   },
                   {
                     "type": "TextBlock",
-                    "text": "Nothing was changed. Open TA OS to see where things stand: the requisition's Activity tab lists every decision that was recorded.",
+                    "text": "Nothing was changed. Open GTAOS to see where things stand: the requisition's Activity tab lists every decision that was recorded.",
                     "wrap": true,
                     "spacing": "Medium"
                   }

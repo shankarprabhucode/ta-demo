@@ -166,7 +166,7 @@ export function AddCandidate({
             <p className={styles.muted}>Exactly the same path as an emailed application.</p>
             <Steps
               steps={[
-                { title: 'Gets a candidate ID', text: 'Shown by ID: TA OS keeps no name, email or phone number.' },
+                { title: 'Gets a candidate ID', text: 'Shown by ID: GTAOS keeps no name, email or phone number.' },
                 { title: 'Watchlist check', text: 'A hit is flagged for a person to clear or confirm. Nobody is rejected by it.' },
                 { title: 'AI match', text: "Against the requisition's locked criteria, when you run it from the pipeline." },
                 { title: 'Recruiter screen', text: "Appears in the pipeline for the recruiter's decision." },
