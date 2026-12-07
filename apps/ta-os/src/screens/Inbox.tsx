@@ -123,6 +123,7 @@ export function Inbox({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -153,6 +154,31 @@ export function Inbox({
     }
   };
 
+  // Refresh reads Outlook now, not only what the 5-minute flow has already brought in. Whatever the check says, the
+  // list is read again: an email it kept, or one the schedule kept meanwhile, should show.
+  const refresh = async () => {
+    setError(null);
+    setNotice(null);
+    if (!(sources ?? []).some((s) => s.active)) {
+      setLoads((n) => n + 1);
+      return;
+    }
+    setChecking(true);
+    try {
+      const { added } = await data.checkInbox();
+      setNotice(
+        added === 0
+          ? 'Checked Outlook: no new emails in the watched folders.'
+          : `Checked Outlook: ${plural(added, 'new email')}. One with a resume that matches a single open requisition becomes a candidate within a minute.`,
+      );
+    } catch (e) {
+      setError(`Outlook could not be checked just now (${e instanceof Error ? e.message : String(e)}). This list shows what has been brought in so far; the folders are also read every 5 minutes.`);
+    } finally {
+      setChecking(false);
+      setLoads((n) => n + 1);
+    }
+  };
+
   const open = requisitions.filter((r) => r.status !== 'Closed');
   const reqLabel = useMemo(() => Object.fromEntries(requisitions.map((r) => [r.id, `${r.code} ${r.name}`])), [requisitions]);
   const sourceLabel = (id: string | null) => {
@@ -177,9 +203,11 @@ export function Inbox({
       <div className={page.page}>
         <PageHead
           title="Inbox"
-          sub="An email with a resume that matches one open requisition becomes a candidate within about 5 minutes. Only the ones that need a person wait here."
+          sub="An email with a resume that matches one open requisition becomes a candidate within about 5 minutes, or straight away when you press Refresh. Only the ones that need a person wait here."
         >
-          <AppButton onClick={() => setLoads((n) => n + 1)}>Refresh</AppButton>
+          <AppButton disabled={checking} onClick={() => void refresh()}>
+            {checking ? 'Checking Outlook…' : 'Refresh'}
+          </AppButton>
           <AppButton onClick={onAddCandidate}>Add candidate by hand</AppButton>
         </PageHead>
         <TabList selectedValue={view} onTabSelect={(_, d) => setView(d.value as View)} aria-label="Inbox pages">

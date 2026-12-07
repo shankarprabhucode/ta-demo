@@ -117,3 +117,18 @@ often holds more than one kind of mail.
 - Word resumes land as No resume, as text recognition cannot read them.
 - Up to 50 emails per folder per run. A fuller folder continues from the last email read in the next run.
 - Follow-up emails to candidates and recruiters are a separate module with its own ADR.
+
+## Amendment, 2026-12-06: Refresh checks Outlook now
+
+The Inbox page's Refresh only re-read what the 5-minute flow had already brought in, so a person who had just sent or
+seen an application waited up to 5 minutes. Refresh now calls a third flow, `TA - App check inbox` (Power Apps trigger,
+no inputs), which runs the same steps as `TA - Inbox intake` (one builder in `provision/12_inbox.py` makes both) and
+answers the app with the number of new emails it kept. The page says what was found and reads the list again.
+
+- The 5-minute flow stays as the background path.
+- An email both flows see is kept once, by its message id; two runs reading the same email in the same second could keep
+  it twice, which a person would dismiss. Accepted at POC volumes.
+- The app waits for the flow's answer; a check that takes longer than the platform allows (about two minutes) shows as
+  "could not be checked", and the emails still arrive by the schedule.
+- Needs the same `ta_outlook` connection as the intake, and stays off without it.
+

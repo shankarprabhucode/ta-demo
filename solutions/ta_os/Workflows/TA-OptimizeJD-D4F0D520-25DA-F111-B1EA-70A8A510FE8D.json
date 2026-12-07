@@ -295,7 +295,7 @@
                   "operationId": "aibuilderpredict_customprompt"
                 },
                 "parameters": {
-                  "recordId": "18d4916e-6ae5-f111-b1ec-70a8a510fe8d",
+                  "recordId": "90e55dea-d2f1-f111-bcce-002248aecb0d",
                   "item/requestv2/jd_text": "@{first(outputs('List_original_JD')?['body/value'])?['ta_text']}",
                   "item/requestv2/criteria_json": "@{string(body('Select_criteria'))}"
                 },
@@ -426,7 +426,7 @@
                   "item/ta_basedonjdversion@odata.bind": "/ta_jdversions(@{first(outputs('List_original_JD')?['body/value'])?['ta_jdversionid']})",
                   "item/ta_criteriaversion@odata.bind": "/ta_criteriaversions(@{first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid']})",
                   "item/ta_changesummary": "@{if(lessOrEquals(length(concat('{\"changes\":', string(body('Parse_jd')?['changes']), '}')), 4000), concat('{\"changes\":', string(body('Parse_jd')?['changes']), '}'), concat('Changes:', decodeUriComponent('%0A- '), 'The rewrite made ', string(length(body('Parse_jd')?['changes'])), ' edits, too many to list here; use Compare with the original.'))}",
-                  "item/ta_promptversion": "TA Optimize JD v2",
+                  "item/ta_promptversion": "TA Optimize JD v3",
                   "item/ta_model": "AI Builder GPT",
                   "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
                 },

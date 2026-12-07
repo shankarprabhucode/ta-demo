@@ -928,6 +928,11 @@ export interface InboxDataSource {
   removeInboxSource(sourceId: string): Promise<void>;
   /** The newest emails first; at most a few hundred. */
   listInboxMessages(): Promise<InboxMessage[]>;
+  /**
+   * Reads the watched folders now (TA - App check inbox), as the 5-minute flow does; resolves with how many new emails it
+   * kept. Rejects when the check could not run or did not finish.
+   */
+  checkInbox(): Promise<{ added: number }>;
   /** Sets the requisition and Matched, which starts TA - Inbox import. Also how a Failed email is tried again. */
   assignInboxMessage(messageId: string, requisitionId: string): Promise<void>;
   dismissInboxMessage(messageId: string): Promise<void>;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WatchlistFlag } from '../data/types';
-import { decisionProblem, interviewBlocker, parseHits, parseWatchlist, splitRows } from './watchlist';
+import { decisionProblem, interviewBlocker, parseHits, parseWatchlist, readWatchlist, splitRows } from './watchlist';
 
 // The three sheets' headers as the TA team keeps them; every organisation below is invented.
 const EMPLOYERS = [
@@ -44,8 +44,29 @@ describe('reading a watchlist sheet', () => {
   });
 
   it('says what is wrong when there is no header or no rows', () => {
-    expect(parseWatchlist('just some text\nmore').problem).toMatch(/No header row/);
+    expect(parseWatchlist('just some text\nmore').problem).toMatch(/Nothing to read/);
     expect(parseWatchlist('Company Name,City\n').problem).toMatch(/no entries/);
+  });
+
+  it('lets a person say which column is which when the header names are not known', () => {
+    const rows = [
+      ['Organisation', 'Town', 'Known as'],
+      ['Quorrafin Inc', 'Springfield', 'QF'],
+      ['', 'Pune', ''],
+    ];
+    const first = readWatchlist(rows);
+    expect(first.problem).toMatch(/Choose below which column holds the name/);
+    expect(first.header).toEqual(['Organisation', 'Town', 'Known as']);
+    const mapped = readWatchlist(rows, { name: 0, city: 1, aliases: 2 });
+    expect(mapped.problem).toBeNull();
+    expect(mapped.entries).toEqual([expect.objectContaining({ name: 'Quorrafin Inc', city: 'Springfield', aliases: 'QF', state: null })]);
+    expect(mapped.skipped).toBe(1);
+  });
+
+  it('shows the columns it found, and a changed mapping wins over the header names', () => {
+    const found = parseWatchlist(USA);
+    expect(found.mapping).toEqual({ name: 0, address: 1, city: 2, state: 3 });
+    expect(parseWatchlist(USA, { name: 0, city: 3 }).entries[0]).toMatchObject({ name: 'Quorrafin Inc', city: 'IL', address: null });
   });
 
   it('splits CSV with doubled quotes and a byte order mark', () => {

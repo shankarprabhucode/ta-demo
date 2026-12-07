@@ -214,7 +214,7 @@
                   "operationId": "aibuilderpredict_customprompt"
                 },
                 "parameters": {
-                  "recordId": "49790237-76e5-f111-b1ec-70a8a510fe8d",
+                  "recordId": "4928f792-d3f1-f111-bcce-002248aecb0d",
                   "item/requestv2/jd_text": "@{first(outputs('List_JD_versions')?['body/value'])?['ta_text']}"
                 },
                 "authentication": "@parameters('$authentication')"
@@ -358,7 +358,7 @@
                   "item/ta_jdversion@odata.bind": "/ta_jdversions(@{first(outputs('List_JD_versions')?['body/value'])?['ta_jdversionid']})",
                   "item/ta_version": "@outputs('Compose_version')",
                   "item/ta_versionstatus": 710000000,
-                  "item/ta_promptversion": "TA Extract criteria v3",
+                  "item/ta_promptversion": "TA Extract criteria v5",
                   "item/ta_model": "AI Builder GPT",
                   "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
                 },

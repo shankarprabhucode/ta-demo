@@ -13,6 +13,7 @@ import { Ta_evidenceitemsta_verdict } from '../generated/models/Ta_evidenceitems
 import { Ta_requisitionsta_requestedaction, Ta_requisitionsta_status, type Ta_requisitions } from '../generated/models/Ta_requisitionsModel';
 import { SystemusersService } from '../generated/services/SystemusersService';
 import { TA_AppassistantanswerService } from '../generated/services/TA_AppassistantanswerService';
+import { TA_AppcheckinboxService } from '../generated/services/TA_AppcheckinboxService';
 import { TA_AppcriteriadecisionService } from '../generated/services/TA_AppcriteriadecisionService';
 import { TA_AppreopencriteriaService } from '../generated/services/TA_AppreopencriteriaService';
 import { TA_AppbriefacknowledgeService } from '../generated/services/TA_AppbriefacknowledgeService';
@@ -125,6 +126,27 @@ const VERSION_STATUS = Ta_criteriaversionsta_versionstatus;
 const LOG_LIMIT = 200;
 /** Pages of users read for the people pickers, 500 a page. */
 const PEOPLE_PAGES = 40;
+
+/**
+ * Every watchlist entry a query matches. A read returns one page (500 rows), and a list can be far longer: stopping at
+ * the first page would show part of a list and, on a replace, leave the rest of the old one behind.
+ */
+async function everyWatchlistEntry(options: NonNullable<Parameters<typeof Ta_watchlistentrysService.getAll>[0]>, what: string): Promise<Ta_watchlistentrys[]> {
+  const rows: Ta_watchlistentrys[] = [];
+  const seen = new Set<string>();
+  let skipToken: string | undefined;
+  for (;;) {
+    const result = await Ta_watchlistentrysService.getAll({ ...options, ...(skipToken ? { skipToken } : {}) });
+    const fresh = unwrap(result, what).filter((r) => !seen.has(r.ta_watchlistentryid));
+    // A page with nothing new means the continuation was not honoured: stop, not loop.
+    if (fresh.length === 0) break;
+    for (const r of fresh) seen.add(r.ta_watchlistentryid);
+    rows.push(...fresh);
+    skipToken = result.skipToken;
+    if (!skipToken) break;
+  }
+  return rows;
+}
 // Log kinds Access and Watchlist (ADR 0012), added after the generated model; their values follow Error's.
 const ACCESS_KIND = 710000005;
 const WATCHLIST_KIND = 710000006;
@@ -1977,10 +1999,7 @@ export function createDataverseData(): TaOsData {
     },
 
     async listWatchlistEntries() {
-      const rows = unwrap(
-        await Ta_watchlistentrysService.getAll({ select: WATCHLIST_COLUMNS, filter: 'statecode eq 0', orderBy: ['ta_name asc'] }),
-        'the watchlists',
-      );
+      const rows = await everyWatchlistEntry({ select: WATCHLIST_COLUMNS, filter: 'statecode eq 0', orderBy: ['ta_name asc'] }, 'the watchlists');
       return rows.map((r) => ({
         id: r.ta_watchlistentryid,
         list: r.ta_list !== undefined ? (Ta_watchlistentrysta_list[r.ta_list] as WatchlistName) : 'India employer',
@@ -1999,10 +2018,7 @@ export function createDataverseData(): TaOsData {
 
     async replaceWatchlist(list, entries, onProgress) {
       const value = choiceValue(Ta_watchlistentrysta_list, list);
-      const old = unwrap(
-        await Ta_watchlistentrysService.getAll({ select: ['ta_watchlistentryid'], filter: `ta_list eq ${value}` }),
-        'the watchlist',
-      );
+      const old = await everyWatchlistEntry({ select: ['ta_watchlistentryid'], filter: `ta_list eq ${value}` }, 'the watchlist');
       const total = old.length + entries.length;
       let done = 0;
       const tick = () => onProgress?.(++done, total);
@@ -2083,6 +2099,13 @@ export function createDataverseData(): TaOsData {
           attachmentName: row.ta_attachment_name || null,
         };
       });
+    },
+
+    // Refresh on the Inbox page: TA - App check inbox reads the watched folders now, as the 5-minute flow does.
+    async checkInbox() {
+      const out = unwrap(await TA_AppcheckinboxService.Run({}), 'the Outlook check');
+      if (out.result !== 'ok') throw new Error(out.message || 'the check did not finish');
+      return { added: Number(out.added ?? 0) || 0 };
     },
 
     async assignInboxMessage(messageId, requisitionId) {

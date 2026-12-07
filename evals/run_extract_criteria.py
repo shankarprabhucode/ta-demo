@@ -32,7 +32,7 @@ KEYS = {
         "flag": [
             "under 40 years of age",
             "Male candidates preferred",
-            "No more than 10 years of total work experience",
+            "No more than 10 years of total work experience",  # flagged for "older workers" in the same sentence, not for the cap (v5)
             "Recent graduates and young professionals preferred",
             "Female candidates will be considered",
             "Youthful, high-energy personality",

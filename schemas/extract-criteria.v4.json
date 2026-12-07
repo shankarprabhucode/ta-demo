@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TA Extract criteria v4 output",
+  "type": "object",
+  "required": ["criteria"],
+  "additionalProperties": false,
+  "properties": {
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "required": ["text", "type", "definition", "evidence_rule", "source_quote", "flag", "flag_reason"],
+        "additionalProperties": false,
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "type": { "type": "string", "enum": ["must_have", "nice_to_have"] },
+          "definition": { "type": "string", "maxLength": 2000 },
+          "evidence_rule": { "type": "string", "maxLength": 2000 },
+          "source_quote": { "type": "string", "maxLength": 1000 },
+          "flag": { "type": "string", "enum": ["none", "vague", "untestable", "discriminatory", "inflated"] },
+          "flag_reason": { "type": "string", "maxLength": 1000 }
+        }
+      }
+    }
+  }
+}

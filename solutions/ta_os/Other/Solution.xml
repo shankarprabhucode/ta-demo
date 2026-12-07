@@ -1,12 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<ImportExportXml version="9.2.26112.144" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26112.144" OrganizationSchemaType="Standard" CRMServerServiceabilityVersion="9.2.26112.00144">
+<ImportExportXml version="9.2.26113.148" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26113.148" OrganizationSchemaType="Standard" CRMServerServiceabilityVersion="9.2.26113.00148">
   <SolutionManifest>
     <UniqueName>TAOS</UniqueName>
     <LocalizedNames>
       <LocalizedName description="TA OS" languagecode="1033" />
     </LocalizedNames>
     <Descriptions />
-    <Version>1.0.23</Version>
+    <Version>1.0.24</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>taos</UniqueName>
@@ -139,6 +139,7 @@
       <RootComponent type="29" id="{d8c8138e-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{dc302848-19da-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{e36eeb38-d0db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{e46f860c-d3f1-f111-bcce-002248aecb0d}" behavior="0" />
       <RootComponent type="29" id="{ea01b6d7-7ed8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{eb775102-15da-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{eb8aee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
@@ -153,8 +154,11 @@
       <RootComponent type="401" id="{2832364c-34e5-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{3fd965c2-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{4051bace-95eb-f111-b1ec-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{4928f792-d3f1-f111-bcce-002248aecb0d}" behavior="0" />
       <RootComponent type="401" id="{49790237-76e5-f111-b1ec-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{6211a7e0-d2f1-f111-bcce-002248aecb0d}" behavior="0" />
       <RootComponent type="401" id="{7894e4ec-bfec-f111-b1ec-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{90e55dea-d2f1-f111-bcce-002248aecb0d}" behavior="0" />
       <RootComponent type="401" id="{91d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{95d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{a3a483f7-e3ea-f111-b1ec-70a8a510fe8d}" behavior="0" />

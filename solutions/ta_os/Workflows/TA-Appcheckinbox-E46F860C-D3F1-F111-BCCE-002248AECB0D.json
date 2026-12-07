@@ -1,0 +1,643 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ta_outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {},
+              "required": []
+            }
+          }
+        }
+      },
+      "actions": {
+        "Init_run_started": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "RunStarted",
+                "type": "string",
+                "value": "@{utcNow()}"
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Init_ignored": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "Ignored",
+                "type": "integer",
+                "value": 0
+              }
+            ]
+          },
+          "runAfter": {
+            "Init_run_started": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Init_added": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "Added",
+                "type": "integer",
+                "value": 0
+              }
+            ]
+          },
+          "runAfter": {
+            "Init_ignored": [
+              "Succeeded"
+            ]
+          }
+        },
+        "List_sources": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords"
+            },
+            "parameters": {
+              "entityName": "ta_inboxsources",
+              "$filter": "statecode eq 0 and ta_active eq true"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Init_added": [
+              "Succeeded"
+            ]
+          }
+        },
+        "List_open_requisitions": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords"
+            },
+            "parameters": {
+              "entityName": "ta_requisitions",
+              "$filter": "statecode eq 0 and ta_status ne 710000006"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "List_sources": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Requisition_titles": {
+          "type": "Select",
+          "inputs": {
+            "from": "@outputs('List_open_requisitions')?['body/value']",
+            "select": {
+              "id": "@item()?['ta_requisitionid']",
+              "title": "@if(empty(item()?['ta_postingtitle']), toLower(trim(coalesce(item()?['ta_name'], ''))), toLower(trim(item()?['ta_postingtitle'])))"
+            }
+          },
+          "runAfter": {
+            "List_open_requisitions": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Open_requisition_ids": {
+          "type": "Select",
+          "inputs": {
+            "from": "@outputs('List_open_requisitions')?['body/value']",
+            "select": "@toLower(item()?['ta_requisitionid'])"
+          },
+          "runAfter": {
+            "Requisition_titles": [
+              "Succeeded"
+            ]
+          }
+        },
+        "For_each_source": {
+          "type": "Foreach",
+          "foreach": "@outputs('List_sources')?['body/value']",
+          "actions": {
+            "Reset_ignored": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "Ignored",
+                "value": 0
+              },
+              "runAfter": {}
+            },
+            "Read_source": {
+              "type": "Scope",
+              "actions": {
+                "Source_rules": {
+                  "type": "Compose",
+                  "inputs": "@if(empty(items('For_each_source')?['ta_rules']), json('{\"version\":1,\"rules\":[],\"otherwise\":{\"then\":\"title\"}}'), json(items('For_each_source')?['ta_rules']))",
+                  "runAfter": {}
+                },
+                "Get_emails": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                      "connectionName": "shared_office365",
+                      "operationId": "HttpRequest"
+                    },
+                    "parameters": {
+                      "Uri": "https://graph.microsoft.com/v1.0/users/@{encodeUriComponent(items('For_each_source')?['ta_mailbox'])}/mailFolders/@{encodeUriComponent(items('For_each_source')?['ta_folderid'])}/messages?$top=50&$orderby=receivedDateTime&$select=id,internetMessageId,subject,from,receivedDateTime,hasAttachments,body&$filter=receivedDateTime%20ge%20@{formatDateTime(addMinutes(coalesce(items('For_each_source')?['ta_checkedupto'], addDays(utcNow(), -7)), -10), 'yyyy-MM-ddTHH:mm:ssZ')}",
+                      "Method": "GET",
+                      "ContentType": "application/json"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Source_rules": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "For_each_message": {
+                  "type": "Foreach",
+                  "foreach": "@coalesce(body('Get_emails')?['value'], json('[]'))",
+                  "actions": {
+                    "Matching_rules": {
+                      "type": "Query",
+                      "inputs": {
+                        "from": "@coalesce(outputs('Source_rules')?['rules'], json('[]'))",
+                        "where": "@and(not(empty(toLower(trim(coalesce(item()?['contains'], ''))))), contains(if(equals(item()?['field'], 'sender'), toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], '')), if(equals(item()?['field'], 'body'), toLower(coalesce(items('For_each_message')?['body']?['content'], '')), toLower(coalesce(items('For_each_message')?['subject'], '')))), toLower(trim(coalesce(item()?['contains'], '')))))"
+                      },
+                      "runAfter": {}
+                    },
+                    "Decision": {
+                      "type": "Compose",
+                      "inputs": "@if(empty(body('Matching_rules')), outputs('Source_rules')?['otherwise'], first(body('Matching_rules')))",
+                      "runAfter": {
+                        "Matching_rules": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "If_kept": {
+                      "type": "If",
+                      "expression": {
+                        "and": [
+                          {
+                            "not": {
+                              "equals": [
+                                "@outputs('Decision')?['then']",
+                                "ignore"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "actions": {
+                        "Already_read": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "ListRecords"
+                            },
+                            "parameters": {
+                              "entityName": "ta_inboxmessages",
+                              "$filter": "ta_messageid eq '@{replace(coalesce(take(coalesce(coalesce(items('For_each_message')?['internetMessageId'], items('For_each_message')?['id']), ''), 400), ''), '''', '''''')}'",
+                              "$top": 1
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {}
+                        },
+                        "If_new": {
+                          "type": "If",
+                          "expression": {
+                            "and": [
+                              {
+                                "equals": [
+                                  "@empty(outputs('Already_read')?['body/value'])",
+                                  true
+                                ]
+                              }
+                            ]
+                          },
+                          "actions": {
+                            "Get_attachments": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                                  "connectionName": "shared_office365",
+                                  "operationId": "HttpRequest"
+                                },
+                                "parameters": {
+                                  "Uri": "https://graph.microsoft.com/v1.0/users/@{encodeUriComponent(items('For_each_source')?['ta_mailbox'])}/messages/@{encodeUriComponent(items('For_each_message')?['id'])}/attachments",
+                                  "Method": "GET",
+                                  "ContentType": "application/json"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {}
+                            },
+                            "Readable_attachments": {
+                              "type": "Query",
+                              "inputs": {
+                                "from": "@coalesce(body('Get_attachments')?['value'], json('[]'))",
+                                "where": "@and(equals(item()?['@odata.type'], '#microsoft.graph.fileAttachment'), not(equals(item()?['isInline'], true)), or(endsWith(toLower(coalesce(item()?['name'], '')), '.pdf'), endsWith(toLower(coalesce(item()?['name'], '')), '.png'), endsWith(toLower(coalesce(item()?['name'], '')), '.jpg'), endsWith(toLower(coalesce(item()?['name'], '')), '.jpeg'), endsWith(toLower(coalesce(item()?['name'], '')), '.bmp')))"
+                              },
+                              "runAfter": {
+                                "Get_attachments": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Applicant_key": {
+                              "type": "Compose",
+                              "inputs": "@if(contains(replace(coalesce(items('For_each_message')?['body']?['content'], ''), 'linkedin.com/comm/in/', 'linkedin.com/in/'), 'linkedin.com/in/'), concat('linkedin:', toLower(first(split(first(split(first(split(first(split(first(split(first(split(split(replace(coalesce(items('For_each_message')?['body']?['content'], ''), 'linkedin.com/comm/in/', 'linkedin.com/in/'), 'linkedin.com/in/')[1], '/')), '\"')), '?')), '<')), ' ')), '''')))), if(or(empty(toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], ''))), contains(toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], '')), 'noreply'), contains(toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], '')), 'no-reply'), contains(toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], '')), 'donotreply'), contains(toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], '')), 'do-not-reply'), contains(toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], '')), 'notifications'), contains(toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], '')), 'mailer-daemon'), contains(toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], '')), '@linkedin.com')), '', concat('email:', toLower(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], '')))))",
+                              "runAfter": {
+                                "Readable_attachments": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Requisitions_in_subject": {
+                              "type": "Query",
+                              "inputs": {
+                                "from": "@body('Requisition_titles')",
+                                "where": "@and(not(empty(item()?['title'])), contains(toLower(coalesce(items('For_each_message')?['subject'], '')), item()?['title']))"
+                              },
+                              "runAfter": {
+                                "Applicant_key": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Matched_requisition": {
+                              "type": "Compose",
+                              "inputs": "@if(equals(outputs('Decision')?['then'], 'requisition'), if(contains(body('Open_requisition_ids'), toLower(coalesce(outputs('Decision')?['requisitionId'], ''))), toLower(coalesce(outputs('Decision')?['requisitionId'], '')), ''), if(equals(outputs('Decision')?['then'], 'title'), if(equals(length(body('Requisitions_in_subject')), 1), first(body('Requisitions_in_subject'))?['id'], ''), ''))",
+                              "runAfter": {
+                                "Requisitions_in_subject": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Create_message": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "CreateRecord"
+                                },
+                                "parameters": {
+                                  "entityName": "ta_inboxmessages",
+                                  "item/ta_name": "@{take(coalesce(items('For_each_message')?['subject'], ''), 400)}",
+                                  "item/ta_inboxsource@odata.bind": "/ta_inboxsources(@{items('For_each_source')?['ta_inboxsourceid']})",
+                                  "item/ta_requisition@odata.bind": "@if(empty(outputs('Matched_requisition')), null, concat('/ta_requisitions(', outputs('Matched_requisition'), ')'))",
+                                  "item/ta_messageid": "@{take(coalesce(coalesce(items('For_each_message')?['internetMessageId'], items('For_each_message')?['id']), ''), 400)}",
+                                  "item/ta_receivedat": "@{items('For_each_message')?['receivedDateTime']}",
+                                  "item/ta_sender": "@{take(coalesce(items('For_each_message')?['from']?['emailAddress']?['address'], ''), 320)}",
+                                  "item/ta_applicantkey": "@{take(coalesce(outputs('Applicant_key'), ''), 200)}",
+                                  "item/ta_inboxstatus": 710000000,
+                                  "item/ta_correlationid": "@{guid()}"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {
+                                "Matched_requisition": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "If_resume_attached": {
+                              "type": "If",
+                              "expression": {
+                                "and": [
+                                  {
+                                    "greater": [
+                                      "@length(body('Readable_attachments'))",
+                                      0
+                                    ]
+                                  }
+                                ]
+                              },
+                              "actions": {
+                                "Save_attachment": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "host": {
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                      "connectionName": "shared_commondataserviceforapps",
+                                      "operationId": "UpdateEntityFileImageFieldContent"
+                                    },
+                                    "parameters": {
+                                      "entityName": "ta_inboxmessages",
+                                      "recordId": "@{outputs('Create_message')?['body/ta_inboxmessageid']}",
+                                      "fileImageFieldName": "ta_attachment",
+                                      "item": "@base64ToBinary(first(body('Readable_attachments'))?['contentBytes'])",
+                                      "x-ms-file-name": "@{first(body('Readable_attachments'))?['name']}"
+                                    },
+                                    "authentication": "@parameters('$authentication')"
+                                  },
+                                  "runAfter": {}
+                                }
+                              },
+                              "else": {
+                                "actions": {}
+                              },
+                              "runAfter": {
+                                "Create_message": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Set_status": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord"
+                                },
+                                "parameters": {
+                                  "entityName": "ta_inboxmessages",
+                                  "recordId": "@{outputs('Create_message')?['body/ta_inboxmessageid']}",
+                                  "item/ta_inboxstatus": "@if(equals(length(body('Readable_attachments')), 0), 710000003, if(empty(outputs('Matched_requisition')), 710000002, 710000001))",
+                                  "item/ta_detail": "@{if(equals(length(body('Readable_attachments')), 0), 'No PDF or image attached: add the resume to the candidate by hand, or dismiss', if(empty(outputs('Matched_requisition')), if(equals(outputs('Decision')?['then'], 'person'), 'A folder rule leaves this email for you: assign it', if(equals(outputs('Decision')?['then'], 'requisition'), 'The requisition in the folder rule is closed: assign one', 'No single open requisition matches the subject: assign one')), 'Matched; adding the candidate'))}"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {
+                                "If_resume_attached": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Count_added": {
+                              "type": "IncrementVariable",
+                              "inputs": {
+                                "name": "Added",
+                                "value": 1
+                              },
+                              "runAfter": {
+                                "Set_status": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {}
+                          },
+                          "runAfter": {
+                            "Already_read": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Count_ignored": {
+                            "type": "IncrementVariable",
+                            "inputs": {
+                              "name": "Ignored",
+                              "value": 1
+                            },
+                            "runAfter": {}
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Decision": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  },
+                  "runAfter": {
+                    "Get_emails": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "runAfter": {
+                "Reset_ignored": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Record_success": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateRecord"
+                },
+                "parameters": {
+                  "entityName": "ta_inboxsources",
+                  "recordId": "@{items('For_each_source')?['ta_inboxsourceid']}",
+                  "item/ta_checkedupto": "@{if(equals(length(coalesce(body('Get_emails')?['value'], json('[]'))), 50), last(coalesce(body('Get_emails')?['value'], json('[]')))?['receivedDateTime'], variables('RunStarted'))}",
+                  "item/ta_lastrun": "Read @{length(coalesce(body('Get_emails')?['value'], json('[]')))} emails, @{variables('Ignored')} ignored by the folder rules, at @{utcNow()}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Read_source": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Failed_steps": {
+              "type": "Query",
+              "inputs": {
+                "from": "@result('Read_source')",
+                "where": "@equals(item()?['status'], 'Failed')"
+              },
+              "runAfter": {
+                "Read_source": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              }
+            },
+            "Failed_messages": {
+              "type": "Select",
+              "inputs": {
+                "from": "@body('Failed_steps')",
+                "select": "@concat(item()?['name'], ': ', coalesce(item()?['error']?['message'], ''), ' ', string(coalesce(item()?['outputs']?['body']?['error']?['message'], '')))"
+              },
+              "runAfter": {
+                "Failed_steps": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Record_failure": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateRecord"
+                },
+                "parameters": {
+                  "entityName": "ta_inboxsources",
+                  "recordId": "@{items('For_each_source')?['ta_inboxsourceid']}",
+                  "item/ta_lastrun": "FAILED at @{utcNow()}: @{take(coalesce(join(body('Failed_messages'), ' | '), ''), 3500)}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Failed_messages": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 1
+            }
+          },
+          "runAfter": {
+            "Open_requisition_ids": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Respond": {
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "ok",
+              "added": "@{variables('Added')}",
+              "message": ""
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "added": {
+                  "title": "added",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "message": {
+                  "title": "message",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "For_each_source": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Respond_failed": {
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "failed",
+              "added": "@{variables('Added')}",
+              "message": "The check did not finish; the flow run says why."
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "added": {
+                  "title": "added",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "message": {
+                  "title": "message",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "For_each_source": [
+              "Failed",
+              "TimedOut",
+              "Skipped"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

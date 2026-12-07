@@ -882,6 +882,7 @@ export function createFakeData(): TaOsData {
       if (i >= 0) inboxSources.splice(i, 1);
     },
     listInboxMessages: async () => structuredClone(inboxMessages),
+    checkInbox: async () => ({ added: 0 }),
     assignInboxMessage: async (id, requisitionId) => {
       const m = inboxMessages.find((x) => x.id === id);
       if (!m?.attachmentName) throw new Error('This email has no resume to add.');

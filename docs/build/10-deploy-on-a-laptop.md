@@ -6,7 +6,7 @@ System Administrator on the target environment. About 45 minutes the first time.
 Everything in the kit is synthetic (no real candidate data).
 
 What gets deployed: one managed solution "TA OS" - tables, the decision kernel (plug-in and six Custom APIs),
-34 flows, 15 AI Builder prompts (older versions kept beside the ones the flows use), the back-office app, the TA OS code app, and the TA OS assistant (Copilot Studio).
+35 flows, 18 AI Builder prompts (older versions kept beside the ones the flows use), the back-office app, the TA OS code app, and the TA OS assistant (Copilot Studio).
 No data comes with it.
 
 
@@ -64,6 +64,7 @@ account. What it prints, in order:
 
 Expected "stays off":
    TA - Inbox intake                 no Outlook connection (fine if email intake is not used)
+   TA - App check inbox              the same: it is the Inbox page's Refresh
    TA - Agent ... (5 flows)          "insufficient Copilot Studio capacity": Copilot Credits needed (Part 1, 6)
 Anything else that stays off: read its reason. "MissingAdequateQuotaPolicy" = licence (Part 1, 5);
 "ApiPolicyConnectorActionViolation" = connector policy (Part 1, 3). Fix, then turn the rest on:

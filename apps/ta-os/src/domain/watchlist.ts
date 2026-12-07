@@ -3,11 +3,30 @@ import { WATCHLISTS } from '../data/types';
 
 /**
  * The employer and university watchlists (ADR 0012). The TA team keeps them in Excel; here a sheet is pasted (tab
- * separated, as Excel copies) or uploaded as CSV, its header row is found by its column names, and each row becomes an
- * entry. The kernel checks every redacted resume against the entries; this file only reads the lists and the result.
+ * separated, as Excel copies) or uploaded as an Excel workbook or CSV, its header row is found by its column names (a
+ * person can change which column is which), and each row becomes an entry. The kernel checks every redacted resume
+ * against the entries; this file only reads the lists and the result.
  */
 
-type Field = keyof Omit<NewWatchlistEntry, 'list'>;
+export type WatchlistField = keyof Omit<NewWatchlistEntry, 'list'>;
+type Field = WatchlistField;
+
+/** The fields of an entry, in the order the mapping shows them, with the words a person sees. Name is the only one needed. */
+export const WATCHLIST_FIELDS: readonly [Field, string][] = [
+  ['name', 'Name'],
+  ['aliases', 'Also known as'],
+  ['entryType', 'Type'],
+  ['address', 'Address'],
+  ['city', 'City'],
+  ['state', 'State'],
+  ['colour', 'Colour code'],
+  ['dnh', 'DNH status'],
+  ['listedAt', 'Listed on'],
+  ['serial', 'Serial number'],
+];
+
+/** Which column of the sheet each field is read from; a field left out is not in the sheet. */
+export type ColumnMapping = Partial<Record<Field, number>>;
 
 // Header cells, lower case with spaces squeezed, as the three sheets name them (and close variants).
 const HEADERS: [Field, RegExp][] = [
@@ -30,16 +49,39 @@ export interface ParsedWatchlist {
   /** Rows after the header with no name, set aside. */
   skipped: number;
   problem: string | null;
+  /** The header row's cells, for the person to map; empty when the sheet has no row to use as one. */
+  header: string[];
+  /** The columns in use: found from the header's names, or as the person set them. */
+  mapping: ColumnMapping;
 }
 
-/** Reads one pasted or uploaded sheet. */
-export function parseWatchlist(text: string): ParsedWatchlist {
-  const rows = splitRows(text);
-  const headerAt = rows.findIndex((r) => columns(r).name !== undefined);
+/** Reads one pasted or uploaded sheet of text. */
+export function parseWatchlist(text: string, mapping?: ColumnMapping): ParsedWatchlist {
+  return readWatchlist(splitRows(text), mapping);
+}
+
+/**
+ * Reads the rows of one sheet. The header row is found by its column names; when none of them is a name column, the
+ * first row with two or more cells stands in as the header, so a person can say which column is which (`mapping`).
+ */
+export function readWatchlist(rows: string[][], mapping?: ColumnMapping): ParsedWatchlist {
+  const found = rows.findIndex((r) => columns(r).name !== undefined);
+  const headerAt = found >= 0 ? found : rows.findIndex((r) => r.filter((c) => c.trim()).length >= 2);
   if (headerAt < 0) {
-    return { guess: guessList(rows, null), entries: [], skipped: 0, problem: 'No header row found: the sheet needs a name column, such as "Name of the establishment", "University/Institution name" or "Company name".' };
+    return { guess: guessList(rows, null), entries: [], skipped: 0, header: [], mapping: {}, problem: 'Nothing to read: the sheet needs a header row and the entries under it.' };
   }
-  const cols = columns(rows[headerAt]!);
+  const header = rows[headerAt]!.map((c) => c.trim());
+  const cols = mapping ?? columns(rows[headerAt]!);
+  if (cols.name === undefined) {
+    return {
+      guess: guessList(rows, null),
+      entries: [],
+      skipped: 0,
+      header,
+      mapping: cols,
+      problem: 'No name column found. Choose below which column holds the name.',
+    };
+  }
   const entries: Omit<NewWatchlistEntry, 'list'>[] = [];
   let skipped = 0;
   for (const row of rows.slice(headerAt + 1)) {
@@ -70,7 +112,14 @@ export function parseWatchlist(text: string): ParsedWatchlist {
       serial: cell('serial'),
     });
   }
-  return { guess: guessList(rows, cols), entries, skipped, problem: entries.length === 0 ? 'The sheet has a header row but no entries under it.' : null };
+  return {
+    guess: guessList(rows, columns(rows[headerAt]!)),
+    entries,
+    skipped,
+    header,
+    mapping: cols,
+    problem: entries.length === 0 ? 'The sheet has a header row but no entries under it.' : null,
+  };
 }
 
 function guessList(rows: string[][], cols: Partial<Record<Field, number>> | null): WatchlistName | null {

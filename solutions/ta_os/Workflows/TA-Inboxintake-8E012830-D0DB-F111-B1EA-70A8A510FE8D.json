@@ -73,6 +73,23 @@
             ]
           }
         },
+        "Init_added": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "Added",
+                "type": "integer",
+                "value": 0
+              }
+            ]
+          },
+          "runAfter": {
+            "Init_ignored": [
+              "Succeeded"
+            ]
+          }
+        },
         "List_sources": {
           "type": "OpenApiConnection",
           "inputs": {
@@ -88,7 +105,7 @@
             "authentication": "@parameters('$authentication')"
           },
           "runAfter": {
-            "Init_ignored": [
+            "Init_added": [
               "Succeeded"
             ]
           }
@@ -394,6 +411,18 @@
                               },
                               "runAfter": {
                                 "If_resume_attached": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Count_added": {
+                              "type": "IncrementVariable",
+                              "inputs": {
+                                "name": "Added",
+                                "value": 1
+                              },
+                              "runAfter": {
+                                "Set_status": [
                                   "Succeeded"
                                 ]
                               }

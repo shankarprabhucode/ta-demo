@@ -45,6 +45,8 @@ describe('protectedGroundWording', () => {
       expect(found.find((f) => f.sentence.includes(ok)), ok).toBeUndefined();
     }
     expect(protectedGroundWording('Single sign-on with Entra ID. At least 5 years of experience with Kubernetes.')).toEqual([]);
+    // A cap or a range on experience sizes the role to a level; it is a criterion, not age wording.
+    expect(protectedGroundWording('No more than 10 years of total work experience. 5 to 8 years of experience in data engineering.')).toEqual([]);
   });
 
   it("finds exactly the synthetic JDs' planted wording", () => {

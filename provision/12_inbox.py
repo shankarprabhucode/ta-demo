@@ -1,4 +1,4 @@
-"""Step 12: Inbox intake (ADR 0007). Two flows bring applications in from Outlook folders the recruiters choose.
+"""Step 12: Inbox intake (ADR 0007). Three flows bring applications in from Outlook folders the recruiters choose.
 
   Flow                   Starts                                   Does
   TA - Inbox intake      every 5 minutes                          reads each active Inbox source's folder for mail
@@ -8,6 +8,8 @@
                                                                   ignore); one Inbox message per new email kept, with
                                                                   its first readable attachment, then Matched,
                                                                   Unmatched or No resume
+  TA - App check inbox   Refresh on the app's Inbox page          the same check as TA - Inbox intake, now; answers
+                                                                  the app with how many new emails it kept
   TA - Inbox import      an Inbox message becomes Matched         finds the returning candidate by Applicant key or
                          (by intake, or Assign in the app)        adds one, adds the application and the resume, whose
                                                                   upload starts TA - Auto parse resume; Imported,
@@ -246,6 +248,7 @@ def message_steps() -> list[tuple[str, dict]]:
                 },
             ),
         ),
+        ("Count_added", {"type": "IncrementVariable", "inputs": {"name": "Added", "value": 1}}),
     ]
     kept = [
         (
@@ -268,7 +271,9 @@ def message_steps() -> list[tuple[str, dict]]:
     ]
 
 
-def flow_inbox_intake() -> dict:
+def intake_actions() -> dict:
+    """What one check of the watched folders does; TA - Inbox intake runs it every 5 minutes and TA - App check inbox when
+    a person presses Refresh in the app's Inbox."""
     since = f"addMinutes(coalesce({SRC}?['ta_checkedupto'], addDays(utcNow(), -7)), -10)"  # overlap; the id check skips repeats
     messages_uri = (
         f"{GRAPH}/users/@{{encodeUriComponent({SRC}?['ta_mailbox'])}}/mailFolders/@{{encodeUriComponent({SRC}?['ta_folderid'])}}/messages"
@@ -324,6 +329,7 @@ def flow_inbox_intake() -> dict:
                 {"type": "InitializeVariable", "inputs": {"variables": [{"name": "RunStarted", "type": "string", "value": NOW}]}},
             ),
             ("Init_ignored", {"type": "InitializeVariable", "inputs": {"variables": [{"name": "Ignored", "type": "integer", "value": 0}]}}),
+            ("Init_added", {"type": "InitializeVariable", "inputs": {"variables": [{"name": "Added", "type": "integer", "value": 0}]}}),
             ("List_sources", list_rows("ta_inboxsources", "statecode eq 0 and ta_active eq true")),
             (
                 "List_open_requisitions",
@@ -345,7 +351,41 @@ def flow_inbox_intake() -> dict:
             ),
         ]
     )
-    return recurrence_definition(actions)
+    return actions
+
+
+def flow_inbox_intake() -> dict:
+    return recurrence_definition(intake_actions())
+
+
+def flow_app_check_inbox() -> dict:
+    """The Inbox page's Refresh (ADR 0007): the same check as TA - Inbox intake, now, with the count of new emails handed
+    back to the app. The 5-minute flow stays as the background path; an email both of them see is kept once, by its
+    message id. No inputs: it reads every active source, as the schedule does."""
+    text = {"x-ms-dynamically-added": True, "type": "string"}
+
+    def respond(result: str, message: str, run_after: dict) -> dict:
+        return {
+            "type": "Response",
+            "kind": "PowerApp",
+            "inputs": {
+                "statusCode": 200,
+                "body": {"result": result, "added": "@{variables('Added')}", "message": message},
+                "schema": {"type": "object", "properties": {key: {"title": key, **text} for key in ["result", "added", "message"]}},
+            },
+            "runAfter": run_after,
+        }
+
+    actions = intake_actions()
+    actions["Respond"] = respond("ok", "", {"For_each_source": ["Succeeded"]})
+    actions["Respond_failed"] = respond(
+        "failed", "The check did not finish; the flow run says why.", {"For_each_source": ["Failed", "TimedOut", "Skipped"]}
+    )
+    defn = F.definition({}, actions)
+    defn["triggers"] = {
+        "manual": {"type": "Request", "kind": "PowerAppV2", "inputs": {"schema": {"type": "object", "properties": {}, "required": []}}}
+    }
+    return defn
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -582,6 +622,12 @@ def build_all() -> list[tuple[str, str, dict, bool]]:
             True,
         ),
         (
+            "TA - App check inbox",
+            "Called by the TA OS code app: the Inbox page's Refresh reads the watched folders now, as TA - Inbox intake does every 5 minutes (ADR 0007)",
+            flow_app_check_inbox(),
+            True,
+        ),
+        (
             "TA - Inbox import",
             "Inbox message Matched -> candidate (returning or new), application and resume, which starts Auto parse resume",
             flow_inbox_import(),
@@ -611,7 +657,7 @@ def main() -> None:
     p = parser(__doc__)
     p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
     args = p.parse_args()
-    print("2 flows: Inbox intake (every 5 minutes), Inbox import (an Inbox message becomes Matched)")
+    print("3 flows: Inbox intake (every 5 minutes), App check inbox (Refresh in the app), Inbox import (an Inbox message becomes Matched)")
     if args.write_only:
         for name, description, defn, needs_outlook in build_all():
             F.upsert_flow(None, name, description, defn, False, outlook_reference() if needs_outlook else None)

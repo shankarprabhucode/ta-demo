@@ -31,7 +31,8 @@ import { NextStepBanner } from '../components/ui/NextStepBanner';
 import { formatDay, plural } from '../domain/format';
 import { LIST_LABEL, needsWatchlistReview } from '../domain/pipeline';
 import { T } from '../tokens';
-import { parseWatchlist, type ParsedWatchlist } from '../domain/watchlist';
+import { WATCHLIST_FIELDS, readWatchlist, splitRows, type ColumnMapping, type ParsedWatchlist, type WatchlistField } from '../domain/watchlist';
+import { readWorkbook, type Sheet } from '../domain/xlsx';
 
 const useStyles = makeStyles({
   header: { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' },
@@ -53,13 +54,15 @@ const useStyles = makeStyles({
   td: { padding: '12px', borderTop: `1px solid ${T.color.divider}`, verticalAlign: 'top', ':first-child': { paddingLeft: T.space.cardPadding } },
   empty: { color: T.color.muted, padding: `0 ${T.space.cardPadding} 18px`, margin: 0 },
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
-  paste: { minHeight: '160px', fontFamily: 'monospace' },
+  paste: { minHeight: '110px', fontFamily: 'monospace' },
+  mapping: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px 14px', border: 'none', margin: 0, padding: 0 },
+  legend: { fontWeight: 600, padding: 0, marginBottom: '2px' },
 });
 
 const SHOWN = 200;
 
 /**
- * The TA team's employer and university watchlists (ADR 0012). Each list is replaced from its Excel sheet (pasted, or
+ * The TA team's employer and university watchlists (ADR 0012). Each list is replaced from its Excel sheet (uploaded, pasted, or
  * saved as CSV); every candidate is then checked again by the kernel. The lists are reference data, written here.
  */
 export function Watchlists({ data, reloadKey, onReview }: { data: TaOsData; reloadKey: number; /** Opens a candidate's watchlist match for review. */ onReview: (reqId: string, applicationId: string) => void }) {
@@ -172,7 +175,7 @@ export function Watchlists({ data, reloadKey, onReview }: { data: TaOsData; relo
                 );
               })}
             </div>
-            <p className={styles.note}>To load a list, paste the sheet from Excel or upload it as CSV.</p>
+            <p className={styles.note}>To load a list, upload the Excel workbook or a CSV, or paste the sheet.</p>
             <Card label="Entries">
               <div className={styles.entriesHead}>
                 <h3 className={styles.h3}>Entries · {shown.length}</h3>
@@ -268,22 +271,46 @@ function ReplaceDialog({
 }) {
   const styles = useStyles();
   const [text, setText] = useState('');
+  // An uploaded workbook: its sheets and the one being read. A pasted sheet or a CSV is `text`.
+  const [book, setBook] = useState<{ file: string; sheets: Sheet[]; at: number } | null>(null);
+  // The columns as the person set them; null while the ones found from the header stand.
+  const [mapping, setMapping] = useState<ColumnMapping | null>(null);
   const [chosen, setChosen] = useState<WatchlistName | null>(list);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const parsed = useMemo(() => (text.trim() ? parseWatchlist(text) : null), [text]);
+  const rows = useMemo(() => (book ? book.sheets[book.at]!.rows : text.trim() ? splitRows(text) : null), [book, text]);
+  const parsed = useMemo(() => (rows ? readWatchlist(rows, mapping ?? undefined) : null), [rows, mapping]);
   const target = chosen ?? parsed?.guess ?? null;
   const replaced = target ? current.filter((e) => e.list === target).length : 0;
 
   const readFile = async (file: File | undefined) => {
     if (!file) return;
-    if (/\.xlsx?$/i.test(file.name)) {
-      setError('Excel files are not read directly: in Excel, select the sheet, copy it and paste it here, or save it as CSV and upload that.');
-      return;
-    }
     setError(null);
-    setText(await file.text());
+    setMapping(null);
+    try {
+      if (/\.xls$/i.test(file.name)) throw new Error('The older .xls format is not read. In Excel, save the workbook as .xlsx and upload that.');
+      if (/\.xlsx$/i.test(file.name)) {
+        const sheets = readWorkbook(new Uint8Array(await file.arrayBuffer()));
+        // Open on the first sheet that holds entries, so a cover or notes sheet is not what the person sees first.
+        const at = Math.max(0, sheets.findIndex((s) => readWatchlist(s.rows).entries.length > 0));
+        setBook({ file: file.name, sheets, at });
+        setText('');
+      } else {
+        setBook(null);
+        setText(await file.text());
+      }
+    } catch (e) {
+      setBook(null);
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const mapField = (field: WatchlistField, value: string) => {
+    const next: ColumnMapping = { ...(parsed?.mapping ?? {}) };
+    if (value === '') delete next[field];
+    else next[field] = Number(value);
+    setMapping(next);
   };
 
   const save = async () => {
@@ -304,10 +331,7 @@ function ReplaceDialog({
         <DialogBody>
           <DialogTitle>{target ? `Replace the list: ${LIST_LABEL[target]}` : 'Load a watchlist'}</DialogTitle>
           <DialogContent className={styles.form}>
-            <Body1>
-              In Excel, select the whole sheet (header row included), copy, and paste it below. Or save the sheet as CSV and upload it. The rows replace every
-              entry on that list.
-            </Body1>
+            <Body1>Upload the Excel workbook, or a CSV. You can also copy the sheet in Excel (header row included) and paste it. The rows replace every entry on that list.</Body1>
             <Field label="List">
               <Select value={target ?? ''} onChange={(_, d) => setChosen((d.value || null) as WatchlistName | null)}>
                 <option value="">Choose the list</option>
@@ -318,10 +342,56 @@ function ReplaceDialog({
                 ))}
               </Select>
             </Field>
-            <Field label="Sheet">
-              <Textarea className={styles.paste} value={text} placeholder="Paste the sheet here" onChange={(_, d) => setText(d.value)} />
+            <Field label="File" hint="Excel (.xlsx) or CSV. It is read in your browser.">
+              <input type="file" accept=".xlsx,.xls,.csv,.txt,.tsv" aria-label="Upload an Excel or CSV file" onChange={(e) => void readFile(e.target.files?.[0])} />
             </Field>
-            <input type="file" accept=".csv,.txt,.tsv" aria-label="Upload a CSV file" onChange={(e) => void readFile(e.target.files?.[0])} />
+            {book && book.sheets.length > 1 && (
+              <Field label="Sheet in the workbook">
+                <Select
+                  value={String(book.at)}
+                  onChange={(_, d) => {
+                    setBook({ ...book, at: Number(d.value) });
+                    setMapping(null);
+                  }}
+                >
+                  {book.sheets.map((s, i) => (
+                    <option key={i} value={String(i)}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            {!book && (
+              <Field label="Or paste the sheet">
+                <Textarea
+                  className={styles.paste}
+                  value={text}
+                  placeholder="Paste the sheet here"
+                  onChange={(_, d) => {
+                    setText(d.value);
+                    setMapping(null);
+                  }}
+                />
+              </Field>
+            )}
+            {parsed && parsed.header.length > 0 && (
+              <fieldset className={styles.mapping}>
+                <legend className={styles.legend}>Columns</legend>
+                {WATCHLIST_FIELDS.map(([field, label]) => (
+                  <Field key={field} label={label} required={field === 'name'}>
+                    <Select value={parsed.mapping[field] === undefined ? '' : String(parsed.mapping[field])} onChange={(_, d) => mapField(field, d.value)}>
+                      <option value="">Not in this sheet</option>
+                      {parsed.header.map((h, i) => (
+                        <option key={i} value={String(i)}>
+                          {columnLetter(i)} · {h || '(no heading)'}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                ))}
+              </fieldset>
+            )}
             {parsed && (
               <Body1 role="status">
                 {parsed.problem ??
@@ -332,7 +402,7 @@ function ReplaceDialog({
             )}
             {parsed && !parsed.problem && (
               <Caption1 className={styles.muted}>
-                First: {parsed.entries.slice(0, 3).map((e) => e.name).join('; ')}
+                First: {parsed.entries.slice(0, 3).map((e) => [e.name, e.city, e.state].filter(Boolean).join(', ')).join('; ')}
                 {parsed.entries.length > 3 ? '…' : ''}
               </Caption1>
             )}
@@ -351,4 +421,15 @@ function ReplaceDialog({
       </DialogSurface>
     </Dialog>
   );
+}
+
+/** 0 -> A, 26 -> AA: the column as Excel names it. */
+function columnLetter(index: number): string {
+  let n = index + 1;
+  let out = '';
+  while (n > 0) {
+    out = String.fromCharCode(65 + ((n - 1) % 26)) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
 }

@@ -81,3 +81,21 @@ No flow, prompt, card or connector changes.
 - Re-checking all applications runs in one plugin call; at POC volumes that is well inside the two-minute limit. A
   production list of thousands of entries against thousands of applications would move to batches (phase 2).
 - Matching quality depends on the aliases the TA team keeps; Possible matches add review work by design.
+
+## Amendment, 2026-12-06: Excel upload, column mapping, lists of any length
+
+Asked for by the owner after the first demos.
+
+- **Excel.** The Watchlists page reads an `.xlsx` workbook in the browser (`apps/ta-os/src/domain/xlsx.ts`; a workbook is
+  a zip of XML, unzipped with `fflate`, the one library added). The person picks the sheet when there are several. CSV
+  upload and pasting a sheet stay. The older `.xls` format is not read. Nothing leaves the browser.
+- **Column mapping.** The columns found from the header names are shown, one dropdown per field, and a person can change
+  any of them; only Name is needed. A sheet whose headings are not recognised is no longer refused: the person says which
+  column holds the name.
+- **No 500-row limit.** A Dataverse read from the code app returns one page of 500 rows. The page and the replace now
+  read every page. Before this, a list longer than 500 showed in part, and replacing it removed only the first 500 old
+  entries. The kernel's check always read every entry.
+- Entries are still written one request each, so a list of several thousand takes a few minutes, with a progress count.
+
+No table, flow, prompt or kernel change.
+

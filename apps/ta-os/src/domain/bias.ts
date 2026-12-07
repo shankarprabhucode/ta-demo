@@ -16,6 +16,7 @@ export interface BiasFinding {
 
 const PATTERNS: [Ground, RegExp][] = [
   // Age: limits and ranges, youth and seniority proxies, and asking for a date of birth or age.
+  // A cap or a range on years of experience is not here: a role is sized to a level, and the cap is a criterion like any other.
   ['Age', /\b(?:under|over|below|above|younger than|older than|no older than)\s+(?:the age of\s+)?\d{2}\s+years?\s+(?:of age|old)\b/gi],
   ['Age', /\b\d{2}\s*(?:-|–|to|and)\s*\d{2}\s+years?\s+(?:old|of age)\b/gi],
   ['Age', /\bage(?:d)?\s+(?:between|under|over|below|above)\s+\d{2}\b/gi],
@@ -23,7 +24,6 @@ const PATTERNS: [Ground, RegExp][] = [
   ['Age', /\bdigital natives?\b/gi],
   ['Age', /\brecent (?:university |college )?(?:graduates?|grads?)\b/gi],
   ['Age', /\bgraduated (?:in|after) \d{4}(?: or later)?\b/gi],
-  ['Age', /\bno more than \d+\s+years?\s+of\s+(?:total\s+)?(?:work\s+)?experience\b/gi],
   ['Age', /\b(?:older workers?|nearing retirement|retirees?)\b/gi],
   ['Age', /\b(?:in (?:its|their|your|our) )?(?:twenties|thirties|20s|30s)\b/gi],
   ['Age', /\b(?:date of birth|your age)\b/gi],

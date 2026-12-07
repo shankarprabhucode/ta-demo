@@ -103,6 +103,18 @@
         "workflowDisplayName": "TA - App reopen criteria",
         "workflowName": "1726895e-a13d-5ea1-b869-c8b20183512a"
       }
+    },
+    "b92d0357-0345-4abf-9a3a-579141ed2240": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "dataSources": [
+        "ta_appcheckinbox"
+      ],
+      "workflowDetails": {
+        "workflowEntityId": "e46f860c-d3f1-f111-bcce-002248aecb0d",
+        "workflowDisplayName": "TA - App check inbox",
+        "workflowName": "145372db-87e2-17e8-0f95-fafb412630c3"
+      }
     }
   },
   "databaseReferences": {
