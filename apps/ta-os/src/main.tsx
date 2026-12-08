@@ -15,7 +15,9 @@ import './index.css';
 import { taTheme } from './theme.ts';
 
 // `VITE_FAKE_DATA=1 npm run dev` shows synthetic data in a plain browser; inside Power Apps the app reads Dataverse.
-const fake = import.meta.env.VITE_FAKE_DATA === '1';
+// `VITE_FAKE_DATA=demo` shows the same data dressed for a demonstration (data/demo.ts).
+const demo = import.meta.env.VITE_FAKE_DATA === 'demo';
+const fake = demo || import.meta.env.VITE_FAKE_DATA === '1';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -39,9 +41,10 @@ async function launchParams(): Promise<LaunchParams> {
   return { ...place, placeKey: key, orgUrl: app.dataverseOrgUrl ?? null };
 }
 
-const data: TaOsData = fake ? createFakeData() : createDataverseData();
+// The demo data is loaded only when asked for, so it is not part of the app that ships.
+const source: Promise<TaOsData> = demo ? import('./data/demo.ts').then((m) => m.createDemoData()) : Promise.resolve(fake ? createFakeData() : createDataverseData());
 
-void launchParams().then((launch) =>
+void Promise.all([launchParams(), source]).then(([launch, data]) =>
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <FluentProvider theme={taTheme}>
