@@ -606,7 +606,7 @@ describe('Market brief', () => {
     expect(within(market).getByText("Average pay 150000: quote not in the agent's reply")).toBeTruthy();
     // Refetch asks the assistant through the workflow; asking in Teams is the other way (ADR 0008).
     fireEvent.click(screen.getByRole('button', { name: 'Refetch' }));
-    expect(await screen.findByText(/Asked the GTAOS assistant to research the web/)).toBeTruthy();
+    expect(await screen.findByText(/Market research started\. The new brief appears here in a few minutes/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Or ask in Teams' }));
     expect(await screen.findByText('Fetch market data for REQ-0001')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();

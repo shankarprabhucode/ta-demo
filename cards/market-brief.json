@@ -16,7 +16,7 @@
     },
     { "type": "TextBlock", "text": "Findings", "weight": "Bolder", "spacing": "Medium" },
     { "type": "TextBlock", "text": "${findingsText}", "wrap": true },
-    { "type": "TextBlock", "text": "Advisory only. Every finding cites a figure from public web sources, checked against its source text, with a confidence label. Only the role, location and skill names were sent.", "wrap": true, "isSubtle": true, "spacing": "Medium" }
+    { "type": "TextBlock", "text": "${advisory}", "wrap": true, "isSubtle": true, "spacing": "Medium" }
   ],
   "actions": [
     {

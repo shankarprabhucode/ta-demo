@@ -14,7 +14,7 @@ import { defaultLeaveOut, ordered } from '../domain/criteria';
 import { daysSince, formatDay, plural, readableTimes } from '../domain/format';
 import { aiActionStates, chainedTo, runFinished, runStatusAction, startAction, statusAction, stopAction } from '../domain/home';
 import { inlineBold, jdBlocks, jdEdits } from '../domain/jd';
-import { formatValue } from '../domain/market';
+import { SAMPLE_NOTE, formatValue, isSampleResearch } from '../domain/market';
 import { decisions } from '../domain/work';
 import { roleSteps, workflowSteps } from '../domain/workflow';
 import { lastRunSummary, progressOf } from '../domain/progress';
@@ -438,7 +438,7 @@ export function Brief({
       key: 'market',
       title: 'Market research',
       done: marketDone,
-      summary: !market ? 'Not researched yet · advisory' : `v${market.brief.version}, researched by AI${market.content.fetch?.fetchedAt ? ` on ${formatDay(market.content.fetch.fetchedAt)}` : ''} · advisory`,
+      summary: !market ? 'Not researched yet · advisory' : `v${market.brief.version}, ${isSampleResearch(market.content.fetch?.source) ? `${SAMPLE_NOTE.toLowerCase()}, written by AI` : 'researched by AI'}${market.content.fetch?.fetchedAt ? ` on ${formatDay(market.content.fetch.fetchedAt)}` : ''} · advisory`,
       chip: status('market', market ? (market.brief.status === 'Acknowledged' ? { kind: 'met', text: 'Acknowledged' } : market.brief.status === 'Proposed' ? { kind: 'partly', text: 'To acknowledge' } : { kind: 'neutral', text: market.brief.status ?? 'Draft' }) : start('market')),
     },
   ];

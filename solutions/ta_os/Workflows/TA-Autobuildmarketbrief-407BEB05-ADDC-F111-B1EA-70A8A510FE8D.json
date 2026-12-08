@@ -43,7 +43,7 @@
           },
           "conditions": [
             {
-              "expression": "@and(not(empty(trim(coalesce(triggerOutputs()?['body/ta_researchtext'], '')))), equals(triggerOutputs()?['body/ta_kept'], null))"
+              "expression": "@and(not(empty(trim(coalesce(triggerOutputs()?['body/ta_researchtext'], '')))), equals(triggerOutputs()?['body/ta_kept'], null), not(startsWith(coalesce(triggerOutputs()?['body/ta_source'], ''), 'Sample data')))"
             }
           ]
         }

@@ -62,8 +62,11 @@ export function PipelineBoard({
   criteriaNote: string | null;
   /** The criteria are locked, so the AI match can run. */
   briefReady: boolean;
-  /** The AI match: how many wait for it, and whether it can start now (`blocked` says why not; `running` while it runs). */
-  match: { waiting: number; running: boolean; blocked: string | null };
+  /**
+   * The AI match: how many wait for it, how many of those have just arrived and are matched by themselves (ADR 0022), and
+   * whether a person can start it now (`blocked` says why not; `running` while it runs).
+   */
+  match: { waiting: number; arriving: number; running: boolean; blocked: string | null };
   busy: boolean;
   onRunMatch: () => void;
   onOpen: (item: PipelineItem) => void;
@@ -74,6 +77,9 @@ export function PipelineBoard({
 }) {
   const styles = useStyles();
   const total = PIPELINE_COLUMNS.reduce((n, c) => n + board[c].length, 0);
+  // Everyone waiting has just arrived: the match is on its way by itself, so there is no button. One who has waited
+  // longer brings Run AI match back for all of them.
+  const auto = !match.running && match.waiting > 0 && match.arriving === match.waiting;
   return (
     <>
       {!briefReady && (
@@ -83,7 +89,14 @@ export function PipelineBoard({
           </Button>
         </NextStepBanner>
       )}
-      {briefReady && (match.waiting > 0 || match.running) && (
+      {briefReady && auto && (
+        <NextStepBanner
+          label="AI match"
+          title={`${match.arriving} new ${match.arriving === 1 ? 'candidate is' : 'candidates are'} being read and matched to the criteria.`}
+          detail="This runs by itself when a resume arrives. Each card moves to Recruiter screen when its match is done; nothing to press."
+        />
+      )}
+      {briefReady && !auto && (match.waiting > 0 || match.running) && (
         <NextStepBanner
           label="AI match"
           title={match.running ? 'The AI match is running.' : `${match.waiting} new ${match.waiting === 1 ? 'candidate has' : 'candidates have'} not been matched to the criteria yet.`}

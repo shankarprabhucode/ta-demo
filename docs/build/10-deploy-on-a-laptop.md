@@ -6,7 +6,7 @@ System Administrator on the target environment. About 45 minutes the first time.
 Everything in the kit is synthetic (no real candidate data).
 
 What gets deployed: one managed solution "TA OS" - tables, the decision kernel (plug-in and six Custom APIs),
-35 flows, 18 AI Builder prompts (older versions kept beside the ones the flows use), the back-office app, the TA OS code app, and the TA OS assistant (Copilot Studio).
+37 flows, 19 AI Builder prompts (older versions kept beside the ones the flows use), the back-office app, the TA OS code app, and the TA OS assistant (Copilot Studio).
 No data comes with it.
 
 
@@ -48,6 +48,13 @@ PART 4 - DEPLOY (10-15 minutes)
 -------------------------------
 Windows:   deploy.cmd https://<org>.crm<n>.dynamics.com you@company.com
 Mac:       ./deploy.sh https://<org>.crm<n>.dynamics.com you@company.com
+
+No Copilot Studio in this environment? Add the word sample, and market briefs are written on sample data, labelled
+"Sample data, not real market figures" wherever they show (it can be added to a later run too, with check):
+   Windows:   deploy.cmd https://<org>.crm<n>.dynamics.com you@company.com sample
+   Mac:       ./deploy.sh https://<org>.crm<n>.dynamics.com you@company.com sample
+To go back to live web research later: Power Apps > Solutions > Default solution > Environment variables >
+Market data source > Current value: Web research.
 
 A browser opens once at the start: sign in with the System Administrator account. Every step runs as that
 account. What it prints, in order:

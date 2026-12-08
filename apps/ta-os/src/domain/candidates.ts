@@ -169,3 +169,18 @@ export function removeBlocker(line: { queue: Queue | null; cards: readonly unkno
   if (line.queue && line.queue !== 'Unscreened') return `It has been screened (${line.queue}). Put it on hold or record a Close outcome instead, with a reason.`;
   return null;
 }
+
+/** How long after a candidate is added the automatic match is taken to be on its way (ADR 0022). */
+export const ARRIVING_MS = 10 * 60_000;
+
+/**
+ * Whether a candidate not matched yet has only just arrived: their resume is being read, redacted and matched by itself
+ * (ADR 0022), so there is nothing to press. After ARRIVING_MS the pipeline offers Run AI match again, which is also what
+ * a person presses where automatic matching is switched off.
+ */
+export function arriving(line: { queue: string | null; outcome?: unknown; since: string | null }, nowMs: number): boolean {
+  if ((line.queue && line.queue !== 'Unscreened') || line.outcome || !line.since) return false;
+  const age = nowMs - Date.parse(line.since);
+  return age >= 0 && age < ARRIVING_MS;
+}
+

@@ -387,6 +387,25 @@ AUTO_LOCK_PARAM = f"Lock criteria automatically ({AUTO_LOCK_VARIABLE})"
 AUTO_LOCK_PARAMETER = {AUTO_LOCK_PARAM: {"defaultValue": "Yes", "type": "String", "metadata": {"schemaName": AUTO_LOCK_VARIABLE}}}
 AUTO_LOCK = f"equals(toLower(trim(coalesce(parameters('{AUTO_LOCK_PARAM}'), 'yes'))), 'yes')"
 
+# ADR 0022: whether a candidate is matched to the locked criteria as soon as their resume is parsed (and every waiting
+# candidate when criteria are locked). Default Yes; "No" leaves matching to Run AI match on the pipeline.
+AUTO_MATCH_VARIABLE = "ta_AutoMatch"
+AUTO_MATCH_PARAM = f"Match candidates automatically ({AUTO_MATCH_VARIABLE})"
+AUTO_MATCH_PARAMETER = {AUTO_MATCH_PARAM: {"defaultValue": "Yes", "type": "String", "metadata": {"schemaName": AUTO_MATCH_VARIABLE}}}
+AUTO_MATCH = f"equals(toLower(trim(coalesce(parameters('{AUTO_MATCH_PARAM}'), 'yes'))), 'yes')"
+
+# ADR 0023: where the market research comes from. "Web research" (the default) is ADR 0008: the assistant searches the
+# web. "Sample data" has a prompt write illustrative figures, labelled as such everywhere, for an environment where the
+# assistant cannot run.
+MARKET_SOURCE_VARIABLE = "ta_MarketDataSource"
+MARKET_SOURCE_PARAM = f"Market data source ({MARKET_SOURCE_VARIABLE})"
+MARKET_SOURCE_PARAMETER = {
+    MARKET_SOURCE_PARAM: {"defaultValue": "Web research", "type": "String", "metadata": {"schemaName": MARKET_SOURCE_VARIABLE}}
+}
+SAMPLE_MARKET = f"equals(toLower(trim(coalesce(parameters('{MARKET_SOURCE_PARAM}'), ''))), 'sample data')"
+# The Market fetch's Source for sample research; the app, the brief card and Auto build market brief know it by its start.
+SAMPLE_SOURCE = "Sample data (AI-written, not real market figures)"
+
 
 def definition(trigger: dict, actions: dict) -> dict:
     button = trigger.pop("x-ta-button", None)
@@ -408,14 +427,14 @@ def definition(trigger: dict, actions: dict) -> dict:
     }
 
 
-def latest_criteria(must_have_only: bool) -> list[tuple[str, dict]]:
+def latest_criteria(must_have_only: bool, req: str = REQ) -> list[tuple[str, dict]]:
     version_id = f"coalesce({first('List_criteria_versions', 'ta_criteriaversionid')}, '00000000-0000-0000-0000-000000000000')"
     # Only criteria the hiring manager kept in the lock; an unticked one (e.g. flagged discriminatory) is never used.
     filt = f"_ta_criteriaversion_value eq @{{{version_id}}} and ta_includedinlock eq true"
     if must_have_only:
         filt += f" and ta_criteriontype eq {v('Criterion type', 'Must have')}"
     return [
-        ("List_criteria_versions", list_rows("ta_criteriaversions", f"_ta_requisition_value eq {REQ}", "ta_version desc", 1)),
+        ("List_criteria_versions", list_rows("ta_criteriaversions", f"_ta_requisition_value eq {req}", "ta_version desc", 1)),
         ("List_criteria", list_rows("ta_criterions", filt, "ta_ordinal asc")),
     ]
 
@@ -1104,49 +1123,68 @@ def flow_market_brief(prompts: dict[str, str]) -> dict:
     return definition(row_trigger("ta_requisition", "ta_requestedaction", "Build market brief"), actions)
 
 
-def flow_fetch_market() -> dict:
+def flow_fetch_market(prompts: dict[str, str]) -> dict:
     """Requested action = Fetch market data: a Market fetch waiting for research, with the message for the agent. A
-    Copilot Studio workflow (made by hand, docs/build/04-market-brief.md) asks the TA OS assistant and writes back."""
+    Copilot Studio workflow (made by hand, docs/build/04-market-brief.md) asks the TA OS assistant and writes back.
+    While the setting ta_MarketDataSource is Sample data (ADR 0023) nobody is asked: TA Market sample v1 writes
+    illustrative research from the same query, saved on the fetch and labelled as sample, and Build market brief is
+    pressed straight away."""
     query = {
         "role": "@triggerOutputs()?['body/ta_name']",
         "location": "@triggerOutputs()?['body/ta_location']",
         "must_have_skills": "@body('Select_criteria_names')",
     }
+    fetch = {
+        "ta_name": f"{REQ_CODE} market fetch @{{formatDateTime(utcNow(), 'yyyy-MM-dd HH:mm')}}",
+        "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
+        "ta_criteriaversion@odata.bind": bind_or_null("ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")),
+        "ta_query": "@{" + truncate("string(outputs('Compose_query'))", 1000) + "}",
+        "ta_fetchedat": NOW,
+        "ta_correlationid": CORR,
+    }
+    asked = {
+        **fetch,
+        "ta_source": "GTAOS assistant (workflow, web search)",
+        "ta_researchrequest": RESEARCH_MESSAGE.replace("{query_json}", "@{string(outputs('Compose_query'))}"),
+    }
+    sample = [
+        ("Run_sample", run_prompt(prompts["TA Market sample v1"], {"query_json": "@{string(outputs('Compose_query'))}"})),
+        ("Parse_sample", parse_json("Run_sample", "market-sample.v1.json")),
+        (
+            "Create_sample_fetch",
+            create_row(
+                "ta_marketfetches",
+                {
+                    **fetch,
+                    "ta_source": SAMPLE_SOURCE,
+                    "ta_researchtext": "@{" + truncate("body('Parse_sample')?['research']", 100000) + "}",
+                },
+            ),
+        ),
+    ]
     try_actions = [
         *latest_criteria(must_have_only=True),
         ("Select_criteria_names", select("@outputs('List_criteria')?['body/value']", "@item()?['ta_name']")),
         ("Compose_query", compose(query)),
         (
-            "Create_fetch",
-            create_row(
-                "ta_marketfetches",
-                {
-                    "ta_name": f"{REQ_CODE} market fetch @{{formatDateTime(utcNow(), 'yyyy-MM-dd HH:mm')}}",
-                    "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
-                    "ta_criteriaversion@odata.bind": bind_or_null(
-                        "ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")
-                    ),
-                    "ta_query": "@{" + truncate("string(outputs('Compose_query'))", 1000) + "}",
-                    "ta_fetchedat": NOW,
-                    "ta_source": "GTAOS assistant (workflow, web search)",
-                    "ta_researchrequest": RESEARCH_MESSAGE.replace("{query_json}", "@{string(outputs('Compose_query'))}"),
-                    "ta_correlationid": CORR,
-                },
+            "If_sample_data",
+            condition(
+                {"and": [{"equals": [f"@{SAMPLE_MARKET}", True]}]}, sample, [("Create_fetch", create_row("ta_marketfetches", asked))]
             ),
         ),
     ]
-    actions = {"Try": scope(try_actions)}
-    actions.update(
-        dict(
-            finish(
-                "ta_requisitions",
-                REQ,
-                "Fetch market data",
-                "asked the GTAOS assistant for web research; the market brief is built when it answers",
-            )
-        )
+    summary = (
+        f"@{{if({SAMPLE_MARKET}, 'wrote sample research (not real market figures); the market brief is built from it', "
+        "'asked the GTAOS assistant for web research; the market brief is built when it answers')}"
     )
-    return definition(row_trigger("ta_requisition", "ta_requestedaction", "Fetch market data"), actions)
+    # The sample research is there already, so this flow presses Build market brief itself (Auto build market brief
+    # leaves a sample fetch alone: two presses would build two briefs).
+    next_action = {"ta_requestedaction": f"@if({SAMPLE_MARKET}, {v('Requested action', 'Build market brief')}, null)"}
+    actions = {"Try": scope(try_actions)}
+    actions.update(dict(finish("ta_requisitions", REQ, "Fetch market data", summary, next_action)))
+    defn = definition(row_trigger("ta_requisition", "ta_requestedaction", "Fetch market data"), actions)
+    defn["parameters"].update(MARKET_SOURCE_PARAMETER)
+    return defn
 
 
 def flow_auto_market_brief() -> dict:
@@ -1166,7 +1204,9 @@ def flow_auto_market_brief() -> dict:
         },
         "conditions": [
             {
-                "expression": "@and(not(empty(trim(coalesce(triggerOutputs()?['body/ta_researchtext'], '')))), equals(triggerOutputs()?['body/ta_kept'], null))"
+                "expression": "@and(not(empty(trim(coalesce(triggerOutputs()?['body/ta_researchtext'], '')))), equals(triggerOutputs()?['body/ta_kept'], null), "
+                # Sample research (ADR 0023) is written by Fetch market data, which presses Build market brief itself.
+                "not(startsWith(coalesce(triggerOutputs()?['body/ta_source'], ''), 'Sample data')))"
             }
         ],
     }
@@ -1295,14 +1335,90 @@ def flow_auto_parse() -> dict:
     return definition(trigger, actions)
 
 
-def flow_run_matching(prompts: dict[str, str]) -> dict:
-    app = "items('For_each_application')"
+def matching_steps(prompts: dict[str, str], app: str, req_raw: str, corr: str, only_missing: bool) -> list[tuple[str, dict]]:
+    """Matching one application (`app`, a bare expression for its row) against the criteria in Select_criteria and
+    List_criteria_versions: the prompt on its newest parsed resume, an evidence version with one item per criterion, then
+    ta_Screen. With `only_missing` (the automatic flows, ADR 0022) an application whose newest evidence is already on
+    this criteria version and this resume is left alone."""
     resume_text = "first(outputs('List_resumes')?['body/value'])?['ta_redactedtext']"
     verdicts = {"met": v("Verdict", "Met"), "partly_met": v("Verdict", "Partly met"), "unclear": v("Verdict", "Unclear")}
     model_verdict = choice_expr("items('For_each_item')?['verdict']", verdicts, verdicts["unclear"])
     quote = "items('For_each_item')?['quote']"
     criterion_match = "@equals(item()?['criterion_id'], items('For_each_item')?['criterion_id'])"
-    per_application = [
+    work = [
+        (
+            "Run_prompt",
+            run_prompt(
+                prompts["TA Match evidence v2"],
+                {"resume_text": "@{" + resume_text + "}", "criteria_json": "@{string(body('Select_criteria'))}"},
+            ),
+        ),
+        ("Parse_items", parse_json("Run_prompt", "match-evidence.v2.json")),
+        ("Compose_version", compose(next_version("List_evidence_versions"))),
+        (
+            "Create_evidence_version",
+            create_row(
+                "ta_evidenceversions",
+                {
+                    "ta_name": f"@{{{app}?['ta_name']}} evidence v@{{outputs('Compose_version')}} (criteria v@{{{first('List_criteria_versions', 'ta_version')}}})",
+                    "ta_requisition@odata.bind": bind("ta_requisitions", req_raw),
+                    "ta_application@odata.bind": bind("ta_applications", f"{app}?['ta_applicationid']"),
+                    "ta_criteriaversion@odata.bind": bind("ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")),
+                    # the exact resume read, so a newer upload shows this evidence is out of date
+                    "ta_resume@odata.bind": bind("ta_resumes", first("List_resumes", "ta_resumeid")),
+                    "ta_version": "@outputs('Compose_version')",
+                    "ta_promptversion": "TA Match evidence v2",
+                    "ta_model": MODEL_LABEL,
+                    "ta_correlationid": corr,
+                },
+            ),
+        ),
+        (
+            "For_each_item",
+            foreach(
+                "@body('Parse_items')?['items']",
+                [
+                    ("Filter_criterion", filter_array("@body('Select_criteria')", criterion_match)),
+                    (
+                        "Create_evidence_item",
+                        create_row(
+                            "ta_evidenceitems",
+                            {
+                                "ta_name": "@{"
+                                + truncate(
+                                    "coalesce(first(body('Filter_criterion'))?['text'], items('For_each_item')?['criterion_id'])",
+                                    200,
+                                )
+                                + "}",
+                                "ta_requisition@odata.bind": bind("ta_requisitions", req_raw),
+                                "ta_evidenceversion@odata.bind": bind(
+                                    "ta_evidenceversions", "outputs('Create_evidence_version')?['body/ta_evidenceversionid']"
+                                ),
+                                "ta_criterion@odata.bind": bind_or_null(
+                                    "ta_criterions", "first(body('Filter_criterion'))?['criterion_id']"
+                                ),
+                                "ta_modelverdict": model_verdict,
+                                "ta_quote": "@{" + truncate(quote, 2000) + "}",
+                                "ta_rationale": "@{" + truncate("items('For_each_item')?['rationale']", 1000) + "}",
+                            },
+                        ),
+                    ),
+                ],
+            ),
+        ),
+        # The kernel verifies every quote, sets the final verdicts, the application's current evidence
+        # version and queue (ta_Screen, then ta_Transition inside it), and logs the move.
+        (
+            "Screen",
+            unbound_action("ta_Screen", {"EvidenceVersionId": "@{outputs('Create_evidence_version')?['body/ta_evidenceversionid']}"}),
+        ),
+    ]
+    latest = "first(outputs('List_evidence_versions')?['body/value'])"
+    already = (
+        f"@and(equals({latest}?['_ta_criteriaversion_value'], {first('List_criteria_versions', 'ta_criteriaversionid')}), "
+        f"equals({latest}?['_ta_resume_value'], {first('List_resumes', 'ta_resumeid')}))"
+    )
+    return [
         (
             "List_resumes",
             list_rows(
@@ -1315,83 +1431,18 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
                 {"and": [{"greater": ["@length(outputs('List_resumes')?['body/value'])", 0]}]},
                 [
                     (
-                        "Run_prompt",
-                        run_prompt(
-                            prompts["TA Match evidence v2"],
-                            {"resume_text": "@{" + resume_text + "}", "criteria_json": "@{string(body('Select_criteria'))}"},
-                        ),
-                    ),
-                    ("Parse_items", parse_json("Run_prompt", "match-evidence.v2.json")),
-                    (
                         "List_evidence_versions",
                         list_rows("ta_evidenceversions", f"_ta_application_value eq @{{{app}?['ta_applicationid']}}", "ta_version desc", 1),
                     ),
-                    ("Compose_version", compose(next_version("List_evidence_versions"))),
-                    (
-                        "Create_evidence_version",
-                        create_row(
-                            "ta_evidenceversions",
-                            {
-                                "ta_name": f"@{{{app}?['ta_name']}} evidence v@{{outputs('Compose_version')}} (criteria v@{{{first('List_criteria_versions', 'ta_version')}}})",
-                                "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
-                                "ta_application@odata.bind": bind("ta_applications", f"{app}?['ta_applicationid']"),
-                                "ta_criteriaversion@odata.bind": bind(
-                                    "ta_criteriaversions", first("List_criteria_versions", "ta_criteriaversionid")
-                                ),
-                                # the exact resume read, so a newer upload shows this evidence is out of date
-                                "ta_resume@odata.bind": bind("ta_resumes", first("List_resumes", "ta_resumeid")),
-                                "ta_version": "@outputs('Compose_version')",
-                                "ta_promptversion": "TA Match evidence v2",
-                                "ta_model": MODEL_LABEL,
-                                "ta_correlationid": CORR,
-                            },
-                        ),
-                    ),
-                    (
-                        "For_each_item",
-                        foreach(
-                            "@body('Parse_items')?['items']",
-                            [
-                                ("Filter_criterion", filter_array("@body('Select_criteria')", criterion_match)),
-                                (
-                                    "Create_evidence_item",
-                                    create_row(
-                                        "ta_evidenceitems",
-                                        {
-                                            "ta_name": "@{"
-                                            + truncate(
-                                                "coalesce(first(body('Filter_criterion'))?['text'], items('For_each_item')?['criterion_id'])",
-                                                200,
-                                            )
-                                            + "}",
-                                            "ta_requisition@odata.bind": bind("ta_requisitions", REQ_RAW),
-                                            "ta_evidenceversion@odata.bind": bind(
-                                                "ta_evidenceversions", "outputs('Create_evidence_version')?['body/ta_evidenceversionid']"
-                                            ),
-                                            "ta_criterion@odata.bind": bind_or_null(
-                                                "ta_criterions", "first(body('Filter_criterion'))?['criterion_id']"
-                                            ),
-                                            "ta_modelverdict": model_verdict,
-                                            "ta_quote": "@{" + truncate(quote, 2000) + "}",
-                                            "ta_rationale": "@{" + truncate("items('For_each_item')?['rationale']", 1000) + "}",
-                                        },
-                                    ),
-                                ),
-                            ],
-                        ),
-                    ),
-                    # The kernel verifies every quote, sets the final verdicts, the application's current evidence
-                    # version and queue (ta_Screen, then ta_Transition inside it), and logs the move.
-                    (
-                        "Screen",
-                        unbound_action(
-                            "ta_Screen", {"EvidenceVersionId": "@{outputs('Create_evidence_version')?['body/ta_evidenceversionid']}"}
-                        ),
-                    ),
+                    ("If_to_match", condition({"and": [{"equals": [already, True]}]}, [], work) if only_missing else scope(work)),
                 ],
             ),
         ),
     ]
+
+
+def flow_run_matching(prompts: dict[str, str]) -> dict:
+    per_application = matching_steps(prompts, "items('For_each_application')", REQ_RAW, CORR, only_missing=False)
     try_actions = [
         advance("Screening"),
         *latest_criteria(must_have_only=False),
@@ -1407,6 +1458,162 @@ def flow_run_matching(prompts: dict[str, str]) -> dict:
     actions = {"Try": scope(try_actions)}
     actions.update(dict(finish("ta_requisitions", REQ, "Run matching", summary)))
     return definition(row_trigger("ta_requisition", "ta_requestedaction", "Run matching"), actions)
+
+
+def row_webhook(entity: str, columns: str, when: str, one_at_a_time: bool = False) -> dict:
+    """'When a row is added or modified' on `columns`, firing only while `when` (a bare expression) holds. With
+    `one_at_a_time` the runs queue, so rows that change together are handled in turn."""
+    trigger = {
+        "type": "OpenApiConnectionWebhook",
+        "inputs": {
+            "host": {"apiId": DV_API, "connectionName": DV_CONN, "operationId": "SubscribeWebhookTrigger"},
+            "parameters": {
+                "subscriptionRequest/message": 4,  # added or modified (message 1 with a column filter never fires)
+                "subscriptionRequest/entityname": entity,
+                "subscriptionRequest/scope": 4,
+                "subscriptionRequest/filteringattributes": columns,
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        "conditions": [{"expression": f"@{when}"}],
+    }
+    if one_at_a_time:
+        trigger["runtimeConfiguration"] = {"concurrency": {"runs": 1, "maximumWaitingRuns": 100}}
+    return trigger
+
+
+def auto_match_gate(req: str) -> list[tuple[str, dict]]:
+    """The first steps of the automatic matching flows (ADR 0022). The run ends quietly, with nothing written, unless
+    the setting ta_AutoMatch is Yes, the requisition still takes AI work and its newest criteria version is Locked.
+    Leaves List_criteria_versions and List_criteria for the matching steps. `req` is a bare expression."""
+    status = "first(outputs('Get_requisition')?['body/value'])?['ta_status']"
+    takes_work = (
+        f"and(not(empty(outputs('Get_requisition')?['body/value'])), not(equals({status}, {v('Requisition status', 'Decision pending')})), "
+        f"not(equals({status}, {v('Requisition status', 'Closed')})))"
+    )
+    locked = f"equals({first('List_criteria_versions', 'ta_versionstatus')}, {v('Version status', 'Locked')})"
+    return [
+        ("Get_requisition", list_rows("ta_requisitions", f"ta_requisitionid eq @{{{req}}}", None, 1)),
+        *latest_criteria(must_have_only=False, req=f"@{{{req}}}"),
+        (
+            "If_not_now",
+            condition(
+                {"and": [{"equals": [f"@and({AUTO_MATCH}, {takes_work}, {locked})", False]}]},
+                [("Stop_not_now", {"type": "Terminate", "inputs": {"runStatus": "Cancelled"}})],
+            ),
+        ),
+    ]
+
+
+def auto_advance(req: str, corr: str) -> tuple[str, dict]:
+    """ta_Transition walks the requisition forward to Screening (nothing when it is already there or past it), as Run
+    matching does. No person clicked: the actor is whoever the flow runs as."""
+    return (
+        "Advance_status",
+        unbound_action(
+            "ta_Transition",
+            {
+                "Scope": "Requisition",
+                "TargetId": f"@{{{req}}}",
+                "Action": "Advance",
+                "To": "Screening",
+                "ActorId": "@{triggerOutputs()?['body/_modifiedby_value']}",
+                "Source": "Flow",
+                "CorrelationId": corr,
+            },
+        ),
+    )
+
+
+def auto_match_definition(trigger: dict, try_actions: list[tuple[str, dict]], title: str, req: str) -> dict:
+    """A failure writes an Activity log row of kind Error on the requisition. Nothing else is written at the end: the
+    requisition's Requested action belongs to the brief's chain (ADR 0019) and is not touched."""
+    catch = [
+        step for step in finish("ta_requisitions", f"@{{{req}}}", title, "") if step[0] in ("Failed_steps", "Failed_messages", "Log_error")
+    ]
+    defn = definition(trigger, {"Try": scope(try_actions), **dict(catch)})
+    defn["parameters"].update(AUTO_MATCH_PARAMETER)
+    return defn
+
+
+def flow_auto_match(prompts: dict[str, str]) -> dict:
+    """An application gets its current resume (Parse resume sets it once the resume is parsed and redacted): match that
+    application to the locked criteria (ADR 0022). Runs one at a time, so ten emails arriving together are ten matches
+    in turn and the requisition is advanced to Screening once."""
+    req = "triggerOutputs()?['body/_ta_requisition_value']"
+    corr = "@{coalesce(triggerOutputs()?['body/ta_correlationid'], guid())}"
+    trigger = row_webhook(
+        "ta_application",
+        "ta_currentresume",
+        "and(not(empty(triggerOutputs()?['body/_ta_currentresume_value'])), not(empty(triggerOutputs()?['body/_ta_requisition_value'])))",
+        one_at_a_time=True,
+    )
+    try_actions = [
+        *auto_match_gate(req),
+        auto_advance(req, corr),
+        ("Select_criteria", select("@outputs('List_criteria')?['body/value']", CRITERIA_JSON)),
+        *matching_steps(prompts, "triggerOutputs()?['body']", req, corr, only_missing=True),
+    ]
+    defn = auto_match_definition(trigger, try_actions, "Match (automatic)", req)
+    defn["triggers"] = {"When_a_resume_is_parsed": defn["triggers"].pop("When_a_row_is_modified")}
+    return defn
+
+
+def flow_auto_match_on_lock() -> dict:
+    """A criteria version becomes Locked (by a person, or automatically, ADR 0020): every application with a parsed
+    resume is handed to TA - Auto match, by setting its Current resume to its newest parsed resume (ADR 0022). That flow
+    runs one at a time and matches only what has no evidence on this version, so a candidate arriving at the same
+    moment is not matched twice. Covers candidates added before the lock, and criteria reopened and locked again. A
+    requisition with no applications is left as it is."""
+    req = "triggerOutputs()?['body/_ta_requisition_value']"
+    app = "items('For_each_application')"
+    trigger = row_webhook(
+        "ta_criteriaversion",
+        "ta_versionstatus",
+        f"and(equals(triggerOutputs()?['body/ta_versionstatus'], {v('Version status', 'Locked')}), "
+        "not(empty(triggerOutputs()?['body/_ta_requisition_value'])))",
+        one_at_a_time=True,
+    )
+    newest = f"equals({first('List_criteria_versions', 'ta_criteriaversionid')}, triggerOutputs()?['body/ta_criteriaversionid'])"
+    hand_over = [
+        (
+            "List_resumes",
+            list_rows(
+                "ta_resumes", f"_ta_application_value eq @{{{app}?['ta_applicationid']}} and ta_redactedtext ne null", "createdon desc", 1
+            ),
+        ),
+        (
+            "If_resume_parsed",
+            condition(
+                {"and": [{"greater": ["@length(outputs('List_resumes')?['body/value'])", 0]}]},
+                [
+                    (
+                        "Ask_match",
+                        update_row(
+                            "ta_applications",
+                            f"@{{{app}?['ta_applicationid']}}",
+                            {"ta_currentresume@odata.bind": bind("ta_resumes", first("List_resumes", "ta_resumeid"))},
+                        ),
+                    )
+                ],
+            ),
+        ),
+    ]
+    try_actions = [
+        *auto_match_gate(req),
+        ("List_applications", list_rows("ta_applications", f"_ta_requisition_value eq @{{{req}}}", "ta_name asc")),
+        (
+            "If_nothing_to_do",
+            condition(
+                {"and": [{"equals": [f"@and({newest}, not(empty(outputs('List_applications')?['body/value'])))", False]}]},
+                [("Stop_nothing_to_do", {"type": "Terminate", "inputs": {"runStatus": "Cancelled"}})],
+            ),
+        ),
+        ("For_each_application", foreach("@outputs('List_applications')?['body/value']", hand_over)),
+    ]
+    defn = auto_match_definition(trigger, try_actions, "Match on lock (automatic)", req)
+    defn["triggers"] = {"When_criteria_are_locked": defn["triggers"].pop("When_a_row_is_modified")}
+    return defn
 
 
 def flow_match_open(prompts: dict[str, str]) -> dict:
@@ -1863,7 +2070,7 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
         (
             "TA - Fetch market data",
             "Requested action = Fetch market data: a Market fetch waiting for the TA OS assistant's web research (ADR 0008)",
-            flow_fetch_market(),
+            flow_fetch_market(prompts),
         ),
         (
             "TA - Auto build market brief",
@@ -1886,6 +2093,16 @@ def build_all(prompts: dict[str, str], ocr: str) -> list[tuple[str, str, dict]]:
             flow_run_matching(prompts),
         ),
         (
+            "TA - Auto match",
+            "An application's Current resume is set (its resume was parsed) -> that application against the locked criteria, when not matched yet (ADR 0022)",
+            flow_auto_match(prompts),
+        ),
+        (
+            "TA - Auto match on lock",
+            "A criteria version becomes Locked -> every application with a parsed resume is handed to TA - Auto match (ADR 0022)",
+            flow_auto_match_on_lock(),
+        ),
+        (
             "TA - Match open requisitions",
             "Candidate Fit requested at set (a resume parsed, or Check open requisitions) -> each open requisition's locked must-haves -> verified matches (ADR 0013)",
             flow_match_open(prompts),
@@ -1906,35 +2123,54 @@ NEEDED = [
     "TA Interview kit v1",
     "TA Probes v1",
     "TA Optimize JD v3",
+    "TA Market sample v1",
 ]
 PLACEHOLDER = "00000000-0000-0000-0000-000000000000"
 KERNEL_APIS = ["ta_Redact", "ta_Screen", "ta_Transition", "ta_VerifyMarket", "ta_VerifyFit"]
 
 
-def ensure_auto_lock_setting(dv: Dataverse) -> None:
-    """The ta_AutoLockCriteria environment variable (ADR 0020), created in the solution with the default Yes. An
-    environment that wants the hiring manager's lock back sets its current value to No."""
-    found = dv.first(f"environmentvariabledefinitions?$select=environmentvariabledefinitionid&$filter=schemaname eq '{AUTO_LOCK_VARIABLE}'")
-    if found:
-        print(f"env variable    {AUTO_LOCK_VARIABLE} exists")
-        return
-    dv.create(
-        "environmentvariabledefinitions",
-        {
-            "schemaname": AUTO_LOCK_VARIABLE,
-            "displayname": "Lock criteria automatically",
-            "description": "Yes: Extract criteria locks what it drafts, flagged criteria left out, no person named (ADR 0020). "
-            "No: a person locks them on the card or in the app.",
-            "type": 100000000,
-            "defaultvalue": "Yes",
-        },
-        in_solution=True,
-    )
-    print(f"env variable    {AUTO_LOCK_VARIABLE} created (default Yes)")
+SETTINGS = [
+    (
+        AUTO_LOCK_VARIABLE,
+        "Lock criteria automatically",
+        "Yes: Extract criteria locks what it drafts, flagged criteria left out, no person named (ADR 0020). "
+        "No: a person locks them on the card or in the app.",
+        "Yes",
+    ),
+    (
+        AUTO_MATCH_VARIABLE,
+        "Match candidates automatically",
+        "Yes: a candidate is matched to the locked criteria when their resume is parsed, and waiting candidates when criteria "
+        "are locked (ADR 0022). No: a person presses Run AI match.",
+        "Yes",
+    ),
+    (
+        MARKET_SOURCE_VARIABLE,
+        "Market data source",
+        "Web research: the assistant searches the web (ADR 0008). Sample data: a prompt writes illustrative figures, "
+        "labelled as sample, where the assistant cannot run (ADR 0023).",
+        "Web research",
+    ),
+]
+
+
+def ensure_settings(dv: Dataverse) -> None:
+    """The environment variables the flows read as settings, created in the solution with their defaults. An environment
+    changes one by setting its current value."""
+    for schema, display, description, default in SETTINGS:
+        if dv.first(f"environmentvariabledefinitions?$select=environmentvariabledefinitionid&$filter=schemaname eq '{schema}'"):
+            print(f"env variable    {schema} exists")
+            continue
+        dv.create(
+            "environmentvariabledefinitions",
+            {"schemaname": schema, "displayname": display, "description": description, "type": 100000000, "defaultvalue": default},
+            in_solution=True,
+        )
+        print(f"env variable    {schema} created (default {default})")
 
 
 def run(dv: Dataverse) -> None:
-    ensure_auto_lock_setting(dv)
+    ensure_settings(dv)
     prompts = prompt_ids(dv)
     missing = [n for n in NEEDED if n not in prompts]
     if missing:
@@ -1971,7 +2207,7 @@ def main() -> None:
     p.add_argument("--write-only", action="store_true", help="Generate the JSON into provision/generated/ without signing in")
     args = p.parse_args()
     print(
-        "9 flows: Extract criteria (and its auto starts from text or a file), Optimize JD, Build market brief, Parse resume (and its auto start), Run matching, Build interview kit"
+        "11 flows: Extract criteria (and its auto starts from text or a file), Optimize JD, Build market brief, Parse resume (and its auto start), Run matching (and the two automatic matches), Build interview kit"
     )
     if args.write_only:
         write_only()

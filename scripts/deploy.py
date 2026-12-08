@@ -181,30 +181,35 @@ def import_solution(client, zip_path: Path, settings: dict) -> None:
     client.publish_all()
 
 
-def set_app_link(client, link: str) -> None:
-    """Write ta_CodeAppUrl's value in the target: the cards and the agent read it when they run."""
+def set_variable(client, schema: str, value: str, label: str) -> None:
+    """Write an environment variable's value in the target; the flows read it when they run."""
     definition = client.first(
-        "environmentvariabledefinitions?$select=environmentvariabledefinitionid&$filter=schemaname eq 'ta_CodeAppUrl'"
+        f"environmentvariabledefinitions?$select=environmentvariabledefinitionid&$filter=schemaname eq '{schema}'"
         "&$expand=environmentvariabledefinition_environmentvariablevalue($select=environmentvariablevalueid,value)"
     )
     if definition is None:
-        print("app link        ta_CodeAppUrl is not in the target; set it by hand")
+        print(f"{label:<15} {schema} is not in the target; set it by hand")
         return
     definition_id = definition["environmentvariabledefinitionid"]
     values = definition.get("environmentvariabledefinition_environmentvariablevalue") or []
-    if values and values[0].get("value") == link:
+    if values and values[0].get("value") == value:
         return
     if values:
-        client.update("environmentvariablevalues", values[0]["environmentvariablevalueid"], {"value": link})
+        client.update("environmentvariablevalues", values[0]["environmentvariablevalueid"], {"value": value})
     else:
         client.create(
             "environmentvariablevalues",
             {
-                "value": link,
+                "value": value,
                 "EnvironmentVariableDefinitionId@odata.bind": f"/environmentvariabledefinitions({definition_id})",
             },
         )
-    print(f"app link        ta_CodeAppUrl -> {link}")
+    print(f"{label:<15} {schema} -> {value}")
+
+
+def set_app_link(client, link: str) -> None:
+    """Write ta_CodeAppUrl's value in the target: the cards and the agent read it when they run."""
+    set_variable(client, "ta_CodeAppUrl", link, "app link")
 
 
 def turn_on_flows(client) -> None:
@@ -283,6 +288,11 @@ def main() -> None:
     p.add_argument("--zip", type=Path, default=REPO / "dist" / "TAOS_managed.zip")
     p.add_argument("--settings", type=Path, help="Deployment settings to start from (default deploy/settings.template.json)")
     p.add_argument("--check-only", action="store_true", help="Skip the import; turn flows on and run the checks")
+    p.add_argument(
+        "--market-data",
+        choices=["web", "sample"],
+        help="Set ta_MarketDataSource: 'sample' where the assistant cannot search the web (ADR 0023), 'web' to go back",
+    )
     p.add_argument("--account", help="Account to sign in with (a browser opens once); System Administrator on the target")
     args = p.parse_args()
     scratch = REPO / "dist"
@@ -306,6 +316,8 @@ def main() -> None:
         variable = next(v for v in settings["EnvironmentVariables"] if v["SchemaName"] == "ta_CodeAppUrl")
         if app and not (args.settings and variable["Value"]):
             set_app_link(client, f"https://apps.powerapps.com/play/e/{env_id}/app/{app}")
+    if args.market_data:
+        set_variable(client, "ta_MarketDataSource", "Sample data" if args.market_data == "sample" else "Web research", "market data")
     # Associated first: a flow whose owner has Power Apps Premium only can be turned on once it is in context.
     app = deployed_code_app(client)
     missed = associate_flows(client, env_id, app, last=False) if app else []

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TA Market sample v1 output: illustrative market research lines in the form the web research has, used only while the setting ta_MarketDataSource is Sample data (ADR 0023)",
+  "type": "object",
+  "required": ["research"],
+  "additionalProperties": false,
+  "properties": {
+    "research": { "type": "string", "minLength": 100, "maxLength": 20000 }
+  }
+}

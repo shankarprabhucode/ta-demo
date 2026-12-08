@@ -4,6 +4,7 @@ import {
   ALL_CANDIDATES,
   addableCandidates,
   applicationLines,
+  arriving,
   filterApplications,
   listedApplications,
   otherApplications,
@@ -144,3 +145,17 @@ describe('removeBlocker', () => {
     expect(removeBlocker({ ...a3!, cards: home().cards })).toMatch(/Interviewers are assigned/);
   });
 });
+
+describe('a candidate who has just arrived (ADR 0022)', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z');
+  const line = (minutesAgo: number, queue: string | null = null, outcome: unknown = null) => ({ queue, outcome, since: new Date(now - minutesAgo * 60_000).toISOString() });
+  it('is one not matched yet, added in the last ten minutes', () => {
+    expect(arriving(line(1), now)).toBe(true);
+    expect(arriving(line(9, 'Unscreened'), now)).toBe(true);
+    expect(arriving(line(11), now)).toBe(false);
+    expect(arriving(line(1, 'Mixed'), now)).toBe(false);
+    expect(arriving(line(1, null, 'Hold'), now)).toBe(false);
+    expect(arriving({ queue: null, since: null }, now)).toBe(false);
+  });
+});
+

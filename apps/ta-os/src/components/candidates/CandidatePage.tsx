@@ -75,7 +75,7 @@ export function CandidatePage({
   videos: VideoInterview[];
   busy: boolean;
   /** The requisition's AI match: running, or why it cannot run. It is run for every candidate not matched yet. */
-  match: { running: boolean; blocked: string | null };
+  match: { running: boolean; blocked: string | null; arriving: boolean };
   onRunMatch: () => void;
   /** How many applications this candidate has, across requisitions. */
   applications: number;

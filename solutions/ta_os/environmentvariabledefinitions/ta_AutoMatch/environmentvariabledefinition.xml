@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="ta_AutoMatch">
+  <defaultvalue>Yes</defaultvalue>
+  <description default="Yes: a candidate is matched to the locked criteria when their resume is parsed, and waiting candidates when criteria are locked (ADR 0022). No: a person presses Run AI match.">
+    <label description="Yes: a candidate is matched to the locked criteria when their resume is parsed, and waiting candidates when criteria are locked (ADR 0022). No: a person presses Run AI match." languagecode="1033" />
+  </description>
+  <displayname default="Match candidates automatically">
+    <label description="Match candidates automatically" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.24</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

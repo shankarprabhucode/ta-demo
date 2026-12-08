@@ -241,87 +241,6 @@
                     ]
                   },
                   "actions": {
-                    "Run_prompt": {
-                      "type": "OpenApiConnection",
-                      "inputs": {
-                        "host": {
-                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
-                          "connectionName": "shared_commondataserviceforapps",
-                          "operationId": "aibuilderpredict_customprompt"
-                        },
-                        "parameters": {
-                          "recordId": "2832364c-34e5-f111-b1ea-70a8a510fe8d",
-                          "item/requestv2/resume_text": "@{first(outputs('List_resumes')?['body/value'])?['ta_redactedtext']}",
-                          "item/requestv2/criteria_json": "@{string(body('Select_criteria'))}"
-                        },
-                        "authentication": "@parameters('$authentication')"
-                      },
-                      "metadata": {
-                        "flowSystemMetadata": {
-                          "portalOperationApiDisplayNameOverride": "AI Builder",
-                          "portalOperationIconOverride": "https://content.powerapps.com/resource/makerx/static/pauto/images/designeroperations/aiBuilderNew.51dbdb6b.png",
-                          "portalOperationBrandColorOverride": "#0A76C4",
-                          "portalOperationApiTierOverride": "Standard",
-                          "portalOperationGroup": "aibuilder"
-                        }
-                      },
-                      "runAfter": {}
-                    },
-                    "Parse_items": {
-                      "type": "ParseJson",
-                      "inputs": {
-                        "content": "@json(outputs('Run_prompt')?['body/responsev2/predictionOutput/text'])",
-                        "schema": {
-                          "type": "object",
-                          "required": [
-                            "items"
-                          ],
-                          "additionalProperties": false,
-                          "properties": {
-                            "items": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "required": [
-                                  "criterion_id",
-                                  "verdict",
-                                  "quote",
-                                  "rationale"
-                                ],
-                                "additionalProperties": false,
-                                "properties": {
-                                  "criterion_id": {
-                                    "type": "string",
-                                    "minLength": 1
-                                  },
-                                  "verdict": {
-                                    "type": "string",
-                                    "enum": [
-                                      "met",
-                                      "partly_met",
-                                      "unclear"
-                                    ]
-                                  },
-                                  "quote": {
-                                    "type": "string",
-                                    "maxLength": 2000
-                                  },
-                                  "rationale": {
-                                    "type": "string",
-                                    "maxLength": 1000
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
-                      "runAfter": {
-                        "Run_prompt": [
-                          "Succeeded"
-                        ]
-                      }
-                    },
                     "List_evidence_versions": {
                       "type": "OpenApiConnection",
                       "inputs": {
@@ -338,62 +257,102 @@
                         },
                         "authentication": "@parameters('$authentication')"
                       },
-                      "runAfter": {
-                        "Parse_items": [
-                          "Succeeded"
-                        ]
-                      }
+                      "runAfter": {}
                     },
-                    "Compose_version": {
-                      "type": "Compose",
-                      "inputs": "@add(coalesce(first(outputs('List_evidence_versions')?['body/value'])?['ta_version'], 0), 1)",
-                      "runAfter": {
-                        "List_evidence_versions": [
-                          "Succeeded"
-                        ]
-                      }
-                    },
-                    "Create_evidence_version": {
-                      "type": "OpenApiConnection",
-                      "inputs": {
-                        "host": {
-                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
-                          "connectionName": "shared_commondataserviceforapps",
-                          "operationId": "CreateRecord"
-                        },
-                        "parameters": {
-                          "entityName": "ta_evidenceversions",
-                          "item/ta_name": "@{items('For_each_application')?['ta_name']} evidence v@{outputs('Compose_version')} (criteria v@{first(outputs('List_criteria_versions')?['body/value'])?['ta_version']})",
-                          "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/ta_requisitionid']})",
-                          "item/ta_application@odata.bind": "/ta_applications(@{items('For_each_application')?['ta_applicationid']})",
-                          "item/ta_criteriaversion@odata.bind": "/ta_criteriaversions(@{first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid']})",
-                          "item/ta_resume@odata.bind": "/ta_resumes(@{first(outputs('List_resumes')?['body/value'])?['ta_resumeid']})",
-                          "item/ta_version": "@outputs('Compose_version')",
-                          "item/ta_promptversion": "TA Match evidence v2",
-                          "item/ta_model": "AI Builder GPT",
-                          "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
-                        },
-                        "authentication": "@parameters('$authentication')"
-                      },
-                      "runAfter": {
-                        "Compose_version": [
-                          "Succeeded"
-                        ]
-                      }
-                    },
-                    "For_each_item": {
-                      "type": "Foreach",
-                      "foreach": "@body('Parse_items')?['items']",
+                    "If_to_match": {
+                      "type": "Scope",
                       "actions": {
-                        "Filter_criterion": {
-                          "type": "Query",
+                        "Run_prompt": {
+                          "type": "OpenApiConnection",
                           "inputs": {
-                            "from": "@body('Select_criteria')",
-                            "where": "@equals(item()?['criterion_id'], items('For_each_item')?['criterion_id'])"
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "aibuilderpredict_customprompt"
+                            },
+                            "parameters": {
+                              "recordId": "2832364c-34e5-f111-b1ea-70a8a510fe8d",
+                              "item/requestv2/resume_text": "@{first(outputs('List_resumes')?['body/value'])?['ta_redactedtext']}",
+                              "item/requestv2/criteria_json": "@{string(body('Select_criteria'))}"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "metadata": {
+                            "flowSystemMetadata": {
+                              "portalOperationApiDisplayNameOverride": "AI Builder",
+                              "portalOperationIconOverride": "https://content.powerapps.com/resource/makerx/static/pauto/images/designeroperations/aiBuilderNew.51dbdb6b.png",
+                              "portalOperationBrandColorOverride": "#0A76C4",
+                              "portalOperationApiTierOverride": "Standard",
+                              "portalOperationGroup": "aibuilder"
+                            }
                           },
                           "runAfter": {}
                         },
-                        "Create_evidence_item": {
+                        "Parse_items": {
+                          "type": "ParseJson",
+                          "inputs": {
+                            "content": "@json(outputs('Run_prompt')?['body/responsev2/predictionOutput/text'])",
+                            "schema": {
+                              "type": "object",
+                              "required": [
+                                "items"
+                              ],
+                              "additionalProperties": false,
+                              "properties": {
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "required": [
+                                      "criterion_id",
+                                      "verdict",
+                                      "quote",
+                                      "rationale"
+                                    ],
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "criterion_id": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "verdict": {
+                                        "type": "string",
+                                        "enum": [
+                                          "met",
+                                          "partly_met",
+                                          "unclear"
+                                        ]
+                                      },
+                                      "quote": {
+                                        "type": "string",
+                                        "maxLength": 2000
+                                      },
+                                      "rationale": {
+                                        "type": "string",
+                                        "maxLength": 1000
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Run_prompt": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Compose_version": {
+                          "type": "Compose",
+                          "inputs": "@add(coalesce(first(outputs('List_evidence_versions')?['body/value'])?['ta_version'], 0), 1)",
+                          "runAfter": {
+                            "Parse_items": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Create_evidence_version": {
                           "type": "OpenApiConnection",
                           "inputs": {
                             "host": {
@@ -402,51 +361,98 @@
                               "operationId": "CreateRecord"
                             },
                             "parameters": {
-                              "entityName": "ta_evidenceitems",
-                              "item/ta_name": "@{take(coalesce(coalesce(first(body('Filter_criterion'))?['text'], items('For_each_item')?['criterion_id']), ''), 200)}",
+                              "entityName": "ta_evidenceversions",
+                              "item/ta_name": "@{items('For_each_application')?['ta_name']} evidence v@{outputs('Compose_version')} (criteria v@{first(outputs('List_criteria_versions')?['body/value'])?['ta_version']})",
                               "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/ta_requisitionid']})",
-                              "item/ta_evidenceversion@odata.bind": "/ta_evidenceversions(@{outputs('Create_evidence_version')?['body/ta_evidenceversionid']})",
-                              "item/ta_criterion@odata.bind": "@if(empty(first(body('Filter_criterion'))?['criterion_id']), null, concat('/ta_criterions(', first(body('Filter_criterion'))?['criterion_id'], ')'))",
-                              "item/ta_modelverdict": "@if(equals(items('For_each_item')?['verdict'],'met'),710000000,if(equals(items('For_each_item')?['verdict'],'partly_met'),710000001,if(equals(items('For_each_item')?['verdict'],'unclear'),710000002,710000002)))",
-                              "item/ta_quote": "@{take(coalesce(items('For_each_item')?['quote'], ''), 2000)}",
-                              "item/ta_rationale": "@{take(coalesce(items('For_each_item')?['rationale'], ''), 1000)}"
+                              "item/ta_application@odata.bind": "/ta_applications(@{items('For_each_application')?['ta_applicationid']})",
+                              "item/ta_criteriaversion@odata.bind": "/ta_criteriaversions(@{first(outputs('List_criteria_versions')?['body/value'])?['ta_criteriaversionid']})",
+                              "item/ta_resume@odata.bind": "/ta_resumes(@{first(outputs('List_resumes')?['body/value'])?['ta_resumeid']})",
+                              "item/ta_version": "@outputs('Compose_version')",
+                              "item/ta_promptversion": "TA Match evidence v2",
+                              "item/ta_model": "AI Builder GPT",
+                              "item/ta_correlationid": "@{triggerOutputs()?['body/ta_correlationid']}"
                             },
                             "authentication": "@parameters('$authentication')"
                           },
                           "runAfter": {
-                            "Filter_criterion": [
+                            "Compose_version": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "For_each_item": {
+                          "type": "Foreach",
+                          "foreach": "@body('Parse_items')?['items']",
+                          "actions": {
+                            "Filter_criterion": {
+                              "type": "Query",
+                              "inputs": {
+                                "from": "@body('Select_criteria')",
+                                "where": "@equals(item()?['criterion_id'], items('For_each_item')?['criterion_id'])"
+                              },
+                              "runAfter": {}
+                            },
+                            "Create_evidence_item": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "CreateRecord"
+                                },
+                                "parameters": {
+                                  "entityName": "ta_evidenceitems",
+                                  "item/ta_name": "@{take(coalesce(coalesce(first(body('Filter_criterion'))?['text'], items('For_each_item')?['criterion_id']), ''), 200)}",
+                                  "item/ta_requisition@odata.bind": "/ta_requisitions(@{triggerOutputs()?['body/ta_requisitionid']})",
+                                  "item/ta_evidenceversion@odata.bind": "/ta_evidenceversions(@{outputs('Create_evidence_version')?['body/ta_evidenceversionid']})",
+                                  "item/ta_criterion@odata.bind": "@if(empty(first(body('Filter_criterion'))?['criterion_id']), null, concat('/ta_criterions(', first(body('Filter_criterion'))?['criterion_id'], ')'))",
+                                  "item/ta_modelverdict": "@if(equals(items('For_each_item')?['verdict'],'met'),710000000,if(equals(items('For_each_item')?['verdict'],'partly_met'),710000001,if(equals(items('For_each_item')?['verdict'],'unclear'),710000002,710000002)))",
+                                  "item/ta_quote": "@{take(coalesce(items('For_each_item')?['quote'], ''), 2000)}",
+                                  "item/ta_rationale": "@{take(coalesce(items('For_each_item')?['rationale'], ''), 1000)}"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {
+                                "Filter_criterion": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "runtimeConfiguration": {
+                            "concurrency": {
+                              "repetitions": 1
+                            }
+                          },
+                          "runAfter": {
+                            "Create_evidence_version": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Screen": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "PerformUnboundAction"
+                            },
+                            "parameters": {
+                              "actionName": "ta_Screen",
+                              "item/EvidenceVersionId": "@{outputs('Create_evidence_version')?['body/ta_evidenceversionid']}"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {
+                            "For_each_item": [
                               "Succeeded"
                             ]
                           }
                         }
                       },
-                      "runtimeConfiguration": {
-                        "concurrency": {
-                          "repetitions": 1
-                        }
-                      },
                       "runAfter": {
-                        "Create_evidence_version": [
-                          "Succeeded"
-                        ]
-                      }
-                    },
-                    "Screen": {
-                      "type": "OpenApiConnection",
-                      "inputs": {
-                        "host": {
-                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
-                          "connectionName": "shared_commondataserviceforapps",
-                          "operationId": "PerformUnboundAction"
-                        },
-                        "parameters": {
-                          "actionName": "ta_Screen",
-                          "item/EvidenceVersionId": "@{outputs('Create_evidence_version')?['body/ta_evidenceversionid']}"
-                        },
-                        "authentication": "@parameters('$authentication')"
-                      },
-                      "runAfter": {
-                        "For_each_item": [
+                        "List_evidence_versions": [
                           "Succeeded"
                         ]
                       }

@@ -74,3 +74,15 @@ export async function acknowledgeBrief(
   });
   if (out.result !== 'ok') throw new AcknowledgeRefusedError(out.message || 'The acknowledgement was refused.');
 }
+
+/**
+ * Whether a market fetch holds sample research (ADR 0023): figures a prompt wrote for an environment where the
+ * assistant cannot search the web. The flow marks it in the fetch's source, which starts with these words.
+ */
+export function isSampleResearch(source: string | null | undefined): boolean {
+  return (source ?? '').trim().toLowerCase().startsWith('sample data');
+}
+
+/** Said wherever a sample brief shows. */
+export const SAMPLE_NOTE = 'Sample data, not real market figures';
+

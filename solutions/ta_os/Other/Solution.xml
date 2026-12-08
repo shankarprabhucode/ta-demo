@@ -6,7 +6,7 @@
       <LocalizedName description="TA OS" languagecode="1033" />
     </LocalizedNames>
     <Descriptions />
-    <Version>1.0.24</Version>
+    <Version>1.0.25</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>taos</UniqueName>
@@ -111,9 +111,11 @@
       <RootComponent type="1" schemaName="ta_watchlistentry" behavior="0" />
       <RootComponent type="29" id="{028bee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{10fceb2d-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{1403e7a5-d7f1-f111-bcce-002248aecb0d}" behavior="0" />
       <RootComponent type="29" id="{188bee27-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{27d849b7-98dc-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{28fceb2d-41db-f111-b1ea-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="29" id="{2c03e7a5-d7f1-f111-bcce-002248aecb0d}" behavior="0" />
       <RootComponent type="29" id="{33809b27-23da-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{35d06e02-e4ea-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="29" id="{407beb05-addc-f111-b1ea-70a8a510fe8d}" behavior="0" />
@@ -158,6 +160,7 @@
       <RootComponent type="401" id="{49790237-76e5-f111-b1ec-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{6211a7e0-d2f1-f111-bcce-002248aecb0d}" behavior="0" />
       <RootComponent type="401" id="{7894e4ec-bfec-f111-b1ec-70a8a510fe8d}" behavior="0" />
+      <RootComponent type="401" id="{8c6fd98b-d7f1-f111-bcce-002248aecb0d}" behavior="0" />
       <RootComponent type="401" id="{90e55dea-d2f1-f111-bcce-002248aecb0d}" behavior="0" />
       <RootComponent type="401" id="{91d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />
       <RootComponent type="401" id="{95d6b5bb-03d8-f111-b1ea-70a8a510fe8d}" behavior="0" />

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BriefContent, DataPointRow, MarketDataSource } from '../data/types';
-import { acknowledgeBrief, AcknowledgeRefusedError, findingGroups, formatValue, numberMismatch } from './market';
+import { acknowledgeBrief, AcknowledgeRefusedError, findingGroups, formatValue, numberMismatch, isSampleResearch } from './market';
 
 const point = (over: Partial<DataPointRow>): DataPointRow => ({
   id: 'd',
@@ -88,3 +88,13 @@ describe('numberMismatch', () => {
     expect(numberMismatch({ text: 'Scarcity 0.87' }, null)).toBeNull();
   });
 });
+
+describe('sample research', () => {
+  it('is known by its source, however the case or spacing', () => {
+    expect(isSampleResearch('Sample data (AI-written, not real market figures)')).toBe(true);
+    expect(isSampleResearch('  sample data')).toBe(true);
+    expect(isSampleResearch('GTAOS assistant (workflow, web search)')).toBe(false);
+    expect(isSampleResearch(null)).toBe(false);
+  });
+});
+

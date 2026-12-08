@@ -8,7 +8,7 @@ import { WithdrawVideoDialog } from '../components/video/VideoInterviewSection';
 import { readableTimes } from '../domain/format';
 import type { HomeData, TaOsData, VideoInterview, WatchlistFlag } from '../data/types';
 import { buildBoard, type Board } from '../domain/board';
-import { applicationLines, listedApplications, otherApplications, sortApplications, type ListedApplication } from '../domain/candidates';
+import { applicationLines, arriving, listedApplications, otherApplications, sortApplications, type ListedApplication } from '../domain/candidates';
 import { allFeedbackIn } from '../domain/interviews';
 import { aiActionStates, startAction } from '../domain/home';
 import { needsWatchlistReview, pipeline } from '../domain/pipeline';
@@ -69,6 +69,8 @@ export function Candidates({
   const [withdrawing, setWithdrawing] = useState<VideoInterview | null>(null);
   const [view, setView] = useState<CandidateView>(initialView ?? 'journey');
   const [matchingStarted, setMatchingStarted] = useState(false);
+  // The time the page last looked, for telling a candidate who has just arrived (ADR 0022).
+  const [clock, setClock] = useState(() => Date.now());
   // The watchlist check per candidate (ADR 0013), for the cards' chips; a candidate whose check cannot be read shows none.
   const [flags, setFlags] = useState<Record<string, WatchlistFlag | null>>({});
   const [mustHaves, setMustHaves] = useState(0);
@@ -115,6 +117,8 @@ export function Candidates({
   const match = home
     ? {
         waiting: lines.filter((l) => (!l.queue || l.queue === 'Unscreened') && !l.outcome).length,
+        // Candidates added in the last few minutes: read, redacted and matched by themselves (ADR 0022).
+        arriving: lines.filter((l) => arriving(l, clock)).length,
         running: matchingStarted || home.requisition.requestedAction === 'Run matching',
         blocked: matchingState?.available ? null : (matchingState?.context.replace(/^Not available · /, '').replace(/^./, (c) => c.toUpperCase()) ?? null),
       }
@@ -156,6 +160,18 @@ export function Candidates({
     }, MATCH_POLL_MS);
     return () => clearInterval(timer);
   }, [matching, data, requisitionId]);
+
+  // A candidate who has just arrived is matched by itself: the page looks again every 10 seconds until each one is
+  // matched or has waited long enough for Run AI match to be offered.
+  const arrivals = match?.arriving ?? 0;
+  useEffect(() => {
+    if (arrivals === 0 || matching) return;
+    const timer = setInterval(() => {
+      setClock(Date.now());
+      setLoads((n) => n + 1);
+    }, MATCH_POLL_MS);
+    return () => clearInterval(timer);
+  }, [arrivals, matching]);
 
   const runMatching = async () => {
     if (!home) return;
@@ -231,7 +247,7 @@ export function Candidates({
             onUploadResume={() => (setAddError(null), setAdding('resume'))}
             onRemove={() => (setAddError(null), setAdding('remove'))}
             onOpenBrief={onOpenBrief}
-            match={match!}
+            match={{ ...match!, arriving: arriving(chosen, clock) }}
             onRunMatch={() => void runMatching()}
           />
         )}
@@ -264,7 +280,7 @@ export function Candidates({
             error={addError}
             onCancel={() => setAdding(null)}
             onUpload={(file) =>
-              void act(() => data.uploadResume(requisitionId, chosen.id, file), `New resume uploaded for ${chosen.code}. It is being read and redacted; run the AI match from the pipeline to match it again.`)
+              void act(() => data.uploadResume(requisitionId, chosen.id, file), `New resume uploaded for ${chosen.code}. It is being read and redacted, then matched to the criteria again by itself.`)
             }
           />
         )}

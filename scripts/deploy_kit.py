@@ -36,22 +36,32 @@ FILES = [
 TREES = ["docs/demo/demo-pack"]
 
 DEPLOY_CMD = r"""@echo off
-rem TA OS deploy: deploy.cmd <environment url> <your account> [check]
+rem TA OS deploy: deploy.cmd <environment url> <your account> [check] [sample]
 setlocal
 set PYTHONIOENCODING=utf-8
 if "%~2"=="" (
-  echo Usage: deploy.cmd https://yourorg.crm.dynamics.com you@company.com [check]
+  echo Usage: deploy.cmd https://yourorg.crm.dynamics.com you@company.com [check] [sample]
+  echo   check   skip the import: turn the flows on and run the checks
+  echo   sample  market briefs on sample data, where the assistant cannot search the web
   exit /b 1
 )
 set EXTRA=
-if /i "%~3"=="check" set EXTRA=--check-only
+if /i "%~3"=="check" set EXTRA=%EXTRA% --check-only
+if /i "%~4"=="check" set EXTRA=%EXTRA% --check-only
+if /i "%~3"=="sample" set EXTRA=%EXTRA% --market-data sample
+if /i "%~4"=="sample" set EXTRA=%EXTRA% --market-data sample
 python "%~dp0scripts\deploy.py" --env-url "%~1" --account "%~2" %EXTRA%
 """
 
 DEPLOY_SH = """#!/bin/sh
-# TA OS deploy: ./deploy.sh <environment url> <your account> [check]
-[ -z "$2" ] && { echo "Usage: ./deploy.sh https://yourorg.crm.dynamics.com you@company.com [check]"; exit 1; }
-cd "$(dirname "$0")" && python3 scripts/deploy.py --env-url "$1" --account "$2" ${3:+--check-only}
+# TA OS deploy: ./deploy.sh <environment url> <your account> [check] [sample]
+[ -z "$2" ] && { echo "Usage: ./deploy.sh https://yourorg.crm.dynamics.com you@company.com [check] [sample]"; exit 1; }
+EXTRA=""
+for word in "$3" "$4"; do
+  [ "$word" = "check" ] && EXTRA="$EXTRA --check-only"
+  [ "$word" = "sample" ] && EXTRA="$EXTRA --market-data sample"
+done
+cd "$(dirname "$0")" && python3 scripts/deploy.py --env-url "$1" --account "$2" $EXTRA
 """
 
 

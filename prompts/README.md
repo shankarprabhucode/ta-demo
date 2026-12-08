@@ -16,6 +16,7 @@ Rules: never edit a released version, add `v2`; every prompt ends with the JSON 
 | `optimize-jd.v3.md` | the same two | `schemas/optimize-jd.v3.json`: v2 with one change: a cap or range on years of experience is kept, not removed as discriminatory wording |
 | `market-brief.v1.md` | `query_json`, `datapoints_json` | `schemas/market-brief.v1.json` (retired: synthetic dataset) |
 | `market-fetch.v1.md` | `query_json`, `research_text` | `schemas/market-fetch.v1.json` (ADR 0008) |
+| `market-sample.v1.md` | `query_json` | `schemas/market-sample.v1.json`: illustrative research lines in the web research's form, every sentence and source marked Sample and every link on `sample.example`; run only while `ta_MarketDataSource` is Sample data (ADR 0023) |
 | `market-brief.v2.md` | `query_json`, `datapoints_json` | `schemas/market-brief.v2.json` (ADR 0008) |
 
 `agent/market-research.v1.txt` is not an AI Builder prompt: it is the research message the agent tool

@@ -35,7 +35,7 @@ import { C } from '../components/ui/colors';
 import { SectionCard, VersionHeader } from '../components/page/Page';
 import { usePage } from '../components/page/styles';
 import type { BriefContent, BriefVersionRow, TaOsData } from '../data/types';
-import { acknowledgeBrief, canAcknowledge, formatValue } from '../domain/market';
+import { acknowledgeBrief, canAcknowledge, formatValue, SAMPLE_NOTE, isSampleResearch } from '../domain/market';
 
 const useStyles = makeStyles({
   inputs: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM, flexWrap: 'wrap', padding: '12px 20px' },
@@ -131,7 +131,7 @@ export function MarketBrief({
       await data.requestAction(requisitionId, 'Fetch market data');
       setMessage({
         intent: 'success',
-        text: 'Asked the GTAOS assistant to research the web. The new brief appears here in a few minutes, once every figure is checked against its source.',
+        text: 'Market research started. The new brief appears here in a few minutes, once every figure is checked against its source.',
       });
     } catch (e) {
       setMessage({ intent: 'error', text: errorText(e) });
@@ -245,6 +245,8 @@ export function MarketBrief({
   const stale = (asOf: string | null) => !!asOf && now - new Date(asOf).getTime() > 90 * 24 * 3600 * 1000;
   const staleCount = content?.dataPoints.filter((d) => stale(d.asOf)).length ?? 0;
   const levels = [...new Set((content?.findings ?? []).map((f) => f.confidence).filter(Boolean))];
+  // Sample research (ADR 0023): figures a prompt wrote where the assistant cannot search the web. Said wherever they show.
+  const sample = isSampleResearch(content?.fetch?.source);
 
   return (
     <div className={page.root}>
@@ -255,13 +257,21 @@ export function MarketBrief({
             <MessageBarBody>{message.text}</MessageBarBody>
           </MessageBar>
         )}
+        {sample && (
+          <MessageBar intent="warning">
+            <MessageBarBody>
+              <Text weight="semibold">{SAMPLE_NOTE}.</Text> The figures below were written by AI for a demonstration where live web research is not available. Their sources
+              are placeholders. Do not use them for a pay decision.
+            </MessageBarBody>
+          </MessageBar>
+        )}
         {open && (
           <NextStepBanner
             label="Step 3 · read and acknowledge"
-            title="The AI researched the market for this role. It is advisory and decides nothing about candidates."
+            title={sample ? 'The AI wrote sample market figures for this role. They are not real, and decide nothing about candidates.' : 'The AI researched the market for this role. It is advisory and decides nothing about candidates.'}
             detail={
               content?.fetch
-                ? `Fetched ${formatTime(content.fetch.fetchedAt)}${content.fetch.source ? ` by the ${content.fetch.source}` : ''} · ${plural(content.fetch.kept ?? content.dataPoints.length, 'figure')} kept · every figure checked against its source text.`
+                ? `${sample ? 'Written' : 'Fetched'} ${formatTime(content.fetch.fetchedAt)}${content.fetch.source ? (sample ? ` · ${content.fetch.source}` : ` by the ${content.fetch.source}`) : ''} · ${plural(content.fetch.kept ?? content.dataPoints.length, 'figure')} kept · every figure checked against its source text.`
                 : 'Acknowledging records that you have read it, with your name.'
             }
           >
@@ -299,9 +309,11 @@ export function MarketBrief({
             </span>
             <Body1>
               <Text weight="semibold">Inputs:</Text> role, location and must-have skill names only; no candidate or employee data.{' '}
-              {brief.fetchId
-                ? 'Live web research by the GTAOS assistant; every figure below was checked against the source text it came from.'
-                : 'Built from the synthetic market dataset, before live web research.'}{' '}
+              {sample
+                ? `${SAMPLE_NOTE}: written by AI from the inputs alone; each figure below was checked against that sample text only.`
+                : brief.fetchId
+                  ? 'Live web research by the GTAOS assistant; every figure below was checked against the source text it came from.'
+                  : 'Built from the synthetic market dataset, before live web research.'}{' '}
               Advisory: it decides nothing about candidates.
             </Body1>
             <button type="button" className={styles.link} aria-expanded={showInputs} onClick={() => setShowInputs((v) => !v)}>

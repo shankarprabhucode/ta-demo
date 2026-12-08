@@ -1078,11 +1078,17 @@ def flow_market_brief(app_url: str, code_app: str | None = None) -> dict:
         "item()?['ta_confidence@OData.Community.Display.V1.FormattedValue'], ' confidence): ', item()?['ta_name'], "
         "if(empty(item()?['ta_citation']), '', concat(' [', item()?['ta_citation'], ']')))"
     )
+    sample = "startsWith(coalesce(first(outputs('Get_fetch')?['body/value'])?['ta_source'], ''), 'Sample data')"
     values = {
         **common(req_id, version, brief_id),
         "querySummary": f"coalesce({T('ta_querysummary')}, '')",
         "guardResult": "'Role, location and criterion names only'",
-        "asOf": "'Public web sources, fetched for this brief (ADR 0008)'",
+        # A brief built on sample research (ADR 0023) says so where the source and the advice line are.
+        "asOf": f"if({sample}, 'SAMPLE DATA: written by AI, not real market figures (ADR 0023)', 'Public web sources, fetched for this brief (ADR 0008)')",
+        "advisory": f"if({sample}, 'Sample data, not real market figures: the figures are illustrative and written by AI, for a demonstration "
+        "where live web research is not available. Do not use them for a pay decision. Only the role, location and skill names were sent.', "
+        "'Advisory only. Every finding cites a figure from public web sources, checked against its source text, with a confidence label. "
+        "Only the role, location and skill names were sent.')",
         "findingsText": f"join(body('Select_findings'), {NL})",
         "briefUrl": f"concat('{code_app}?page=market&reqId=', {req_id})" if code_app else record_url(app_url, "ta_marketbrief", brief_id),
     }
@@ -1091,6 +1097,15 @@ def flow_market_brief(app_url: str, code_app: str | None = None) -> dict:
         *people_steps(req_id, "recruiter"),
         ("List_findings", list_rows("ta_marketfindings", f"_ta_marketbrief_value eq @{{{brief_id}}}", "ta_category asc")),
         ("Select_findings", select("@outputs('List_findings')?['body/value']", f"@{finding}")),
+        (
+            "Get_fetch",
+            list_rows(
+                "ta_marketfetches",
+                f"ta_marketfetchid eq @{{coalesce({T('_ta_marketfetch_value')}, '00000000-0000-0000-0000-000000000000')}}",
+                None,
+                1,
+            ),
+        ),
         ("Compose_card", compose(card("market-brief", values))),
         *after_click(),
         ("Get_brief_now", list_rows("ta_marketbriefs", f"ta_marketbriefid eq @{{{brief_id}}}", None, 1)),

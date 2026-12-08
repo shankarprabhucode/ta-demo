@@ -139,6 +139,27 @@
                 ]
               }
             },
+            "Get_fetch": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords"
+                },
+                "parameters": {
+                  "entityName": "ta_marketfetches",
+                  "$filter": "ta_marketfetchid eq @{coalesce(triggerOutputs()?['body/_ta_marketfetch_value'], '00000000-0000-0000-0000-000000000000')}",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Select_findings": [
+                  "Succeeded"
+                ]
+              }
+            },
             "Compose_card": {
               "type": "Compose",
               "inputs": {
@@ -174,7 +195,7 @@
                       },
                       {
                         "title": "Data as of",
-                        "value": "@{'Public web sources, fetched for this brief (ADR 0008)'}"
+                        "value": "@{if(startsWith(coalesce(first(outputs('Get_fetch')?['body/value'])?['ta_source'], ''), 'Sample data'), 'SAMPLE DATA: written by AI, not real market figures (ADR 0023)', 'Public web sources, fetched for this brief (ADR 0008)')}"
                       }
                     ]
                   },
@@ -191,7 +212,7 @@
                   },
                   {
                     "type": "TextBlock",
-                    "text": "Advisory only. Every finding cites a figure from public web sources, checked against its source text, with a confidence label. Only the role, location and skill names were sent.",
+                    "text": "@{if(startsWith(coalesce(first(outputs('Get_fetch')?['body/value'])?['ta_source'], ''), 'Sample data'), 'Sample data, not real market figures: the figures are illustrative and written by AI, for a demonstration where live web research is not available. Do not use them for a pay decision. Only the role, location and skill names were sent.', 'Advisory only. Every finding cites a figure from public web sources, checked against its source text, with a confidence label. Only the role, location and skill names were sent.')}",
                     "wrap": true,
                     "isSubtle": true,
                     "spacing": "Medium"
@@ -220,7 +241,7 @@
                 ]
               },
               "runAfter": {
-                "Select_findings": [
+                "Get_fetch": [
                   "Succeeded"
                 ]
               }

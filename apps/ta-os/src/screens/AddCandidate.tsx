@@ -88,7 +88,7 @@ export function AddCandidate({
     setError(null);
     try {
       const code = before ? await data.addExistingCandidate(reqId, candidateId) : await data.addCandidate(reqId, file!);
-      onDone(reqId, `${code} ${before ? `now applies to ${label?.code ?? 'the requisition'} as well` : `added to ${label?.code ?? 'the requisition'}`}. The resume is being read and checked against the watchlists; then run the AI match.`);
+      onDone(reqId, `${code} ${before ? `now applies to ${label?.code ?? 'the requisition'} as well` : `added to ${label?.code ?? 'the requisition'}`}. The resume is being read and checked against the watchlists, then matched to the criteria by itself.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

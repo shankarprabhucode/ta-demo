@@ -93,7 +93,8 @@ export function CandidateJourney({
   onOpenBrief: () => void;
   onOpenActivity: () => void;
   /** The requisition's AI match: running, or why it cannot run yet (criteria not locked). */
-  match: { running: boolean; blocked: string | null };
+  /** `arriving`: this candidate has just been added and is matched by itself (ADR 0022). */
+  match: { running: boolean; blocked: string | null; arriving: boolean };
   busy: boolean;
   onRunMatch: () => void;
 }) {
@@ -156,13 +157,17 @@ export function CandidateJourney({
               <p className={styles.text}>
                 {match.running
                   ? 'The AI match is running. This resume is matched in a few minutes; the result appears here when it is done.'
-                  : (match.blocked ?? 'The AI match has not run for this resume yet. It runs for every candidate here who is not matched yet. It sorts; it moves nobody.')}
+                  : match.arriving && !match.blocked
+                    ? 'The resume is being read and matched to the criteria. This runs by itself; the result appears here when it is done.'
+                    : (match.blocked ?? 'The AI match has not run for this resume yet. It runs for every candidate here who is not matched yet. It sorts; it moves nobody.')}
               </p>
-              <div className={styles.actions}>
-                <Button appearance="primary" compact disabled={busy || match.running || !!match.blocked} onClick={onRunMatch}>
-                  {match.running ? 'Running…' : 'Run AI match'}
-                </Button>
-              </div>
+              {!(match.arriving && !match.running && !match.blocked) && (
+                <div className={styles.actions}>
+                  <Button appearance="primary" compact disabled={busy || match.running || !!match.blocked} onClick={onRunMatch}>
+                    {match.running ? 'Running…' : 'Run AI match'}
+                  </Button>
+                </div>
+              )}
             </>
           ) : (
             <ul className={styles.list} aria-label="Must-haves">
